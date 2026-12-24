@@ -2,6 +2,7 @@
 // Pending and Fulfilled tabs. Add one (a description, optionally linked to a lead by code or phone), mark it
 // fulfilled, delete it. Same service as the app (services/clientRequests.js).
 "use strict";
+const UI = require("../views/ui");
 
 const Kit = require("../views/kit");
 
@@ -47,10 +48,7 @@ ${err ? Kit.notice({ tone: "bad", text: err[lang === "en" ? 1 : 0], data: { erro
     ${Kit.button({ type: "submit", label: L(lang, "حفظ الطلب", "Save the request") })}
   </form>
 </details>
-<nav class="seg" aria-label="${L(lang, "طلبات الليدز", "Client requests")}" data-request-tabs>
-  <a href="${link("pending")}"${tab === "pending" ? html` aria-current="page"` : ""}>${L(lang, "الحالية", "Pending")} (${out.pending})</a>
-  <a href="${link("fulfilled")}"${tab === "fulfilled" ? html` aria-current="page"` : ""}>${L(lang, "اتنفذت", "Fulfilled")} (${out.fulfilled})</a>
-</nav>
+${UI.seg(L(lang, "طلبات الليدز", "Client requests"), [[link("pending"), `${L(lang, "الحالية", "Pending")} (${out.pending})`, tab === "pending"], [link("fulfilled"), `${L(lang, "اتنفذت", "Fulfilled")} (${out.fulfilled})`, tab === "fulfilled"]], "", { data: { "request-tabs": "" } })}
 ${out.items.length
   ? html`<ul class="request-list">${out.items.map(
       (it) => html`<li class="ui-card request-card" data-request="${it.id}">

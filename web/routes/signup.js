@@ -10,6 +10,7 @@ const Referrals = require("../../services/referrals");
 const Qr = require("../../lib/qr");
 const { getConfig } = require("../../config");
 const { html, raw } = require("../html");
+const { icon } = require("../icons");
 
 const { L } = require("../../lib/copy");
 
@@ -75,7 +76,7 @@ function installPage(lang, { android, ios, ref, platform, tiers, waAvailable }) 
       </div>
     </div>`
         : ""}
-    ${ref ? html`<p>🎁 ${L(lang, "كود الدعوة بتاعك:", "Your invite code:")} <b dir="ltr">${ref}</b>. ${L(lang, "اكتبه وإنت بتسجل في التطبيق.", "Type it when you sign up in the app.")}</p>` : ""}
+    ${ref ? html`<p>${icon("gift", 16)} ${L(lang, "كود الدعوة بتاعك:", "Your invite code:")} <b dir="ltr">${ref}</b>. ${L(lang, "اكتبه وإنت بتسجل في التطبيق.", "Type it when you sign up in the app.")}</p>` : ""}
   </div>
   ${openTiers.length ? html`<div class="ui-grid" data-trial-tiers>${openTiers.map(([key, tier]) => trialTierCard(lang, key, tier))}</div>` : ""}
   <div class="ui-card stack">

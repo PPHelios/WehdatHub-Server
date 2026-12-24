@@ -81,9 +81,9 @@ const upload = uploads([VOICE], { pool: "ai" }); // voice notes are read by the 
 Session.allowMultipart(/^\/leads\/extract$/);
 
 const VIEWING_STATUS = {
-  proposed: ["⏳ اتبعتت للعميل، مستنية تأكيده", "⏳ Sent to the client, waiting for confirmation"],
-  confirmed: ["✅ الليد أكّد", "✅ The client confirmed"],
-  reschedule: ["🔁 الليد عايز ميعاد تاني", "🔁 The client asks for another time"],
+  proposed: ["اتبعتت للعميل، مستنية تأكيده", "Sent to the client, waiting for confirmation"],
+  confirmed: ["الليد أكّد", "The client confirmed"],
+  reschedule: ["الليد عايز ميعاد تاني", "The client asks for another time"],
   cancelled: ["اتلغت (اتعمل ميعاد أحدث)", "Replaced by a newer showing"],
   attended: ["العميل حضر", "The client came"],
   no_show: ["العميل ماحضرش", "The client did not come"]
@@ -111,7 +111,7 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pic
   const entry = open ? Viewings.calendarEntry(v, { lang, forBroker: true, leadLabel: `${Card.refLabel(lead.ref)} · ${Card.displayName(lead, lang)}` }) : null;
   const at = pickedAt ? new Date(pickedAt) : open && v.status === "reschedule" && v.client_proposed_at ? v.client_proposed_at : open ? v.starts_at : lead.follow_up_kind === "viewing" && lead.follow_up_status === "open" ? lead.next_follow_up_at : null;
   const msgLang = clientLangOf(lead, lang);
-  return html`<section class="ui-card" id="viewing"><div class="ui-card-head"><h2>${icon("home", 18)} ${L(lang, "المعاينة", "Showing")}${open ? html` ${Kit.tag({ text: VIEWING_STATUS[v.status][lang === "en" ? 1 : 0], tone: "info" })}` : ""}</h2><div class="schedule-info">${icon("calendar",16)} <a href="/app/calendar" target="_blank" rel="noopener">${L(lang, "راجع المعاينات الجاية", "Review upcoming showings")} ↗</a></div></div>
+  return html`<section class="ui-card" id="viewing"><div class="ui-card-head"><h2>${icon("home", 18)} ${L(lang, "المعاينة", "Showing")}${open ? html` ${Kit.tag({ text: VIEWING_STATUS[v.status][lang === "en" ? 1 : 0], tone: "info" })}` : ""}</h2><div class="schedule-info">${icon("calendar",16)} <a href="/app/calendar" target="_blank" rel="noopener">${L(lang, "راجع المعاينات الجاية", "Review upcoming showings")}</a></div></div>
   <p class="ui-form-hint">${L(lang, "ابعت ميعاد مقترح للعميل على واتساب للتأكيد.", "Send a proposed time via WhatsApp for confirmation.")}</p>
   ${v
     ? html`<div data-viewing-status="${v.status}">
@@ -245,9 +245,9 @@ function listNotice(q, lang) {
   const n = /^(\d{1,3}),(\d{1,3}),([01])$/.exec(String(q.nudged || ""));
   const ref = (k) => (/^L-\d{4,7}$/.test(String(q[k] || "")) ? q[k] : null);
   const picks = [
-    ref("called") && [L(lang, `📞 اتسجل إنك كلمت ${q.called}.`, `📞 Marked ${q.called} as called.`), "ok"],
-    ref("noanswer") && [L(lang, `📵 ${q.noanswer}: ما ردش.`, `📵 ${q.noanswer}: no answer.`), "ok"],
-    q.nudge === "sent" && [L(lang, "🔔 اتبعتله تنبيه.", "🔔 Nudge sent."), "ok"],
+    ref("called") && [L(lang, `اتسجل إنك كلمت ${q.called}.`, `Marked ${q.called} as called.`), "ok"],
+    ref("noanswer") && [L(lang, `${q.noanswer}: ما ردش.`, `${q.noanswer}: no answer.`), "ok"],
+    q.nudge === "sent" && [L(lang, "اتبعتله تنبيه.", "Nudge sent."), "ok"],
     q.nudge === "recent" && [L(lang, "اتبعتله تنبيه من شوية.", "Already nudged recently."), "warn"],
     q.nudge === "none" && [L(lang, "مفيش حد يتنبّه.", "Nobody to nudge."), "warn"],
     n && [L(lang, `اتنبه ${n[1]} بروكر، و${n[2]} اتنبهوا قبل كده في آخر ساعتين.${n[3] === "1" ? " فيه أكتر من 100 ليد متأخرة؛ شغّل التنبيه تاني بعد ما تخلص دول." : ""}`, `Nudged ${n[1]} broker(s). ${n[2]} were already nudged in the last 2 hours.${n[3] === "1" ? " More than 100 overdue leads; run it again after these are handled." : ""}`), "ok"],
@@ -360,13 +360,13 @@ ${n || hasMore ? html`<nav class="row between">${n ? html`<a href="${queuePath}$
 ${manager
   ? html`<form method="get" action="/app/leads/board" class="ui-compact-form board-filter"><select name="broker" data-autosubmit aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل الفريق", "Whole team")}</option>${isAgencyOwner(broker) ? html`<option value="me"${req.query.broker === "me" ? html` selected` : ""}>${L(lang, "الليدز بتوعي", "Assigned to me")}</option>` : ""}<option value="none"${brokerId === "none" ? html` selected` : ""}>${L(lang, "مش متسلم", "Unassigned")}</option>${brokers.map((b) => html`<option value="${b.id}"${b.id === brokerId && req.query.broker !== "me" ? html` selected` : ""}>${b.name}</option>`)}</select><noscript>${Kit.button({ label: L(lang, "تطبيق", "Apply") })}</noscript></form>`
   : ""}
-<details class="board-help"><summary class="ui-btn quiet sm">${icon("help", 15)} ${L(lang, "إزاي تغيّر المرحلة", "How to move leads")}</summary><p>${L(lang, "اسحب الليد لعمود تاني، أو اختار المرحلة ودوس «انقل». اختار «ما تمّتش» من صفحة الليد واكتب السبب.", "Drag a lead to another column, or choose Change stage and tap Move. Mark Lost from the lead page, where you can enter a reason.")}</p></details>
+${Kit.toggle({ label: L(lang, "إزاي تغيّر المرحلة", "How to move leads"), cls: "board-help", body: html`<p>${L(lang, "اسحب الليد لعمود تاني، أو اختار المرحلة ودوس «انقل». اختار «ما تمّتش» من صفحة الليد واكتب السبب.", "Drag a lead to another column, or choose Change stage and tap Move. Mark Lost from the lead page, where you can enter a reason.")}</p>` })}
 </div>
 <div class="board-wrap">
   <div class="board-controls">
     <nav class="chipbar pipeline-summary" aria-label="${L(lang, "ملخص المراحل", "Stage summary")}">${cols.map(([stage, result]) => html`<a href="#col-${stage}">${Stages.stageLabel(stage, lang)} <b>${count(result)}</b></a>`)}</nav>
-    <button type="button" class="board-nav" data-board-step="-1" aria-label="${L(lang, "العمود اللي قبله", "Previous column")}"><span aria-hidden="true">‹</span></button>
-    <button type="button" class="board-nav" data-board-step="1" aria-label="${L(lang, "العمود اللي بعده", "Next column")}"><span aria-hidden="true">›</span></button>
+    ${Kit.iconButton({ label: L(lang, "العمود اللي قبله", "Previous column"), cls: "board-nav", data: { "board-step": "-1" }, body: html`<span aria-hidden="true">‹</span>` })}
+    ${Kit.iconButton({ label: L(lang, "العمود اللي بعده", "Next column"), cls: "board-nav", data: { "board-step": "1" }, body: html`<span aria-hidden="true">›</span>` })}
   </div>
   <div class="board-cols" data-board>${cols.map(([s, r]) => html`<section class="bcol" id="col-${s}" data-stage="${s}" aria-labelledby="stage-${s}">
     <h2 id="stage-${s}"><span>${stageText(s)}</span><b>${count(r)}</b></h2>
@@ -378,7 +378,7 @@ ${manager
 
   const ownerLine = async (lead, broker, lang) => {
     const owner = await UnitOwners.forLead(pool, broker, lead);
-    return owner ? html`<p class="muted" data-lead-owner>🏠 ${L(lang, "هو كمان مالك وحدات", "Also a unit owner")}: <a href="/app/owners/${owner.id}">${phoneOrText(owner.name) || ""}</a> (${owner.units.length})</p>` : "";
+    return owner ? html`<p class="muted" data-lead-owner>${icon("home", 14)} ${L(lang, "هو كمان مالك وحدات", "Also a unit owner")}: <a href="/app/owners/${owner.id}">${phoneOrText(owner.name) || ""}</a> (${owner.units.length})</p>` : "";
   };
   const flagButton = (n, lang) => (n === null ? "" : Kit.button({ href: "/app/leads/needs-action", label: html`<span class="ui-btn-text">${L(lang, "محتاجين قراري", "Needs my action")}</span> <b>${n}</b>`, icon: "bell", variant: "quiet", data: { "flag-count": n } }));
   // The lead's open requests (one per broker). Anyone who can see them sees them; "Mark done" only for those addressed to them.
@@ -533,7 +533,7 @@ ${rows.length
       hot: L(lang, "عملاء مهتمين جداً", "Hot clients")
     };
     const tabLabel = (t) => extraLabels[t] || (
-      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_answer" ? L(lang, "ما ردوش", "No answer") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "⭐ VIP", "⭐ VIP") : t === "portal" ? L(lang, "📩 استفسارات المواقع", "📩 Incoming") : Stages.stageLabel(t, lang));
+      t === "all" ? L(lang, "الكل", "All") : t === "due_today" ? L(lang, "النهارده", "Due today") : t === "overdue" ? L(lang, "متأخرة", "Overdue") : t === "no_answer" ? L(lang, "ما ردوش", "No answer") : t === "no_next_step" ? L(lang, "من غير خطوة جاية", "No next step") : t === "private" ? L(lang, "VIP", "VIP") : t === "portal" ? L(lang, "استفسارات المواقع", "Incoming") : Stages.stageLabel(t, lang));
     return page(req, res, {
       title: L(lang, "الليدز", "Leads"),
       nav: "leads",
@@ -662,13 +662,13 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
         return formPage(req, res, { values: { name: owner.name || "", phone1: Phone.displayPhone(`+${phone}`) } });
       }
     }
-    // Wow 2: "🔔 Save as client request" from a search with no results carries the search here.
+    // Wow 2: "Save as client request" from a search with no results carries the search here.
     const filters = req.query.request ? SearchLink.decodeFilters(String(req.query.request)) : null;
     if (filters && Q.hasAnyFilter({ filters })) {
       const lang = langOf(req);
       return formPage(req, res, {
         values: { request: String(req.query.request), kind: filters.listing_type === "rent" ? "tenant" : "buyer" },
-        notice: `🔔 ${L(lang, "الطلب اللي هيتحفظ لليد ده:", "The request saved for this client:")} ${Card.requestSummary(filters, lang)}`
+        notice: `${L(lang, "الطلب اللي هيتحفظ لليد ده:", "The request saved for this client:")} ${Card.requestSummary(filters, lang)}`
       });
     }
     return formPage(req, res, { values: req.query.text ? prefill(String(req.query.text).slice(0, 4000)) : {} });
@@ -677,7 +677,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
   // Web share target (Android: "Share to WehdatHub"): the shared text opens the add form, nothing is saved yet.
   web.get("/share", (req, res) => {
     const text = [req.query.title, req.query.text, req.query.url].filter(Boolean).join("\n").slice(0, 4000);
-    return formPage(req, res, { values: prefill(text), notice: L(langOf(req), "📥 الرسالة اللي شاركتها. راجع البيانات واحفظ.", "📥 The message you shared. Check the details and save.") });
+    return formPage(req, res, { values: prefill(text), notice: L(langOf(req), "الرسالة اللي شاركتها. راجع البيانات واحفظ.", "The message you shared. Check the details and save.") });
   });
 
   web.post("/leads/check", async (req, res) => res.type("html").send(String(await duplicateNotice(pool, req.session.broker, req.body, langOf(req)))));
@@ -718,7 +718,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     return res.type("html").send(String(html`<p class="ui-form-hint">${Card.requestSummary(filters, lang)} · <strong>${matches.total}</strong> ${L(lang, "وحدة مناسبة دلوقتي", "matching now")}${fxNote}<br>${status}</p>`));
   });
 
-  // ✨ Fill from the message or a voice note: one lead_extraction call; the form keeps what the AI left empty.
+  // Fill from the message or a voice note: one lead_extraction call; the form keeps what the AI left empty.
   web.post("/leads/extract", upload, async (req, res) => {
     const lang = langOf(req);
     const { broker } = req.session;
@@ -730,7 +730,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const voice = ((req.files && req.files.voice) || []).map((f) => ({ base64: f.buffer.toString("base64"), mimeType: f.mimetype.split(";")[0] }))[0] || null;
     if (!text && !voice) return send({ error: L(lang, "حط رسالة الليد هنا أو سجّل فويس الأول.", "Paste the client's message or record a voice note first.") });
     const gate = await RateLimit.hit(pool, `lead_extract:broker:${broker.id}`, RateLimit.LIMITS.extractBroker);
-    if (!gate.allowed) return send({ error: L(lang, "⏳ استخدمت الملء التلقائي كتير. حاول بعد شوية.", "⏳ Too many fills; try again in a few minutes.") });
+    if (!gate.allowed) return send({ error: L(lang, "استخدمت الملء التلقائي كتير. حاول بعد شوية.", "Too many fills; try again in a few minutes.") });
     try {
       const LeadIntake = require("../../lib/leadIntake");
       const ex = await LeadIntake.extractLead(AI, { text, voice, lang, ctx: { pool, broker } });
@@ -750,13 +750,13 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       if (suggestion) {
         Object.assign(values, { request_place: suggestion.place, request_type: suggestion.types || suggestion.type, request_budget: suggestion.budget, request_currency: suggestion.currency });
       }
-      if (ex.note && !values.notes) values.notes = [ex.note, ex.request ? `🔎 ${Card.requestSummary(ex.request, lang)}` : ""].filter(Boolean).join("\n");
-      else if (ex.request && !values.notes) values.notes = `🔎 ${Card.requestSummary(ex.request, lang)}`;
+      if (ex.note && !values.notes) values.notes = [ex.note, ex.request ? `${Card.requestSummary(ex.request, lang)}` : ""].filter(Boolean).join("\n");
+      else if (ex.request && !values.notes) values.notes = `${Card.requestSummary(ex.request, lang)}`;
       logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, operation_type: "web_lead_extract", metadata: { voice: Boolean(voice), text: Boolean(text) } });
-      return send({ notice: L(lang, "✨ اتملت من الرسالة. راجعها قبل الحفظ.", "✨ Filled from the message. Check before saving."), duplicate: await duplicateNotice(pool, broker, values, lang) });
+      return send({ notice: L(lang, "اتملت من الرسالة. راجعها قبل الحفظ.", "Filled from the message. Check before saving."), duplicate: await duplicateNotice(pool, broker, values, lang) });
     } catch (err) {
       console.warn("Web lead extraction failed:", err.message);
-      return send({ error: L(lang, "⚠️ مش قادر أقرا الرسالة دلوقتي. املأ الخانات بإيدك.", "⚠️ Couldn't read the message right now. Fill the fields in yourself.") });
+      return send({ error: L(lang, "مش قادر أقرا الرسالة دلوقتي. املأ الخانات بإيدك.", "Couldn't read the message right now. Fill the fields in yourself.") });
     }
   });
 
@@ -775,10 +775,10 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     if (r.outcome === "created") return res.redirect(303, `${V.leadPath(r.lead)}?saved=1${warning}`);
     if (r.outcome === "merged") return res.redirect(303, `${V.leadPath(r.lead)}?known=1${r.wasClosed ? "&closed=1" : ""}${warning}`);
     if (r.outcome === "colleague") {
-      return formPage(req, res, { values: {}, notice: L(lang, "👥 الليد ده متسجل مع زميل. مديرك اتبلّغ وهو هيقرر.", "👥 This client is already registered with a colleague. Your manager has been told and will decide.") }, 409);
+      return formPage(req, res, { values: {}, notice: L(lang, "الليد ده متسجل مع زميل. مديرك اتبلّغ وهو هيقرر.", "This client is already registered with a colleague. Your manager has been told and will decide.") }, 409);
     }
     if (r.outcome === "erased_before") {
-      return formPage(req, res, { values, erased: true, error: L(lang, "🔒 الليد ده طلب قبل كده إن بياناته تتمسح. احفظه بس لو هو اللي كلمك تاني (علّم تحت).", "🔒 This client asked earlier for their data to be deleted. Save only if they contacted you again (tick below).") }, 409);
+      return formPage(req, res, { values, erased: true, error: L(lang, "الليد ده طلب قبل كده إن بياناته تتمسح. احفظه بس لو هو اللي كلمك تاني (علّم تحت).", "This client asked earlier for their data to be deleted. Save only if they contacted you again (tick below).") }, 409);
     }
     const why = {
       request_invalid: L(lang, "راجع مكان الوحدة ونوعها والميزانية. اكتب الميزانية بالأرقام.", "Check the location, unit type and budget. Enter the budget in digits."),
@@ -792,7 +792,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       assignee_away: L(lang, "البروكر ده في إجازة ومش بياخد ليدز جديدة.", "This broker is away and takes no new leads."),
       kind: L(lang, "النوع مش معروف.", "Unknown type.")
     }[r.error] || ErrorText.ofOrGeneric(r.error, lang);
-    return formPage(req, res, { values, error: `⚠️ ${why}` }, 422);
+    return formPage(req, res, { values, error: `${why}` }, 422);
   });
 
   /* ------------------------------------------------------------------ */
@@ -807,7 +807,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     ${conflicts.includes("follow_up") ? group("followUpChoice", L(lang, "أنهي متابعة تفضل؟", "Which follow-up stays?"), (r) => html`${r.followUpKind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "مكالمة", "Call")} · ${V.when(r.nextFollowUpAt, lang)}`) : ""}`;
   }
 
-  async function leadPage(req, res, lead, { notice = null, status = 200, undoEvent = null, draft = null, mergeWith = null, liveDeal = false } = {}) {
+  async function leadPage(req, res, lead, { notice = null, noticeTone = "info", status = 200, undoEvent = null, draft = null, mergeWith = null, liveDeal = false } = {}) {
     const lang = langOf(req);
     const { broker } = req.session;
     const manager = isManager(broker);
@@ -839,7 +839,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
       {
         title: `${Card.refLabel(lead.ref)} · ${Card.displayName(lead, lang)}`,
         nav: "leads",
-        body: html`<div class="record-page">${notice ? Kit.notice({ tone: status >= 400 ? "bad" : "auto", text: notice, action: undoEvent
+        body: html`<div class="record-page">${notice ? Kit.notice({ tone: status >= 400 ? "bad" : noticeTone, text: notice, action: undoEvent
           ? html`<form method="post" action="${path}/undo" class="inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="event" value="${undoEvent}">${Kit.button({ label: L(lang, "تراجع", "Undo"), variant: "quiet", size: "sm", icon: "undo" })}</form>`
           : "" }) : ""}
 ${V.leadHeader(lead, lang)}
@@ -857,7 +857,7 @@ ${req.query.suggest === "negotiation" ? Kit.notice({ tone: "info", data: { "sugg
           <p class="ui-form-hint">${L(lang, "لو هيأجّل الشرا بس لسه مهتم، اختار «قدام شوية» بدل «ما تمّتش».", "If they're just postponing, use 'Future opportunity' instead of 'Lost'.")}</p>
           ${Kit.button({ label: L(lang, "تأكيد إن الديل ما تمّش", "Confirm lost") })}
         </form></details>`
-      : html`<button class="ui-chip stage-choice" form="change-stage" type="submit" name="stage" value="${s}" aria-pressed="${s === lead.stage ? "true" : "false"}"${s === lead.stage ? html` disabled` : ""}>${Stages.stageLabel(s, lang)}</button>`)}
+      : Kit.chip({ text: Stages.stageLabel(s, lang), type: "submit", name: "stage", value: s, pressed: s === lead.stage, disabled: s === lead.stage, cls: "stage-choice", attrs: { form: "change-stage" } }))}
   </div>
 </details>
 ${V.nextActionCard(require("../../domain/leadNextAction").forLead(lead, { viewing, showingAt, lang }), lead, lang)}
@@ -876,7 +876,7 @@ ${helpAsked.length ? helpBox : ""}
   <input type="radio" name="lead_tab" id="lt-next" class="tab-radio" checked>
   <input type="radio" name="lead_tab" id="lt-req" class="tab-radio">
   <input type="radio" name="lead_tab" id="lt-hist" class="tab-radio">
-  <div class="tab-bar" role="tablist"><label for="lt-next" role="tab">${L(lang, "الملخص", "Summary")}</label><label for="lt-req" role="tab">${L(lang, "الطلبات", "Requests")}${requests.length ? ` (${requests.length})` : ""}</label><label for="lt-hist" role="tab">${L(lang, "السجل", "History")}</label></div>
+  <div class="ui-tab-bar" role="tablist"><label for="lt-next" role="tab">${L(lang, "الملخص", "Summary")}</label><label for="lt-req" role="tab">${L(lang, "الطلبات", "Requests")}${requests.length ? ` (${requests.length})` : ""}</label><label for="lt-hist" role="tab">${L(lang, "السجل", "History")}</label></div>
   <div class="tab-panel" data-tab="lt-next">
 <section class="ui-card" id="note"><h2>${icon("edit", 18)} ${L(lang, "تحديث لليد", "Add update")}</h2>
   <form method="post" action="${path}/note" class="stack">${hidden}<textarea name="text" rows="2" maxlength="1000" required></textarea>${Kit.button({ label: L(lang, "سجّل التحديث", "Save update"), variant: "quiet" })}</form>
@@ -1054,37 +1054,37 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     if (!lead) return;
     const lang = langOf(req);
     const done = {
-      saved: L(lang, "✅ اتسجل.", "✅ Saved."),
-      known: L(lang, "📇 الليد ده كان متسجل؛ اتضاف عليه.", "📇 This client was already saved; added to that lead."),
-      stage: L(lang, "✅ المرحلة اتحفظت.", "✅ Stage saved."),
-      follow_up: L(lang, "✅ المتابعة اتحفظت.", "✅ Follow-up saved."),
-      follow_up_done: L(lang, "✅ المتابعة خلصت.", "✅ Follow-up done."),
+      saved: L(lang, "اتسجل.", "Saved."),
+      known: L(lang, "الليد ده كان متسجل؛ اتضاف عليه.", "This client was already saved; added to that lead."),
+      stage: L(lang, "المرحلة اتحفظت.", "Stage saved."),
+      follow_up: L(lang, "المتابعة اتحفظت.", "Follow-up saved."),
+      follow_up_done: L(lang, "المتابعة خلصت.", "Follow-up done."),
       showing_came: L(lang, "المعاينة اتقفلت. حدد متابعة.", "Showing closed. Set the follow-up."),
       showing_noshow: L(lang, "اتسجل إنه مجاش. حدد ميعاد جديد.", "Marked as no show. Set a new time."),
-      note: L(lang, "✅ التحديث اتسجّل.", "✅ Update saved."),
-      contacted: L(lang, "📞 اتسجل إنك كلمته.", "📞 Marked as contacted."),
-      no_answer: L(lang, "📵 اتسجل إنه ما ردش.", "📵 Marked as no answer."),
+      note: L(lang, "التحديث اتسجّل.", "Update saved."),
+      contacted: L(lang, "اتسجل إنك كلمته.", "Marked as contacted."),
+      no_answer: L(lang, "اتسجل إنه ما ردش.", "Marked as no answer."),
       busy: L(lang, "اتسجل إن الخط مشغول — حدّد ميعاد متابعة.", "Marked as busy — schedule a callback."),
       call_later: L(lang, "اتسجل إنه طلب نكلمه بعدين — حدّد ميعاد.", "Marked as call later — pick a time."),
       interested: L(lang, "اتسجل إنه مهتم.", "Marked as interested."),
       not_interested: L(lang, "اتسجل إنه مش مهتم — اقفل الليد بسبب لو خلصت.", "Marked as not interested — mark lost with a reason if done."),
       wrong_number: L(lang, "اتسجل إنه رقم غلط — تقدر تحوله سبام.", "Marked as wrong number — you can mark it junk."),
-      assigned: L(lang, "✅ اتسلم.", "✅ Assigned."),
-      undone: L(lang, "↩️ اتلغى.", "↩️ Undone."),
-      merged: L(lang, "🔗 السجلين اتدمجوا في سجل واحد.", "🔗 The two records are now one."),
-      request: L(lang, "🔎 الطلب اتحفظ؛ هتتبلغ بالوحدات الجديدة اللي تناسبه.", "🔎 Request saved; you'll hear about new units that fit."),
+      assigned: L(lang, "اتسلم.", "Assigned."),
+      undone: L(lang, "اتلغى.", "Undone."),
+      merged: L(lang, "السجلين اتدمجوا في سجل واحد.", "The two records are now one."),
+      request: L(lang, "الطلب اتحفظ؛ هتتبلغ بالوحدات الجديدة اللي تناسبه.", "Request saved; you'll hear about new units that fit."),
       offer: L(lang, "العرض اتسجل.", "Offer saved."),
-      request_removed: L(lang, "🗑️ الطلب اتمسح.", "🗑️ Request removed."),
-      flag: L(lang, "🙋 المدير اتبلّغ.", "🙋 The manager has been told."),
-      lang: L(lang, "🌐 لغة الرسائل للعميل اتحفظت.", "🌐 Client message language saved."),
-      flag_handled: L(lang, "✅ اتقفل الطلب.", "✅ Marked as handled."),
-      viewing: L(lang, "✅ المعاينة اتحفظت. الرقم ده أرضي، ابعت اللينك بنفسك.", "✅ Showing saved. This number is a landline; send the link yourself.")
+      request_removed: L(lang, "الطلب اتمسح.", "Request removed."),
+      flag: L(lang, "المدير اتبلّغ.", "The manager has been told."),
+      lang: L(lang, "لغة الرسائل للعميل اتحفظت.", "Client message language saved."),
+      flag_handled: L(lang, "اتقفل الطلب.", "Marked as handled."),
+      viewing: L(lang, "المعاينة اتحفظت. الرقم ده أرضي، ابعت اللينك بنفسك.", "Showing saved. This number is a landline; send the link yourself.")
     };
     const key = req.query.saved ? "saved" : req.query.known ? "known" : req.query.done;
     const closedKnown = req.query.known && req.query.closed
       ? L(lang, "العميل ده كان مقفول قبل كده واتضاف له الاستفسار الجديد. راجع المرحلة وحدّد متابعة جديدة لو هتكمل معاه.", "This returning client was closed before; the new inquiry was added. Review the stage and schedule a fresh follow-up.")
       : null;
-    return leadPage(req, res, lead, { notice: req.query.requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش. راجع تبويب الطلبات.", "Lead saved, but the client request could not be saved. Check the Requests tab.") : closedKnown || done[key] || null, undoEvent: /^\d+$/.test(String(req.query.undo || "")) ? req.query.undo : null });
+    return leadPage(req, res, lead, { notice: req.query.requestWarning ? L(lang, "الليد اتحفظ، لكن الطلب متحفظش. راجع تبويب الطلبات.", "Lead saved, but the client request could not be saved. Check the Requests tab.") : closedKnown || done[key] || null, noticeTone: req.query.requestWarning ? "warn" : closedKnown || !done[key] ? "info" : "ok", undoEvent: /^\d+$/.test(String(req.query.undo || "")) ? req.query.undo : null });
   });
 
   /** One write: the service result → redirect with Undo, or the page again with a 409/422/403. */
@@ -1097,7 +1097,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       const version = req.body.version === undefined || req.body.version === "" ? null : Number(req.body.version);
       const r = await run(req, lead, version);
       // The page again (200), not a redirect: the message holds client info and a one-time token, so it never goes in a URL.
-      if (r.ok && r.draft) return leadPage(req, res, r.lead || lead, { draft: r.draft, notice: L(lang, "✅ المعاينة اتحفظت.", "✅ Showing saved.") });
+      if (r.ok && r.draft) return leadPage(req, res, r.lead || lead, { draft: r.draft, notice: L(lang, "المعاينة اتحفظت.", "Showing saved."), noticeTone: "ok" });
       if (r.ok && r.redirect) return res.redirect(303, r.redirect);
       // From the lead board: back to the board, on the column the lead moved to.
       if ((r.ok || r.unchanged) && req.body.back === "board") {
@@ -1122,7 +1122,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       if (r.ok || r.unchanged) return res.redirect(303, `${V.leadPath(r.lead || lead)}?done=${typeof doneKey === "function" ? doneKey(req) : doneKey}${r.eventId ? `&undo=${r.eventId}` : ""}`);
       const fresh = (await Leads.getLead(pool, req.session.broker, lead.id)) || lead;
       if (r.conflict) {
-        return leadPage(req, res, fresh, { status: 409, notice: L(lang, "⚠️ الليد اتعدل من مكان تاني (واتساب أو صفحة تانية) بعد ما فتحت الصفحة. دي آخر نسخة؛ عيد التعديل.", "⚠️ This lead was changed elsewhere (WhatsApp or another tab) after you opened the page. This is the latest version; make your change again.") });
+        return leadPage(req, res, fresh, { status: 409, notice: L(lang, "الليد اتعدل من مكان تاني (واتساب أو صفحة تانية) بعد ما فتحت الصفحة. دي آخر نسخة؛ عيد التعديل.", "This lead was changed elsewhere (WhatsApp or another tab) after you opened the page. This is the latest version; make your change again.") });
       }
       if (r.warning) {
         const refs = (r.deals || []).map((d) => `D-${String(d.ref).padStart(4, "0")}`).join(", ");
@@ -1154,7 +1154,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
         too_many_requests: L(lang, `الحد الأقصى ${LeadRequests.MAX_REQUESTS} طلبات لليد؛ امسح واحد الأول.`, `At most ${LeadRequests.MAX_REQUESTS} requests per client; remove one first.`),
         too_many_requests_broker: L(lang, "وصلت للحد الأقصى: 30 طلب مفتوح. امسح طلب قديم الأول.", "You have 30 open requests, the maximum. Remove an old one first.")
       }[r.error] || ErrorText.ofOrGeneric(r.error, lang);
-      return leadPage(req, res, fresh, { status: 422, notice: `⚠️ ${why}</div>` });
+      return leadPage(req, res, fresh, { status: 422, notice: why });
     });
   }
 
@@ -1275,7 +1275,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     if (r.error === "not_found") return next();
     if (r.error === "confirm") {
       const lead = await Leads.getLead(pool, broker, req.params.ref);
-      return leadPage(req, res, lead, { status: 422, notice: L(lang, "⚠️ الأرقام مش مطابقة لآخر 4 أرقام من رقم الليد. محدش اتمسح.", "⚠️ Those aren't the last 4 digits of the client's number. Nothing was erased.") });
+      return leadPage(req, res, lead, { status: 422, notice: L(lang, "الأرقام مش مطابقة لآخر 4 أرقام من رقم الليد. محدش اتمسح.", "Those aren't the last 4 digits of the client's number. Nothing was erased.") });
     }
     if (r.error) return res.status(403).send(L(lang, "مش مسموح.", "Not allowed."));
     return res.redirect(303, `/app/leads?erased=${Card.refLabel(r.ref)}`);
@@ -1304,7 +1304,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     if (out.error) {
       const why = { not_found: L(lang, "مش لاقيين السجل التاني.", "The other record wasn't found."), same: L(lang, "ده نفس السجل.", "That's this same record."), confirm: L(lang, "التأكيد مش مطابق لرقم السجل التاني.", "The confirmation doesn't match the other record's reference.") }[out.error] || ErrorText.ofOrGeneric(out.error, lang);
       // mergeWith shows the two records side by side again, with the choices.
-      return leadPage(req, res, lead, { status: 422, notice: `⚠️ ${why}`, mergeWith: other });
+      return leadPage(req, res, lead, { status: 422, notice: `${why}`, mergeWith: other });
     }
     return res.redirect(303, `${V.leadPath(out.lead)}?done=merged`);
   });
@@ -1315,7 +1315,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     if (!lead) return;
     const lang = langOf(req);
     const out = await FollowUpDrafts.draft(pool, actor(req), lead.id, { lang: clientLangOf(lead, lang) });
-    if (out.error) return leadPage(req, res, lead, { status: out.error === "ai" ? 503 : 429, notice: out.error === "ai" ? `⚠️ ${L(lang, "مقدرتش أكتب الرسالة دلوقتي، جرب كمان شوية.", "Couldn't draft the message right now; try again shortly.")}` : AiBlock.text(out.error, lang, { owner: isAgencyOwner(req.session.broker) }) });
+    if (out.error) return leadPage(req, res, lead, { status: out.error === "ai" ? 503 : 429, notice: out.error === "ai" ? `${L(lang, "مقدرتش أكتب الرسالة دلوقتي، جرب كمان شوية.", "Couldn't draft the message right now; try again shortly.")}` : AiBlock.text(out.error, lang, { owner: isAgencyOwner(req.session.broker) }) });
     return leadPage(req, res, out.lead, { draft: out });
   });
 
@@ -1327,7 +1327,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     const r = await LeadRequests.sendToClient(pool, actor(req), lead.id, unit, { lang: langOf(req) });
     if (r.ok) return res.redirect(303, r.url);
     if (r.error === "forbidden") return res.status(403).send(L(langOf(req), "مش مسموح.", "Not allowed."));
-    return leadPage(req, res, lead, { status: 422, notice: `⚠️ ${L(langOf(req), "الوحدة دي مش متاحة.", "This unit isn't available.")}` });
+    return leadPage(req, res, lead, { status: 422, notice: `${L(langOf(req), "الوحدة دي مش متاحة.", "This unit isn't available.")}` });
   });
   write("lang", (req, lead, version) => Leads.setLang(pool, actor(req), lead.id, req.body.lang, { version }), "lang");
   write("requests", (req, lead) => LeadRequests.saveRequest(pool, actor(req), lead.id, SearchLink.filtersFromForm(req.body)), "request");

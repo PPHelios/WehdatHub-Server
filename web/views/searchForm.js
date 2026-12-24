@@ -1,6 +1,8 @@
 // web/views/searchForm.js — The refine form: every search filter as a field, prefilled from filters
 "use strict";
 
+const { choice } = require("./kit/lists");
+
 const Kit = require("./kit");
 
 const Describe = require("../../domain/describe");
@@ -39,7 +41,7 @@ function placeList() {
 }
 
 /** Chip-style checkbox / radio (the input stays real for forms and screen readers). */
-const pill = (type, name, value, on, label) => html`<label class="pill"><input type="${type}" name="${name}" value="${value}"${chk(on)}><span>${label}</span></label>`;
+const pill = (type, name, value, on, label) => choice({ type, name, value, checked: on, text: label });
 
 /** One collapsible group in the filter sheet; open when any of its fields is set. */
 const group = (title, on, body) => html`<details class="fgroup"${on ? raw(" open") : ""}><summary>${title}</summary><div class="fbody">${body}</div></details>`;

@@ -31,8 +31,8 @@ const SOURCE = {
   readonly: ["للقراءة بس: الباقة خلصت", "Read-only: the plan ended"],
   blocked: ["متوقفة: الباقة خلصت", "Stopped: the plan ended"]
 };
-const STATUS = { pending: ["مستني التأكيد", "Waiting for confirmation"], confirmed: ["اتأكد ✅", "Confirmed ✅"], cancelled: ["اتلغى", "Cancelled"] };
-const REQUEST_STATUS = { pending: ["مستني الرد", "Waiting"], approved: ["اتوافق ✅", "Approved ✅"], declined: ["اترفض", "Declined"] };
+const STATUS = { pending: ["مستني التأكيد", "Waiting for confirmation"], confirmed: ["اتأكد", "Confirmed"], cancelled: ["اتلغى", "Cancelled"] };
+const REQUEST_STATUS = { pending: ["مستني الرد", "Waiting"], approved: ["اتوافق", "Approved"], declined: ["اترفض", "Declined"] };
 const CREDIT_ERRORS = {
   credits: ["اكتب عدد رصيد من 1 لـ 100,000.", "Enter a number of credits from 1 to 100,000."],
   too_many: ["عندك 3 طلبات مستنية. استنى الرد.", "You already have 3 open requests. Wait for an answer."],
@@ -110,13 +110,13 @@ const INVITED = {
   pending: ["مستنية موافقتنا", "Waiting for our approval"],
   approved: ["مستنية أول دفعة", "Waiting for its first payment"],
   rejected: ["اترفضت", "Rejected"],
-  rewarded: ["دفعت: الشهر المجاني اتحسب 🎁", "Paid: free month earned 🎁"]
+  rewarded: ["دفعت: الشهر المجاني اتحسب", "Paid: free month earned"]
 };
 
 function referralSection(r, lang) {
   const text = L(lang, `جرّب WehdatHub لشركتك. سجّل بالكود ${r.code} وناخد إحنا الاتنين شهر مجاني لما تشترك: ${r.link}`, `Try WehdatHub for your agency. Sign up with code ${r.code} and we both get a free month when you subscribe: ${r.link}`);
   return html`<section class="ui-card stack" id="referral" data-referral="${r.code}">
-  <h2>🎁 ${L(lang, "ادعي شركة تانية", "Invite another agency")}</h2>
+  <h2>${icon("gift", 16)} ${L(lang, "ادعي شركة تانية", "Invite another agency")}</h2>
   <p>${L(lang, "لما الشركة اللي دعيتها تدفع أول باقة، إنتوا الاتنين تاخدوا شهر مجاني.", "When an agency you invite pays for its first plan, you both get a free month.")}</p>
   <p class="muted">${L(lang, `شهرك المجاني قيمته بحد أقصى المبلغ اللي اتدفع، ولحد ${Referrals.YEAR_LIMIT} دعوات في السنة.`, `Your free month is worth up to what they paid, for up to ${Referrals.YEAR_LIMIT} invites a year.`)}</p>
   <p>${L(lang, "كود الدعوة", "Invite code")}: <strong dir="ltr">${r.code}</strong></p>

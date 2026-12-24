@@ -55,7 +55,7 @@
       p.setAttribute("role", "status");
       btn.parentNode.insertBefore(p, btn);
     }
-    p.className = "notice" + (kind ? " " + kind : "");
+    p.className = "ui-notice " + (kind || "info");
     p.hidden = !text;
     p.textContent = text || "";
     return p;
@@ -159,13 +159,13 @@
       st.className = "muted ui-small"; st.setAttribute("data-photo-state", "");
       st.textContent = stateText(it);
       var up = document.createElement("button");
-      up.type = "button"; up.className = "secondary"; up.setAttribute("data-move", "up"); up.textContent = "↑";
+      up.type = "button"; up.className = "ui-btn quiet"; up.setAttribute("data-move", "up"); up.textContent = "↑";
       var down = document.createElement("button");
-      down.type = "button"; down.className = "secondary"; down.setAttribute("data-move", "down"); down.textContent = "↓";
+      down.type = "button"; down.className = "ui-btn quiet"; down.setAttribute("data-move", "down"); down.textContent = "↓";
       var del = document.createElement("button");
-      del.type = "button"; del.className = "secondary"; del.setAttribute("data-delete", String(i)); del.textContent = T.del;
+      del.type = "button"; del.className = "ui-btn quiet"; del.setAttribute("data-delete", String(i)); del.textContent = T.del;
       li.className = !it.keep ? "skip" : it.state === "failed" ? "failed" : "";
-      li.appendChild(img); li.appendChild(name); li.appendChild(st); if (it.state === "failed") { var rt = document.createElement("button"); rt.type = "button"; rt.className = "secondary small"; rt.setAttribute("data-retry", String(i)); rt.textContent = T.again; li.appendChild(rt); } li.appendChild(up); li.appendChild(down); li.appendChild(del);
+      li.appendChild(img); li.appendChild(name); li.appendChild(st); if (it.state === "failed") { var rt = document.createElement("button"); rt.type = "button"; rt.className = "ui-btn quiet sm"; rt.setAttribute("data-retry", String(i)); rt.textContent = T.again; li.appendChild(rt); } li.appendChild(up); li.appendChild(down); li.appendChild(del);
       list.appendChild(li);
     });
     list.hidden = !tray.items.length;
@@ -511,7 +511,7 @@
       var p = status(form, msg, "bad");
       if (p) {
         var again = document.createElement("button");
-        again.type = "button"; again.className = "secondary small"; again.textContent = T.retry;
+        again.type = "button"; again.className = "ui-btn quiet sm"; again.textContent = T.retry;
         again.addEventListener("click", function () { status(form, ""); if (form.requestSubmit) form.requestSubmit(sub && sub.form === form ? sub : undefined); else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })); });
         p.appendChild(document.createTextNode(" "));
         p.appendChild(again);

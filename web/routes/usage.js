@@ -205,7 +205,7 @@ function register(web, { pool, page }) {
 
   web.get("/usage", (req, res) => renderUsage(pool, page, req, res));
 
-  // 🎚️ The agency owner's AI feature switches: one per feature, a master switch per tab.
+  // The agency owner's AI feature switches: one per feature, a master switch per tab.
   web.get("/usage/ai", async (req, res) => {
     const { broker } = req.session;
     if (!isAgencyOwner(broker)) return res.status(403).send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));

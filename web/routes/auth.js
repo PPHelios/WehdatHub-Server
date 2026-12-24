@@ -207,7 +207,7 @@ function register(web, { pool, page }) {
       return page(req, res, {
         title: L(req.lang, "الكود", "Code"),
         langSwitch: true,
-        body: codeForm({ pre, next: S.safeNext(req.body.next), phone, requestId, lang: req.lang, message: L(req.lang, "📲 لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.", "📲 If this number is registered, the code reaches you on Telegram within a minute.") })
+        body: codeForm({ pre, next: S.safeNext(req.body.next), phone, requestId, lang: req.lang, message: L(req.lang, "لو الرقم ده مسجل، الكود هيوصلك على تيليجرام خلال دقيقة.", "If this number is registered, the code reaches you on Telegram within a minute.") })
       });
     }
     const pre = S.issuePreToken(req, res);
@@ -222,8 +222,8 @@ function register(web, { pool, page }) {
         lang: req.lang,
         message: L(
           req.lang,
-          "📲 لو الرقم ده مسجل، هيوصلك لينك الدخول على بوت تيليجرام خلال دقيقة. لو موصلش، ابعت «دخول» للبوت مباشرة.",
-          "📲 If this number is registered, a sign-in link reaches you through the Telegram bot within a minute. If not, send \"login\" to the bot directly."
+          "لو الرقم ده مسجل، هيوصلك لينك الدخول على بوت تيليجرام خلال دقيقة. لو موصلش، ابعت «دخول» للبوت مباشرة.",
+          "If this number is registered, a sign-in link reaches you through the Telegram bot within a minute. If not, send \"login\" to the bot directly."
         )
       })
     });

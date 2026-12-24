@@ -83,7 +83,7 @@ test("the list: cards, the place chip filter, the feature chip filter, the searc
   const byPlace = (await agent.get(`/app/catalogue?pl=${obour}`)).text;
   expect(byPlace).toContain("Alpha Obour");
   expect(byPlace).not.toContain("Beta Elsewhere");
-  expect(byPlace).toContain("chip-place"); // the place chip, with its remove link
+  expect(byPlace).toContain("ui-token-place"); // the place chip, with its remove link
   expect((await agent.get("/app/catalogue?f=roof")).text).not.toContain("Beta Elsewhere");
   expect((await agent.get(`/app/catalogue?dev=${dev.id}`)).text).toContain("Alpha Obour");
   const box = await agent.get("/app/catalogue/search-box?q=obour");

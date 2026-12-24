@@ -1279,7 +1279,7 @@
         note.setAttribute("data-draft-note", "");
         note.textContent = (isEdit ? (EN ? "Your unsaved changes to this unit were restored. " : "رجّعنا تعديلاتك اللي ما اتحفظتش. ") : (EN ? "Your unfinished unit was restored. " : "رجّعنا الوحدة اللي ما كملتهاش. ")) + (EN ? "Photos and owner details are not kept. " : "الصور وبيانات المالك مش بتتحفظ. ");
         var discard = document.createElement("button");
-        discard.type = "button"; discard.className = "secondary small"; discard.textContent = isEdit ? (EN ? "Undo my changes" : "الغي تعديلاتي") : (EN ? "Start over" : "ابدأ من الأول");
+        discard.type = "button"; discard.className = "ui-btn quiet sm"; discard.textContent = isEdit ? (EN ? "Undo my changes" : "الغي تعديلاتي") : (EN ? "Start over" : "ابدأ من الأول");
         discard.addEventListener("click", function () { try { localStorage.removeItem(KEY); } catch (e) {} dirty = false; location.reload(); });
         note.appendChild(discard);
         form.insertBefore(note, form.firstChild.nextSibling);
@@ -1549,7 +1549,7 @@
     var nav = document.createElement("div");
     nav.className = "row stepnav";
     var prev = document.createElement("button");
-    prev.type = "button"; prev.className = "secondary"; prev.textContent = form.getAttribute("data-prev") || "Back";
+    prev.type = "button"; prev.className = "ui-btn quiet"; prev.textContent = form.getAttribute("data-prev") || "Back";
     var next = document.createElement("button");
     next.type = "button"; next.textContent = form.getAttribute("data-next") || "Next";
     next.setAttribute("data-tg-main", "");
@@ -1558,7 +1558,7 @@
     next.appendChild(spin);
     nav.appendChild(prev); nav.appendChild(next);
     var stepErr = document.createElement("p");
-    stepErr.className = "notice bad card step-err"; stepErr.setAttribute("role", "alert"); stepErr.hidden = true;
+    stepErr.className = "ui-notice bad step-err"; stepErr.setAttribute("role", "alert"); stepErr.hidden = true;
     form.insertBefore(bar, form.firstChild.nextSibling);
     form.insertBefore(stepErr, bar.nextSibling); // the message sits at the top, under the step bar, where it is seen
     var showStepErr = function () { stepErr.hidden = false; try { stepErr.scrollIntoView({ block: "center" }); } catch (x) { window.scrollTo(0, 0); } };
@@ -2296,7 +2296,7 @@
     did.innerHTML = "";
     items.forEach(function (it) {
       var btn = document.createElement("button");
-      btn.type = "button"; btn.className = "btn ghost"; btn.setAttribute("data-place-pick", it.label || it.name_en || it.name_ar);
+      btn.type = "button"; btn.className = "ui-btn quiet sm"; btn.setAttribute("data-place-pick", it.label || it.name_en || it.name_ar);
       btn.textContent = (it.label || it.name_en || it.name_ar) + (it.path ? " · " + it.path : "");
       did.appendChild(btn);
     });

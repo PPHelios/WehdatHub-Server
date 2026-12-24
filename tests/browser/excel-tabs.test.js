@@ -65,7 +65,7 @@ test("a two-tab workbook is read in the browser and reviewed; the file itself ne
   await pg.click("form button[type=submit], form input[type=submit]");
   await pg.waitForURL((u) => !u.pathname.includes("login"));
   await pg.goto("http://127.0.0.1:4574/app/import", { waitUntil: "networkidle" });
-  expect(await pg.locator(".import-sources > .tab-bar label").count()).toBe(2);
+  expect(await pg.locator(".import-sources > .ui-tab-bar label").count()).toBe(2);
   for (const name of ["spreadsheet", "chat"]) {
     expect(await pg.locator(`.import-sources use[href$="#i-${name}"]`).count()).toBe(1);
   }

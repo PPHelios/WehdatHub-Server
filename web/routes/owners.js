@@ -38,23 +38,23 @@ const eventLine = (e, lang) => {
   const d = e.data || {};
   switch (e.kind) {
     case "created":
-      return L(lang, "🆕 اتسجل", "🆕 Added");
+      return L(lang, "اتسجل", "Added");
     case "edited":
-      if (d.name) return html`${L(lang, "✏️ الاسم:", "✏️ Name:")} ${phoneOrText(d.name)}`;
+      if (d.name) return html`${L(lang, "الاسم:", "Name:")} ${phoneOrText(d.name)}`;
       // Old and new numbers are only sent to those who may see them.
       return d.phone_to
         ? html`${L(lang, "الموبايل اتغير:", "Phone changed:")} <bdi dir="ltr">${d.phone_from ? `+${d.phone_from} → ` : ""}+${d.phone_to}</bdi>`
         : L(lang, "الموبايل اتغير", "Phone changed");
     case "note":
-      return `📝 ${d.text || L(lang, "(اتمسحت الملاحظة)", "(note cleared)")}`;
+      return `${d.text || L(lang, "(اتمسحت الملاحظة)", "(note cleared)")}`;
     case "flag":
-      return `⚠️ ${d.to || L(lang, "(اتشال التنبيه)", "(alert cleared)")}`;
+      return `${d.to || L(lang, "(اتشال التنبيه)", "(alert cleared)")}`;
     case "unit_linked":
-      return L(lang, `🏠 وحدة اتربطت: ${d.code}`, `🏠 Unit linked: ${d.code}`);
+      return L(lang, `وحدة اتربطت: ${d.code}`, `Unit linked: ${d.code}`);
     case "unit_moved_in":
-      return L(lang, `⬅️ وحدة اتنقلت له: ${d.code}`, `⬅️ Unit moved to them: ${d.code}`);
+      return L(lang, `وحدة اتنقلت له: ${d.code}`, `Unit moved to them: ${d.code}`);
     case "unit_moved_out":
-      return L(lang, `➡️ وحدة اتنقلت منه: ${d.code}`, `➡️ Unit moved away: ${d.code}`);
+      return L(lang, `وحدة اتنقلت منه: ${d.code}`, `Unit moved away: ${d.code}`);
     case "contact":
       return `${contactLabels(lang)[d.type] || d.type}${d.note ? `: ${d.note}` : ""}`;
     case "phone_requested":
@@ -118,7 +118,7 @@ function register(web, { pool, page }) {
   </form>
   <nav class="row owner-filters" aria-label="${L(lang, "فلاتر المُلّاك", "Owner filters")}">
     <a class="ui-chip" href="${link({ cold_call_unitless: coldCallUnitless ? "" : "1" })}"${coldCallUnitless ? raw(' aria-pressed="true"') : ""}>${L(lang, "من قوائم المكالمات · بدون وحدة", "From Cold Calls · No unit yet")}</a>
-    ${isAgencyOwner(broker) ? html`<a class="ui-chip" href="${link({ private: onlyPrivate ? "" : "1" })}"${onlyPrivate ? raw(' aria-pressed="true"') : ""}>⭐ ${L(lang, "VIP", "VIP")}</a>` : ""}
+    ${isAgencyOwner(broker) ? html`<a class="ui-chip" href="${link({ private: onlyPrivate ? "" : "1" })}"${onlyPrivate ? raw(' aria-pressed="true"') : ""}>${icon("star", 16)} ${L(lang, "VIP", "VIP")}</a>` : ""}
   </nav>
 </div>
 ${list.rows.length
@@ -128,7 +128,7 @@ ${list.rows.length
       return html`<li class="ui-card ui-entity" data-owner="${o.id}">
   <a class="owner-identity" href="/app/owners/${o.id}"><span><b>${name}</b>${o.code ? html`<small><bdi dir="ltr">${o.code}</bdi></small>` : ""}</span>${o.is_private ? Kit.tag({ text: "VIP", tone: "info", icon: "star" }) : ""}</a>
   <div class="ui-facts owner-facts"><span>${icon("units", 16)} <b>${o.unit_count}</b> ${L(lang, "وحدة", Number(o.unit_count) === 1 ? "unit" : "units")}</span>${masked ? html`<span dir="ltr">${phoneLtr(masked)}</span>` : ""}</div>
-  ${o.flag ? html`<p class="ui-pill warn">⚠️ ${o.flag}</p>` : ""}
+  ${o.flag ? html`<p class="ui-pill warn">${icon("warn", 16)} ${o.flag}</p>` : ""}
   ${canAdd && (o.pending_rows?.length || o.unit_count === 0) ? html`<div class="ui-entity-acts">${o.pending_rows?.length ? o.pending_rows.map((p) => Kit.button({ href: `/app/units/new?ccRow=${p.rowId}&ccNotes=1`, size: "sm", icon: "home", label: `${L(lang, "إضافة وحدة", "Create unit")} · ${p.sheetTitle}`, data: { "cc-pending": p.rowId } })) : Kit.button({ href: `/app/units/new?ownerId=${o.id}`, size: "sm", icon: "home", label: L(lang, "إضافة وحدة", "Create unit") })}</div>` : ""}
 </li>`;
     })}</ul>`
@@ -198,7 +198,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
   ${req.query.requested ? Kit.notice({ tone: "ok", text: L(lang, "طلب التعديل اتبعت للموافقة", "Change sent for approval") }) : ""}
   <div class="owner-profile-grid">
     <header class="ui-card owner-summary">
-      <div class="owner-identity"><div>${Kit.pageHeading({ title: phoneOrText(owner.name) || L(lang, "بدون اسم", "No name") })}${owner.code ? html`<small><bdi dir="ltr">${owner.code}</bdi></small>` : ""}</div>${owner.is_private ? html`<span class="uc-pill tone-accent">${icon("star", 14)} ${L(lang, "VIP", "VIP")}</span>` : ""}</div>
+      <div class="owner-identity"><div>${Kit.pageHeading({ title: phoneOrText(owner.name) || L(lang, "بدون اسم", "No name") })}${owner.code ? html`<small><bdi dir="ltr">${owner.code}</bdi></small>` : ""}</div>${owner.is_private ? Kit.tag({ text: "VIP", icon: "star", tone: "info" }) : ""}</div>
       ${owner.phones?.length ? html`<div class="contact-chips">${owner.phones.map((p) => Kit.button({ href: Phone.telUrl(`+${p}`), variant: "quiet", icon: "phone", cls: "phone", label: phoneLtr(Phone.displayPhone(`+${p}`)), attrs: { dir: "ltr" } }))}</div>` : ""}
       ${owner.flag ? Kit.notice({ tone: "warn", text: owner.flag }) : ""}
       ${owner.notes ? html`<p class="owner-notes">${owner.notes}</p>` : ""}
@@ -211,7 +211,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
       ${!owner.is_private || isAgencyOwner(broker) ? html`<p><a href="/app/units/new?ownerId=${owner.id}" data-owner-add-unit>${L(lang, "ضيف وحدة", "Add unit")}</a></p>` : ""}
       <ul data-owner-units>${owner.units.map((u) => html`<li><a class="owner-unit-link" href="/app/units/${encodeURIComponent(u.code)}">
         <span>${u.compound ? html`<strong>${u.compound}</strong><small><bdi dir="ltr">${u.code}</bdi></small>` : html`<strong><bdi dir="ltr">${u.code}</bdi></strong>`}</span>
-        <span class="ui-pill">${unitStatus(u.status, lang)}${u.is_private ? html` <span aria-label="${L(lang, "وحدة خاصة", "Private unit")}">🔒</span>` : ""}</span>
+        <span class="ui-pill">${unitStatus(u.status, lang)}${u.is_private ? html` <span aria-label="${L(lang, "وحدة خاصة", "Private unit")}">${icon("lock", 14)}</span>` : ""}</span>
       </a></li>`)}</ul>
       ${owner.units.length ? "" : html`<p class="muted">${L(lang, "مفيش وحدات مرتبطة لسه.", "No linked units yet.")}</p>`}
     </section>
@@ -219,7 +219,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
   ${isAgencyOwner(broker) && owner.is_private ? html`<form method="post" action="/app/owners/${owner.id}/portfolio" class="row" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="0">${Kit.button({ type: "submit", variant: "quiet", icon: "star", label: L(lang, "شيل الـ VIP", "Remove VIP") })}</form>` : ""}
   ${isAgencyOwner(broker) && !owner.is_private ? html`<form method="post" action="/app/owners/${owner.id}/portfolio" class="stack" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="1">
     <p class="muted ui-small">${L(lang, "الـ VIP بيخفي المالك وبياناته من كل حد غيرك. اختار الوحدات اللي تتخفي كمان:", "VIP hides the owner and their details from everyone but you. Choose which of their units to hide too:")}</p>
-    ${owner.units.map((u) => html`<label class="row"><input type="checkbox" name="units" value="${u.code}" checked> ${u.code}${u.is_private ? " 🔒" : ""}</label>`)}
+    ${owner.units.map((u) => html`<label class="row"><input type="checkbox" name="units" value="${u.code}" checked> ${u.code}${u.is_private ? html` ${icon("lock", 14)}` : ""}</label>`)}
     ${Kit.button({ type: "submit", variant: "quiet", icon: "star", label: L(lang, "خليه VIP", "Make VIP") })}</form>` : ""}
   ${owner.last_contacted_at ? html`<p data-owner-last-contact>${L(lang, "آخر تواصل", "Last contacted")}: ${stamp(owner.last_contacted_at, lang)}</p>` : ""}
   ${owner.canEdit ? html`<details class="acc"><summary>${L(lang, "سجّل تواصل", "Log contact")}</summary><div class="acc-body"><form method="post" action="/app/owners/${owner.id}/contact" class="stack" data-owner-contact><input type="hidden" name="_csrf" value="${req.session.csrf}">
@@ -239,7 +239,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
   ${manager ? html`<form method="post" action="/app/owners/${owner.id}/delete" data-confirm="${L(lang, "متأكد؟ الوحدات هتفضل من غير مالك.", "Sure? The units stay, without an owner.")}"><input type="hidden" name="_csrf" value="${req.session.csrf}">${Kit.button({ type: "submit", variant: "quiet", danger: true, icon: "trash", label: L(lang, "امسح", "Delete") })}</form>` : ""}</div></details>`
     : ""}
   <details class="acc"><summary>${L(lang, "السجل", "History")}</summary><div class="acc-body">
-  ${handledBy.length ? html`<p data-owner-handled>🤝 ${L(lang, "اتعامل معاه", "Handled by")}: ${handledBy.join(" · ")}</p>` : ""}
+  ${handledBy.length ? html`<p data-owner-handled>${icon("deal", 16)} ${L(lang, "اتعامل معاه", "Handled by")}: ${handledBy.join(" · ")}</p>` : ""}
   <ul data-owner-history>${events.map((e) => html`<li>${stamp(e.created_at, lang)} ${eventLine(e, lang)}${e.broker_name ? ` · ${e.broker_name}` : ""}</li>`)}</ul>
   </div></details>
 </article>`

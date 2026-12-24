@@ -8,6 +8,7 @@ const WebPush = require("../../lib/channels/webpush");
 const { getConfig } = require("../../config");
 const MySettings = require("../../lib/mySettings");
 const { html } = require("../html");
+const { icon } = require("../icons");
 const { sectionTabBar, shortcutList } = require("../views/ui");
 const { switchField } = require("../views/switches");
 const { fxForm, capsForm } = require("../views/agencySettings");
@@ -64,7 +65,7 @@ const hh = (h) => `${String(h).padStart(2, "0")}:00`;
 
 /** My profile photo: upload (re-encoded and stored in Supabase Storage, never on disk) or remove. */
 function avatarCard(lang, url, notice) {
-  const msg = { saved: ["✅ الصورة اتحفظت.", "✅ Photo saved."], removed: ["الصورة اتشالت.", "Photo removed."], bad: ["❌ الصورة مش مفهومة. حمّل PNG أو JPG أو WebP أقل من 2 ميجا.", "❌ Unreadable image. Upload a PNG, JPG or WebP under 2 MB."], failed: ["❌ الصورة ماتحفظتش؛ جرّب تاني.", "❌ The photo was not saved; try again."] }[notice];
+  const msg = { saved: ["الصورة اتحفظت.", "Photo saved."], removed: ["الصورة اتشالت.", "Photo removed."], bad: ["الصورة مش مفهومة. حمّل PNG أو JPG أو WebP أقل من 2 ميجا.", "Unreadable image. Upload a PNG, JPG or WebP under 2 MB."], failed: ["الصورة ماتحفظتش؛ جرّب تاني.", "The photo was not saved; try again."] }[notice];
   return html`<section class="ui-card stack" id="profile-photo" data-profile-photo>
   <h2>${L(lang, "صورتي", "My photo")}</h2>
   <p class="muted">${L(lang, "بتظهر جنب اسمك.", "Shown next to your name.")}</p>
@@ -112,7 +113,7 @@ function notifyRow(k, policy, broker, lang) {
   const urgent = Policy.isUrgent(k);
   const by = eff.locked === "owner" ? L(lang, "المالك", "the owner") : L(lang, "المدير", "your manager");
   const shownChannel = eff.channel || Notifications.prefsOf(broker).channels[k];
-  const lockNote = eff.locked ? html` <span class="muted ui-small" data-locked-by="${eff.locked}">🔒 ${L(lang, `اتقفلت من ${by}`, `set by ${by}`)}</span>` : "";
+  const lockNote = eff.locked ? html` <span class="muted ui-small" data-locked-by="${eff.locked}">${icon("lock", 16)} ${L(lang, `اتقفلت من ${by}`, `set by ${by}`)}</span>` : "";
   const fixed = (f) => eff.lockedFields.includes(f);
   const chOpts = CHANNEL_OPTIONS(lang);
   const chFixed = fixed("channel");
@@ -292,8 +293,8 @@ function register(web, { pool, page }) {
     const policy = require("../../lib/notificationPolicy").policyOf((await pool.query("SELECT notify_policy FROM agencies WHERE id = $1", [broker.agency_id])).rows[0]);
     const dataEntry = isDataEntry(broker) || crm;
     const agency = manager && isAgencyOwner(broker) ? (await pool.query("SELECT logo_url FROM agencies WHERE id = $1", [broker.agency_id])).rows[0] || {} : null;
-    const logoNotice = { saved: ["✅ اللوجو اتحفظ.", "✅ Logo saved."], bad: ["❌ الصورة مش مفهومة. حمل PNG أو JPG أو WebP أقل من 2 ميجا.", "❌ Unreadable image. Upload a PNG, JPG or WebP under 2 MB."], removed: ["اللوجو اتشال.", "Logo removed."], failed: ["❌ الرفع فشل، جرب تاني.", "❌ The upload failed; try again."] }[req.query.logo];
-    const passkeyNotice = { on: ["✅ اتفتحت. ضيف Passkey على الجهاز ده.", "✅ On. Add a passkey on this device."], off: ["اتقفلت، والـ Passkeys اتمسحت.", "Off; your passkeys were removed."], removed: ["الـ Passkey اتمسحت.", "Passkey removed."] }[req.query.passkey];
+    const logoNotice = { saved: ["اللوجو اتحفظ.", "Logo saved."], bad: ["الصورة مش مفهومة. حمل PNG أو JPG أو WebP أقل من 2 ميجا.", "Unreadable image. Upload a PNG, JPG or WebP under 2 MB."], removed: ["اللوجو اتشال.", "Logo removed."], failed: ["الرفع فشل، جرب تاني.", "The upload failed; try again."] }[req.query.logo];
+    const passkeyNotice = { on: ["اتفتحت. ضيف Passkey على الجهاز ده.", "On. Add a passkey on this device."], off: ["اتقفلت، والـ Passkeys اتمسحت.", "Off; your passkeys were removed."], removed: ["الـ Passkey اتمسحت.", "Passkey removed."] }[req.query.passkey];
     const avatarUrl = crm ? null : await Avatar.currentUrl(pool, broker);
     const owner = isAgencyOwner(broker) && !crm;
     const support = supportUrl();
@@ -351,8 +352,8 @@ ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
   <div class="fbody">
   <p class="muted">${L(
     lang,
-    "الإشعار بيوصل على القناة اللي اخترتها. لو تيليجرام مش متوصل أو فشل، بيوصل على الموقع أو التطبيق. وكله بيتسجل في 🔔.",
-    "Each alert comes on the channel you choose. When Telegram is not linked or fails, it comes on the website or the app. All of them are kept in 🔔."
+    "الإشعار بيوصل على القناة اللي اخترتها. لو تيليجرام مش متوصل أو فشل، بيوصل على الموقع أو التطبيق. وكله بيتسجل في التنبيهات.",
+    "Each alert comes on the channel you choose. When Telegram is not linked or fails, it comes on the website or the app. All of them are kept in Alerts."
   )}</p>
   ${kinds.map((k) => notifyRow(k, policy, broker, lang))}
   </div></details>

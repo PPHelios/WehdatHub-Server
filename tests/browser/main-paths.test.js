@@ -1156,7 +1156,7 @@ test("platform owner can open daily report values and ordinary agency owner cann
     platform = await openAs("admin");
     const { pg } = platform;
     await pg.goto(BASE + "/app/owner?lang=en");
-    await pg.locator(".ui-owner-tabs .tab-bar label", { hasText: "Health" }).click();
+    await pg.locator(".ui-owner-tabs .ui-tab-bar label", { hasText: "Health" }).click();
     await pg.locator('a[data-sub="daily"]').click();
     const chart = pg.locator('[data-chart="active_brokers"]');
     await chart.getByText("Daily values", { exact: true }).click();

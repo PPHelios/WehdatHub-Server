@@ -5,8 +5,9 @@ const { html } = require("../../html");
 const { icon } = require("../../icons");
 const { cx, dataAttrs, extraAttrs } = require("./attrs");
 
-/** pageHeading({ title, glyph, description, actions, back: {href, label}, meta }) */
-function pageHeading({ title, glyph, description = "", actions = "", back = null, meta = "" }) {
+/** pageHeading({ title, glyph, description, actions, back: {href, label}, meta, hidden }): hidden keeps the h1 for screen readers only. */
+function pageHeading({ title, glyph, description = "", actions = "", back = null, meta = "", hidden = false }) {
+  if (hidden) return html`<h1 class="sr-only">${title}</h1>`;
   return html`<header class="ui-page-heading"><div>${back ? html`<a class="ui-back" href="${back.href}">${icon("back", 16)}${back.label}</a>` : ""}<h1>${glyph ? icon(glyph, 24) : ""}${title}</h1>${description ? html`<p class="muted">${description}</p>` : ""}${meta ? html`<div class="ui-page-meta">${meta}</div>` : ""}</div>${actions ? html`<div class="row wrap">${actions}</div>` : ""}</header>`;
 }
 

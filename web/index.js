@@ -185,7 +185,7 @@ function mountWeb(app, { pool, config }) {
   });
   // Every change under these areas is written to the audit log first; if that fails the change is refused.
   priv.use(Audit.auditWrites(pool, /^\/(catalogue|settings|team|owner|owners|usage|units\/[^/]+\/project)(\/|$)/));
-  // The 🔔 count in the top bar (pages only; htmx partials don't render the bar).
+  // The bell count in the top bar (pages only; htmx partials don't render the bar).
   priv.use(async (req, _res, next) => {
     if (req.method === "GET" && !req.get("HX-Request")) {
       req.session.unread = await Notifications.unreadCount(pool, req.session.broker).catch(Swallow.logged(pool, "web.unreadCount", 0));

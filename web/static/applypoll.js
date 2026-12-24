@@ -18,7 +18,7 @@
   function showError(msg, canRetry) {
     if (!notice) {
       notice = document.createElement("p");
-      notice.className = "card notice bad";
+      notice.className = "ui-notice bad";
       notice.setAttribute("role", "alert");
       box.appendChild(notice);
     }
@@ -26,7 +26,7 @@
     if (canRetry) {
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "secondary small";
+      btn.className = "ui-btn quiet sm";
       btn.textContent = TEXT.retry;
       btn.onclick = function () {
         misses = 0;

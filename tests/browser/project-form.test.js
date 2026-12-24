@@ -91,8 +91,8 @@ test("the search box: typing a place suggests it, picking it filters the cards a
   await pg.locator("[data-csearch-list] [data-i]", { hasText: /New Obour/ }).first().click();
   await pg.waitForURL(/pl=/);
   expect(await pg.locator(".pj-card").allInnerTexts().then((t) => t.join(" "))).not.toContain("Beta Elsewhere");
-  expect(await pg.locator(".csearch .chip-place").count()).toBe(1);
-  await pg.click(".csearch .chip-place");
+  expect(await pg.locator(".csearch .ui-token-place").count()).toBe(1);
+  await pg.click(".csearch .ui-token-place");
   await pg.waitForLoadState("networkidle");
   expect(await pg.locator(".pj-card").count()).toBeGreaterThanOrEqual(2);
   await ctx.close();
