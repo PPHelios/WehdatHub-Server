@@ -4,7 +4,7 @@
 // when it is not linked to them, or from the deal itself when it is older than both.
 "use strict";
 
-const { isAgencyOwner } = require("../lib/authz");
+const { isAgencyOwner, isManager } = require("../lib/authz");
 const Vis = require("../lib/visibility");
 const DealCounted = require("../lib/dealCounted");
 const { estimateEgp, parseMinor, payoutOwed } = require("../domain/dealMoney");
@@ -27,13 +27,14 @@ function addTo(totals, currency, minor) {
 }
 
 const LIVE_COMMISSION = "c.agency_id = d.agency_id AND c.deal_id = d.id AND c.status <> 'cancelled' AND c.expected_amount > 0";
-// The deal's own columns, for deals that are signed or collected and that this agency's screens may show. $1 agency, $2 closing brokers or null.
 const DEAL = `d.id AS deal_id, d.ref, d.client_name, d.client_phone, d.unit_code, d.status, d.signed_at, d.closing_broker_id,
-  closer.name AS closer_name, d.external_name`;
-const FROM = `deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
-  LEFT JOIN brokers closer ON closer.id = d.closing_broker_id AND closer.agency_id = d.agency_id`;
-const SCOPE = `d.agency_id = $1 AND ${Vis.leads("l")} AND d.status IN ('signed', 'paid') AND NOT d.finance_draft
-  AND ($2::uuid[] IS NULL OR d.closing_broker_id = ANY($2::uuid[]))`;
+  d.closer_name, d.external_name`;
+// Signed and collected deals this viewer may see, as "d". $1 agency, $2 closing brokers or null. A function: who is looking is read per call.
+const scopedDeals = () => `(SELECT x.*, closer.name AS closer_name
+    FROM deals x LEFT JOIN leads l ON l.id = x.lead_id AND l.agency_id = x.agency_id
+    LEFT JOIN brokers closer ON closer.id = x.closing_broker_id AND closer.agency_id = x.agency_id
+   WHERE x.agency_id = $1 AND ${Vis.leads("l")} AND x.status IN ('signed', 'paid') AND NOT x.finance_draft
+     AND ($2::uuid[] IS NULL OR x.closing_broker_id = ANY($2::uuid[]))) d`;
 
 const lineOf = (row, extra) => ({
   dealId: row.deal_id, ref: row.ref, client: row.client_name, phone: row.client_phone, unit: row.unit_code,
@@ -53,27 +54,27 @@ const paymentsOf = (payments) => (Array.isArray(payments) ? payments : [])
 async function lines(db, actor, { ids = null } = {}) {
   const { COLLECTED, DEVELOPER_COLLECTED } = require("./dealMoney");
   const args = [actor.agency_id, ids];
+  const deals = scopedDeals();
   const [balances, tracked, older] = await Promise.all([
     db.query(
       `SELECT ${DEAL}, b.id AS balance_id, b.payer, b.currency, b.agreed_minor::text, b.external_minor::text, b.commission_id,
               COALESCE(${DEVELOPER_COLLECTED}, cash.collected)::text AS collected_minor, COALESCE(c.due_on, b.due_on)::text AS due_on,
               COALESCE(c.remind_on, b.remind_on)::text AS remind_on,
               c.status AS claim, c.payments, v.name AS developer_name
-         FROM ${FROM} JOIN deal_money_balances b ON b.deal_id = d.id AND b.agency_id = d.agency_id
+         FROM ${deals} JOIN deal_money_balances b ON b.deal_id = d.id AND b.agency_id = d.agency_id
          LEFT JOIN commissions c ON c.id = b.commission_id AND c.agency_id = b.agency_id
          LEFT JOIN developers v ON v.id = c.developer_id
          CROSS JOIN LATERAL (SELECT ${COLLECTED} AS collected FROM deal_money_entries e
-           WHERE e.balance_id = b.id AND e.agency_id = b.agency_id AND e.kind = 'collection' AND e.voided_at IS NULL) cash
-        WHERE ${SCOPE}`, args),
+           WHERE e.balance_id = b.id AND e.agency_id = b.agency_id AND e.kind = 'collection' AND e.voided_at IS NULL) cash`, args),
     db.query(
       `SELECT ${DEAL}, c.id AS commission_id, c.expected_amount::text, c.paid_amount::text, c.due_on::text, c.remind_on::text, c.status AS claim, c.payments,
               v.name AS developer_name, d.commission_total::text, d.external_share::text
-         FROM ${FROM} JOIN commissions c ON ${LIVE_COMMISSION}
+         FROM ${deals} JOIN commissions c ON ${LIVE_COMMISSION}
          LEFT JOIN developers v ON v.id = c.developer_id
-        WHERE ${SCOPE} AND NOT EXISTS (SELECT 1 FROM deal_money_balances b WHERE b.commission_id = c.id AND b.agency_id = d.agency_id)`, args),
+        WHERE NOT EXISTS (SELECT 1 FROM deal_money_balances b WHERE b.commission_id = c.id AND b.agency_id = d.agency_id)`, args),
     db.query(
-      `SELECT ${DEAL}, d.collected_at, d.commission_total::text, d.external_share::text FROM ${FROM}
-        WHERE ${SCOPE} AND d.commission_total > 0
+      `SELECT ${DEAL}, d.collected_at, d.commission_total::text, d.external_share::text FROM ${deals}
+        WHERE d.commission_total > 0
           AND NOT EXISTS (SELECT 1 FROM deal_money_balances b WHERE b.deal_id = d.id AND b.agency_id = d.agency_id)
           AND NOT EXISTS (SELECT 1 FROM commissions c WHERE ${LIVE_COMMISSION})`, args)
   ]);
@@ -195,13 +196,13 @@ function dealsOf(all, view, ctx) {
   for (const line of all) {
     const minor = countedIn(line, view, ctx);
     if (minor === 0n) continue;
-    const deal = deals.get(line.dealId) || { dealId: line.dealId, ref: line.ref, client: line.client, phone: line.phone, unit: line.unit, closer: line.closer,
+    const deal = deals.get(line.dealId) || { dealId: line.dealId, ref: line.ref, client: line.client, phone: line.phone, unit: line.unit, closer: line.closer, closerId: line.closerId,
       total: {}, dueOn: null, daysLate: 0, parties: [], payees: [], canReceive: false, signedOn: line.signedOn };
     addTo(deal.total, line.currency, minor);
     deal.parties.push({ payer: line.payer, name: line.payerName, currency: line.currency, balanceId: line.balanceId, commissionId: line.commissionId, claim: line.claim,
       agreed_minor: line.agreed.toString(), collected_minor: line.collected.toString(), outstanding_minor: outstanding(line).toString(), due_on: line.dueOn, remind_on: line.remindOn, daysLate: lateDays(line, ctx.today) });
     if (view === "payout") deal.payees.push(...payeesOf(line).map((p) => ({ ...p, minor: p.minor.toString(), currency: line.currency })));
-    if (line.balanceId && !line.commissionId && outstanding(line) > 0n) deal.canReceive = true;
+    if (!line.commissionId && outstanding(line) > 0n) deal.canReceive = true;
     if (outstanding(line) > 0n && line.dueOn && (!deal.dueOn || line.dueOn < deal.dueOn)) deal.dueOn = line.dueOn;
     deal.daysLate = Math.max(deal.daysLate, lateDays(line, ctx.today));
     deals.set(line.dealId, deal);
@@ -209,12 +210,15 @@ function dealsOf(all, view, ctx) {
   return [...deals.values()].sort((a, b) => b.daysLate - a.daysLate || (a.dueOn || "9999").localeCompare(b.dueOn || "9999") || b.ref - a.ref);
 }
 
+/** A name inside a sentence of the other language, so the amount after it keeps its place. */
+const isolate = (name) => (name ? `\u2068${name}\u2069` : "—");
+
 /** Who to chase for a deal's late money: the developer, or the client (with the seller's side named when only that one is late). */
 function owedBy(deal, en) {
   const parties = deal.parties.filter((p) => p.daysLate);
-  if (parties.length && parties.every((p) => p.payer === "developer")) return parties[0].name || deal.client || "—";
+  if (parties.length && parties.every((p) => p.payer === "developer")) return isolate(parties[0].name || deal.client);
   const seller = parties.length && parties.every((p) => p.payer === "seller");
-  return `${deal.client || "—"}${seller ? (en ? " (seller's side)" : " (جهة البائع)") : ""}`;
+  return `${isolate(deal.client)}${seller ? (en ? " (seller's side)" : " (جهة البائع)") : ""}`;
 }
 
 const fxOf = async (db, agencyId) => (await db.query("SELECT crm_settings->'fx' AS fx FROM agencies WHERE id = $1", [agencyId])).rows[0]?.fx;
@@ -256,7 +260,10 @@ async function view(db, actor, { view: asked = "owed", from = null, to = null, i
   const ctx = { today: cairoDay(now), ...dayRange(from, to) };
   const [all, fx] = await Promise.all([lines(db, actor, { ids }), fxOf(db, actor.agency_id)]);
   const deals = dealsOf(all, picked, ctx);
-  return { ok: true, view: picked, all, ctx, fx, ...summaryOf(all, ctx, { fx, owner }), deals: deals.slice(page * PAGE, (page + 1) * PAGE), dealsTotal: deals.length, page, pageSize: PAGE };
+  const shown = deals.slice(page * PAGE, (page + 1) * PAGE);
+  // A client's phone is for managers and the broker who closed the deal; someone who only records money sees the name.
+  for (const deal of shown) if (!isManager(actor) && deal.closerId !== actor.id) deal.phone = null;
+  return { ok: true, view: picked, all, ctx, fx, ...summaryOf(all, ctx, { fx, owner }), deals: shown, dealsTotal: deals.length, page, pageSize: PAGE };
 }
 
 /** The last 12 Cairo months, oldest first: counted deals, their commission, what came in, and what is still owed on deals signed then. */

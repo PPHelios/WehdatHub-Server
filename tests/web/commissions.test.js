@@ -101,7 +101,7 @@ describe("the tracker", () => {
     const at = new Date("2026-11-08T08:00:00Z");
     const brief = Digest.briefMessage(admin, { ...(await Digest.briefData(h.pool, admin, at)), lateCommission: await Digest.lateCommission(h.pool, admin, at) });
     expect(brief.body).toMatch(/Late commission \(1\)/);
-    expect(brief.body).toMatch(/D-0001 BD-1 · Palm Hills · 300,000 EGP · 8 days late/);
+    expect(brief.body).toMatch(/D-0001 BD-1 · \u2068Palm Hills\u2069 · 300,000 EGP · 8 days late/);
 
     await Commissions.move(h.pool, admin, c.id, "payment", { amount: "100,000", paid_on: "2026-11-10" });
     expect(await comm("BD-1")).toMatchObject({ status: "partly_paid", paid_amount: 100000 });
@@ -167,18 +167,18 @@ describe("the pages", () => {
     expect((await Deals.createDeal(h.pool, admin, { leadKey: lead2.ref, price: 1000000, mode: "pct", pct: 2, closingBrokerId: colleague.id, status: "paid" })).ok).toBe(true);
 
     const { agent } = await signIn(h, "admin");
-    const all = (await agent.get("/app/commissions")).text;
+    const all = (await agent.get("/app/commissions?kind=resale")).text;
     expect(all).toMatch(/data-deal-totals[\s\S]*?Collected deals<\/span><strong class="ui-kpi-val">1<\/strong>/);
     expect(all).toMatch(/Commission<\/span><strong class="ui-kpi-val">20,000/);
 
-    const byBroker = (await agent.get(`/app/commissions?broker=${colleague.id}`)).text;
+    const byBroker = (await agent.get(`/app/commissions?kind=resale&broker=${colleague.id}`)).text;
     expect(byBroker).toMatch(/Share in view<\/span><strong class="ui-kpi-val">20,000/); // the primary deal is excluded
 
     await h.query("UPDATE brokers SET team_lead_id = $2 WHERE id = $1", [colleague.id, broker.id]);
-    const byTeam = (await agent.get(`/app/commissions?team=${broker.id}`)).text;
+    const byTeam = (await agent.get(`/app/commissions?kind=resale&team=${broker.id}`)).text;
     expect(byTeam).toMatch(/Share in view<\/span><strong class="ui-kpi-val">20,000/);
 
-    const oldMonth = (await agent.get("/app/commissions?period=month&at=2020-01-15")).text;
+    const oldMonth = (await agent.get("/app/commissions?kind=resale&period=month&at=2020-01-15")).text;
     expect(oldMonth).toMatch(/No deals in this period/);
     expect(oldMonth).toMatch(/2020-01-01 – 2020-01-31/);
 
@@ -212,6 +212,49 @@ describe("the pages", () => {
     expect(oneBroker).toMatch(/data-deal-totals[\s\S]*?<strong class="ui-kpi-val">80,000/);
   });
 
+  test("money view: five numbers open their deals; both sides or one are recorded from the card, and one date covers both", async () => {
+    const { broker } = await seed();
+    const owner = await h.seedBroker("owner").then(() => row("owner"));
+    await h.query("UPDATE brokers SET preferred_lang = 'en' WHERE id = $1", [owner.id]);
+    const lead = (await Leads.captureLead(h.pool, broker, { phones: "01055550001", name: "Mona Adel" })).lead;
+    const made = await Deals.createDeal(h.pool, owner, { leadKey: lead.ref, price: 4000000, closingBrokerId: broker.id, status: "signed",
+      sides: { buyer: { mode: "amount", amount: 60000 }, seller: { mode: "amount", amount: 40000 } } });
+    expect(made.ok).toBe(true);
+    const { agent, csrf } = await signIn(h, "owner");
+    const owed = (await agent.get("/app/commissions")).text;
+    expect((owed.match(/data-money-view="/g) || []).length).toBe(5);
+    expect(owed).toMatch(/data-money-view="owed" aria-current="page"[\s\S]*?100,000 EGP/);
+    expect(owed).toMatch(/data-no-rate="1"/);
+    expect((owed.match(/data-money-row="/g) || []).length).toBe(1); // buyer and seller on one card
+    expect(owed).toMatch(/Both sides paid[\s\S]*?Only the buyer paid[\s\S]*?Only the seller paid/);
+    expect(owed).toMatch(/href="tel:\+201055550001"/);
+
+    const ref = `/app/commissions/money/${Deals.refLabel(made.deal.ref)}`;
+    const back = "/app/commissions?kind=money&view=late&period=all";
+    const post = (body) => agent.post(ref).type("form").send({ _csrf: csrf, back, ...body });
+    const dated = await post({ moneyAction: "set_due_date", dueOn: "2020-01-10" });
+    expect(dated.headers.location).toBe(`${back}&done=1`);
+    expect((await agent.get(back)).text).toMatch(/data-late="\d+"[\s\S]*?100,000 EGP/);
+    const [buyer] = await h.query("SELECT id FROM deal_money_balances WHERE deal_id = $1 AND payer = 'buyer'", [made.deal.id]);
+    expect((await post({ moneyAction: "collect", balanceId: buyer.id, amount: "60000", idem: "card-buyer-1" })).status).toBe(303);
+    expect((await agent.get(back)).text).toMatch(/data-money-row[\s\S]*?40,000 EGP/);
+    expect((await post({ moneyAction: "receive_all", idem: "card-all-1", back: "https://evil.example" })).headers.location).toBe("/app/commissions?kind=money&done=1");
+    expect((await agent.get(back)).text).toMatch(/No late commission/);
+    expect((await h.query("SELECT status FROM deals WHERE id = $1", [made.deal.id]))[0].status).toBe("paid");
+    expect((await post({ moneyAction: "pay" })).status).toBe(422);
+
+    const dash = (await agent.get("/app/dashboard?lang=en")).text;
+    expect(dash).toMatch(/data-money-view="collected"[\s\S]*?100,000 EGP/);
+    // The number opens the list for the same days.
+    const same = dash.match(/href="([^"]*view=collected[^"]*from=[^"]*)"/)[1].replaceAll("&amp;", "&");
+    expect((await agent.get(same)).text).toMatch(/data-money-view="collected" aria-current="page"[\s\S]*?100,000 EGP[\s\S]*?data-money-row/);
+    expect(dash).toMatch(/id="commission-months"[\s\S]*?data-month=/);
+    expect(dash).toMatch(/id="ads-return"/);
+    const colleague = await signIn(h, "colleague");
+    expect((await colleague.agent.get("/app/commissions?kind=money")).text).not.toMatch(/data-money-view/);
+    expect((await colleague.agent.post(ref).type("form").send({ _csrf: colleague.csrf, moneyAction: "receive_all", idem: "card-all-2" })).status).toBe(404);
+  });
+
   test("resale tab pages 20 at a time", async () => {
     const { admin, broker } = await seed();
     for (let i = 1; i <= 21; i++) {
@@ -219,10 +262,10 @@ describe("the pages", () => {
       expect((await Deals.createDeal(h.pool, admin, { leadKey: lead.ref, price: 1000000, mode: "pct", pct: 1, closingBrokerId: broker.id, status: "paid" })).ok).toBe(true);
     }
     const { agent } = await signIn(h, "admin");
-    const first = (await agent.get("/app/commissions?period=all")).text;
+    const first = (await agent.get("/app/commissions?kind=resale&period=all")).text;
     expect((first.match(/data-deal-commission=/g) || []).length).toBe(20);
     expect(first).toMatch(/data-pager/);
-    const second = (await agent.get("/app/commissions?period=all&page=1")).text;
+    const second = (await agent.get("/app/commissions?kind=resale&period=all&page=1")).text;
     expect((second.match(/data-deal-commission=/g) || []).length).toBe(1);
   });
 });

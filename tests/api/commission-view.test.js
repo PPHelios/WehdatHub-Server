@@ -112,7 +112,7 @@ test("late commission reaches the dashboard, its attention list and the owner's 
   expect(dash.commission).toMatchObject({ estimates: { owed: 100000, late: 100000, collected: 0 }, counts: { late: 1 }, teams: [], ads: { spend: 0 } });
   expect(dash.board.find((b) => b.id === h.BROKERS.broker.id).late).toBe(100000);
   const attention = await require("../../services/smartAttention").build(h.pool, owner, { dashboard: dash, now: NOW, lang: "en" });
-  expect(attention.items[0]).toMatchObject({ id: "late_commission", title: "1 deal with late commission · 100,000 EGP", detail: `${deal.client_name} 100,000 EGP, 14 days late.` });
+  expect(attention.items[0]).toMatchObject({ id: "late_commission", title: "1 deal with late commission · 100,000 EGP", detail: `\u2068${deal.client_name}\u2069 100,000 EGP, 14 days late.` });
 
   const morning = new Date("2026-12-24T07:30:00Z");
   expect((await Digest.sendBriefs(h.pool, { now: morning, agencyId: h.AGENCY_A, gapMs: 0 })).errors).toBe(0);

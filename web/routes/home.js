@@ -322,7 +322,7 @@ ${entry
 ${performanceSection}
 ${welcome && shown.length ? welcomeCard(welcome, en, canAdd) : ""}
 ${Dash.isManager(broker)
-  ? html`<div class="row shortcuts">${Kit.button({ href: "/app/dashboard", label: en ? "Agency dashboard" : "ملخص الشركة", variant: "quiet", icon: "chart" })}${Dash.isOwner(broker) ? html`${Kit.button({ href: "/app/owner", label: en ? "App tracking" : "متابعة التطبيق", variant: "quiet", icon: "tools" })}` : ""}</div>`
+  ? html`<div class="row shortcuts">${Kit.button({ href: "/app/dashboard", label: broker.workspace?.mode === "team" ? (en ? "Team dashboard" : "ملخص الفريق") : en ? "Agency dashboard" : "ملخص الشركة", variant: "quiet", icon: "chart" })}${Dash.isOwner(broker) ? html`${Kit.button({ href: "/app/owner", label: en ? "App tracking" : "متابعة التطبيق", variant: "quiet", icon: "tools" })}` : ""}</div>`
   : ""}`;
 }
 

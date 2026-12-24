@@ -55,4 +55,10 @@ function periodRange(period, at, now = new Date()) {
   };
 }
 
-module.exports = { PERIODS, periodRange, isDay };
+/** Picked days (both included), as the dashboard links them; any other case is periodRange(). */
+function pickedRange({ period, at, from, to }, now = new Date()) {
+  if (!isDay(from) || !isDay(to) || from > to) return periodRange(period, at, now);
+  return { period: "custom", at: to, from: cairoStart(from).toISOString(), to: cairoStart(addDays(to, 1)).toISOString(), fromDay: from, toDay: to, prevAt: null, nextAt: null };
+}
+
+module.exports = { PERIODS, periodRange, pickedRange, isDay };

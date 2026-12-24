@@ -503,6 +503,7 @@ async function setDueDate(pool, actor, dealId, { balanceId, dueOn } = {}) {
     const deal = await lockDeal(db, actor, dealId);
     if (!deal) return { error: "not_found" };
     if (!["signed", "paid"].includes(deal.status)) return { error: "state" };
+    if (!balanceId) await require("./dealSides").ensureSideBalances(db, actor.agency_id, dealId);
     const { rowCount } = await db.query(
       "UPDATE deal_money_balances SET due_on = $4, remind_on = NULL WHERE agency_id = $2 AND deal_id = $3 AND (id = $1 OR ($1::uuid IS NULL AND commission_id IS NULL))",
       [balanceId || null, actor.agency_id, dealId, dueOn]
@@ -762,7 +763,7 @@ async function dueFollowUps(db, actor, now = new Date()) {
 // An owner's share with no rate of their own stays with the office, so it is never a payout (services/commissionView.js counts it the same way).
 const paidOut = (solo) => `EXISTS (SELECT 1 FROM brokers p WHERE p.id = a.broker_id AND p.agency_id = a.agency_id
           AND NOT (lower(p.role) = 'owner' AND (${solo} OR (p.commission_rate_pct IS NULL AND a.exception_reason IS NULL))))`;
-const isSolo = (actor) => actor.workspace?.mode === "solo";
+const loneOwner = (actor) => actor.workspace?.mode === "solo";
 
 async function upcomingPayouts(db, actor) {
   const { rows } = await db.query(
@@ -783,7 +784,7 @@ async function upcomingPayouts(db, actor) {
       WHERE a.agency_id = $1 AND a.broker_id = $2 AND a.earn_minor > paid.total AND ${paidOut("$3::boolean")}
         AND d.status IN ('signed', 'paid')
       ORDER BY a.scheduled_on NULLS LAST, d.ref, b.id LIMIT 5`,
-    [actor.agency_id, actor.id, isSolo(actor)]
+    [actor.agency_id, actor.id, loneOwner(actor)]
   );
   return rows.map((row) => ({
     ref: `D-${String(row.ref).padStart(4, "0")}`,
@@ -811,7 +812,7 @@ async function duePayouts(db, actor, now = new Date()) {
           WHERE balance_id = b.id AND kind = 'broker_payout' AND broker_id = a.broker_id AND voided_at IS NULL
         )
       ORDER BY d.ref LIMIT 5`,
-    [actor.agency_id, today, isSolo(actor)]
+    [actor.agency_id, today, loneOwner(actor)]
   );
   return rows.map((row) => `D-${String(row.ref).padStart(4, "0")}`);
 }
