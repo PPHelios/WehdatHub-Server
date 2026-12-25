@@ -23,7 +23,7 @@ beforeAll(async () => {
   h = await createHarness();
   await h.insertListing({ code: "RES-1", price_value: 6000000, down_payment_value: 1500000, remaining_amount: 3500000, installment_value: 250000, market: "resale", inventory_type: "resale_unit" });
   await h.insertListing({ code: "RES-2", price_value: 6000000, market: "resale", inventory_type: "resale_unit" });
-  await h.query("UPDATE listings SET description = $1 WHERE code = 'RES-2'", ["المدفوع 2 مليون\nالمتبقي 3 مليون\nالقسط ربع سنوي 150 ألف"]);
+  await h.query("UPDATE listings SET raw_text = $1 WHERE code = 'RES-2'", ["المدفوع 2 مليون\nالمتبقي 3 مليون\nالقسط ربع سنوي 150 ألف"]);
   server = h.app.app.listen(PORT);
   browser = await require("playwright").chromium.launch({ args: ["--no-sandbox"] });
   fs.mkdirSync(OUT, { recursive: true });

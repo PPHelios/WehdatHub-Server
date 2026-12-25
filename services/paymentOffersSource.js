@@ -105,7 +105,7 @@ function resaleOf(l) {
 
 /** Numbers written in the description that the unit's own fields lack; null when there is nothing to add. */
 function foundResale(l) {
-  const read = parseResale(l.description || l.raw_text);
+  const read = parseResale([l.raw_text, l.details?.clean_summary].filter(Boolean).join("\n"));
   const out = {};
   for (const [key, column] of Object.entries(FOUND_COLUMNS)) if (read[key] && !amount(l[column])) out[key] = read[key];
   if (out.installment && read.frequency) out.frequency = read.frequency;
