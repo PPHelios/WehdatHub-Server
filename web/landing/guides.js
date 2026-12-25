@@ -155,7 +155,7 @@ module.exports = [
       step(["اللوحة", "Dashboard"], ["أداء الفريق", "Team performance"], ["العملاء والمتابعات لكل بروكر.", "Clients and follow-ups per broker."], "dashboard", "#needs-action")
     ]),
   page("target-pace", "admin", ["التارجت", "Targets"],
-    ["ماشيين على التارجت ولا لأ؟", "Are you on pace for the target?"],
+    ["وصلنا لفين في التارجت؟", "Are you on pace for the target?"],
     ["حدّد تارجت لكل بروكر وتابع اللي اتحقق خلال الشهر.", "Set a target per broker and follow progress through the month."],
     [["متستناش آخر الشهر", "Don’t wait for month end"], ["الحق الفرص المفتوحة بدري.", "Act on open opportunities early."]],
     "campaign-tracking", [
