@@ -148,7 +148,8 @@ describe("2. lib/financials.js - Calculations & Payment Schedules", () => {
     const summary = F.calculatePlanSummary(basePrice, plan8Yr);
     assert.equal(summary.effective_price, 5695000);
     assert.equal(summary.down_payment, 569500);
-    assert.equal(summary.installment_amount, 160172);
+    // Floor, the last installment takes the rest: the same figure as the dated rows.
+    assert.equal(summary.installment_amount, 160171);
     assert.equal(summary.total_maintenance, 536000);
     assert.equal(summary.maintenance_per_split, 178667);
   });
@@ -182,9 +183,12 @@ describe("3. lib/financials.js - Advanced Milestones & Resale", () => {
     assert.equal(summary.down_payment, 348500);
     assert.equal(summary.total_milestones_amount, 697000);
 
-    const balloonRow = rows.find((r) => r.period === 12);
-    assert.equal(balloonRow.label.includes("دفعة استلام"), true);
-    assert.equal(balloonRow.amount > summary.installment_amount, true);
+    // Its own row on its real month, never merged into an installment.
+    const balloonRow = rows.find((r) => r.type === "milestone");
+    assert.equal(balloonRow.label, "دفعة استلام");
+    assert.equal(balloonRow.month, 36);
+    assert.equal(balloonRow.amount, 697000);
+    assert.equal(rows.find((r) => r.type === "installment" && r.period === 12).amount, summary.installment_amount);
   });
 });
 

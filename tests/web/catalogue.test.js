@@ -36,7 +36,9 @@ describe("projects and plans", () => {
     await Catalogue.linkUnits(h.pool, admin, project.id, { codes: "BD-DATE" });
     const { agent } = await signIn(h, "broker");
     const now = new Date();
-    const file = await agent.get(`/app/catalogue/projects/${project.id}/calculator.xlsx?unit=BD-DATE`).buffer(true).parse((res, cb) => {
+    const old = await agent.get(`/app/catalogue/projects/${project.id}/calculator.xlsx?unit=BD-DATE`);
+    expect(old.status).toBe(303);
+    const file = await agent.get(old.headers.location).buffer(true).parse((res, cb) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
       res.on("end", () => cb(null, Buffer.concat(chunks)));
@@ -44,7 +46,7 @@ describe("projects and plans", () => {
     expect(file.status).toBe(200);
     const workbook = new (require("exceljs").Workbook)();
     await workbook.xlsx.load(file.body);
-    expect(workbook.worksheets[0].getCell("B5").value).toEqual(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
+    expect(workbook.worksheets[0].getCell("A7").value).toEqual(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
   });
 
   test("a plan follows every unit of the project (phase plans only that phase's units); a unit's own plans stay; the worked example holds", async () => {
@@ -72,7 +74,7 @@ describe("projects and plans", () => {
     const s = Financials.calculatePlanSummary(10000000, one[0]);
     expect(s).toMatchObject({ down_payment: 1000000, total_installments_count: 32, installment_amount: 281250, total_maintenance: 800000 });
     const s2 = Financials.calculatePlanSummary(10000000, { ...(await plansOf("BD-2"))[1], maintenance_pct: 8 });
-    expect(s2).toMatchObject({ down_payment: 500000, total_milestones_amount: 500000, total_installments_count: 28, installment_amount: 321429 });
+    expect(s2).toMatchObject({ down_payment: 500000, total_milestones_amount: 500000, total_installments_count: 28, installment_amount: 321428 });
 
     // Deleting the plan takes it off the units; unlinking a unit removes the project's plans only.
     await Catalogue.deletePlan(h.pool, admin, project.id, r.plan.id);

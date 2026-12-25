@@ -34,9 +34,11 @@ function bars(series, key, { title = "", lang = "en" } = {}) {
 
 // P15 owner charts (ui.css .ui-chart: ui.js arms and animates them). Each returns "" below two points, so the
 // caller keeps only its table. Every chart carries its values in a <details> table and a role=img label that lists them.
+// A value written in Arabic ("2,656,248 ج.م") reads right to left like the rest of the page; numbers stay left to right.
+const dirOf = (v) => (/[\u0600-\u06FF]/.test(String(v)) ? "rtl" : "ltr");
 const fmt = (n) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-const valuesTable = (rows, heads, lang) => html`<details data-chart-values><summary>${lang === "en" ? "Values" : "الأرقام"}</summary><table class="ui-table"><thead><tr><th scope="col">${heads[0]}</th><th scope="col">${heads[1]}</th></tr></thead><tbody>${rows.map(([a, b]) => html`<tr><th scope="row" dir="auto">${a}</th><td dir="ltr">${b}</td></tr>`)}</tbody></table></details>`;
+const valuesTable = (rows, heads, lang) => html`<details data-chart-values><summary>${lang === "en" ? "Values" : "الأرقام"}</summary><table class="ui-table"><thead><tr><th scope="col">${heads[0]}</th><th scope="col">${heads[1]}</th></tr></thead><tbody>${rows.map(([a, b]) => html`<tr><th scope="row" dir="auto">${a}</th><td dir="${dirOf(b)}">${b}</td></tr>`)}</tbody></table></details>`;
 
 /**
  * Column chart of one number per row (oldest first). xKey is the label ("2026-11-09" shows as "11-09").
@@ -90,7 +92,7 @@ function hbars(rows, { title = "", name = "", heads = ["", ""], max = 8, lang = 
   const top = Math.max(1, ...list.map((r) => r.value));
   const text = (r) => r.text ?? fmt(r.value);
   const label = `${title}: ${list.map((r) => `${r.label} ${text(r)}`).join(", ")}`;
-  return html`<figure class="ui-chart" data-chart="${name}"><ul class="ui-progs ui-stage-bars ui-source-bars" role="img" aria-label="${label}">${list.map((r) => html`<li class="ui-prog"><span>${r.label}</span><progress max="${top}" value="${Math.max(0, Number(r.value) || 0)}" aria-hidden="true"></progress><b dir="ltr">${text(r)}</b></li>`)}</ul>${valuesTable(list.map((r) => [r.label, text(r)]), heads, lang)}</figure>`;
+  return html`<figure class="ui-chart" data-chart="${name}"><ul class="ui-progs ui-stage-bars ui-source-bars" role="img" aria-label="${label}">${list.map((r) => html`<li class="ui-prog"><span>${r.label}</span><progress max="${top}" value="${Math.max(0, Number(r.value) || 0)}" aria-hidden="true"></progress><b dir="${dirOf(text(r))}">${text(r)}</b></li>`)}</ul>${valuesTable(list.map((r) => [r.label, text(r)]), heads, lang)}</figure>`;
 }
 
 /**

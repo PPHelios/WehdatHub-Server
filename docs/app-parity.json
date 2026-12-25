@@ -36,6 +36,12 @@
   "commissions.js": {
     "app": "Commissions (PR 4)"
   },
+  "payment.js": {
+    "app": "PaymentCalculator, PaymentOffers, PaymentOffer, BudgetFit (api/paymentOffers.js)"
+  },
+  "publicOffer.js": {
+    "web": "client-facing page"
+  },
   "compare.js": {
     "app": "Compare"
   },

@@ -744,8 +744,8 @@ test("catalogue media and facts adapt to the viewport and keep project tools rea
     expect(await pg.locator("[data-presentation]").isVisible()).toBe(true);
     await pg.goBack();
     await pg.locator("[data-calc-link]").click();
-    await pg.waitForURL(/\/calculator(\?|$)/);
-    expect(new URL(pg.url()).pathname).toBe("/app/catalogue/projects/" + project.id + "/calculator");
+    await pg.waitForURL(/\/app\/payment\?/);
+    expect(new URL(pg.url()).searchParams.get("project")).toBe(project.id);
   } finally {
     await ctx.close();
   }

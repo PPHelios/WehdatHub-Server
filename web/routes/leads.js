@@ -825,6 +825,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const beforeId = /^\d+$/.test(String(req.query.before || "")) ? req.query.before : null;
     const tl = await Leads.timeline(pool, broker, lead.id, { beforeId });
     const [requests, offers] = await Promise.all([LeadRequests.listRequests(pool, broker, lead), LeadOffers.list(pool, broker, lead)]);
+    const paymentOffers = await require("./payment").leadSection(pool, broker, lead, { canWork: canAct && !Stages.isClosed(lead.stage), lang });
     for (const r of requests) r.matches = await LeadRequests.currentMatches(pool, broker.agency_id, r.filters, { limit: 3, searchId: r.id });
     const refused = requests.some((r) => r.matches.rows.length) ? await require("../../services/refusals").forLead(pool, broker.agency_id, lead.id) : [];
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
@@ -911,6 +912,7 @@ ${!canAct ? "" : openRow(html`<section class="ui-card" id="follow-up"><h2>${icon
 </section>`)}
 ${!canAct ? "" : openRow(viewingSection({ askedCode: asked && unit === asked ? unit.code : "",  lead, viewing, unit, path, hidden, lang, slots, pickedAt: validPicked(req.query.at) }), Boolean(validPicked(req.query.at)))}
 ${openRow(offersSection({ offers, lead, unit, path, hidden, lang, canEdit: canEditLead(broker, lead) }))}
+${openRow(paymentOffers)}
 ${leases.length
   ? openRow(html`<section class="ui-card" id="leases"><h2>${icon("key", 18)} ${L(lang, "إيجار", "Lease")}</h2><ul>${leases.map(
       (z) => html`<li data-tenant-lease="${z.code}"><a href="/app/units/${encodeURIComponent(z.code)}#lease">${z.code}</a> · ${L(lang, `من ${Stages.cairoDay(new Date(z.start_date))} لحد ${Stages.cairoDay(z.end)}`, `${Stages.cairoDay(new Date(z.start_date))} to ${Stages.cairoDay(z.end)}`)}</li>`

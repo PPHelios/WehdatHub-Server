@@ -3,6 +3,8 @@
 
 const Authz = require("../../lib/authz");
 const Queue = require("../../services/accessQueue");
+const Offers = require("../../services/paymentOffers");
+const PayWords = require("../views/payment");
 const Period = require("../../lib/period");
 const { html, raw } = require("../html");
 const Kit = require("../views/kit");
@@ -62,11 +64,14 @@ function register(web, { pool, page }) {
           : Kit.button({ href: "/app/units", variant: "quiet", label: L(lang, "افتح الوحدات", "Browse units") })
       }) : out.rows.map(requestCard);
 
+    // Managers approve payment offers outside the developer's rules; the waiting ones are pointed to here.
+    const offers = (await Offers.list(pool, broker, { status: "needs_approval" })).waiting || 0;
     return page(req, res, {
       title: L(lang, "طلبات كشف تفاصيل الوحدات", "Private data requests"),
       nav: "links",
       body: html`<section class="access-requests">
 <header class="access-head">${Kit.pageHeading({ title: L(lang, "طلبات كشف تفاصيل الوحدات", "Private data requests"), description: L(lang, "راجع طلبات رؤية بيانات المالك والعنوان، وردّ عليها من مكان واحد.", "Review and answer requests to see owner and address details in one place.") })}</header>
+${offers ? Kit.notice({ tone: "warn", data: { "offers-waiting": offers }, text: PayWords.fill(PayWords.t(lang).waitingCount, { n: offers }), action: Kit.button({ href: "/app/payment/offers?status=needs_approval", label: PayWords.t(lang).offers, variant: "quiet", size: "sm" }) }) : ""}
 <details class="ui-card access-help" data-howto><summary>${L(lang, "إزاي أستخدم الصفحة دي؟", "How this page works")}</summary><p>${L(lang, "دي طلبات البروكرز لرؤية بيانات الوحدة الخاصة زي المالك والعنوان واللوكيشن. وافق أو ارفض، والبروكر بيتبلّغ. الموافقة بتفضل ٣٠ يوم.", "Brokers ask here to see private unit details such as the owner, address, and location. Approve or decline each request; the broker is notified. Approval lasts 30 days.")}</p>
 ${sum.canAnswer ? "" : html`<p class="ui-card-sub">${L(lang, "المديرين بيردوا على الطلبات؛ صاحب الشركة بيرد لو مفيش مدير.", "Managers answer requests; the agency owner answers when there is no manager.")}</p>`}</details>
 ${Period.tabs(PATH, params, p.key, lang)}

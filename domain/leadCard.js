@@ -144,6 +144,8 @@ function timelineLine(ev, lang) {
         return L(lang, `📤 اتبعتله ${d.code || "وحدة"}`, `📤 Sent ${d.code || "a unit"}`);
       case "share_opened":
         return L(lang, `👀 فتح ${d.code || "الرابط"}`, `👀 Opened ${d.code || "the link"}`);
+      case "payment_offer":
+        return L(lang, `📄 اتبعتله عرض سداد${d.code ? ` ${d.code}` : ""}`, `📄 Payment offer sent${d.code ? ` ${d.code}` : ""}`);
       case "offer":
         return offerLine(d, lang);
       case "deal":

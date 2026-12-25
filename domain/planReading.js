@@ -5,6 +5,8 @@
 
 const MAX_PAGES = 8;
 const MAX_PLANS = 12;
+// A page's answer keeps more than are shown, so a cut list can be told to the person.
+const MAX_READ = 48;
 const VERSION = "plans-v1";
 const FREQUENCIES = ["monthly", "quarterly", "semi_annual", "annual"];
 const DUE = ["delivery", "installments", "contract"];
@@ -59,21 +61,24 @@ function plansFromAnswer(text) {
   const data = parseJson(text);
   const list = Array.isArray(data?.plans) ? data.plans : Array.isArray(data) ? data : null;
   if (!list) return { error: "AI_BAD_JSON" };
-  return { result: list.slice(0, MAX_PLANS).map(planOf).filter(Boolean) };
+  return { result: list.slice(0, MAX_READ).map(planOf).filter(Boolean) };
 }
 
-/** Plans from every page, the same plan (name, down payment and years) once. */
-function mergePlans(pages) {
+/** Plans from every page, the same plan (name, down payment, years and frequency) once; all of them. */
+function uniquePlans(pages) {
   const seen = new Set();
   const out = [];
   for (const p of pages.flat()) {
-    const key = `${p.name.toLowerCase()}|${p.down_payment_pct}|${p.years}`;
+    const key = `${p.name.toLowerCase()}|${p.down_payment_pct}|${p.years}|${p.frequency}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(p);
   }
-  return out.slice(0, MAX_PLANS);
+  return out;
 }
+
+/** The plans the preview shows: the first MAX_PLANS. */
+const mergePlans = (pages) => uniquePlans(pages).slice(0, MAX_PLANS);
 
 /** A plan → the body the plan form posts (services/catalogue.js planFields). */
 function formInput(p) {
@@ -93,4 +98,4 @@ function formInput(p) {
   };
 }
 
-module.exports = { MAX_PAGES, MAX_PLANS, VERSION, PROMPT, plansFromAnswer, mergePlans, formInput };
+module.exports = { MAX_PAGES, MAX_PLANS, VERSION, PROMPT, plansFromAnswer, uniquePlans, mergePlans, formInput };

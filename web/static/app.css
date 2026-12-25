@@ -1657,7 +1657,7 @@ article[data-public-unit] > p.line {
 }
 article[data-public-unit] > p.line strong { font-weight: 800; }
 article[data-public-unit] > .car { margin: 0 auto 22px; }
-article[data-public-unit] > ul.facts {
+:is(article[data-public-unit], article[data-public-offer]) > ul.facts {
   list-style: none;
   margin: 22px 0 24px;
   padding: 0;
@@ -1665,7 +1665,7 @@ article[data-public-unit] > ul.facts {
   grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
   gap: 14px;
 }
-article[data-public-unit] > ul.facts li {
+:is(article[data-public-unit], article[data-public-offer]) > ul.facts li {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1682,18 +1682,18 @@ article[data-public-unit] > ul.facts li {
   text-align: start;
   transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease), border-color 0.18s var(--ease);
 }
-article[data-public-unit] > ul.facts li:hover {
+:is(article[data-public-unit], article[data-public-offer]) > ul.facts li:hover {
   border-color: color-mix(in srgb, var(--brand) 65%, var(--line-strong));
   border-inline-start-color: var(--brand-hi);
   box-shadow: var(--shadow-lg), 0 0 18px color-mix(in srgb, var(--brand) 22%, transparent);
 }
-@media (hover: hover) { article[data-public-unit] > ul.facts li:hover { transform: translateY(-2px); } }
-article[data-public-unit] > ul.facts .fact-head {
+@media (hover: hover) { :is(article[data-public-unit], article[data-public-offer]) > ul.facts li:hover { transform: translateY(-2px); } }
+:is(article[data-public-unit], article[data-public-offer]) > ul.facts .fact-head {
   display: flex;
   align-items: center;
   gap: 7px;
 }
-article[data-public-unit] > ul.facts .fact-ico {
+:is(article[data-public-unit], article[data-public-offer]) > ul.facts .fact-ico {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1701,25 +1701,26 @@ article[data-public-unit] > ul.facts .fact-ico {
   line-height: 1;
   flex: none;
 }
-article[data-public-unit] > ul.facts .fact-lbl {
+:is(article[data-public-unit], article[data-public-offer]) > ul.facts .fact-lbl {
   font-size: var(--t-sm);
   font-weight: 700;
   color: var(--brand-ink);
   letter-spacing: 0.01em;
 }
-:root[data-theme="dark"] article[data-public-unit] > ul.facts .fact-lbl {
+:root[data-theme="dark"] :is(article[data-public-unit], article[data-public-offer]) > ul.facts .fact-lbl {
   color: var(--brand-ink);
 }
-article[data-public-unit] > ul.facts .fact-val {
+:is(article[data-public-unit], article[data-public-offer]) > ul.facts .fact-val {
   font-size: var(--t-heading);
   font-weight: 800;
   color: var(--ink);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
-:root[data-theme="dark"] article[data-public-unit] > ul.facts .fact-val {
+:root[data-theme="dark"] :is(article[data-public-unit], article[data-public-offer]) > ul.facts .fact-val {
   color: var(--c-on-hero);
 }
+article[data-public-offer] > ul.facts { margin-block: 0; } /* the offer stack's gap is the space */
 article[data-public-unit] > ul.tags { margin: 18px 0 0; gap: 8px 10px; }
 article[data-public-unit] > ul.tags li {
   padding: 6px 14px;
@@ -2507,7 +2508,7 @@ ul.timeline > li[data-event*="viewing"]::before { background: var(--accent); box
   .scard:hover,
   .bcard:hover,
   .pj-card:hover,
-  article[data-public-unit] > ul.facts li:hover,
+  :is(article[data-public-unit], article[data-public-offer]) > ul.facts li:hover,
   article[data-public-unit] #plans [data-plan]:hover,
   article[data-public-unit] > section.ui-card.ui-notice:not(#interest) .row .ui-btn:hover,
   article[data-compare] > section.ui-card.ui-notice .row .ui-btn:hover,

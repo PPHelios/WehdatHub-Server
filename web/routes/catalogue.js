@@ -7,7 +7,6 @@ const Kit = require("../views/kit");
 
 const Catalogue = require("../../services/catalogue");
 const PlanRules = require("../../services/planRules");
-const F = require("../../lib/financials");
 const Commission = require("../../domain/commission");
 const { isManager } = require("../../lib/authz");
 const PriceSheets = require("../../services/priceSheets");
@@ -23,6 +22,10 @@ const PlanReading = require("../../services/planReading");
 const PR = require("../../domain/planReading");
 const RateLimit = require("../../lib/rateLimit");
 const Clarify = require("../../domain/projectClarify");
+const Vis = require("../../lib/visibility");
+const Describe = require("../../domain/describe");
+const { roomsOf } = require("../../domain/fieldRules");
+const { arCount } = require("../../domain/arabicCount");
 const { html } = require("../html");
 const { icon } = require("../icons");
 const { tabs } = require("../views/tabs");
@@ -73,11 +76,16 @@ function plansReadSection(lang, project, reading, query = {}) {
   const notice = err
     ? Kit.notice({ tone: "bad", text: html`${err[lang === "en" ? 1 : 0]}${query.plans_error === "ALLOWANCE" ? L(lang, ` محتاج ${Number(query.needed) || 0} وفاضل ${Number(query.left) || 0}.`, ` Needs ${Number(query.needed) || 0}, ${Number(query.left) || 0} left.`) : ""}` })
     : query.plans_saved
-      ? Kit.notice({ tone: "ok", text: html`${L(lang, `اتحفظ ${Number(query.plans_saved) || 0} نظام.`, `${Number(query.plans_saved) || 0} plan(s) saved.`)}${query.plans_failed ? html` ${icon("stop", 14)} ${L(lang, "مااتحفظش", "Not saved")}: ${String(query.plans_failed).slice(0, 200)}` : ""}` })
+      ? Kit.notice({ tone: "ok", text: html`${L(lang, `اتحفظ ${Number(query.plans_saved) || 0} نظام.`, `${Number(query.plans_saved) || 0} plan(s) saved.`)}${[].concat(query.plans_failed || []).slice(0, PR.MAX_PLANS).map((v) => {
+          // "field:name": why each plan was not saved.
+          const [, field, name] = /^([a-z_]*):(.*)$/s.exec(String(v)) || [null, "", String(v)];
+          return html`<br>${icon("stop", 14)} ${L(lang, "مااتحفظش", "Not saved")}: <bdi>${name.slice(0, 80)}</bdi>. ${errorText({ field }, lang)}`;
+        })}` })
       : "";
   const preview = draft?.plans?.length
     ? html`<form method="post" action="${base}/plans/draft/apply" class="stack" data-plans-draft>
     <p>${icon("spark", 16)} ${L(lang, `أنظمة اتقرت من ${draft.file_name}. علّم اللي عايزه، عدّل لو محتاج، واحفظ.`, `Plans read from ${draft.file_name}. Tick the ones you want, edit if needed, and save.`)}</p>
+    ${draft.cut > 0 ? Kit.notice({ tone: "warn", data: { "plans-cut": true }, text: L(lang, `الملف فيه أنظمة أكتر: بنعرض أول ${PR.MAX_PLANS} بس، و${draft.cut} مش ظاهرين. ضيفهم بإيدك لو محتاجهم.`, `The file has more plans: only the first ${PR.MAX_PLANS} are shown, ${draft.cut} are not. Add them by hand if you need them.`) }) : ""}
     ${draft.plans.map((pl, i) => html`<fieldset data-draft-plan="${i}"><legend><label><input type="checkbox" name="pick" value="${i}" checked> ${pl.name}</label></legend>
       <div class="row">
         <label>${L(lang, "الاسم", "Name")} <input name="name_${i}" maxlength="80" value="${pl.name}"></label>
@@ -133,14 +141,6 @@ const FREQ = {
   quarterly: ["ربع سنوي", "Quarterly"],
   semi_annual: ["كل 6 شهور", "Every 6 months"],
   annual: ["سنوي", "Yearly"]
-};
-const ROW_TYPE = {
-  down_payment: ["المقدم", "Down payment"],
-  cash_payment: ["دفع كاش", "Cash payment"],
-  installment: ["قسط", "Installment"],
-  milestone_installment: ["قسط على مرحلة", "Milestone installment"],
-  balloon: ["دفعة استلام / سنوية (بالون)", "Balloon payment"],
-  maintenance: ["الصيانة", "Maintenance"]
 };
 const DUE = { delivery: ["عند الاستلام", "At delivery"], installments: ["مقسمة على الأقساط", "Split over installments"], contract: ["عند التعاقد", "At contract"] };
 const FIELD = {
@@ -296,7 +296,7 @@ function clarifyCard(lang, base, notes) {
 }
 
 function projectPage(lang, manager, data, developers, { notice = null, prices = null, commissionTerms = null, highlights = null, plansRead = null, gallery = null, photos = [], askContext = null } = {}) {
-  const { project: p, developer: d, phases, plans, materials, units } = data;
+  const { project: p, developer: d, phases, plans, materials, units, unitTotal = units.length } = data;
   const base = `/app/catalogue/projects/${p.id}`;
   const phaseName = (id) => phases.find((x) => x.id === id)?.name;
   const facts = [
@@ -341,7 +341,7 @@ ${prices ? html`<details class="proj-fold" id="prices-fold"><summary>${icon("tag
     ${Kit.button({ label: L(lang, "إضافة مرحلة", "Add phase"), variant: "quiet" })}</form>` : ""}
 </section></details>
 
-<p class="row">${Kit.button({ href: `${base}/present`, label: L(lang, "عرض للعميل", "Client presentation"), data: { "present-link": true } })} ${Kit.button({ href: `${base}/calculator`, label: L(lang, "حاسبة الأنظمة", "Payment calculator"), variant: "quiet", data: { "calc-link": true } })}</p>
+<p class="row">${Kit.button({ href: `${base}/present`, label: L(lang, "عرض للعميل", "Client presentation"), data: { "present-link": true } })} ${Kit.button({ href: `/app/payment?project=${p.id}`, label: L(lang, "حاسبة السداد", "Payment calculator"), variant: "quiet", data: { "calc-link": true } })}</p>
 `;
   const plansTab = html`<section class="ui-card" id="plans">
   <h2>${icon("card", 18)} ${L(lang, "أنظمة السداد", "Payment plans")}</h2>
@@ -391,7 +391,8 @@ ${commissionTerms ? html`<h2 id="commission-area">${icon("lock", 18)} ${L(lang, 
 
 `;
   const unitsTab = html`<section class="ui-card" id="units">
-  <h2>${icon("home", 18)} ${L(lang, "وحدات المشروع", "Project units")} (${units.length})</h2>
+  <h2>${icon("home", 18)} ${L(lang, "وحدات المشروع", "Project units")} (${unitTotal})</h2>
+  ${unitTotal > units.length ? Kit.notice({ tone: "warn", data: { "units-cut": true }, text: L(lang, `القايمة دي فيها أول ${units.length} وحدة بس من ${unitTotal}.`, `This list shows only ${units.length} of ${unitTotal} units.`) }) : ""}
   ${units.length ? html`<ul>${units.map((u) => html`<li data-unit="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${u.developer_unit_code ? ` · ${u.developer_unit_code}` : ""}${u.phase_id ? ` · ${phaseName(u.phase_id) || ""}` : ""} · ${u.status}${manager ? html` <form method="post" action="${base}/units/${u.id}/unlink" class="inline" data-confirm="${L(lang, `تشيل الوحدة ${u.code} من المشروع؟`, `Remove unit ${u.code} from the project?`)}">${Kit.button({ label: L(lang, "شيلها من المشروع", "Remove from project"), variant: "quiet", danger: true, size: "sm" })}</form>` : ""}</li>`)}</ul>` : html`<p class="muted">${L(lang, "لسه مفيش وحدات مربوطة بالمشروع.", "No units linked yet.")}</p>`}
   ${manager ? html`<form method="post" action="${base}/units" class="stack" data-link-units>
     <label>${L(lang, "اربط وحدات بأكوادها (مسافة أو فاصلة بينهم)", "Link units by code (space or comma between)")} <input name="codes" required dir="ltr"></label>
@@ -483,12 +484,23 @@ function register(web, { pool, page, assets }) {
     return data ? showForm(req, res, { project: data.project, notice, status }) : notFound(req, res);
   };
 
+  /** How many of the project's units this person may see (all statuses, or one). */
+  const unitCount = async (actor, projectId, status = null) => {
+    const { rows } = await pool.query(
+      `SELECT count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND project_id = $1 AND agency_id = $2 AND ($3::text IS NULL OR status = $3)`,
+      [projectId, actor.agency_id, status]
+    );
+    return rows[0].n;
+  };
+
   const showProject = async (req, res, notice = null, status = 200) => {
     const lang = langOf(req);
     const actor = req.session.broker;
     const data = await Catalogue.getProject(pool, actor, req.params.id);
     if (!data) return notFound(req, res);
     const manager = isManager(actor);
+    // getProject lists at most 200 units; the page says so when there are more.
+    data.unitTotal = data.units.length >= 200 ? await unitCount(actor, data.project.id) : data.units.length;
     const [developers, sheets, increases] = await Promise.all([
       manager ? Catalogue.listDevelopers(pool, actor) : [],
       manager ? PriceSheets.listSheets(pool, actor, data.project.id) : [],
@@ -576,35 +588,17 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
   web.get("/catalogue/developers/:id", (req, res) => showDeveloper(req, res));
   web.post("/catalogue/developers/:id", write((req) => Catalogue.saveDeveloper(pool, actorOf(req), { ...req.body, id: req.params.id }), { show: showDeveloper, done: (req) => `/app/catalogue/developers/${req.params.id}?saved=1` }));
 
-  // Step 6: the payment schedule of the calculator's plan as an Excel file (same inputs as the calculator page).
-  web.get("/catalogue/projects/:id/calculator.xlsx", async (req, res) => {
-    const lang = langOf(req);
-    const actor = req.session.broker;
-    const data = await Catalogue.getProject(pool, actor, req.params.id);
-    if (!data) return notFound(req, res);
-    const rules = data.project.plan_rules || {};
-    const unit = (await Catalogue.availableUnits(pool, actor, req.params.id)).find((u) => u.code === req.query.unit) || null;
-    if (!unit || !(Number(unit.price_value) > 0)) return res.status(404).send("no priced unit");
-    const frequency = PlanRules.FREQUENCIES.includes(req.query.freq) ? req.query.freq : "quarterly";
-    const down = Math.min(100, Math.max(0, Number(req.query.down ?? 10) || 0));
-    const years = Math.min(20, Math.max(0, Number(req.query.years ?? 8) || 0));
-    const plan = { down_payment_pct: down, years, frequency, discount_pct: 0, maintenance_pct: rules.maintenance_pct, maintenance_due: rules.maintenance_due };
-    const out = F.generateDetailedSchedule(Number(unit.price_value), plan, new Date());
-    const ExcelJS = require("exceljs");
-    const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet(lang === "en" ? "Schedule" : "الجدول");
-    ws.views = [{ rightToLeft: lang !== "en" }];
-    ws.addRow([lang === "en" ? "Unit" : "الوحدة", unit.code, lang === "en" ? "Project" : "المشروع", data.project.name]);
-    ws.addRow([lang === "en" ? "Price" : "السعر", Math.round(Number(unit.price_value)), lang === "en" ? "Down payment %" : "المقدم %", down, lang === "en" ? "Years" : "السنين", years]);
-    ws.addRow([]);
-    ws.addRow([lang === "en" ? "No." : "م", lang === "en" ? "Due date" : "التاريخ", lang === "en" ? "Type" : "النوع", lang === "en" ? "Amount" : "المبلغ", lang === "en" ? "Maintenance" : "الصيانة", lang === "en" ? "Total" : "الإجمالي"]);
-    for (const r of out.rows) {
-      const [day, month, year] = r.due_date.split("/");
-      ws.addRow([r.period, year ? new Date(`${year}-${month}-${day}T00:00:00Z`) : "", label2(ROW_TYPE, r.type, lang), Math.round(r.amount || 0), Math.round(r.maintenance_amount || 0), Math.round(r.total_outflow || 0)]);
-    }
-    ws.getColumn(2).numFmt = "dd/mm/yyyy";
-    const buf = await wb.xlsx.writeBuffer();
-    return res.set({ "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="schedule-${unit.code}.xlsx"` }).send(Buffer.from(buf));
+  // The old calculator's addresses (saved links) open the payment calculator (web/routes/payment.js) and its schedule file.
+  const PROJECT_ID = /^[0-9a-f-]{36}$/i;
+  const calculatorOf = (req) => {
+    const unit = String(req.query.unit || "");
+    const old = [["down", "dp1"], ["years", "y1"], ["freq", "f1"]].filter(([from]) => req.query[from]).map(([from, to]) => [to, String(req.query[from])]);
+    return { unit, query: new URLSearchParams([unit ? ["unit", unit] : ["project", req.params.id], ...old]).toString() };
+  };
+  web.get("/catalogue/projects/:id/calculator.xlsx", (req, res) => {
+    if (!PROJECT_ID.test(req.params.id)) return notFound(req, res);
+    const { unit, query } = calculatorOf(req);
+    return res.redirect(303, `/app/payment${unit ? "/schedule.xlsx" : ""}?${query}`);
   });
 
   // The ticked files as one WhatsApp message: shown first, then opened. Only what a client may see, whatever ids are asked.
@@ -634,9 +628,12 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const money = (n) => Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "ar-EG-u-nu-latn") + (lang === "en" ? " EGP" : " ج.م");
     const types = new Map();
     const available = await Catalogue.availableUnits(pool, actor, req.params.id);
-    for (const u of available.filter((x) => Number(x.price_value) > 0)) {
-      const key = `${u.property_type || "other"}|${u.bedrooms ?? ""}`;
-      const t = types.get(key) || { type: u.property_type || "other", bedrooms: u.bedrooms, count: 0, from: Infinity, areaMin: Infinity, areaMax: 0 };
+    const listed = available.filter((x) => Number(x.price_value) > 0);
+    const notListed = (await unitCount(actor, req.params.id, "active")) - listed.length;
+    for (const u of listed) {
+      const rooms = roomsOf(u);
+      const key = `${u.property_type || "other"}|${rooms ?? ""}`;
+      const t = types.get(key) || { type: u.property_type || "other", bedrooms: rooms, count: 0, from: Infinity, areaMin: Infinity, areaMax: 0 };
       t.count += 1;
       t.from = Math.min(t.from, Number(u.price_value));
       if (Number(u.area_value) > 0) { t.areaMin = Math.min(t.areaMin, Number(u.area_value)); t.areaMax = Math.max(t.areaMax, Number(u.area_value)); }
@@ -648,82 +645,34 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const plans = data.plans.filter((pl) => pl.exception_status !== "needs_approval");
     const files = data.materials.filter((m) => m.client_visible && m.kind !== "price_sheet" && m.check_status !== "broken");
     const delivery = p.delivery_year ? `${p.delivery_quarter ? `Q${p.delivery_quarter} ` : ""}${p.delivery_year}` : null;
+    const photos = (await Gallery.sharedFor(pool, { project_id: p.id, agency_id: actor.agency_id })).map((i) => i.url);
     const body = html`<section class="ui-card stack" id="presentation" data-presentation>
-  ${Kit.pageHeading({ title: lang === "en" ? p.name_en || p.name : p.name, glyph: "building", description: `${data.developer?.name || ""}${delivery ? ` · ${L(lang, "التسليم", "Delivery")} ${delivery}` : ""}` })}
+  ${Kit.pageHeading({ title: lang === "en" ? p.name_en || p.name : p.name, glyph: "building", description: [data.developer?.name, delivery ? `${L(lang, "التسليم", "Delivery")} ${delivery}` : ""].filter(Boolean).join(" · ") })}
+  ${carousel(photos, lang)}
   ${featureChips.length ? html`<p class="row wrap">${featureChips.map((c) => Kit.tag({ text: c }))}</p>` : ""}
   ${unitTypes.length ? html`<div class="stack"><h2>${L(lang, "الوحدات المتاحة", "Available units")}</h2>
-    ${unitTypes.map((t) => html`<div class="ui-card"><strong>${require("../../domain/describe").typeLabel({ property_type: t.type }, lang)}${t.bedrooms ? ` · ${t.bedrooms} ${L(lang, "غرف", "bed")}` : ""}</strong>
-      <p>${L(lang, "من", "From")} ${money(t.from)} · ${t.count} ${L(lang, "وحدة", "units")}${t.areaMax ? ` · ${Math.round(t.areaMin)}–${Math.round(t.areaMax)} ${L(lang, "م²", "m²")}` : ""}</p></div>`)}
+    ${unitTypes.map((t) => {
+      const unit = { property_type: t.type, bedrooms: t.bedrooms };
+      // A studio says it in its type; one room reads "غرفة واحدة" / "1 bed".
+      const beds = Describe.bedsLabel(unit, lang);
+      const areas = [...new Set([Math.round(t.areaMin), Math.round(t.areaMax)])].join("–");
+      return html`<div class="ui-card"><strong>${Describe.typeLabel(unit, lang)}${beds ? ` · ${beds}` : ""}</strong>
+      <p>${L(lang, "من", "From")} ${money(t.from)} · ${L(lang, arCount(t.count, "1 وحدة", "وحدتين", "وحدات", "وحدة"), `${t.count} ${t.count === 1 ? "unit" : "units"}`)}${t.areaMax ? ` · ${areas} ${L(lang, "م²", "m²")}` : ""}</p></div>`;
+    })}
   </div>` : ""}
+  ${notListed > 0 ? Kit.notice({ tone: "warn", data: { "not-listed": true }, text: L(lang, "مش كل الوحدات المتاحة معروضة هنا: بنعرض اللي ليها سعر بالجنيه بس.", "Not every available unit is listed here: only units with a price in EGP are shown.") }) : ""}
   ${plans.length ? html`<div class="stack"><h2>${L(lang, "أنظمة السداد", "Payment plans")}</h2>
-    ${plans.map((pl) => html`<div class="ui-card"><strong>${pl.name}</strong><p>${L(lang, "المقدم", "Down payment")} ${Number(pl.down_payment_pct)}%${Number(pl.years) ? ` · ${Number(pl.years)} ${L(lang, "سنين", "years")}` : ""} · ${label2(FREQ, pl.frequency, lang)}</p></div>`)}
+    ${plans.map((pl) => html`<div class="ui-card"><strong>${pl.name}</strong><p>${Number(pl.years) ? `${L(lang, "المقدم", "Down payment")} ${Number(pl.down_payment_pct)}% · ${Number(pl.years)} ${L(lang, "سنين", "years")} · ${label2(FREQ, pl.frequency, lang)}` : Number(pl.down_payment_pct) < 100 ? `${L(lang, "المقدم", "Down payment")} ${Number(pl.down_payment_pct)}% · ${L(lang, "كاش", "Cash")}` : L(lang, "كاش", "Cash")}</p></div>`)}
   </div>` : ""}
   ${files.length ? html`<div class="stack"><h2>${L(lang, "ملفات ولينكات", "Files and links")}</h2>
     <ul>${files.map((m) => html`<li><a href="${Storage.photoUrl(m.url)}" target="_blank" rel="noopener noreferrer">${m.label}</a> · ${label2(KIND, m.kind, lang)}</li>`)}</ul></div>` : ""}
-  <p>${Kit.button({ href: `/app/catalogue/projects/${p.id}/calculator`, label: L(lang, "احسب نظام سداد", "Calculate a payment plan") })}</p>
+  <p class="row wrap">${Kit.button({ href: `/app/payment?project=${p.id}`, label: L(lang, "حاسبة السداد", "Payment calculator"), icon: "calculator" })} ${Kit.button({ href: `/app/payment?project=${p.id}#pay-send`, label: L(lang, "عرض سداد", "Payment offer"), icon: "send", variant: "quiet" })}</p>
   <p>${Kit.button({ href: `/app/catalogue/projects/${p.id}`, label: L(lang, "رجوع للمشروع", "Back to project"), variant: "quiet", size: "sm" })}</p>
 </section>`;
     return page(req, res, { title: `${lang === "en" ? p.name_en || p.name : p.name} · ${L(lang, "عرض", "Presentation")}`, nav: "catalogue", body });
   });
 
-  // Step 2: the payment calculator for one project unit. Inputs are GET fields so the page works without script; a
-  // static script submits it on each change. Rule checks come from the project's plan rules.
-  web.get("/catalogue/projects/:id/calculator", async (req, res) => {
-    const lang = langOf(req);
-    const actor = req.session.broker;
-    const data = await Catalogue.getProject(pool, actor, req.params.id);
-    if (!data) return notFound(req, res);
-    const rules = data.project.plan_rules || {};
-    const units = (await Catalogue.availableUnits(pool, actor, req.params.id)).filter((u) => Number(u.price_value) > 0);
-    const unit = units.find((u) => u.code === req.query.unit) || units[0] || null;
-    const frequency = PlanRules.FREQUENCIES.includes(req.query.freq) ? req.query.freq : "quarterly";
-    const down = Math.min(100, Math.max(0, Number(req.query.down ?? 10) || 0));
-    const years = Math.min(20, Math.max(0, Number(req.query.years ?? 8) || 0));
-    // Fees show only when some available unit in the project has the feature they stand for (the data decides).
-    const unitKeys = new Set(units.flatMap((u) => u.feature_keys || []));
-    const fees = PlanRules.visibleFees((rules.optional_fees || []).map((f, i) => ({ ...f, i, on: req.query[`fee${i}`] === "1" })), unitKeys);
-    const verdict = PlanRules.checkPlan(rules, { down_payment_pct: down, years, frequency, discount_pct: 0 });
-    const price = unit ? Math.round(Number(unit.price_value)) : 0;
-    const summary = price ? F.calculatePlanSummary(price, { down_payment_pct: down, years, frequency, discount_pct: 0, maintenance_pct: rules.maintenance_pct, maintenance_due: rules.maintenance_due }) : null;
-    const extra = fees.filter((f) => f.on).reduce((sum, f) => sum + f.amount, 0);
-    // The same numbers as JSON, for the page to update in place when an input changes.
-    if (req.query.format === "json") {
-      return res.json({
-        price,
-        down_payment: summary ? Math.round(summary.down_payment) : 0,
-        installment: summary ? Math.round(summary.installment_amount) : 0,
-        installments: summary ? summary.total_installments_count : 0,
-        extra,
-        exception: verdict.exception,
-        reasons: verdict.reasons
-      });
-    }
-    const money = (n) => Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "ar-EG-u-nu-latn") + (lang === "en" ? " EGP" : " ج.م");
-    const body = html`<section class="ui-card stack" id="calculator" data-calculator>
-  ${Kit.pageHeading({ title: L(lang, "حاسبة الأنظمة", "Payment calculator"), description: data.project.name, glyph: "calculator" })}
-  <form method="get" action="/app/catalogue/projects/${data.project.id}/calculator" class="stack" data-calc>
-    <label>${L(lang, "الوحدة", "Unit")} <select name="unit">${units.map((u) => html`<option value="${u.code}"${u.code === (unit && unit.code) ? " selected" : ""}>${u.code} · ${money(u.price_value)}</option>`)}</select></label>
-    <div class="row">
-      <label>${L(lang, "المقدم %", "Down payment %")} <input name="down" type="number" min="0" max="100" step="0.5" value="${down}" dir="ltr"></label>
-      <label>${L(lang, "السنين", "Years")} <input name="years" type="number" min="0" max="20" step="0.5" value="${years}" dir="ltr"></label>
-      <label>${L(lang, "القسط", "Installments")} <select name="freq">${PlanRules.FREQUENCIES.map((f) => html`<option value="${f}"${f === frequency ? " selected" : ""}>${label2(FREQ, f, lang)}</option>`)}</select></label>
-    </div>
-    ${fees.length ? html`<fieldset><legend>${L(lang, "مصاريف اختيارية", "Optional fees")}</legend>${fees.map((f) => html`<label><input type="checkbox" name="fee${f.i}" value="1"${f.on ? " checked" : ""}> ${f.label}: ${money(f.amount)}</label>`)}</fieldset>` : ""}
-    <noscript>${Kit.button({ label: L(lang, "احسب", "Calculate") })}</noscript>
-  </form>
-  ${summary ? html`<p>${Kit.button({ href: `/app/catalogue/projects/${data.project.id}/calculator.xlsx?unit=${encodeURIComponent(unit.code)}&down=${down}&years=${years}&freq=${frequency}`, label: L(lang, "حمّل الجدول (إكسيل)", "Download schedule (Excel)"), variant: "quiet", size: "sm", icon: "spreadsheet", data: { "excel-link": true } })}</p>` : ""}
-  ${summary ? html`<div class="stack">
-    <p><strong>${L(lang, "سعر الوحدة", "Unit price")}:</strong> ${money(price)}</p>
-    <p><strong>${L(lang, "المقدم", "Down payment")}:</strong> <span data-out="down_payment">${money(summary.down_payment)}</span></p>
-    <p><strong>${L(lang, "القسط", "Installment")}:</strong> <span data-out="installment">${money(summary.installment_amount)}</span> × <span data-out="installments">${summary.total_installments_count}</span></p>
-    ${extra ? html`<p><strong>${L(lang, "مصاريف اختيارية", "Optional fees")}:</strong> <span data-out="extra">${money(extra)}</span></p>` : ""}
-    ${verdict.exception ? Kit.notice({ tone: "warn", data: { out: "warning" }, text: L(lang, "النظام ده برا حدود المطور. محتاج مراجعة مدير.", "This plan is outside the developer's limits and needs a manager's review.") }) : html`<p class="muted">${L(lang, "النظام داخل حدود المطور.", "Within the developer's limits.")}</p>`}
-  </div>` : html`<p class="muted">${L(lang, "مفيش وحدات بسعر في المشروع.", "No priced units in this project.")}</p>`}
-  <p>${Kit.button({ href: `/app/catalogue/projects/${data.project.id}`, label: L(lang, "رجوع للمشروع", "Back to project"), variant: "quiet", size: "sm" })}</p>
-  <script src="/app/static/calculator.js" defer></script>
-</section>`;
-    return page(req, res, { title: `${L(lang, "حاسبة", "Calculator")} · ${data.project.name}`, nav: "catalogue", body });
-  });
+  web.get("/catalogue/projects/:id/calculator", (req, res) => (PROJECT_ID.test(req.params.id) ? res.redirect(303, `/app/payment?${calculatorOf(req).query}`) : notFound(req, res)));
   web.get("/catalogue/projects/:id", (req, res) => showProject(req, res));
   web.post("/catalogue/projects/:id", write((req) => (needsPlace(req.body) ? { error: "invalid", field: "place" } : Catalogue.saveProject(pool, actorOf(req), { ...req.body, id: req.params.id })), { show: showEdit, done: (req) => projectUrl(req) }));
   web.post("/catalogue/projects/:id/clarify", write((req) => Catalogue.addClarification(pool, actorOf(req), req.params.id, req.body), { show: showProject, done: (req) => `${projectUrl(req)}#clarify` }));
@@ -747,7 +696,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     if (r.error === "forbidden") return forbidden(req, res);
     if (r.error === "not_found") return notFound(req, res);
     if (r.error) return res.redirect(303, `/app/catalogue/projects/${req.params.id}?plans_error=${r.error}#plans-read`);
-    const failed = r.failed.length ? `&plans_failed=${encodeURIComponent(r.failed.join(", "))}` : "";
+    const failed = r.failed.map((f) => `&plans_failed=${encodeURIComponent(`${f.field || ""}:${f.name}`)}`).join("");
     return res.redirect(303, `/app/catalogue/projects/${req.params.id}?plans_saved=${r.saved}${failed}#plans`);
   });
   web.post("/catalogue/projects/:id/plans/draft/discard", write((req) => PlanReading.discard(pool, actorOf(req), req.params.id), { show: showProject, done: (req) => `/app/catalogue/projects/${req.params.id}#plans` }));

@@ -10,6 +10,9 @@ const { L } = require("../lib/copy");
 const { CURRENCIES } = require("./fx");
 const known = (v) => v !== null && v !== undefined && v !== "" && !Number.isNaN(Number(v));
 
+/** A stored plan with enough to work its numbers. */
+const usable = (p) => known(p.down_payment_pct) || known(p.years);
+
 /** The plan with the unit's own maintenance and delivery (the same merge as the Excel export). */
 function withTerms(plan, listing, start) {
   const m = F.maintenanceTerms(plan, listing);
@@ -19,12 +22,15 @@ function withTerms(plan, listing, start) {
 /** The sale price the plans run on (0 when none). */
 const basePrice = (listing) => (listing.listing_type === "rent" ? 0 : Math.round(Number(listing.price_value) || 0));
 
+// Far above what a project offers; a page never drops a plan in silence below this.
+const MAX_PLANS = 20;
+
 /** Client-safe plans with their numbers: [{ index, name, down_payment_pct, years, frequency, frequency_label, summary, fees }]. */
 function clientPlans(listing, lang = "ar") {
   const price = basePrice(listing);
   if (!price) return [];
-  const plans = (listing.payment_terms?.plans || []).filter((p) => known(p.down_payment_pct) || known(p.years));
-  return plans.slice(0, 8).map((p, index) => {
+  const plans = (listing.payment_terms?.plans || []).filter(usable);
+  return plans.slice(0, MAX_PLANS).map((p, index) => {
     const merged = withTerms(p, listing);
     const s = F.calculatePlanSummary(price, merged);
     const frequency = F.normalizeFrequency(merged);
@@ -43,6 +49,7 @@ function clientPlans(listing, lang = "ar") {
         installments: s.total_installments_count,
         installment: s.installment_amount,
         milestones: s.milestones.map((m) => ({ pct: m.pct, amount: m.amount, months: m.due_after_months })),
+        at_delivery: s.delivery_payment,
         maintenance: s.maintenance_pct ? s.total_maintenance : null,
         maintenance_pct: s.maintenance_pct
       },
@@ -56,10 +63,11 @@ function schedule(listing, index, { lang = "ar", start = new Date() } = {}) {
   const plans = clientPlans(listing, lang);
   const plan = plans[index];
   if (!plan) return null;
-  const raw = (listing.payment_terms?.plans || []).filter((p) => known(p.down_payment_pct) || known(p.years))[index];
+  const raw = (listing.payment_terms?.plans || []).filter(usable)[index];
   const out = F.generateDetailedSchedule(basePrice(listing), withTerms(raw, listing, start), start);
+  const WORD = { milestone: ["دفعة", "Milestone payment"], delivery: ["دفعة الاستلام", "Payment at delivery"], balance: ["باقي المبلغ", "Balance"] };
   const rows = out.rows.map((r) => ({
-    n: r.period,
+    n: r.type === "installment" ? r.period : 0,
     date: r.due_date,
     label:
       r.type === "down_payment"
@@ -68,7 +76,9 @@ function schedule(listing, index, { lang = "ar", start = new Date() } = {}) {
           ? L(lang, "الدفع كاش", "Cash payment")
           : r.type === "maintenance"
             ? L(lang, "الصيانة", "Maintenance")
-          : `${L(lang, "قسط", "Installment")} ${r.period}${r.type === "milestone_installment" ? L(lang, " + دفعة", " + milestone") : ""}`,
+            : WORD[r.type]
+              ? (r.type === "milestone" && raw.milestones?.some((m) => m.label === r.label) ? r.label : L(lang, ...WORD[r.type]))
+              : `${L(lang, "قسط", "Installment")} ${r.period}`,
     amount: r.amount,
     maintenance: r.maintenance_amount || 0,
     total: r.total_outflow
@@ -80,4 +90,4 @@ function schedule(listing, index, { lang = "ar", start = new Date() } = {}) {
   };
 }
 
-module.exports = { clientPlans, schedule, basePrice };
+module.exports = { MAX_PLANS, usable, withTerms, clientPlans, schedule, basePrice };

@@ -53,6 +53,7 @@ const PRIVATE = [
   require("./gallery"),
   require("./globalProjects"),
   require("./compoundAds"),
+  require("./payment"),
   require("./catalogue"),
   require("./priceSheets"),
   require("./testRole"),

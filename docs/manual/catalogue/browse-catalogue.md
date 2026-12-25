@@ -15,8 +15,8 @@ updated: 2026-12-20
    ![صفحة المشاريع](../_assets/browse-catalogue--step-1.ar.webp)
 2. اختار المشروع عشان تشوف «المراحل» و«أنظمة السداد» و«وحدات المشروع».
    ![تفاصيل المشروع](../_assets/browse-catalogue--step-2.ar.webp)
-3. دوس «حاسبة الأنظمة» عشان تحسب الأقساط للعميل.
-   ![حاسبة الأنظمة](../_assets/browse-catalogue--step-2.ar.webp)
+3. دوس «حاسبة السداد» عشان تحسب الأقساط، ومنها «ابعت عرض سداد»: العميل بيفتح لينك فيه المقدم والأقساط وكل المواعيد.
+   ![حاسبة السداد](../_assets/browse-catalogue--step-2.ar.webp)
 4. راجع «ملفات ولينكات» لو محتاج بروشور أو ملفات المشروع.
    ![ملفات ولينكات](../_assets/browse-catalogue--step-2.ar.webp)
 5. دوس «ابعت للعميل» عشان تجهّز رسالة منظمة ومناسبة للعميل.
@@ -39,7 +39,7 @@ At the end you can view project details, calculate payment plans, and send a cle
    ![Catalogue page](../_assets/browse-catalogue--step-1.en.webp)
 2. Choose a project to see "Phases", "Payment plans", and "Project units".
    ![Project details](../_assets/browse-catalogue--step-1.en.webp)
-3. Open "Payment calculator" to work out the installments.
+3. Open "Payment calculator" to work out the installments, then "Send payment offer": the client opens a link with the down payment, installments and every date.
    ![Payment calculator](../_assets/browse-catalogue--step-1.en.webp)
 4. Check "Files and links" if you need brochures or project sheets.
    ![Files and links](../_assets/browse-catalogue--step-1.en.webp)

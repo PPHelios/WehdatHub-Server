@@ -46,7 +46,7 @@ async function sheetPage(file) {
 
 /**
  * Reads the file into a preview of plans (kept on the project) and keeps the file under Materials.
- * @returns {Promise<{ ok, plans, read, reused, failed } | { error, left?, needed? }>}
+ * @returns {Promise<{ ok, plans, cut, read, reused, failed } | { error, left?, needed? }>} cut = plans found past the most shown.
  */
 async function read(pool, actor, projectId, { files = [], pages = "" } = {}, { now = new Date() } = {}) {
   if (!isManager(actor)) return { error: "forbidden" };
@@ -61,7 +61,9 @@ async function read(pool, actor, projectId, { files = [], pages = "" } = {}, { n
   const r = await PriceReading.readPages(pool, actor, project.id, got.list, { prompt: P.PROMPT, parse: P.plansFromAnswer, operationType: "plans_read", now });
   if (r.error) return r;
   if (r.failed.length === got.list.length) return { error: "AI_FAILED" };
-  const plans = P.mergePlans(got.list.map((p) => r.results.get(p.fingerprint) || []));
+  const found = P.uniquePlans(got.list.map((p) => r.results.get(p.fingerprint) || []));
+  const plans = found.slice(0, P.MAX_PLANS);
+  const cut = found.length - plans.length;
   if (!plans.length) return { error: "NO_PLANS", failed: r.failed };
 
   // The file stays with the project's materials (internal). A sheet is kept as is; a PDF or photos as uploaded.
@@ -69,15 +71,15 @@ async function read(pool, actor, projectId, { files = [], pages = "" } = {}, { n
   for (const f of sheet ? [] : files.slice(0, P.MAX_PAGES)) await Catalogue.uploadMaterial(pool, actor, project.id, f, { label: `💳 ${String(f.originalname || "plans").slice(0, 70)}`, kind: "other" });
   if (sheet) await Catalogue.uploadMaterial(pool, actor, project.id, sheet, { label: `💳 ${fileName.slice(0, 70)}`, kind: "other" });
 
-  const draft = { plans, applied: project.plans_draft?.applied || null, file_name: fileName, pages: got.list.map((p) => p.label), failed: r.failed, read_at: now.toISOString() };
+  const draft = { plans, cut, applied: project.plans_draft?.applied || null, file_name: fileName, pages: got.list.map((p) => p.label), failed: r.failed, read_at: now.toISOString() };
   await pool.query("UPDATE projects SET plans_draft = $3::jsonb WHERE id = $1 AND agency_id = $2", [project.id, actor.agency_id, JSON.stringify(draft)]);
-  return { ok: true, plans, read: r.read, reused: r.reused, failed: r.failed };
+  return { ok: true, plans, cut, read: r.read, reused: r.reused, failed: r.failed };
 }
 
 /**
  * Saves the ticked plans (body: pick = indexes; name_<i>, down_<i>, years_<i>, frequency_<i>, discount_<i>,
  * maintenance_<i> edits) as the project's plans and clears the preview.
- * @returns {Promise<{ ok, saved, failed: [name] } | { error }>}
+ * @returns {Promise<{ ok, saved, failed: [{ name, error, field? }] } | { error }>}
  */
 async function apply(pool, actor, projectId, body = {}) {
   if (!isManager(actor)) return { error: "forbidden" };
@@ -102,7 +104,7 @@ async function apply(pool, actor, projectId, body = {}) {
     edit("maintenance", "maintenance_pct");
     const r = await Catalogue.savePlan(pool, actor, project.id, input);
     if (r.ok) saved++;
-    else failed.push(String(input.name || p.name));
+    else failed.push({ name: String(input.name || p.name), error: r.error, field: r.field });
   }
   // The preview goes; the file's name and date stay for the assistant (F22).
   if (!failed.length && saved) {
