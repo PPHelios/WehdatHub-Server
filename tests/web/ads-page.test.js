@@ -109,7 +109,7 @@ test("ad style: block order and on/off (the unit's facts stay on), intro and has
 test("logo: place, size and opacity saved; the sample photo needs a logo", async () => {
   const admin = await signIn(h, "admin");
   const tab = await admin.agent.get("/app/ads?tab=logo");
-  expect(tab.text).toContain("data-ads-no-logo");
+  expect(tab.text).toContain("data-posts-no-logo");
   expect((await admin.agent.get("/app/ads/logo-preview?position=tl")).status).toBe(404);
 
   expect((await admin.agent.post("/app/ads/logo").type("form").send({ position: "tl", size: "l", opacity: "50", _csrf: admin.csrf })).status).toBe(303);

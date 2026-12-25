@@ -48,6 +48,7 @@ const events = async (name) => h.query("SELECT event, ok, ms, meta FROM usage_ev
 test("the Facebook ad: unit facts, data-backed hooks, the compound description, the broker's number; nothing private", async () => {
   const b = await signIn(h, "broker");
   const r = await b.agent.get("/app/units/AD-1/ad?platform=facebook&lang=ar&price=show&contact=me&logo=0&hooks=ready&hooks=made-up");
+  expect(r.text).not.toMatch(/data-ads?-|(id|class)="ads?-(box|text|title|warnings)/); // ad blockers hide these
   expect(r.status).toBe(200);
   const text = r.text.match(/<textarea name="text"[^>]*>([\s\S]*?)<\/textarea>/)[1];
   expect(text.split("\n")[0]).toBe("📌 للبيع شقة #استلام_فوري في #ميفيدا");
@@ -58,7 +59,7 @@ test("the Facebook ad: unit facts, data-backed hooks, the compound description, 
   expect(r.text).toContain('value="finished"'); // offered: the unit is finished
   expect(r.text).not.toContain('value="furnished"'); // not offered: no data for it
 
-  expect(r.text).toContain("data-ad-copy");
+  expect(r.text).toContain("data-post-copy");
 
   const [open] = await events("ad_open");
   expect(open.meta).toMatchObject({ platform: "facebook", lang: "ar", logo: false, price: "show", warnings: 0, source: "library", photos: 1 });
@@ -74,8 +75,8 @@ test("Dubizzle: no number by default, the logo allowed; choices are remembered p
   expect(text).toContain("Price on request");
   expect(text).not.toContain("8.5M");
   expect(text).not.toContain("+20100");
-  expect(r.text).not.toContain("data-ad-dubizzle"); // Dubizzle takes watermarked photos: no warning
-  expect(r.text).toContain("data-ad-no-logo"); // the agency has no logo yet: photos go without it, said plainly
+  expect(r.text).not.toContain("data-post-dubizzle"); // Dubizzle takes watermarked photos: no warning
+  expect(r.text).toContain("data-post-no-logo"); // the agency has no logo yet: photos go without it, said plainly
 
   const again = await b.agent.get("/app/units/AD-1/ad?platform=dubizzle");
   expect(again.text).toMatch(/name="lang" value="en" checked/);
@@ -90,12 +91,12 @@ test("Dubizzle: no number by default, the logo allowed; choices are remembered p
 test("portals: a title and a description per language, each with its own copy button; a price cut is offered as a hook", async () => {
   const b = await signIn(h, "broker");
   const r = await b.agent.get("/app/units/AD-1/ad?platform=portal&lang=both&price=show&contact=none&logo=0");
-  expect(r.text).toContain('data-ad-part="ar"');
-  expect(r.text).toContain('data-ad-part="en"');
-  expect(r.text).toContain('data-ad-copy-el="ad-title-en"');
-  expect(r.text).toContain('data-ad-copy-el="ad-text-ar"');
-  expect(r.text).not.toContain("data-ad-copy>"); // no single "copy all" on portals
-  expect(r.text).toMatch(/<input id="ad-title-ar" value="شقة [^"]*ميفيدا/);
+  expect(r.text).toContain('data-post-part="ar"');
+  expect(r.text).toContain('data-post-part="en"');
+  expect(r.text).toContain('data-post-copy-el="post-title-en"');
+  expect(r.text).toContain('data-post-copy-el="post-text-ar"');
+  expect(r.text).not.toContain("data-post-copy>"); // no single "copy all" on portals
+  expect(r.text).toMatch(/<input id="post-title-ar" value="شقة [^"]*ميفيدا/);
   expect(r.text).toContain('name="contact" value="whatsapp"');
   expect(r.text).not.toContain('value="price_drop"');
 

@@ -67,7 +67,7 @@ test("the owner saves: the version goes up, warnings are shown with the flagged 
   });
   expect(r.status).toBe(303);
   const page = await owner.agent.get(r.headers.location);
-  expect(page.text).toContain("data-ad-warnings");
+  expect(page.text).toContain("data-post-warnings");
   expect(page.text).toContain('<mark data-warn="phone"');
   const saved = await Ads.libraryText(h.pool, id);
   expect(saved).toMatchObject({ version: 2, short_en: "Mivida on South 90th, 5 minutes from AUC.", ad_ready: true });
