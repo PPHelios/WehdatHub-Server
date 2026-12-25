@@ -46,7 +46,8 @@ describe("projects and plans", () => {
     expect(file.status).toBe(200);
     const workbook = new (require("exceljs").Workbook)();
     await workbook.xlsx.load(file.body);
-    expect(workbook.worksheets[0].getCell("A7").value).toEqual(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
+    const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(now).split("-").map(Number); // the sheet shows Cairo days
+    expect(workbook.worksheets[0].getCell("A7").value).toEqual(new Date(Date.UTC(y, m - 1, d)));
   });
 
   test("a plan follows every unit of the project (phase plans only that phase's units); a unit's own plans stay; the worked example holds", async () => {
