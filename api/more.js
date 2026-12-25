@@ -308,7 +308,7 @@ function register(api, { pool }) {
   });
 
   api.post("/platform/payments/:id/confirm", platform, async (req, res) => {
-    const r = await Billing.confirmPayment(pool, req.params.id, { received: req.body?.received });
+    const r = await Billing.confirmPayment(pool, req.params.id, { received: req.body?.received, allowShort: req.body?.allowShort === true });
     if (r.error) return fail(res, r, ["upgrade_stale", "not_allowed", "seats_over", "account_closed"].includes(r.error) ? 409 : 400);
     const BillingNotices = require("../services/billingNotices");
     await BillingNotices.paymentConfirmed(pool, r).catch((e) => console.warn("Payment notice failed:", e.message));

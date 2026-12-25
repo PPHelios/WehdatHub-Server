@@ -101,6 +101,7 @@ async function rows(pool, { now = new Date() } = {}) {
     return {
       id: a.id, name: a.name, plan, source, until: iso(a.effective.until), monthlyEgp: Overview.agencyValue(a) || 0,
       brokers: a.brokers, activeWeek: active.get(a.id)?.people || 0, units: a.units, leads30: a.leads30, lastSeen: iso(lastSeen), ...judge(a, use, now),
+      nextPlan: a.next_plan || null, nextPlanFrom: a.next_plan ? iso(a.next_plan_from) : null,
       isTest: a.is_test, suspended: Boolean(a.suspended_at), signupSource: a.signup_source || null,
       approval: a.approval, isNew: now.getTime() - ms(a.signed_up_at || a.created_at) < LIMITS.newListDays * DAY,
       lost: source === "free" && (Number(a.last_months) > 0 || (Boolean(a.paid_until) && !a.guided_pilot)),
@@ -124,7 +125,7 @@ async function list(pool, { filter = "all", q = "", now = new Date(), data = nul
   return { items, counts: Object.fromEntries(Object.keys(FILTERS).map((f) => [f, all.filter((r) => keeps(f, r)).length])) };
 }
 
-const paymentRow = (p) => ({ id: String(p.id), kind: p.kind, plan: p.plan || null, months: p.months, amountEgp: Number(p.amount_egp), status: p.status, at: iso(p.confirmed_at || p.created_at) });
+const paymentRow = (p) => ({ id: String(p.id), kind: p.kind, plan: p.plan || null, months: p.months, amountEgp: Number(p.received_egp ?? p.amount_egp), status: p.status, at: iso(p.confirmed_at || p.created_at) });
 
 /** One agency in depth (the agency page): its row plus people, main actions, 14 days, open errors, money and who to call. null when unknown. */
 async function insight(pool, agencyId, { now = new Date() } = {}) {
@@ -140,8 +141,8 @@ async function insight(pool, agencyId, { now = new Date() } = {}) {
     q("SELECT to_char(created_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') AS day, count(*)::int AS n FROM usage_events WHERE agency_id = $1 AND event LIKE 'did\\_%' AND created_at >= $2 AND NOT (broker_id = ANY($3::uuid[])) GROUP BY 1", [agencyId, from14.toISOString(), owners]),
     Problems.list(pool, { kind: "error", agencyId, limit: 10, now }),
     q(`SELECT (SELECT coalesce(sum(estimated_cost_usd), 0)::float FROM operation_logs WHERE agency_id = $1 AND created_at >= $2 AND model_used IS NOT NULL) AS ai_usd,
-              (SELECT coalesce(sum(amount_egp), 0)::int FROM payments WHERE agency_id = $1 AND status = 'confirmed' AND confirmed_at >= $2) AS paid30,
-              (SELECT coalesce(sum(amount_egp), 0)::int FROM payments WHERE agency_id = $1 AND status = 'confirmed') AS paid_all`, [agencyId, back(30)]),
+              (SELECT coalesce(sum(COALESCE(received_egp, amount_egp)), 0)::int FROM payments WHERE agency_id = $1 AND status = 'confirmed' AND confirmed_at >= $2) AS paid30,
+              (SELECT coalesce(sum(COALESCE(received_egp, amount_egp)), 0)::int FROM payments WHERE agency_id = $1 AND status = 'confirmed') AS paid_all`, [agencyId, back(30)]),
     Billing.paymentsOf(pool, agencyId, { limit: 10 }),
     q("SELECT * FROM payments WHERE agency_id = $1 AND status = 'pending' ORDER BY created_at", [agencyId]),
     q("SELECT name, phone_normalized FROM brokers WHERE agency_id = $1 AND role = 'owner' AND phone_normalized <> '' ORDER BY is_active DESC, created_at LIMIT 1", [agencyId])

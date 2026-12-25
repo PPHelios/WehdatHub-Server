@@ -42,7 +42,8 @@ test("the payer reports a transfer with a screenshot from the web page; the owne
   expect(res.status).toBe(200);
   expect((await one(payment.id)).proof_ref).toBe("TX1");
   expect((await Billing.proofOf(h.pool, payment.id)).mime).toBe("image/png");
-  const r = await Billing.confirmPayment(h.pool, payment.id, { received: "100" });
+  expect(await Billing.confirmPayment(h.pool, payment.id, { received: "100" })).toEqual({ error: "short_amount" });
+  const r = await Billing.confirmPayment(h.pool, payment.id, { received: "100", allowShort: true });
   expect(r.payment.received_egp).toBe(100);
 });
 

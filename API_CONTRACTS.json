@@ -2163,7 +2163,7 @@
       "quoteUpgrade": ["agency", "planId", "now"],
       "upgradeQuotes": ["agency", "now"],
       "addExtraSeats": ["pool", "owner", "agencyId", "seats", "params"],
-      "requestPayment": ["db", "manager", "input", "params"],
+      "requestPayment": ["pool", "manager", "input", "opts"],
       "expireUpgrades": ["db", "params"],
       "updateBillingPermissions": ["db", "owner", "agencyId", "params"],
       "paymentsOf": ["db", "agencyId", "params"],

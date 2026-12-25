@@ -71,7 +71,7 @@ async function trend(pool, kept, { n = 12, now = new Date() } = {}) {
   const month = monthOf(now);
   const first = shiftMonth(month, 1 - n);
   const { rows } = await pool.query(
-    `SELECT to_char(confirmed_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM') AS month, sum(amount_egp)::int AS egp FROM payments
+    `SELECT to_char(confirmed_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM') AS month, sum(COALESCE(received_egp, amount_egp))::int AS egp FROM payments
       WHERE status = 'confirmed' AND confirmed_at >= $1 AND confirmed_at <= $2 AND ${notTest("payments.agency_id")} GROUP BY 1`,
     [Stages.cairoMidnight(`${first}-01`).toISOString(), now.toISOString()]
   );
@@ -99,7 +99,7 @@ async function load(pool, { now = new Date(), rows = null } = {}) {
       [monthStart, now.toISOString(), `${month}-01`]
     ),
     Billing.pendingPayments(pool),
-    pool.query(`SELECT agency_id, sum(amount_egp)::int AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND ${notTest("payments.agency_id")} GROUP BY 1`, [since30])
+    pool.query(`SELECT agency_id, sum(COALESCE(received_egp, amount_egp))::int AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND ${notTest("payments.agency_id")} GROUP BY 1`, [since30])
   ]);
   const now_ = kept.get(month);
   const collected = line[line.length - 1].collected;
@@ -114,7 +114,7 @@ async function load(pool, { now = new Date(), rows = null } = {}) {
     byPlan: value.byPlan.map((p) => ({ ...p, name: { ar: p.name[0], en: p.name[1] } })),
     costs: ai.map((a) => ({ id: a.id, name: a.name, aiEgp: Math.round(a.usd * usdToEgp()), paidEgp: paidBy.get(a.id) || 0 })),
     trend: line,
-    pending: pending.filter((p) => !p.is_test).map((p) => ({ id: String(p.id), agencyId: p.agency_id, agencyName: p.agency_name, kind: p.kind, plan: p.plan || null, months: p.months, proofRef: p.proof_ref || null, reported: Boolean(p.proof_at), amountEgp: Number(p.amount_egp), reference: p.reference, at: new Date(p.created_at).toISOString() }))
+    pending: pending.filter((p) => !p.is_test).map((p) => ({ id: String(p.id), agencyId: p.agency_id, agencyName: p.agency_name, kind: p.kind, plan: p.plan || null, months: p.months, proofRef: p.proof_ref || null, reported: Boolean(p.proof_at), hasImage: Boolean(p.has_image), amountEgp: Number(p.amount_egp), reference: p.reference, at: new Date(p.created_at).toISOString() }))
   };
 }
 

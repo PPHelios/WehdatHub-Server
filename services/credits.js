@@ -108,7 +108,7 @@ async function poolFor(db, agencyId, planId, { now = new Date(), baseCredits } =
   const base = (baseCredits ?? plan?.credits ?? 0) + Plans.EXTRA_SEAT.credits * Number(ex[0]?.extra_seats || 0);
   const since = new Date(now.getTime() - 30 * 86400000).toISOString();
   const { rows } = await db.query(
-    `SELECT COALESCE(sum(b.credits), 0)::int AS credits, min(p.confirmed_at) AS first
+    `SELECT COALESCE(sum(COALESCE((p.detail->>'credits')::int, b.credits)), 0)::int AS credits, min(p.confirmed_at) AS first
        FROM payments p JOIN credit_bundles b ON b.id = p.bundle_id
       WHERE p.agency_id = $1 AND p.kind = 'credit_bundle' AND p.status = 'confirmed' AND p.confirmed_at >= $2 AND p.confirmed_at <= $3`,
     [agencyId, since, now.toISOString()]

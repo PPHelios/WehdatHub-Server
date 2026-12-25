@@ -217,7 +217,7 @@ test("the agency list: filters, counts, order, and a test agency only under all 
   expect(all.items.map((r) => r.name)).toEqual(["Zed Risky", "Agency Alpha", "Agency Beta", "Alpha Fine", "Lost Co"]);
   expect(all.items.find((r) => r.id === ok.id)).toEqual({
     id: ok.id, name: "Alpha Fine", plan: "solo", source: "paid", until: new Date(later(20)).toISOString(), monthlyEgp: 150, brokers: 1, activeWeek: 1, units: 0, leads30: 0,
-    lastSeen: ago(0), health: "good", reasons: [], isTest: false, suspended: false, signupSource: "google"
+    lastSeen: ago(0), health: "good", reasons: [], nextPlan: null, nextPlanFrom: null, isTest: false, suspended: false, signupSource: "google"
   });
   expect(all.counts).toEqual({ all: 5, paying: 2, trial: 0, risk: 1, quiet: 1, new: 0, lost: 1, lapsed: 1, test: 2, suspended: 0, people_errors: 0, active: 1 });
   expect((await Insight.list(h.pool, { filter: "lost", now: NOW })).items.map((r) => r.name)).toEqual(["Lost Co"]);

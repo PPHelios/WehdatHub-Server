@@ -136,7 +136,7 @@ async function snapshot(pool, { now = new Date() } = {}) {
       `SELECT a.trial_ends_at, (SELECT min(p.confirmed_at) FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND p.amount_egp > 0) AS first_paid_at
          FROM agencies a WHERE a.approval = 'approved' AND NOT a.is_test AND a.trial_ends_at IS NOT NULL`
     ),
-    pool.query(`SELECT coalesce(sum(amount_egp), 0)::int AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND confirmed_at <= $2 AND ${notTest("payments.agency_id")}`, [Stages.cairoMonthStart(now).toISOString(), now.toISOString()]),
+    pool.query(`SELECT coalesce(sum(COALESCE(received_egp, amount_egp)), 0)::int AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND confirmed_at <= $2 AND ${notTest("payments.agency_id")}`, [Stages.cairoMonthStart(now).toISOString(), now.toISOString()]),
     Uptime.uptime(pool, { now }),
     Uptime.uptime(pool, { offset: 30, now })
   ]);

@@ -12,3 +12,6 @@ UPDATE payments p SET terms = jsonb_build_object('plan', c.id, 'seats', c.seats,
  WHERE a.id = p.agency_id AND c.id = a.plan AND a.paid_until > NOW()
    AND p.id = (SELECT q.id FROM payments q WHERE q.agency_id = a.id AND q.kind IN ('plan', 'upgrade') AND q.plan = a.plan AND q.status = 'confirmed'
                 ORDER BY q.confirmed_at DESC NULLS LAST LIMIT 1);
+
+-- The lock a customer had earned, kept while the owner's manual lock is on.
+ALTER TABLE agencies ADD COLUMN IF NOT EXISTS lock_before JSONB;

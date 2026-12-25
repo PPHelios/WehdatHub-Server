@@ -17,7 +17,7 @@ const WaUsage = require("../../services/waUsage");
 const Plans = require("../../domain/plans");
 const { L } = require("../../lib/copy");
 
-const day10 = (x) => new Date(x).toISOString().slice(0, 10);
+const day10 = (x) => (x ? new Date(x).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
 
 /** CRM owner only: add an agency by hand (name, logo URL, owner's mobile, plan). The owner's start link is shown once. */
 function newAgencySection(lang) {
@@ -206,7 +206,7 @@ function intakeBanner(rows, lang) {
 
 /** L1/L2: the owner's Facebook leads tab: totals, one row per connected Page (health, counts, Test and Update token), the newest log rows and the connect form. */
 function intakeSection(t, lang, { baseUrl = "" } = {}) {
-  const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "—");
+  const day = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
   const time = (d) => (d ? new Date(d).toISOString().slice(0, 16).replace("T", " ") : "—");
   const { rows, summary, agencies, log } = t;
   const why = (r) => (Intake.REASONS[r] || Intake.REASONS.token_invalid)[lang === "en" ? 1 : 0];
@@ -266,7 +266,7 @@ function intakeSection(t, lang, { baseUrl = "" } = {}) {
 
 /** Owner: agency referrals (Release B N9) — who invited whom and whether the free months were given; link an agency. */
 function referralsSection(r, lang) {
-  const day = (x) => new Date(x).toISOString().slice(0, 10);
+  const day = (x) => (x ? new Date(x).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
   return html`<section class="ui-card" id="referrals">
   <h2>${L(lang, "الدعوات بين الشركات", "Agency referrals")}</h2>
   ${(r.waiting || []).length ? html`<ul class="rows">${r.waiting.map((w) => html`<li class="listrow" data-reward="${w.id}"><span>${L(lang, `مكافأة لـ ${w.referrer_name} عن ${w.name || ""}`, `Reward for ${w.referrer_name} (invited ${w.name || ""})`)}</span>
@@ -296,7 +296,7 @@ const STUCK = {
 
 /** Onboarding: brokers who joined 2+ days ago and are stuck, with a WhatsApp link to reach them. */
 function stuckSection(pg, lang) {
-  const day = (t) => (t ? new Date(t).toISOString().slice(0, 10) : "—");
+  const day = (t) => (t ? new Date(t).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
   return html`<section class="ui-card" id="stuck">
   <h2>${L(lang, `بروكرز محتاجين مساعدة (${pg.total})`, `Brokers who need a hand (${pg.total})`)}</h2>
   ${pg.rows.length
@@ -314,7 +314,7 @@ function stuckSection(pg, lang) {
 
 /** Agencies asking for more credits: the owner gives them (or another number) or declines. */
 function creditRequestsSection(requests, lang) {
-  const day = (d) => new Date(d).toISOString().slice(0, 10);
+  const day = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
   return html`<section class="ui-card stack" id="credit-requests" data-credit-requests>
   <h2>${L(lang, "طلبات زيادة الرصيد", "Credit requests")}</h2>
   ${requests.length
@@ -410,7 +410,7 @@ function creditsSection(o, lang) {
 
 /** Owner: the account deletions still to erase (services/accountDeletion.js openRequests), each with its due date and a done button. */
 function deletionsSection(list, lang, now = new Date()) {
-  const date = (d) => new Date(d).toISOString().slice(0, 10);
+  const date = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
   const line = (r) => [r.person, r.agency, r.scope === "agency" ? L(lang, "الشركة كلها", "The whole agency") : L(lang, "حساب شخص واحد", "One person's account")].filter(Boolean).join(" · ");
   const due = (r) => !r.dueAt ? Kit.tag({ text: L(lang, "مستني كود التأكيد: ماتمسحش حاجة", "Waiting for its code: erase nothing") })
     : Kit.tag({ text: L(lang, `آخر ميعاد ${date(r.dueAt)}`, `Due ${date(r.dueAt)}`), tone: new Date(r.dueAt) <= now ? "bad" : "warn" });

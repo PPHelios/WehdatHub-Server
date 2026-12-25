@@ -145,7 +145,7 @@ async function onPlanPayment(client, agencyId, { now = new Date() } = {}) {
   const a = rows[0];
   if (!a) return { bonus: 0, days: 0, referrer: null, flag: null };
   const { rows: paid } = await client.query(
-    "SELECT plan, amount_egp FROM payments WHERE agency_id = $1 AND kind = 'plan' AND status = 'confirmed' ORDER BY confirmed_at DESC NULLS LAST LIMIT 1",
+    "SELECT plan, COALESCE(received_egp, amount_egp) AS amount_egp FROM payments WHERE agency_id = $1 AND kind = 'plan' AND status = 'confirmed' ORDER BY confirmed_at DESC NULLS LAST LIMIT 1",
     [agencyId]
   );
   let bonus = 0;

@@ -21,7 +21,7 @@ const { field } = require("../views/ui");
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const isManager = (b) => MANAGER_ROLES.includes(String(b.role || "").toLowerCase());
-const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "—");
+const day = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
 const num = (n) => Number(n).toLocaleString("en-US");
 
 const SOURCE = {
@@ -208,6 +208,7 @@ ${(canRenew || canBuyCredits) && !created && !pendingOpen.length ? payMethodsCar
 ${canRenew
   ? html`<form method="post" action="/app/plan/pay" class="ui-card stack plan-picker" id="plan-picker">
   <h2>${running ? L(lang, "الاشتراك والتجديد", "Subscription & renewal") : L(lang, "اختار باقة", "Choose a plan")}</h2>
+  ${running && a.agency?.next_plan ? Kit.notice({ tone: "info", text: L(lang, `باقة ${Plans.planName(Plans.planById(a.agency.next_plan), lang)} مدفوعة وهتبدأ يوم ${day(a.agency.next_plan_from)}.`, `${Plans.planName(Plans.planById(a.agency.next_plan), lang)} is paid and starts on ${day(a.agency.next_plan_from)}.`) }) : ""}
   ${running ? html`<p class="muted" data-plan-rules>${L(lang, "طول ما باقتك شغالة تقدر تجدد نفس الباقة بنفس المدة (بتبدأ بعد ما الحالية تخلص)، أو ترقّي لباقة أعلى بسعر متناسب مع الأيام اللي فاضلة. ولو دفعت باقة أقل بتبدأ بعد ما الفترة الحالية تخلص. تغيير المدة بيكون بعد ما الفترة تخلص، ومفيش استرداد جزئي.", "While your plan runs you can renew the same plan for the same length (it starts after the current one ends) or upgrade to a higher plan, priced for the days left. A lower plan can be paid now and starts when the period ends. Another length can be chosen after it; there are no partial refunds.")}</p>` : ""}
   <div class="plancards">${Billing.plansFor(a.agency).filter((x) => Plans.periodsOf(x).length).map((x) => {
     const tier = Plans.tierOf(x.id);
@@ -220,8 +221,9 @@ ${canRenew
       ${q ? html`<p data-upgrade-quote="${q.amount}">${L(lang, "الترقية دلوقتي", "Upgrade now")}: <span class="price">${num(q.amount)} <small>${L(lang, "ج.م", "EGP")}</small></span> <small class="muted">${L(lang, `لـ ${q.detail.remainingDays} يوم فاضلين. تاريخ نهاية الباقة مش بيتغير.`, `for the ${q.detail.remainingDays} days left. Your end date does not change.`)}</small></p>
       ${Kit.button({ type: "submit", variant: "quiet", name: "choice", value: `upgrade:${x.id}`, label: L(lang, "رقّي", "Upgrade"), attrs: { "data-upgrade-to": x.id } })}` : ""}</fieldset>`;
     }
-    const periods = running && !smaller && curTier >= 0 && lastMonths && Plans.priceFor(x, lastMonths) ? [lastMonths] : Plans.periodsOf(x);
-    const first = x.id === (a.source === "paid" ? p.id : "office");
+    const periods = Plans.periodsOf(x).filter((m) => !(running && a.agency && Billing.planChangeError(a.agency, a, x.id, m)));
+    if (!periods.length) return "";
+    const first = x.id === (a.source === "paid" ? a.agency?.next_plan || p.id : "office");
     return html`<fieldset class="plancard" data-plan-card="${x.id}"><legend><strong>${Plans.planName(x, lang)}</strong></legend>
       ${facts}
       ${periods.map((m, i) => {
@@ -287,7 +289,7 @@ ${payments.length
   ? html`<section class="ui-card stack plan-payments"><h2>${L(lang, "المدفوعات", "Payments")}</h2><div class="ui-table-wrap"><table class="ui-table"><thead><tr>
   ${[L(lang, "المرجع", "Reference"), L(lang, "النوع", "Type"), L(lang, "المبلغ", "Amount"), L(lang, "الحالة", "Status"), L(lang, "التاريخ", "Date")].map((label) => html`<th scope="col">${label}</th>`)}
 </tr></thead><tbody>${payments.map(
-      (x) => html`<tr data-ref="${x.reference}"><td dir="ltr">${x.reference}</td><td>${x.kind === "credit_bundle" ? L(lang, `رصيد زيادة ${num(Plans.bundleById(x.bundle_id)?.credits ?? 0)}`, `Extra credits ${num(Plans.bundleById(x.bundle_id)?.credits ?? 0)}`) : x.kind === "voice_pack" ? L(lang, "باقة فويس", "Voice pack") : x.kind === "upgrade" ? L(lang, `ترقية لـ ${Plans.planName(Plans.planById(x.plan), lang)}`, `Upgrade to ${Plans.planName(Plans.planById(x.plan), lang)}`) : `${Plans.planName(Plans.planById(x.plan), lang)} × ${x.months}`}</td><td>${num(x.amount_egp)} ${L(lang, "ج.م", "EGP")}</td><td>${STATUS[x.status][lang === "en" ? 1 : 0]}</td><td dir="ltr">${day(x.created_at)}</td></tr>`
+      (x) => html`<tr data-ref="${x.reference}"><td dir="ltr">${x.reference}</td><td>${x.kind === "credit_bundle" ? L(lang, `رصيد زيادة ${num(Plans.bundleById(x.bundle_id)?.credits ?? 0)}`, `Extra credits ${num(Plans.bundleById(x.bundle_id)?.credits ?? 0)}`) : x.kind === "voice_pack" ? L(lang, "باقة فويس", "Voice pack") : x.kind === "upgrade" ? L(lang, `ترقية لـ ${Plans.planName(Plans.planById(x.plan), lang)}`, `Upgrade to ${Plans.planName(Plans.planById(x.plan), lang)}`) : `${Plans.planName(Plans.planById(x.plan), lang)} × ${x.months}`}</td><td>${num(x.amount_egp)} ${L(lang, "ج.م", "EGP")}</td><td>${STATUS[x.status][lang === "en" ? 1 : 0]}${x.cancel_reason === "rejected" ? html`<div class="ui-small muted" data-reject-reason>${x.reject_reason}</div>` : x.cancel_reason === "expired" ? html`<div class="ui-small muted">${L(lang, "انتهت المدة. لو حوّلت، كلّمنا.", "Expired. If you transferred, contact us.")}</div>` : ""}</td><td dir="ltr">${day(x.created_at)}</td></tr>`
     )}</tbody></table></div></section>`
   : ""}
 </div>`;

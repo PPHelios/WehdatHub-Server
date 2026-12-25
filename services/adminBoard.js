@@ -34,7 +34,7 @@ async function rows(pool, sql, params = []) {
 }
 
 async function paidIn(pool, since) {
-  const [r] = await rows(pool, "SELECT coalesce(sum(amount_egp), 0)::float AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND " + notTest("payments.agency_id"), [since]);
+  const [r] = await rows(pool, "SELECT coalesce(sum(COALESCE(received_egp, amount_egp)), 0)::float AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND " + notTest("payments.agency_id"), [since]);
   return r.egp;
 }
 

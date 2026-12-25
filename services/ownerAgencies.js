@@ -21,8 +21,8 @@ async function list(db, { now = new Date() } = {}) {
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.created_at, a.signed_up_at, a.grace_extra_until, a.extra_seats, a.founding_partner, a.analytics_enabled, a.is_test, a.lock_until, a.price_lock_manual,
             COALESCE(a.signup_source, CASE WHEN a.referred_by IS NOT NULL THEN 'referral' END) AS signup_source,
-            (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot, a.locked_prices IS NOT NULL AS price_locked,
-            (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift ORDER BY p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
+            (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot, a.locked_prices IS NOT NULL AS price_locked, a.next_plan, a.next_plan_from,
+            (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift ORDER BY (p.detail->>'extended' IS NOT NULL), p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
             pay.amount_egp AS paid_egp, pay.months AS paid_months,
             (SELECT COALESCE(sum((u.detail->>'toPerMonth')::numeric - (u.detail->>'fromPerMonth')::numeric), 0)::float FROM payments u
               WHERE u.agency_id = a.id AND u.kind = 'upgrade' AND u.status = 'confirmed' AND u.confirmed_at > pay.confirmed_at) AS upgrade_egp,
@@ -62,12 +62,12 @@ async function get(db, agencyId, { now = new Date() } = {}) {
 async function setPlan(db, owner, agencyId, { plan, months = null, until = null, pilot = null, shorten = false, now = new Date() } = {}) {
   const p = Plans.planById(plan);
   if (!p || p.id === "free") return { error: "invalid", field: "plan" };
-  const { rows: cur } = await db.query("SELECT paid_until FROM agencies WHERE id = $1", [agencyId]);
+  const { rows: cur } = await db.query("SELECT paid_until, plan, next_plan, next_plan_from FROM agencies WHERE id = $1", [agencyId]);
   if (!cur[0]) return { error: "not_found" };
   const current = cur[0].paid_until ? new Date(cur[0].paid_until) : null;
   let paidUntil = null;
   // The form opens with the current end in the date: left alone it keeps that exact end, and typed months win over it.
-  const sameDay = Boolean(until && current && until === current.toISOString().slice(0, 10));
+  const sameDay = Boolean(until && current && [current.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }), current.toISOString().slice(0, 10)].includes(until));
   const typedMonths = months !== null && months !== "";
   if (sameDay && !typedMonths) {
     paidUntil = current;
@@ -82,11 +82,14 @@ async function setPlan(db, owner, agencyId, { plan, months = null, until = null,
   } else if (pilot === true) {
     paidUntil = current;
   } else return { error: "invalid", field: "until" };
-  if (current && current > now && !(paidUntil && paidUntil >= current) && shorten !== true) return { error: "shortens_paid_time" };
+  // A smaller plan that is already paid and waiting stays when the plan is left as it is; changing the plan drops it, so it asks first.
+  const queued = cur[0].next_plan && new Date(cur[0].next_plan_from) > now;
+  const keepQueue = Boolean(queued && p.id === cur[0].plan && paidUntil && paidUntil > new Date(cur[0].next_plan_from));
+  if (current && current > now && (!(paidUntil && paidUntil >= current) || (queued && !keepQueue)) && shorten !== true) return { error: "shortens_paid_time" };
   const { rows } = await db.query(
-    `UPDATE agencies SET plan = $2, next_plan = NULL, next_plan_from = NULL, paid_until = $3, pilot = COALESCE($4, pilot), updated_at = now()
+    `UPDATE agencies SET plan = $2, next_plan = CASE WHEN $5::boolean THEN next_plan END, next_plan_from = CASE WHEN $5::boolean THEN next_plan_from END, paid_until = $3, pilot = COALESCE($4, pilot), updated_at = now()
       WHERE id = $1 RETURNING id, name, plan, paid_until, pilot`,
-    [agencyId, p.id, paidUntil ? paidUntil.toISOString() : null, pilot === null ? null : Boolean(pilot)]
+    [agencyId, p.id, paidUntil ? paidUntil.toISOString() : null, pilot === null ? null : Boolean(pilot), keepQueue]
   );
   if (!rows[0]) return { error: "not_found" };
   require("../lib/planGuard").forget(agencyId);

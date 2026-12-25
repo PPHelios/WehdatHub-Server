@@ -576,7 +576,8 @@ CREATE TABLE IF NOT EXISTS public.agencies (
   signup_source text,
   next_plan text,
   next_plan_from timestamp with time zone,
-  price_lock_manual boolean DEFAULT false NOT NULL
+  price_lock_manual boolean DEFAULT false NOT NULL,
+  lock_before jsonb
 );
 
 CREATE TABLE IF NOT EXISTS public.brokers (
