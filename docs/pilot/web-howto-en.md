@@ -36,6 +36,9 @@ Type your request as on WhatsApp ("3-bedroom apartment in New Cairo under 9M"), 
 • *Notifications*: reminders and alerts, with *Done* and *Postpone* on follow-ups.
 • *🤝 Deals*: record a deal from the client's page; you see your own share of the commission.
 
+*💳 Payment offers*
+On a unit for sale open *Payment calculator*, pick a plan and tap *Send payment offer*. A resale unit shows its *Current payment plan*. Commission is optional (2.5% or an amount). Full steps: `docs/manual/catalogue/payment-plans.md`.
+
 *🔗 Link for the client*
 The *Client copy* on WhatsApp includes a link to the unit's page (photos and details only, nothing internal). On the website: unit page → *New link*.
 👀 You get a WhatsApp alert when the client opens the link.

@@ -90,10 +90,10 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
       await option.click();
       const example = pg.locator(".scenario-result:visible");
       expect(await example.getAttribute("id")).toBe(await option.getAttribute("aria-controls"));
-      await example.locator("summary").click();
+      // the sample screen is shown by default
+      expect(await example.locator("img").isVisible()).toBe(true);
       await example.locator("img").evaluate(img => img.decode());
       expect(await example.locator("img").getAttribute("src")).toContain(`-${lang}.webp`);
-      await example.locator("summary").click();
     }
     await pg.goto(`${BASE}/#try`);
     expect(await pg.locator("#bkForm").isVisible()).toBe(true);

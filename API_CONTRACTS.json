@@ -3668,6 +3668,7 @@
     "web/security.js": {
       "CSP": "String",
       "securityHeaders": ["_req", "res", "next"],
+      "publicSecurityHeaders": ["req", "res", "next"],
       "sameOrigin": []
     },
     "web/session.js": {

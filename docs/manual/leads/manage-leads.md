@@ -4,7 +4,7 @@ title_en: How to add a lead and track its stage
 section: leads
 route: /app/leads
 order: 2
-updated: 2026-12-20
+updated: 2026-12-25
 ---
 
 # إزاي تضيف ليد وتتابع مراحله
@@ -26,6 +26,7 @@ updated: 2026-12-20
 - لو العميل أجّل بس لسه مهتم، اختار «فرصة مستقبلية» بدل «ما تمّتش».
 - «ما تمّتش» بتطلب السبب.
 - غلطت؟ دوس «تراجع» خلال 10 دقايق.
+- مكالمة المتابعة بتظهر في التقويم. تحفظها بـ«حفظ المتابعة»، ولو مش هتحصل دوس «الغي المكالمة».
 
 **اللي بيحصل بعد كده:** كل متابعة ومكالمة بتتسجل في تاريخ الليد وبتظهر في التقارير.
 
@@ -50,5 +51,6 @@ At the end the client is saved under "Leads" and you can track calls, follow-ups
 - If the client is only postponing, choose "Future opportunity" instead of "Lost".
 - "Lost" asks for a reason.
 - Made a mistake? Tap "Undo" within 10 minutes.
+- A follow-up call shows on the calendar. Save it with "Save follow-up"; if it is off, tap "Cancel call".
 
 **What happens after:** Every call and follow-up is saved in the lead's history and counts in reports.
