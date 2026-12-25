@@ -8,6 +8,7 @@
 const Kit = require("../views/kit");
 
 const Authz = require("../../lib/authz");
+const Storage = require("../../lib/supabase");
 const Watermark = require("../../lib/watermark");
 const CompoundAds = require("../../services/compoundAds");
 const AdSettings = require("../../services/adSettings");
@@ -21,6 +22,9 @@ const { L } = require("../../lib/copy");
 
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const BASE = "/app/ads";
+// Where the logo tab may send the user back to: one unit's Prepare ad page, nothing else.
+const AD_PAGE = /^\/app\/units\/[\w%.~-]+\/ad$/;
+const backOf = (value) => (AD_PAGE.test(String(value || "")) ? String(value) : "");
 const TABS = ["compounds", "style", "logo"];
 const TAB_NAMES = { compounds: ["الكمبوندات", "Compounds"], style: ["شكل الإعلان", "Ad style"], logo: ["اللوجو على الصور", "Logo on photos"] };
 const BLOCK_NAMES = {
@@ -139,10 +143,26 @@ ${Object.keys(warnings).length ? warningsBox(lang, warnings, s, textNames) : ""}
           <span aria-hidden="true" class="ads-mark" data-mark="${v}"></span>${pick(labels[v], lang)}
         </label>`)}</div>
       </fieldset>`;
-    const preview = `${BASE}/logo-preview?${new URLSearchParams({ position: st.position, size: st.size, opacity: String(pct) })}`;
+    const version = Watermark.logoVersion(agency.logo_url, agency.ad_settings || {});
+    const preview = `${BASE}/logo-preview?${new URLSearchParams({ position: st.position, size: st.size, opacity: String(pct), v: version })}`;
+    const owner = Authz.isAgencyOwner(req.session.broker);
+    const back = backOf(req.query.back);
+    const notice = { saved: ["اللوجو اتحفظ.", "Logo saved."], bad: ["الصورة مش مفهومة. حمل PNG أو JPG أو WebP أقل من 2 ميجا.", "Unreadable image. Upload a PNG, JPG or WebP under 2 MB."], failed: ["الرفع فشل، جرب تاني.", "The upload failed; try again."] }[req.query.logo];
     return shell(req, res, lang, "logo", html`
 ${savedNote(req, lang)}
+${notice ? Kit.notice({ tone: "auto", text: L(lang, ...notice), data: { "logo-notice": req.query.logo } }) : ""}
+${back ? html`<p>${Kit.button({ href: back, variant: "quiet", size: "sm", icon: "back", label: L(lang, "رجوع للإعلان", "Back to the ad"), data: { "back-to-ad": "" } })}</p>` : ""}
+${owner ? html`<section class="ui-card stack" data-logo-upload>
+  <h2>${L(lang, "لوجو الشركة", "Agency logo")}</h2>
+  ${agency.logo_url ? html`<img class="logo" src="${Storage.photoUrl(agency.logo_url)}" alt="">` : ""}
+  <form method="post" action="/app/settings/logo" enctype="multipart/form-data" class="row">
+    <input type="hidden" name="from" value="ads"><input type="hidden" name="back" value="${back}">
+    <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" aria-label="${L(lang, "لوجو الشركة", "Agency logo")}" required>
+    ${Kit.button({ type: "submit", variant: "quiet", label: agency.logo_url ? L(lang, "غيّر اللوجو", "Change the logo") : L(lang, "رفع اللوجو", "Upload logo") })}
+  </form>
+</section>` : ""}
 <form method="post" action="${BASE}/logo" class="ads-panels" data-ad-logo-form data-preview="${BASE}/logo-preview">
+  <input type="hidden" name="back" value="${back}">
   <section class="ui-card stack">
     <h2>${icon("settings", 18)} ${L(lang, "إعدادات اللوجو", "Logo settings")}</h2>
     ${radios("position", Watermark.POSITIONS, POSITION_NAMES, st.position)}
@@ -157,8 +177,7 @@ ${savedNote(req, lang)}
       : html`<div data-ads-no-logo>
         <span class="ads-symbol">${icon("building", 24)}</span>
         <strong>${L(lang, "لسه مفيش لوجو للشركة", "No agency logo yet")}</strong>
-        <p class="ui-card-sub">${L(lang, "ضيف اللوجو من الإعدادات عشان تشوف شكله على صور الوحدات.", "Add your logo in Settings to preview it on property photos.")}</p>
-        ${Kit.button({ href: "/app/settings#brand", variant: "quiet", icon: "settings", label: L(lang, "الإعدادات", "Settings") })}
+        <p class="ui-card-sub">${owner ? L(lang, "ارفع اللوجو فوق عشان تشوف شكله على صور الوحدات.", "Upload your logo above to preview it on property photos.") : L(lang, "صاحب الشركة بس يقدر يرفع اللوجو. اطلب منه يضيفه.", "Only the agency owner can upload the logo. Ask them to add it.")}</p>
       </div>`}
   </section>
   ${edit ? Kit.button({ type: "submit", icon: "check", label: L(lang, "احفظ التغييرات", "Save changes") }) : html`<p class="muted" data-read-only>${L(lang, "المدير أو صاحب الشركة بس يقدر يغيّر.", "Only a manager or the agency owner can change this.")}</p>`}
@@ -184,14 +203,15 @@ ${savedNote(req, lang)}
     if (mode !== "edit") return res.status(404).send("Not found");
     const r = await AdSettings.saveLogo(pool, req.session.broker, req.body || {});
     if (r.error) return res.status(404).send("Not found");
-    return res.redirect(303, `${BASE}?tab=logo&saved=1`);
+    const back = backOf(req.body?.back);
+    return res.redirect(303, `${BASE}?tab=logo&saved=1${back ? `&back=${encodeURIComponent(back)}` : ""}`);
   }));
 
   // The logo on a sample photo (the agency's newest unit photo, or a plain grey square) with the chosen corner, size and opacity.
   web.get("/ads/logo-preview", guarded(async (req, res) => {
     const out = await AdPrepare.logoPreview(pool, req.session.broker, req.query, { path: "/app/ads/logo-preview" });
     if (!out) return res.status(404).send("Not found");
-    return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=60", "X-Content-Type-Options": "nosniff" }).send(out);
+    return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff" }).send(out);
   }));
 
   // ---- One compound --------------------------------------------------------------------------------------------------------
@@ -252,4 +272,4 @@ ${sample ? html`<p>${Kit.button({ href: `/app/units/${encodeURIComponent(sample)
   }));
 }
 
-module.exports = { register };
+module.exports = { register, backOf };

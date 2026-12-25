@@ -545,7 +545,9 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const messageLang = req.cookies.aq_client_lang === "en" || req.cookies.aq_client_lang === "ar" ? req.cookies.aq_client_lang : lang;
     const text = Describe.clientCopy(listing, broker, { lang: messageLang });
     const copies = { ar: Describe.clientCopy(listing, broker, { lang: "ar" }), en: Describe.clientCopy(listing, broker, { lang: "en" }) };
-    const hasLogo = Boolean((await pool.query("SELECT logo_url FROM agencies WHERE id = $1", [listing.agency_id])).rows[0]?.logo_url);
+    const agency = (await pool.query("SELECT logo_url, ad_settings FROM agencies WHERE id = $1", [listing.agency_id])).rows[0] || {};
+    const hasLogo = Boolean(agency.logo_url);
+    const v = require("../../lib/watermark").logoVersion(agency.logo_url, agency.ad_settings || {});
     const plainSrc = (i) => `/app/units/${code}/photos/${i.id}`;
     return page(req, res, {
       title: listing.code,
@@ -554,7 +556,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
 <section class="ui-card stack" id="share-media" data-share-text="${text}">
   ${images.length
     ? html`${hasLogo ? html`<label><input type="checkbox" data-photo-logo> ${L(lang, "لوجو الشركة على الصور", "Agency logo on photos")}</label>` : ""}
-  <div class="photos">${images.map((i) => html`<img src="${plainSrc(i)}" alt="" loading="lazy" data-share-photo data-plain="${plainSrc(i)}" data-branded="/app/units/${code}/ad/photos/${i.id}?logo=1">`)}</div>
+  <div class="photos">${images.map((i) => html`<img src="${plainSrc(i)}" alt="" loading="lazy" data-share-photo data-plain="${plainSrc(i)}" data-branded="/app/units/${code}/ad/photos/${i.id}?logo=1&v=${v}">`)}</div>
   <label class="stack">${L(lang, "وصف الوحدة (بيتبعت مع الصور، وبيتنسخ لو التطبيق شال النص)", "Unit description (sent with the photos, and copied in case the app drops the text)")}<textarea rows="8" data-share-copy data-ar="${copies.ar}" data-en="${copies.en}">${text}</textarea></label>
   <label>${L(lang, "لغة الرسالة", "Message language")} <select data-msg-lang><option value="ar"${messageLang === "en" ? "" : raw(" selected")}>العربية</option><option value="en"${messageLang === "en" ? raw(" selected") : ""}>English</option></select></label>
   ${Kit.button({ label: L(lang, `ابعت ${images.length} صور (واتساب أو أي تطبيق)`, `Send ${images.length} photos (WhatsApp or any app)`), type: "button", icon: "send", data: { "share-media": true } })}

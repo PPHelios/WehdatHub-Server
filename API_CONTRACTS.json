@@ -1227,6 +1227,7 @@
       "cover": ["buf", "w", "h"],
       "prepareLogo": ["src"],
       "logoSlot": ["ratio"],
+      "isLightLogo": ["buf"],
       "fitInto": ["w", "h", "maxW", "maxH"]
     },
     "lib/flyerLayout.js": {
@@ -3920,8 +3921,9 @@
       "SIZES": "Object",
       "FITS": "Object",
       "logoStyle": ["settings"],
+      "logoVersion": ["logoUrl", "settings"],
       "adPhoto": ["photo", "params"],
-      "logoFor": ["url", "params"],
+      "logoFor": ["stored", "params"],
       "clearLogos": []
     },
     "web/routes/ads.js": {
@@ -3947,12 +3949,14 @@
       "warningsFor": ["text", "listing", "broker", "agency"],
       "prepare": ["pool", "listing", "broker", "input"],
       "photo": ["pool", "broker", "params", "params"],
+      "photoHeaders": ["out", "query"],
       "styleWarnings": ["settings", "agency"],
       "sampleUnit": ["pool", "agencyId", "placeId"],
       "logoPreview": ["pool", "broker", "query", "params"]
     },
     "web/routes/adsPage.js": {
-      "register": ["web", "params"]
+      "register": ["web", "params"],
+      "backOf": ["value"]
     },
     "domain/coldCallImport.js": {
       "COLUMNS": "Array",
