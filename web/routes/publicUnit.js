@@ -84,7 +84,7 @@ function formatFactItem(f, lang) {
     }
   }
   if (!label) label = en ? "Specification" : "المواصفات";
-  return html`<li><div class="fact-head">${iconName ? html`<span class="fact-ico">${icon(iconName, 14)}</span>` : ""}<span class="fact-lbl">${label}</span></div><strong class="fact-val">${value}</strong></li>`;
+  return html`<li><div class="fact-head">${iconName ? html`<span class="fact-ico">${icon(iconName, 14)}</span>` : ""}<span class="fact-lbl">${label}</span></div><strong class="fact-val"><bdi>${value}</bdi></strong></li>`;
 }
 
 function interestForm(u, { action, error, values = {}, sent, words = {} }) {
@@ -105,7 +105,7 @@ function interestForm(u, { action, error, values = {}, sent, words = {} }) {
   <label>${L(lang, "رسالة (اختياري)", "Message (optional)")} <textarea name="message" maxlength="500" rows="2">${values.message || ""}</textarea></label>
   <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
   ${Kit.button({ label: words.button || L(lang, "ابعت", "Send") })}
-  <p class="muted ui-small">${L(lang, "لما تبعت، بتوافق إن الشركة تتواصل معاك بخصوص الوحدة دي وتحفظ اسمك ورقمك عشان المتابعة.", "By sending, you agree the agency may contact you about this unit and keep your name and number for that.")}</p>
+  <p class="muted ui-small">${words.consent || L(lang, "لما تبعت، بتوافق إن الشركة تتواصل معاك بخصوص الوحدة دي وتحفظ اسمك ورقمك عشان المتابعة.", "By sending, you agree the agency may contact you about this unit and keep your name and number for that.")}</p>
 </form>`;
 }
 

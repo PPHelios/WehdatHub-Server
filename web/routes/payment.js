@@ -183,10 +183,10 @@ function bodyOf(source, target, state, lang) {
 const titleOf = (view, i) => view.body.options[i].title || view.source.plans.find((p) => p.key === view.state.options[i].k)?.name || V.fill(V.t(view.lang).option, { n: i + 1 });
 
 /** The figures that stay on screen: one option's summary, or up to three side by side. */
-function bar(view) {
+function barParts(view) {
   const { quote, lang } = view;
   const s = V.t(lang);
-  if (quote.error) return Kit.notice({ tone: "warn", text: errorLine(quote, lang), data: { "pay-error": quote.field || quote.error } });
+  if (quote.error) return { error: Kit.notice({ tone: "warn", text: errorLine(quote, lang), data: { "pay-error": quote.field || quote.error } }) };
   const reasons = [...new Set(quote.exceptions.flat())];
   const currency = view.source.currency;
   // Side by side the currency is said once above the table, so the figures fit a phone.
@@ -200,11 +200,22 @@ function bar(view) {
   ];
   const failed = quote.results.map((r, i) => (r.ok ? "" : Kit.notice({ tone: "bad", text: `${quote.results.length > 1 ? `${titleOf(view, i)}: ` : ""}${V.errorText(r.error, lang)}`, data: { "pay-error": r.error } })));
   const good = quote.results.filter((r) => r.ok);
-  const figures = quote.results.length === 1
-    ? good.length ? V.pairs(rows.map(([key, label, of]) => [label, of(good[0]), key]), "pay-figs") : ""
-    : html`<table class="pay-compare"><thead><tr><th><span class="muted">${V.currencyName(currency, lang)}</span></th>${quote.results.map((_, i) => html`<th scope="col">${V.fill(s.option, { n: i + 1 })}</th>`)}</tr></thead>
-      <tbody>${rows.map(([key, label, of]) => html`<tr data-fig="${key}"><th scope="row">${label}</th>${quote.results.map((r) => html`<td>${r.ok ? of(r) : "—"}</td>`)}</tr>`)}</tbody></table>`;
-  return html`${reasons.length ? Kit.notice({ tone: "warn", text: V.fill(s.outside, { s: V.reasonsText(reasons, lang) }), data: { "pay-outside": reasons.join(" ") } }) : ""}${failed}${figures}`;
+  // A phone's pinned card keeps the down payment and the installment only; "pay-wide" is the desktop's rest.
+  const wide = (key) => (key === "first12" || key === "total" ? "pay-wide" : "");
+  const compare = (only) => html`<table class="pay-compare"><thead><tr><th><span class="muted">${V.currencyName(currency, lang)}</span></th>${quote.results.map((_, i) => html`<th scope="col">${V.fill(s.option, { n: i + 1 })}</th>`)}</tr></thead>
+      <tbody>${rows.map(([key, label, of]) => html`<tr data-fig="${key}"${only && wide(key) ? html` class="${wide(key)}"` : ""}><th scope="row">${label}</th>${quote.results.map((r) => html`<td>${r.ok ? of(r) : "—"}</td>`)}</tr>`)}</tbody></table>`;
+  const figures = several
+    ? compare(true)
+    : good.length ? html`<dl class="pay-figs">${rows.map(([key, label, of]) => html`<div data-fig="${key}"${wide(key) ? html` class="${wide(key)}"` : ""}><dt>${label}</dt><dd>${of(good[0])}</dd></div>`)}</dl>` : "";
+  const outside = reasons.length ? V.fill(s.outside, { s: V.reasonsText(reasons, lang) }) : "";
+  return {
+    warning: outside ? Kit.notice({ tone: "warn", text: outside, cls: "pay-wide", data: { "pay-outside": reasons.join(" ") } }) : "",
+    tag: outside ? html`<span class="pay-narrow">${Kit.tag({ text: L(lang, "بره الحدود", "Outside limits"), tone: "warn" })}</span>` : "",
+    failed,
+    figures,
+    // The same warning and, side by side, the whole table, at the top of the details on a phone.
+    narrow: outside || several ? html`<div class="pay-narrow stack">${outside ? Kit.notice({ tone: "warn", text: outside }) : ""}${several ? html`<div class="ui-card">${compare(false)}</div>` : ""}</div>` : ""
+  };
 }
 
 function resultPart(view) {
@@ -212,11 +223,13 @@ function resultPart(view) {
   const s = V.t(lang);
   const ready = !quote.error && quote.results.every((r) => r.ok);
   const approval = !quote.error && quote.exceptions.some((x) => x.length) && !view.source.can_approve;
+  const parts = barParts(view);
   return html`<section class="ui-card pay-bar" data-pay-bar data-ready="${ready ? "1" : "0"}" data-approval="${approval ? "1" : "0"}" data-state="${query}" aria-live="polite">
-  ${bar(view)}
-  ${ready ? Kit.button({ href: "#pay-send", label: approval ? s.sendApproval : s.send, icon: "send", size: "sm", cls: "pay-go" }) : ""}
+  ${parts.error || html`${parts.warning}${parts.failed}${parts.figures}`}
+  <div class="pay-actions">${parts.tag || ""}${ready ? Kit.button({ href: "#pay-send", label: approval ? s.sendApproval : s.send, icon: "send", size: "sm", cls: "pay-go" }) : ""}</div>
 </section>
 <div class="stack pay-more">
+  ${parts.narrow || ""}
   ${quote.error ? "" : quote.results.map((r, i) => (r.ok ? Kit.card({ title: quote.results.length > 1 ? html`${V.fill(s.option, { n: i + 1 })} · <bdi>${titleOf(view, i)}</bdi>` : "", data: { "pay-detail": i }, body: V.resultDetails(r, lang, { name: `pay${i}` }) }) : ""))}
   ${ready ? html`<p>${Kit.button({ href: `/app/payment/schedule.xlsx?${query}`, label: s.excel, variant: "quiet", size: "sm", icon: "spreadsheet", data: { "excel-link": true } })}</p>` : ""}
   ${V.disclaimerText(lang)}
@@ -371,11 +384,19 @@ function register(web, { pool, page, assets }) {
     quote.results.forEach((r, i) => {
       if (!r.ok) return;
       const ws = wb.addWorksheet(quote.results.length > 1 ? V.fill(s.option, { n: i + 1 }) : L(lang, "الجدول", "Schedule"), { views: [{ rightToLeft: lang !== "en" }] });
-      ws.columns = [{ width: 16 }, { width: 28 }, { width: 18 }];
-      ws.addRow([name]);
-      ws.addRow([titleOf(view, i)]);
+      ws.columns = [{ width: 26 }, { width: 28 }, { width: 18 }];
+      // Long lines run across the sheet, in the sheet's own direction: a title that starts with a code stays Arabic.
+      const line = (words, more = {}) => {
+        const row = ws.addRow([words]);
+        ws.mergeCells(row.number, 1, row.number, 3);
+        row.getCell(1).alignment = { wrapText: true, vertical: "top", horizontal: lang === "en" ? "left" : "right", readingOrder: lang === "en" ? "ltr" : "rtl" };
+        return Object.assign(row, more);
+      };
+      line(name, { font: { bold: true, size: 13 }, height: name.length > 55 ? 36 : 20 });
+      line(titleOf(view, i));
       const money = (row) => (row.getCell(2).numFmt = "#,##0");
       money(ws.addRow([`${s.price} (${V.currencyName(r.currency, lang)})`, Number(view.body.price || source.unit?.price) || 0]));
+      if (r.discount) money(ws.addRow([s.netPrice, r.net]));
       money(ws.addRow([s.down, r.down]));
       if (r.maintenance) money(ws.addRow([s.maintenanceRow, r.maintenance]));
       if (r.fees_total) money(ws.addRow([s.feesTotal, r.fees_total]));
@@ -390,10 +411,7 @@ function register(web, { pool, page, assets }) {
       total.font = { bold: true };
       total.getCell(3).numFmt = "#,##0";
       ws.addRow([]);
-      const note = ws.addRow([disclaimer(lang)]);
-      ws.mergeCells(note.number, 1, note.number, 3);
-      note.getCell(1).alignment = { wrapText: true, vertical: "top" };
-      note.height = 70;
+      line(disclaimer(lang), { height: 70 });
     });
     const buf = await wb.xlsx.writeBuffer();
     const file = String(source.unit?.code || "project").replace(/[^A-Za-z0-9_-]/g, "");

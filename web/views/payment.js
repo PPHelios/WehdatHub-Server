@@ -146,7 +146,7 @@ function offerRow(o, lang) {
   const who = o.lead ? o.lead.name || o.lead.ref : o.client_name;
   return html`<a class="ui-card pay-offer" href="/app/payment/offers/${o.id}" data-offer="${o.id}">
   <strong dir="auto">${o.title || o.code}</strong>
-  <span class="muted">${[money(o.price, lang, o.currency), who, o.mine || !o.by ? null : fill(s.by, { n: o.by }), day(o.created_at)].filter(Boolean).join(" · ")}</span>
+  <span class="muted">${[money(o.price, lang, o.currency), who, o.mine || !o.by ? null : fill(s.by, { n: o.by }), day(o.created_at)].filter(Boolean).map((v, i) => html`${i ? " · " : ""}<bdi>${v}</bdi>`)}</span>
   ${statusPills(o, lang)}
   ${o.sent_at ? html`<span class="muted ui-small">${o.opens ? `${s.opens}: ${o.opens}` : s.notOpened}</span>` : ""}
 </a>`;

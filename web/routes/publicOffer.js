@@ -41,10 +41,9 @@ function contactCard(contact, agency, lang, title, { faceless = false } = {}) {
   </div></section>`;
 }
 
-const header = (agency, lang, otherLangUrl) => html`<header class="row">
+const header = (agency) => html`<header class="row">
   ${agency.logo_url ? html`<img class="logo" src="${agency.logo_url}" alt="">` : ""}
   <strong>${agency.name || ""}</strong>
-  <a class="muted" href="${otherLangUrl}" hreflang="${lang === "en" ? "ar" : "en"}">${lang === "en" ? "عربي" : "English"}</a>
 </header>`;
 
 function typesList(types, lang, currency) {
@@ -58,12 +57,12 @@ function typesList(types, lang, currency) {
   })}</dl></div>`;
 }
 
-function offerBody(resolved, { lang, otherLangUrl, base, interest, team }) {
+function offerBody(resolved, { lang, base, interest, team }) {
   const s = V.t(lang);
   const { agency, contact, snapshot: o, offer } = resolved;
   if (resolved.revoked) {
     return html`<article class="ui-card stack" data-public-offer="revoked">
-    ${header(agency, lang, otherLangUrl)}
+    ${header(agency)}
     ${Kit.pageHeading({ title: L(lang, "العرض ده مبقاش متاح", "This offer is no longer available"), glyph: "card" })}
     <p>${L(lang, "تواصل معانا عشان نبعتلك آخر سعر.", "Contact us for the latest price.")}</p>
     ${contactCard(contact || (agency.phone ? { name: agency.name, phone: agency.phone } : null), agency, lang, "")}
@@ -73,7 +72,7 @@ function offerBody(resolved, { lang, otherLangUrl, base, interest, team }) {
   // A role that shows no photo (domain/avatars) gets no initial either, as on the PDF.
   const faceless = hidesAvatar(resolved.row.broker?.role);
   return html`<article class="ui-card stack" data-public-offer="${offer.id}">
-  ${header(agency, lang, otherLangUrl)}
+  ${header(agency)}
   ${Kit.pageHeading({ title: o.title, description: offer.client_name ? L(lang, `عرض سداد لـ ${offer.client_name}`, `Payment offer for ${offer.client_name}`) : s.offer })}
   ${resolved.unavailable ? Kit.notice({ tone: "warn", data: { "offer-unavailable": true }, text: L(lang, "الوحدة دي مبقتش متاحة. اسألنا عن وحدات مشابهة.", "This unit is no longer available. Ask us about similar units.") }) : ""}
   ${carousel(resolved.photos, lang)}
@@ -87,7 +86,7 @@ function offerBody(resolved, { lang, otherLangUrl, base, interest, team }) {
   ${o.code ? html`<p class="muted">${L(lang, "كود الوحدة", "Unit code")}: <span dir="ltr">${o.code}</span></p>` : ""}
   ${project ? html`<div><h2 dir="auto">${project.name}</h2>${project.developer ? html`<p class="muted" dir="auto">${project.developer}</p>` : ""}${project.highlights.length ? html`<ul>${project.highlights.map((l) => html`<li dir="auto">${l}</li>`)}</ul>` : ""}</div>` : ""}
   ${typesList(o.types, lang, o.currency)}
-  ${o.options.map((opt, i) => Kit.card({ title: html`<bdi>${opt.title || (o.options.length > 1 ? V.fill(s.option, { n: i + 1 }) : s.plans)}</bdi>`, data: { "offer-option": i }, body: V.resultDetails(opt.result, lang, { name: `offer${i}`, open: o.options.length === 1 }) }))}
+  ${o.options.map((opt, i) => Kit.card({ title: html`<bdi>${opt.title || (o.options.length > 1 ? V.fill(s.option, { n: i + 1 }) : s.plans)}</bdi>`, data: { "offer-option": i }, body: V.resultDetails(opt.result, lang, { name: `offer${i}` }) }))}
   <p>${Kit.button({ href: `${base}/schedule.pdf`, label: s.pdf, variant: "quiet", icon: "book", data: { "offer-pdf": true } })}</p>
   ${contactCard(contact, agency, lang, o.title, { faceless })}
   ${interest ? interestForm({ lang }, interest) : ""}
@@ -111,7 +110,8 @@ function mountPublic(app, { pool, assets }) {
     if (!gate.allowed) return void tooMany(res, gate);
     const resolved = await Offers.resolveByToken(pool, req.params.slug, String(req.params.token));
     if (!resolved) return void notFound(res);
-    const lang = req.query.lang === "en" || req.query.lang === "ar" ? req.query.lang : resolved.offer.lang;
+    // The frozen texts are in the offer's own language, so the page is too.
+    const lang = resolved.offer.lang;
     const base = `/${resolved.agency.slug}/offer/${encodeURIComponent(req.params.token)}`;
     return { resolved, lang, base };
   }
@@ -122,8 +122,8 @@ function mountPublic(app, { pool, assets }) {
     const team = req.session?.agency?.id === resolved.row.agency_id;
     const form = !team && !resolved.revoked && resolved.contact
       ? {
-          action: `${base}?lang=${lang}#interest`,
-          words: { title: L(lang, "احجز معاينة", "Book a showing"), button: L(lang, "احجز معاينة", "Book a showing"), sent: L(lang, "هنكلمك قريب نحدد ميعاد المعاينة.", "We'll call you soon to set a time.") },
+          action: `${base}#interest`,
+          words: { title: L(lang, "احجز معاينة", "Book a showing"), button: L(lang, "احجز معاينة", "Book a showing"), sent: L(lang, "هنكلمك قريب نحدد ميعاد المعاينة.", "We'll call you soon to set a time."), consent: resolved.row.listing_id ? "" : L(lang, "لما تبعت، بتوافق إن الشركة تتواصل معاك بخصوص العرض ده وتحفظ اسمك ورقمك عشان المتابعة.", "By sending, you agree the agency may contact you about this offer and keep your name and number for that.") },
           ...interest
         }
       : null;
@@ -133,7 +133,7 @@ function mountPublic(app, { pool, assets }) {
       title,
       // Only the carousel script, as on the unit page.
       head: html`<script src="${assets.url("carousel.js")}" defer></script>`,
-      body: offerBody(resolved, { lang, base, otherLangUrl: `${base}?lang=${lang === "en" ? "ar" : "en"}`, interest: form, team })
+      body: offerBody(resolved, { lang, base, interest: form, team })
     });
   }
 
@@ -211,7 +211,7 @@ function mountPublic(app, { pool, assets }) {
     if (resolved.revoked) return render(req, res, ctx);
     const body = req.body || {};
     const values = { name: String(body.name || "").trim().slice(0, 60), phone: String(body.phone || "").trim().slice(0, 20), message: String(body.message || "").trim().slice(0, 500) };
-    const done = () => res.redirect(303, `${base}?lang=${lang}&sent=1#interest`);
+    const done = () => res.redirect(303, `${base}?sent=1#interest`);
     const broker = resolved.row.broker?.is_active ? resolved.row.broker : await Leads.firstActiveManager(pool, resolved.row.agency_id);
     if (!broker) return render(req, res, ctx, { error: "no_contact", values }, 503);
     if (body.website) return done();

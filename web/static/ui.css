@@ -2352,7 +2352,9 @@ body:has(.searchbox.float) > .tour-card { inset-block-end: calc(var(--tabbar-h) 
 .pay-result { display: contents; }
 .pay-bar { position: sticky; inset-block-end: calc(var(--tabbar-h) + var(--bottom-safe) + 8px); z-index: 4; padding: 10px 12px; margin: 0; box-shadow: var(--shadow-lg); }
 .pay-bar .ui-notice { margin: 0 0 6px; padding-block: 6px; font-size: var(--t-sm); }
-.pay-bar .pay-go { margin-block-start: 6px; }
+.pay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-block-start: 6px; }
+.pay-actions:empty { display: none; }
+.pay-actions .pay-go { flex: 1 1 auto; margin: 0; }
 html:has([data-calc]) { scroll-padding-block-end: 260px; }
 .pay-result.is-stale .pay-bar, .pay-result.is-stale .pay-more { opacity: 0.55; }
 .pay-option { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -2375,6 +2377,18 @@ html:has([data-calc]) { scroll-padding-block-end: 260px; }
 .pay-rows td:first-child, .pay-rows td:last-child { white-space: nowrap; }
 .pay-rows td:last-child, .pay-rows thead th:last-child { text-align: end; }
 .pay-rows tfoot th, .pay-rows tfoot td { font-weight: 800; }
+@media (max-width: 899px) {
+  .pay-bar { padding-block: 6px; }
+  .pay-bar .pay-wide { display: none; }
+  .pay-bar .pay-actions { margin-block-start: 4px; }
+  .pay-bar .pay-go { min-height: 38px; min-block-size: 38px; padding-block: 4px; }
+  .pay-bar .pay-figs { gap: 2px 8px; }
+  .pay-bar .pay-compare th, .pay-bar .pay-compare td { padding-block: 2px; }
+}
+/* A client's offer, the offer card and the send form: the stack's gap is the only space between their parts. */
+[data-public-offer].stack > *, section[data-offer].stack > *, form.pay-send > *, section[data-sent].stack > * { margin-block: 0; }
+[data-public-offer] :is(header, section, form, div) > :is(p, h1, h2, h3, ul, dl) { margin-block: 0; }
+[data-public-offer] [data-offer-contact] > p + p, [data-public-offer] [data-offer-contact] > p + div { margin-block-start: 8px; }
 .pay-missing { color: var(--warn); margin: 0; }
 .pay-disclaimer { font-size: var(--t-body-sm); color: var(--muted); }
 .pay-offer { display: flex; flex-direction: column; gap: 2px; margin: 0; color: var(--ink); text-decoration: none; }
@@ -2386,6 +2400,7 @@ html:has([data-calc]) { scroll-padding-block-end: 260px; }
   .pay-send { grid-column: 1; grid-row: 2; }
   .pay-result { display: flex; flex-direction: column; gap: 12px; grid-column: 2; grid-row: 1 / span 2; align-self: stretch; }
   .pay-bar { inset-block-start: 70px; inset-block-end: auto; }
+  .pay-narrow, .pay-more > .pay-narrow { display: none; }
   html:has([data-calc]) { scroll-padding-block-end: 0; }
 }
 /* The unit page's schedule: tighter than the page's other tables, so date, item and amount fit a phone. */

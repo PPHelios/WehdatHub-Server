@@ -319,6 +319,8 @@ describe("the central guard (web, API, bot, links)", () => {
     expect(PlanGuard.apiDecision("blocked", "GET", "/units")).toBe("deny");
     expect(PlanGuard.apiDecision("blocked", "GET", "/plan")).toBe("ok");
     expect(PlanGuard.apiDecision("grace", "POST", "/units")).toBe("ok");
+    // Read-only still withdraws a payment offer (web and app), and does nothing else with one.
+    for (const decide of [d, PlanGuard.apiDecision]) expect(["revoke", "send", "approve"].map((a) => decide("readonly", "POST", `/payment/offers/7/${a}`))).toEqual(["ok", "deny", "deny"]);
   });
 
   test("web, read-only: the banner shows; view and export work; add, edit, delete, import, share, compare, flyer, AI and top-ups do not; paying does", async () => {
