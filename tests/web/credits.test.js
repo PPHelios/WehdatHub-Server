@@ -44,7 +44,8 @@ describe("AI credit pool (053)", () => {
     for (const id of ["solo", "team", "office", "agency"]) expect(Plans.planById(id).prices).toEqual(byId[id].prices);
     expect(Plans.PLANS.map((p) => p.id)).toEqual(["solo", "team", "office", "agency"]);
     expect(Plans.planById("trial")).toMatchObject({ seats: 1, units: 50, credits: 80 });
-    expect(Plans.planById("enterprise")).toBeNull();
+    expect(Plans.planById("enterprise")).toMatchObject({ seats: 50 }); // switched off: kept for its customers
+    expect(Plans.plansFor().map((p) => p.id)).not.toContain("enterprise");
     expect(Plans.periodsOf(Plans.planById("agency"))).toEqual([6, 12]);
   });
 
