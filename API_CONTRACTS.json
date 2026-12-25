@@ -3760,6 +3760,7 @@
     },
     "web/views/ownerPages.js": {
       "renewalsCard": ["list", "lang", "now"],
+      "expiredCard": ["list", "lang"],
       "hrefOf": ["target"],
       "agencyTags": ["a", "lang"],
       "kpiTiles": ["kpis", "lang"],

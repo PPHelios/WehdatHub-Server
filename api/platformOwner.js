@@ -10,6 +10,10 @@ const Quality = require("../services/ownerQuality");
 const Problems = require("../services/ownerProblems");
 const OwnerAgencies = require("../services/ownerAgencies");
 const Dash = require("../services/dashboards");
+const Signup = require("../services/signup");
+const Credits = require("../services/credits");
+const Referrals = require("../services/referrals");
+const BillingNotices = require("../services/billingNotices");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const answer = (res, r) => (r.error ? res.status(r.error === "not_found" ? 404 : 422).json({ error: r.error, ...(r.field ? { field: r.field } : {}) }) : res.json(r));
@@ -37,6 +41,45 @@ function register(api, { pool }) {
     if (typeof req.body?.on !== "boolean") return answer(res, { error: "invalid", field: "on" });
     return answer(res, await OwnerAgencies.setTest(pool, req.session.broker, req.params.id, req.body.on));
   });
+  // What waits for the owner: new sign-ups, extra-credit requests and referral rewards.
+  api.get("/platform/approvals", platform, async (req, res) => {
+    const [signups, requests, { waiting }] = await Promise.all([Signup.pending(pool), Credits.pendingRequests(pool), Referrals.overview(pool)]);
+    res.json({
+      signups: signups.map((a) => ({ id: a.id, name: a.name, person: a.broker_name, phone: a.phone_number, at: a.signed_up_at })),
+      creditRequests: requests.map((r) => ({ id: r.id, agencyId: r.agency_id, agencyName: r.agency_name, person: r.broker_name, credits: r.credits, note: r.note, at: r.created_at })),
+      referrals: waiting.map((w) => ({ id: w.id, referrerName: w.referrer_name, name: w.name }))
+    });
+  });
+  const decisions = (req) => ["approve", "reject"].includes(req.params.decision);
+  api.post("/platform/signups/:id/:decision", platform, async (req, res) => {
+    if (!UUID.test(req.params.id) || !decisions(req)) return answer(res, NOT_FOUND);
+    const r = req.params.decision === "approve" ? await Signup.approve(pool, req.params.id) : await Signup.reject(pool, req.params.id);
+    if (r.error) return answer(res, r);
+    return res.json({ ok: true, url: r.url || null, phone: r.broker?.phone_number || null });
+  });
+  api.post("/platform/credit-requests/:id/:decision", platform, async (req, res) => {
+    if (!/^\d{1,9}$/.test(req.params.id) || !decisions(req)) return answer(res, NOT_FOUND);
+    const r = await Credits.decideRequest(pool, Number(req.params.id), { approve: req.params.decision === "approve" });
+    return r.error ? answer(res, r) : res.json({ ok: true });
+  });
+  api.post("/platform/referrals/:id/:decision", platform, async (req, res) => {
+    if (!UUID.test(req.params.id) || !decisions(req)) return answer(res, NOT_FOUND);
+    if (req.params.decision === "reject") return answer(res, await Referrals.declineReward(pool, req.params.id));
+    const r = await Referrals.approveReward(pool, req.params.id);
+    if (r.error) return answer(res, r);
+    await BillingNotices.referralApproved(pool, r).catch((e) => console.warn("Referral notice failed:", e.message));
+    return res.json({ ok: true });
+  });
+  api.post("/platform/agencies/:id/credits", platform, async (req, res) => {
+    if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);
+    return answer(res, await Credits.grant(pool, req.params.id, req.body?.credits));
+  });
+  api.post("/platform/agencies/:id/seats", platform, async (req, res) => {
+    if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);
+    const r = await OwnerAgencies.addExtraSeats(pool, req.session.broker, req.params.id, req.body?.seats);
+    return r.error ? answer(res, r) : res.json({ ok: true, extraSeats: r.extraSeats, amountEgp: r.payment.amount_egp });
+  });
+
   api.post("/platform/agencies/:id/source", platform, async (req, res) => {
     if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);
     if (req.body?.source === undefined) return answer(res, { error: "invalid", field: "source" });
