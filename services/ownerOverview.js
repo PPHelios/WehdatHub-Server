@@ -3,8 +3,6 @@
 // Numbers only: no client names or phones.
 "use strict";
 
-const Plans = require("../domain/plans");
-
 const DAY = 24 * 3600 * 1000;
 const MIN = Object.freeze({ agencyAgeDays: 14, quietDays: 7, trialEndsDays: 14 });
 
@@ -35,19 +33,19 @@ function dormant(agencies, now = new Date(), lastActive = new Map()) {
   return { count: out.length, agencies: out, fresh };
 }
 
-/** One paid agency's estimated value a month in EGP; null when it does not pay (pilots, the owner's 14-day guided pilots, trials, ended). */
+/**
+ * What one paid agency pays a month in EGP: the confirmed payment behind its running period divided by its months, plus the monthly
+ * difference of upgrades since (services/ownerAgencies.js list: paid_egp, paid_months, upgrade_egp). A list price never counts, so a price
+ * change does not move it. null when it does not pay: pilots (also the owner's 14-day ones), trials, ended, suspended, gifts and
+ * plans set by hand with no payment.
+ */
 function agencyValue(a) {
-  if (a.effective?.source !== "paid" || a.guided_pilot) return null;
-  const { plan } = a.effective;
-  const last = Number(a.last_months) || 0;
-  const months = Plans.priceFor(plan, last) !== null ? last : Plans.periodsOf(plan)[0];
-  return months ? Plans.perMonth(Plans.priceFor(plan, months), months) : null;
+  if (a.effective?.source !== "paid" || a.guided_pilot || a.suspended_at || !(a.paid_egp > 0)) return null;
+  return Math.round(a.paid_egp / a.paid_months + (Number(a.upgrade_egp) || 0));
 }
 
 /**
- * Estimated monthly value of the paid agencies, by plan. A paid agency's value is its plan's price for the period it last
- * paid (or its shortest sold period when unknown), divided into months (Plans.perMonth). Pilots pay nothing and are left out, and so are test agencies.
- * This is an estimate, not revenue: the page labels it so.
+ * Monthly value of the paying agencies, by plan (agencyValue). Test agencies are left out.
  */
 function monthlyValue(agencies) {
   const byPlan = new Map();

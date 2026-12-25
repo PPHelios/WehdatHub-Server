@@ -1,6 +1,6 @@
 // services/ownerMoney.js — The platform owner's money: what came in, the estimated monthly value and how it moved (new, upgraded,
-// downgraded, lost), costs and what waits. Money in = confirmed payments of any kind; monthly value = plans only
-// (services/ownerOverview.js agencyValue), so extra seats, credits and pro-rated upgrades never count as monthly revenue.
+// downgraded, lost), costs and what waits. Money in = confirmed payments of any kind; monthly value = what the
+// running plan payment comes to a month (services/ownerOverview.js agencyValue); credits and mid-period extra seats never count in it.
 // agency_months keeps each month's paying agencies (monthsJob). Test agencies are kept there and left out when read.
 "use strict";
 

@@ -36,10 +36,10 @@ describe("dormant", () => {
 });
 
 describe("monthlyValue", () => {
-  const paid = (id, planId, months, plan) => ({ id, effective: { source: "paid", plan: plan || require("../../domain/plans").planById(planId) }, last_months: months });
+  const paid = (id, planId, egp, months, over = {}) => ({ id, effective: { source: "paid", plan: require("../../domain/plans").planById(planId) }, paid_egp: egp, paid_months: months, ...over });
 
-  test("uses the period's price divided into months, grouped by plan", () => {
-    const v = O.monthlyValue([paid("a", "team", 6), paid("b", "team", 1), paid("c", "office", 12)]);
+  test("uses the amount paid divided into months, grouped by plan", () => {
+    const v = O.monthlyValue([paid("a", "team", 3235, 6), paid("b", "team", 599, 1), paid("c", "office", 17900, 12)]);
     expect(v.enough).toBe(true);
     expect(v.paying).toBe(3);
     // team 6 months: 3235 / 6 = 539; team 1 month: 599; office 12 months: 17900 / 12 = 1492
@@ -47,8 +47,17 @@ describe("monthlyValue", () => {
     expect(v.byPlan.map((p) => [p.id, p.count])).toEqual([["office", 1], ["team", 2]]);
   });
 
-  test("unknown period falls back to the shortest sold period; pilots and trials are not counted", () => {
-    const v = O.monthlyValue([paid("a", "solo", 0), { id: "p", effective: { source: "pilot", plan: require("../../domain/plans").planById("office") }, last_months: 1 }, { id: "t", effective: { source: "trial" }, last_months: null }]);
+  test("an old price stays what was paid, and an upgrade adds its monthly difference", () => {
+    expect(O.agencyValue(paid("a", "solo", 150, 1))).toBe(150); // the list says 199 now
+    expect(O.agencyValue(paid("a", "team", 199, 1, { upgrade_egp: 400 }))).toBe(599);
+  });
+
+  test("gifts, plans set by hand, pilots, trials, suspended and test agencies are not counted", () => {
+    const office = require("../../domain/plans").planById("office");
+    const v = O.monthlyValue([
+      paid("a", "solo", 199, 1), paid("gift", "solo", 0, 1), paid("hand", "solo", null, null), paid("off", "solo", 199, 1, { suspended_at: "2026-12-01" }), paid("test", "solo", 199, 1, { is_test: true }),
+      paid("guided", "office", 199, 1, { guided_pilot: true }), { id: "p", effective: { source: "pilot", plan: office }, paid_egp: 199, paid_months: 1 }, { id: "t", effective: { source: "trial" } }
+    ]);
     expect(v).toMatchObject({ enough: true, paying: 1, totalEgp: 199 });
   });
 

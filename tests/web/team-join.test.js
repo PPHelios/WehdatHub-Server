@@ -86,3 +86,13 @@ test("a team member must leave first, and the owner cannot leave", async () => {
   expect(await TeamJoin.accept(h.pool, token, me)).toEqual({ error: "leave_first" });
   expect(await TeamJoin.leave(h.pool, h.BROKERS.owner)).toEqual({ error: "owner" });
 });
+
+test("joining a team cancels the old account's waiting payment", async () => {
+  const Billing = require("../../services/billing");
+  const me = await solo();
+  const r = await Billing.requestPayment(h.pool, me, { kind: "plan", plan: "solo", months: 1 });
+  expect(r.ok).toBe(true);
+  expect(await TeamJoin.accept(h.pool, tokenOf((await invite()).url), me, { choice: "keep" })).toMatchObject({ ok: true });
+  expect((await h.query("SELECT status FROM payments WHERE id = $1", [r.payment.id]))[0].status).toBe("cancelled");
+  expect(await Billing.isClosed(h.pool, me.agency_id)).toBe(true);
+});

@@ -40,6 +40,7 @@ const WORDS = {
   need_lapsed: ["اشتراكات خلصت", "Plans that ended"],
   need_aiHigh: ["تكلفة الذكاء الاصطناعي عالية", "High AI cost"],
   need_signups: ["تسجيلات جديدة", "New sign-ups"],
+  need_deletions: ["حسابات مطلوب حذفها", "Accounts to erase"],
   need_dormant: ["شركات هديت", "Agencies gone quiet"],
   need_newErrors: ["أعطال جديدة", "New errors"],
   need_failedJobs: ["مهام متأخرة", "Late jobs"],

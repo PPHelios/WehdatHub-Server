@@ -41,6 +41,8 @@ const CREDIT_ERRORS = {
 };
 const ERRORS = {
   plan: ["اختار باقة ومدة.", "Pick a plan and a period."],
+  seats_over: ["الباقة دي أصغر من فريقك.", "This plan is smaller than your team."],
+  account_closed: ["الحساب ده مقفول أو طلب حذفه اتأكد، فمينفعش يتدفع عليه.", "This account is closed or its deletion was confirmed, so it can't be paid for."],
   too_many: ["عندك ٣ مدفوعات مستنية؛ استنى تأكيدها أو كلّمنا.", "You have 3 payments waiting; wait for them to be confirmed or contact us."],
   forbidden: ["للمديرين بس.", "Managers only."],
   owner_only: ["لصاحب الشركة فقط.", "Agency owner only."],
@@ -54,6 +56,10 @@ const ERRORS = {
   upgrade_pending: ["عندك ترقية مستنية التأكيد. استنى تأكيدها أو كلّمنا.", "You already have an upgrade waiting for confirmation. Wait for it or contact us."],
   amount: ["مفيش فرق سعر يتحسب للترقية دي.", "There is no price difference to charge for this upgrade."]
 };
+/** The plan is too small for the team: who has to go first, with the counts. */
+const seatsOverText = (r, lang) => L(lang,
+  `فريقك فيه ${r.used} مستخدمين شغالين والباقة دي بتاخد ${r.limit}. أوقف ${r.remove} من صفحة الفريق الأول، وبعدين اطلب الباقة تاني.`,
+  `Your team has ${r.used} active people and this plan holds ${r.limit}. Remove ${r.remove} on the Team page first, then ask for the plan again.`);
 const UPGRADE_LAPSED = ["الباقة خلصت: جدّد الباقة بدل الترقية، وتقدر تختار أي باقة ومدة.", "Your plan has ended: renew instead of upgrading; any plan and length can be chosen."];
 
 /**
@@ -137,7 +143,7 @@ function planSections({ a, requests = [], limits = {}, payments, payTo, lang, ma
   const running = a.source === "paid";
   const curTier = Plans.tierOf(p.id);
   const lastMonths = Number(a.agency?.last_months) || 0;
-  const priceTag = (x, m) => Billing.priceAt(a.agency, x.id, m, now) || { amount: Plans.priceFor(x, m), locked: false };
+  const priceTag = (x, m) => Billing.renewalPrice(a.agency, x.id, m, now) || { amount: Plans.priceFor(x, m), locked: false };
   const pendingOpen = !created ? payments.filter((x) => x.status === "pending") : [];
   const creditsLeft = Math.max(0, a.credits.limit - a.credits.used);
   const creditsPct = a.credits.limit > 0 ? Math.min(100, Math.round((a.credits.used * 100) / a.credits.limit)) : 100;
@@ -190,7 +196,7 @@ ${canRenew
   ? html`<form method="post" action="/app/plan/pay" class="ui-card stack plan-picker" id="plan-picker">
   <h2>${running ? L(lang, "الاشتراك والتجديد", "Subscription & renewal") : L(lang, "اختار باقة", "Choose a plan")}</h2>
   ${running ? html`<p class="muted" data-plan-rules>${L(lang, "طول ما باقتك شغالة تقدر تجدد نفس الباقة بنفس المدة (بتبدأ بعد ما الحالية تخلص)، أو ترقّي لباقة أعلى بسعر متناسب مع الأيام اللي فاضلة. النزول لباقة أقل أو تغيير المدة بيكون بعد ما الفترة تخلص، ومفيش استرداد جزئي.", "While your plan runs you can renew the same plan for the same length (it starts after the current one ends) or upgrade to a higher plan, priced for the days left. A lower plan or another length can be chosen after the period ends; there are no partial refunds.")}</p>` : ""}
-  <div class="plancards">${Plans.PLANS.filter((x) => Plans.periodsOf(x).length).map((x) => {
+  <div class="plancards">${Billing.plansFor(a.agency).filter((x) => Plans.periodsOf(x).length).map((x) => {
     const tier = Plans.tierOf(x.id);
     if (running && curTier >= 0 && tier < curTier) return ""; // a lower plan: not offered mid-cycle
     const facts = html`<ul><li>${x.seats} ${L(lang, "مستخدم", "users")}</li><li>${num(x.credits)} ${L(lang, "رصيد ذكاء اصطناعي في الشهر", "AI credits a month")}</li><li>${(limits[x.id] ?? x.units) >= Plans.UNLIMITED ? L(lang, "وحدات بلا حد", "Unlimited units") : `${num(limits[x.id] ?? x.units)} ${L(lang, "وحدة", "units")}`}</li></ul>`;
@@ -213,6 +219,7 @@ ${canRenew
             <span>${m === 1 ? L(lang, "شهر", "1 month") : L(lang, `${m} شهور`, `${m} months`)}</span>
             <span class="price">${num(t.amount)} <small>${L(lang, "ج.م", "EGP")}</small></span>
             ${t.locked ? html`<small class="muted" data-price-locked>${L(lang, "سعر مثبّت", "Locked price")}</small>` : ""}
+            ${t.extraSeats ? html`<small class="muted" data-extra-seats-price>${L(lang, `شامل ${t.extraSeats.seats} مستخدم إضافي (${num(t.extraSeats.amount)} ج.م)`, `Includes ${t.extraSeats.seats} extra user(s) (${num(t.extraSeats.amount)} EGP)`)}</small>` : ""}
             ${m > 1 ? html`<small class="muted" data-per-month>~${num(Plans.perMonth(t.amount, m))}${L(lang, "/شهر", "/mo")}</small>` : ""}
           </span>
         </label>`;
@@ -334,7 +341,8 @@ ${planHtml}`
     const r = await Billing.requestPayment(pool, broker, upgrade ? { kind: "upgrade", plan: cPlan === "upgrade" ? cMonths : req.body.plan } : { kind: req.body.kind, plan: cPlan || req.body.plan, months: cMonths || req.body.months, bundle: req.body.bundle });
     if (r.error) {
       const msg = (r.error === "lapsed" && upgrade ? UPGRADE_LAPSED : ERRORS[r.error] || ERRORS.plan)[lang === "en" ? 1 : 0];
-      return render(req, res, { notice: Kit.notice({ tone: "bad", text: msg, data: { "plan-error": r.error } }) }, r.error === "forbidden" ? 403 : 400);
+      const over = r.error === "seats_over";
+      return render(req, res, { notice: Kit.notice({ tone: "bad", text: over ? seatsOverText(r, lang) : msg, data: { "plan-error": r.error }, ...(over ? { action: Kit.button({ href: "/app/team", label: L(lang, "افتح الفريق", "Open the team"), variant: "quiet", size: "sm" }) } : {}) }) }, r.error === "forbidden" ? 403 : 400);
     }
     BillingNotices.paymentRequested(r.payment, r.agency, broker, pool);
     return render(req, res, { created: r.payment });

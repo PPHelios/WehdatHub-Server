@@ -125,6 +125,7 @@ async function accept(pool, token, broker, { choice = "keep", now = new Date() }
       if (credits) await Credits.grant(client, to, credits, { note: "Moved from a solo plan", now });
       await client.query("UPDATE agencies SET paid_until = $2 WHERE id = $1", [from, now.toISOString()]);
     }
+    await Billing.cancelPending(client, from);
     // The team closes with its owner: members lose access and their open leads go back to the owner's list.
     for (const m of s.members) {
       await Brokers.signOut(client, m.id, now);

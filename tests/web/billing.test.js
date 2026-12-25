@@ -348,7 +348,7 @@ test("/app/billing is dedicated to owners/managers, shows FAQs and keeps open pe
 
   await h.seedBroker("owner");
   const o = await signIn(h, "owner");
-  const created = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "solo:1" });
+  const created = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "team:1" }); // Solo has one seat, the team is bigger
   expect(created.status).toBe(200);
   const [p] = await h.query("SELECT reference FROM payments WHERE agency_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1", [h.AGENCY_A]);
 

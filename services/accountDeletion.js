@@ -14,7 +14,7 @@ const ErrorReports = require("../lib/errorReports");
 const WebAuth = require("../lib/webAuth");
 const LoginCodes = require("../lib/loginCodes");
 const RateLimit = require("../lib/rateLimit");
-const { withTransaction } = require("../lib/db");
+const { withTransaction, logOperation } = require("../lib/db");
 const { isAgencyOwner } = require("../lib/authz");
 const { t } = require("../lib/copy");
 
@@ -47,6 +47,7 @@ const closeSolo = (pool, broker, now) =>
     await client.query("SELECT 1 FROM agencies WHERE id = $1 FOR UPDATE", [broker.agency_id]);
     if ((await scopeOf(client, broker)) !== "solo") return { error: "changed" };
     await Brokers.signOut(client, broker.id, now);
+    await require("./billing").cancelPending(client, broker.agency_id);
     return { ok: true };
   });
 
@@ -90,6 +91,7 @@ async function requestDeletion(pool, broker, { source, confirm, code = null, req
   } else if (done && !open[0].confirmed_at) {
     await pool.query("UPDATE account_deletion_requests SET confirmed_at = $2 WHERE id = $1", [open[0].id, now.toISOString()]);
   }
+  if (withCode) await require("./billing").cancelPending(pool, broker.agency_id);
   if (!already) {
     const { rows } = await pool.query("SELECT name FROM agencies WHERE id = $1", [broker.agency_id]);
     ErrorReports.alertOwner(
@@ -97,7 +99,7 @@ async function requestDeletion(pool, broker, { source, confirm, code = null, req
         { solo: "🗑️ Account deletion (one-person account, closed)", account: "🗑️ Account deletion request (account deactivated)", agency: done ? "🗑️ Agency deletion confirmed by its owner with a code" : "🗑️ Agency deletion asked for, not confirmed with a code yet" }[scope],
         [broker.name, broker.role, rows[0]?.name].filter(Boolean).join(" · "),
         broker.phone_number ? `📞 ${broker.phone_number}` : null,
-        `From: ${src}. ${done ? `Erase ${scope === "account" ? "their account data" : "the whole account and its data"} by ${new Date(now.getTime() + 30 * 86400000).toISOString().slice(0, 10)}.` : "Erase nothing until it is confirmed."}`
+        `From: ${src}. ${done ? `Erase ${scope === "account" ? "their account data" : "the whole account and its data"} by ${new Date(now.getTime() + ERASE_DAYS * 86400000).toISOString().slice(0, 10)}.` : "Erase nothing until it is confirmed."}`
       ].filter(Boolean).join("\n"),
       { category: "security", pool }
     ).catch(() => {});
@@ -105,4 +107,26 @@ async function requestDeletion(pool, broker, { source, confirm, code = null, req
   return { ok: true, scope, confirmed: done, already };
 }
 
-module.exports = { requestDeletion, sendCode, scopeOf, CONFIRM_WORDS };
+const ERASE_DAYS = 30;
+
+/** The open requests for the CRM owner, the nearest due date first: { id, scope, source, agency, person, role, createdAt, confirmedAt, dueAt } (dueAt null: not confirmed with a code yet, erase nothing). */
+async function openRequests(db) {
+  const { rows } = await db.query(
+    `SELECT r.id, r.scope, r.source, a.name AS agency, b.name AS person, b.role, r.created_at AS "createdAt", r.confirmed_at AS "confirmedAt",
+            r.confirmed_at + make_interval(days => $1) AS "dueAt"
+       FROM account_deletion_requests r LEFT JOIN agencies a ON a.id = r.agency_id LEFT JOIN brokers b ON b.id = r.broker_id
+      WHERE r.handled_at IS NULL ORDER BY r.confirmed_at NULLS LAST, r.created_at LIMIT 200`,
+    [ERASE_DAYS]
+  );
+  return rows;
+}
+
+/** The CRM owner erased the data (or closed a request that was never confirmed): it leaves the list. { ok } | { error: "not_found" }. */
+async function markHandled(db, owner, id, { now = new Date() } = {}) {
+  const { rows } = await db.query("UPDATE account_deletion_requests SET handled_at = $2 WHERE id = $1 AND handled_at IS NULL RETURNING agency_id, scope", [id, now.toISOString()]);
+  if (!rows[0]) return { error: "not_found" };
+  logOperation(db, { agency_id: rows[0].agency_id, broker_id: owner.id, operation_type: "owner_deletion", status: "success", metadata: { request: id, scope: rows[0].scope } });
+  return { ok: true };
+}
+
+module.exports = { ERASE_DAYS, openRequests, markHandled, requestDeletion, sendCode, scopeOf, CONFIRM_WORDS };

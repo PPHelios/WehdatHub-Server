@@ -11,7 +11,7 @@ const { withTransaction, logOperation } = require("../lib/db");
 const Vis = require("../lib/visibility");
 
 const DAY = 86400000;
-const ACTIONS = ["owner_plan", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_extra_seats", "owner_analytics", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
+const ACTIONS = ["owner_plan", "owner_extend", "owner_deletion", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_extra_seats", "owner_analytics", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
 // The first agencies on the Founding Partner list (flag set here; the extras are operational: no setup fee, migration help).
 const FOUNDING_MAX = 20;
 
@@ -21,14 +21,21 @@ async function list(db, { now = new Date() } = {}) {
     `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.created_at, a.signed_up_at, a.grace_extra_until, a.extra_seats, a.founding_partner, a.analytics_enabled, a.is_test, a.lock_until,
             COALESCE(a.signup_source, CASE WHEN a.referred_by IS NOT NULL THEN 'referral' END) AS signup_source,
             (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot, a.locked_prices IS NOT NULL AS price_locked,
-            (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' ORDER BY p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
+            (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift ORDER BY p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
+            pay.amount_egp AS paid_egp, pay.months AS paid_months,
+            (SELECT COALESCE(sum((u.detail->>'toPerMonth')::numeric - (u.detail->>'fromPerMonth')::numeric), 0)::float FROM payments u
+              WHERE u.agency_id = a.id AND u.kind = 'upgrade' AND u.status = 'confirmed' AND u.confirmed_at > pay.confirmed_at) AS upgrade_egp,
             (SELECT min(p.created_at) FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'pending') AS pending_plan_at,
             a.crm_settings->>'suspended_at' AS suspended_at,
             (SELECT count(*)::int FROM brokers b WHERE b.agency_id = a.id AND b.is_active) AS brokers,
             (SELECT count(*)::int FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = a.id AND l.status = 'active') AS units,
             (SELECT count(*)::int FROM leads x WHERE ${Vis.allLeads()} AND x.agency_id = a.id AND x.created_at > $1::timestamptz - interval '30 days') AS leads30,
             (SELECT max(o.created_at) FROM operation_logs o WHERE o.agency_id = a.id) AS last_seen
-       FROM agencies a WHERE a.approval <> 'rejected' ORDER BY a.name, a.id`,
+       FROM agencies a
+       -- The plan payment behind the running period; one from before periods were kept, else the latest.
+       LEFT JOIN LATERAL (SELECT p.amount_egp, p.months, p.confirmed_at FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed'
+                           ORDER BY (p.period_start <= $1::timestamptz AND p.period_end > $1::timestamptz) IS TRUE DESC, p.period_end IS NULL DESC, p.confirmed_at DESC NULLS LAST LIMIT 1) pay ON true
+      WHERE a.approval <> 'rejected' ORDER BY a.name, a.id`,
     [now.toISOString()]
   );
   return rows.map((a) => ({ ...a, effective: Billing.effectivePlan(a, now) }));
@@ -46,20 +53,35 @@ async function get(db, agencyId, { now = new Date() } = {}) {
   return { ...a, team: brokers, payments };
 }
 
-/** Change an agency's plan: a paid plan until a date (or N months from today), or pilot on/off. */
-async function setPlan(db, owner, agencyId, { plan, months = null, until = null, pilot = null, now = new Date() } = {}) {
+/**
+ * Change an agency's plan: a paid plan until a date (or N months from today; 0 ends it), or pilot on/off. One of the two is needed
+ * (a pilot has no end, so its dates may stay as they are), and an end before the current one needs `shorten`: paid time is never
+ * dropped by an empty field. The money for more time goes through extend().
+ */
+async function setPlan(db, owner, agencyId, { plan, months = null, until = null, pilot = null, shorten = false, now = new Date() } = {}) {
   const p = Plans.planById(plan);
   if (!p || p.id === "free") return { error: "invalid", field: "plan" };
+  const { rows: cur } = await db.query("SELECT paid_until FROM agencies WHERE id = $1", [agencyId]);
+  if (!cur[0]) return { error: "not_found" };
+  const current = cur[0].paid_until ? new Date(cur[0].paid_until) : null;
   let paidUntil = null;
-  if (until) {
+  // The form opens with the current end in the date: left alone it keeps that exact end, and typed months win over it.
+  const sameDay = Boolean(until && current && until === current.toISOString().slice(0, 10));
+  const typedMonths = months !== null && months !== "";
+  if (sameDay && !typedMonths) {
+    paidUntil = current;
+  } else if (until && !sameDay) {
     const d = new Date(`${until}T23:59:59+02:00`);
     if (Number.isNaN(d.getTime())) return { error: "invalid", field: "until" };
     paidUntil = d;
-  } else if (months !== null && months !== "") {
+  } else if (typedMonths) {
     const m = Number(months);
     if (!Number.isInteger(m) || m < 0 || m > 36) return { error: "invalid", field: "months" };
     paidUntil = m === 0 ? null : new Date(now.getTime() + m * 30 * DAY);
-  }
+  } else if (pilot === true) {
+    paidUntil = current;
+  } else return { error: "invalid", field: "until" };
+  if (current && current > now && !(paidUntil && paidUntil >= current) && shorten !== true) return { error: "shortens_paid_time" };
   const { rows } = await db.query(
     `UPDATE agencies SET plan = $2, paid_until = $3, pilot = COALESCE($4, pilot), updated_at = now()
       WHERE id = $1 RETURNING id, name, plan, paid_until, pilot`,
@@ -69,6 +91,13 @@ async function setPlan(db, owner, agencyId, { plan, months = null, until = null,
   require("../lib/planGuard").forget(agencyId);
   logOperation(db, { agency_id: agencyId, broker_id: owner.id, operation_type: "owner_plan", status: "success", metadata: { plan: p.id, paid_until: rows[0].paid_until, pilot: rows[0].pilot } });
   return { ok: true, agency: rows[0] };
+}
+
+/** Adds months to an agency's paid time, with the amount received or as a gift (services/billing.js extendPaid), and the action is logged. */
+async function extend(pool, owner, agencyId, { months, amount, gift = false } = {}, { now = new Date() } = {}) {
+  const out = await Billing.extendPaid(pool, owner, agencyId, { months, amount, gift }, { now });
+  if (out.ok) logOperation(pool, { agency_id: agencyId, broker_id: owner.id, operation_type: "owner_extend", status: "success", metadata: { plan: out.payment.plan, months: out.payment.months, amount_egp: out.payment.amount_egp, gift: out.payment.gift, reference: out.payment.reference, paid_until: out.agency.paid_until } });
+  return out;
 }
 
 /** Marks an agency as a test: it leaves every owner number (lib/testAgencies.js) and stays in the list. */
@@ -125,8 +154,10 @@ async function addExtraSeats(pool, owner, agencyId, seats, { now = new Date() } 
   return out;
 }
 
-/** Suspend: every active broker stops working (remembered so resume brings back the same people). */
+/** Suspend: every active broker stops working (remembered so resume brings back the same people). Never the platform owner's own agency: they would lock themselves out. */
 async function suspend(pool, owner, agencyId, { now = new Date() } = {}) {
+  const { rows: own } = await pool.query("SELECT 1 FROM brokers WHERE agency_id = $1 AND id = ANY($2::uuid[]) LIMIT 1", [agencyId, [owner.id, ...require("./dashboards").ownerIds()]]);
+  if (own.length) return { error: "own_agency" };
   const out = await withTransaction(pool, async (client) => {
     const { rows } = await client.query("SELECT crm_settings FROM agencies WHERE id = $1 FOR UPDATE", [agencyId]);
     if (!rows[0]) return { error: "not_found" };
@@ -184,4 +215,4 @@ async function auditLog(db, { limit = 50 } = {}) {
   return rows;
 }
 
-module.exports = { ACTIONS, setTest, setSource, FOUNDING_MAX, foundingCount, setFounding, addExtraSeats, list, get, setPlan, suspend, resume, announce, auditLog };
+module.exports = { ACTIONS, setTest, setSource, FOUNDING_MAX, foundingCount, setFounding, addExtraSeats, list, get, setPlan, extend, suspend, resume, announce, auditLog };

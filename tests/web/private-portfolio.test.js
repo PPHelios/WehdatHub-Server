@@ -80,3 +80,25 @@ test("the agency owner can list only the private items", async () => {
   const manager = await signIn(h, "manager");
   expect((await manager.agent.get("/app/leads?tab=private")).text).not.toContain("Hidden Client");
 });
+
+test("a deal on a private lead is in no broker number a manager sees; the agency owner sees it", async () => {
+  const Dash = require("../../services/dashboards");
+  const Targets = require("../../services/targets");
+  let ref = 900;
+  for (const name of ["Visible Client", "Hidden Client"]) {
+    await h.query(
+      `WITH d AS (INSERT INTO deals (agency_id, ref, unit_code, lead_id, deal_type, price, commission_mode, commission_total, external_share, status, closing_broker_id, closed_at, market, signed_at)
+       VALUES ($1, $2, 'X-1', (SELECT id FROM leads WHERE name = $3), 'sale', 5000000, 'amount', 1000, 0, 'signed', $4, now(), 'primary', now()) RETURNING id)
+       INSERT INTO deal_splits (deal_id, agency_id, broker_id, pct, amount) SELECT d.id, $1, $4, 100, 1000 FROM d`,
+      [h.AGENCY_A, ref++, name, h.BROKERS.broker.id]
+    );
+  }
+  const numbers = (viewer) => Vis.run(viewer, async () => {
+    const until = new Date(Date.now() + 1000);
+    const b = (await Dash.brokerActivity(h.pool, h.AGENCY_A, { since: new Date(Date.now() - 86400000), until })).find((x) => x.id === h.BROKERS.broker.id);
+    const t = (await Targets.progress(h.pool, h.AGENCY_A, { includeAll: true, now: until })).get(h.BROKERS.broker.id);
+    return [b.deals, b.value, b.commission, t.deals, t.commission];
+  });
+  expect(await numbers(h.BROKERS.manager)).toEqual([1, 5000000, 1000, 1, 1000]);
+  expect(await numbers(h.BROKERS.owner)).toEqual([2, 10000000, 2000, 2, 2000]);
+});

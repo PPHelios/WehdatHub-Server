@@ -9,6 +9,7 @@ const Billing = require("../services/billing");
 const Credits = require("../services/credits");
 const Referrals = require("../services/referrals");
 const OwnerAgencies = require("../services/ownerAgencies");
+const AccountDeletion = require("../services/accountDeletion");
 const AgencyCreate = require("../services/agencyCreate");
 const Signup = require("../services/signup");
 const Dash = require("../services/dashboards");
@@ -29,7 +30,7 @@ const uploadGallery = uploads([GALLERY_DOC], { maxMb: 25 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODE = { forbidden: 403, not_found: 404, duplicate: 409 };
-const fail = (res, r, status) => res.status(CODE[r.error] || status || 422).json({ error: r.error || "failed", ...(r.field ? { field: r.field } : {}) });
+const fail = (res, r, status) => res.status(CODE[r.error] || status || 422).json({ error: r.error || "failed", ...(r.field ? { field: r.field } : {}), ...(r.remove ? { used: r.used, limit: r.limit, remove: r.remove } : {}) });
 
 function register(api, { pool }) {
   const managers = (req, res, next) => (isManager(req.session.broker) ? next() : res.status(403).json({ error: "forbidden" }));
@@ -158,7 +159,7 @@ function register(api, { pool }) {
     const currentTier = Plans.tierOf(activePlanId);
     const upgrades = Billing.upgradeQuotes(agency);
     const paymentChoices = [];
-    if (canPay) for (const p of Plans.PLANS) {
+    if (canPay) for (const p of Billing.plansFor(agency)) {
       const pid = p.id;
       const tier = Plans.tierOf(pid);
       if (running && currentTier >= 0 && tier !== currentTier) {
@@ -166,8 +167,8 @@ function register(api, { pool }) {
         continue;
       }
       for (const months of Plans.periodsOf(p)) {
-        if (running && agency.last_months && months !== Number(agency.last_months)) continue;
-        paymentChoices.push({ kind: "plan", plan: pid, months, name: p.name, amount: Billing.priceAt(agency, pid, months)?.amount ?? Plans.priceFor(p, months) });
+        if (running && Billing.planChangeError(agency, allowance, pid, months)) continue;
+        paymentChoices.push({ kind: "plan", plan: pid, months, name: p.name, amount: Billing.renewalPrice(agency, pid, months)?.amount ?? Plans.priceFor(p, months) });
       }
     }
     if (canBuyCredits && !allowance.ladder) for (const bundle of Plans.BUNDLES) {
@@ -287,7 +288,7 @@ function register(api, { pool }) {
 
   api.post("/platform/payments/:id/confirm", platform, async (req, res) => {
     const r = await Billing.confirmPayment(pool, req.params.id);
-    if (r.error) return fail(res, r, r.error === "upgrade_stale" || r.error === "not_allowed" ? 409 : 400);
+    if (r.error) return fail(res, r, ["upgrade_stale", "not_allowed", "seats_over", "account_closed"].includes(r.error) ? 409 : 400);
     const BillingNotices = require("../services/billingNotices");
     await BillingNotices.paymentConfirmed(pool, r).catch((e) => console.warn("Payment notice failed:", e.message));
     return res.json({ ok: true, payment: Billing.publicPayment(r.payment) });
@@ -307,7 +308,22 @@ function register(api, { pool }) {
 
   api.post("/platform/agencies/:id/plan", platform, async (req, res) => {
     if (!UUID.test(req.params.id)) return fail(res, { error: "not_found" });
-    const r = await OwnerAgencies.setPlan(pool, req.session.broker, req.params.id, { plan: req.body?.plan, until: req.body?.until || null, months: req.body?.until ? null : req.body?.months ?? null, pilot: req.body?.pilot === true || req.body?.pilot === "1" });
+    const r = await OwnerAgencies.setPlan(pool, req.session.broker, req.params.id, { plan: req.body?.plan, until: req.body?.until || null, months: req.body?.months ?? null, pilot: req.body?.pilot === true || req.body?.pilot === "1", shorten: req.body?.shorten === true });
+    return r.error ? fail(res, r) : res.json({ ok: true });
+  });
+
+  // Adds months to the paid time: { months, amount } for money received, or { months, gift: true }.
+  api.post("/platform/agencies/:id/extend", platform, async (req, res) => {
+    if (!UUID.test(req.params.id)) return fail(res, { error: "not_found" });
+    const r = await OwnerAgencies.extend(pool, req.session.broker, req.params.id, { months: req.body?.months, amount: req.body?.amount, gift: req.body?.gift === true });
+    return r.error ? fail(res, r) : res.json({ ok: true, paidUntil: r.agency.paid_until, payment: Billing.publicPayment(r.payment) });
+  });
+
+  // Confirmed account deletions waiting to be erased, with their due date.
+  api.get("/platform/deletions", platform, async (req, res) => res.json({ items: await AccountDeletion.openRequests(pool) }));
+  api.post("/platform/deletions/:id/done", platform, async (req, res) => {
+    if (!UUID.test(req.params.id)) return fail(res, { error: "not_found" });
+    const r = await AccountDeletion.markHandled(pool, req.session.broker, req.params.id);
     return r.error ? fail(res, r) : res.json({ ok: true });
   });
 

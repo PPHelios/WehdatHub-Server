@@ -36,6 +36,11 @@ const BUNDLES = [
 // The trial: 14 days on the 'trial' plan (1 seat, 50 units, 80 AI credits).
 const TRIAL = Object.freeze({ plan: "trial", days: 14, seats: 1, units: 50, credits: 80 });
 
+// Plans switched off on the owner page: not for sale, but the agencies already on one keep its limits and can renew it.
+const RETIRED = [];
+// Every paid plan, on sale or not, cheapest tier first (the sort column of credit_plans, edited on the owner page).
+const TIERS = [...PLANS];
+
 const ALL = [...PLANS, FREE, TRIAL_PLAN, TRIAL_TEAM_PLAN];
 const planById = (id) => ALL.find((p) => p.id === id) || null;
 const planName = (plan, lang) => plan.name[lang === "en" ? 1 : 0];
@@ -51,8 +56,11 @@ const priceFor = (plan, months) => {
 /** Per-month equivalent of a period price, rounded (6 months for 1,075 is ~179 a month). */
 const perMonth = (price, months) => Math.round(price / months);
 
-/** The tier of a sold plan (0 = the cheapest); -1 for a plan that is not sold (trial, free, unknown). Upgrades only go to a higher tier. */
-const tierOf = (id) => PLANS.findIndex((p) => p.id === id);
+/** The tier of a paid plan, on sale or switched off (0 = the lowest); -1 for any other (trial, free, unknown). Upgrades only go to a higher tier. */
+const tierOf = (id) => TIERS.findIndex((p) => p.id === id);
+
+/** The plans an agency on `ownId` may buy, lowest tier first: those on sale, plus its own when it was switched off. */
+const plansFor = (ownId = null) => TIERS.filter((p) => PLANS.includes(p) || (p.id === ownId && RETIRED.includes(p)));
 
 // The hidden admin override (services/billing.js addExtraSeats): 1 to 4 extra seats mid-contract, billed up front for the
 // remaining months; each seat also adds credits to the monthly pool.
@@ -65,16 +73,21 @@ function hydrate({ plans = [], bundles = [] } = {}) {
     return Object.fromEntries(Object.entries(o).map(([m, n]) => [Number(m), Number(n)]));
   };
   const shape = (r) => ({ id: r.id, name: [r.name_ar, r.name_en], priceEgp: r.price_egp, seats: r.seats, units: r.units, credits: r.credits, prices: prices(r.prices) });
-  const paid = plans.filter((r) => r.id !== "free" && !isTrialPlan(r.id) && r.active).sort((a, b) => a.sort - b.sort || a.price_egp - b.price_egp).map(shape);
+  const tiers = plans.filter((r) => r.id !== "free" && !isTrialPlan(r.id)).sort((a, b) => a.sort - b.sort || a.price_egp - b.price_egp).map((r) => ({ active: r.active, plan: shape(r) }));
+  const paid = tiers.filter((t) => t.active).map((t) => t.plan);
   const free = plans.find((r) => r.id === "free");
   const trial = plans.find((r) => r.id === "trial");
-  if (paid.length) PLANS.splice(0, PLANS.length, ...paid);
+  if (paid.length) {
+    PLANS.splice(0, PLANS.length, ...paid);
+    RETIRED.splice(0, RETIRED.length, ...tiers.filter((t) => !t.active).map((t) => t.plan));
+    TIERS.splice(0, TIERS.length, ...tiers.map((t) => t.plan));
+  }
   if (free) Object.assign(FREE, shape(free));
   if (trial) Object.assign(TRIAL_PLAN, shape(trial));
   const teamTrial = plans.find((r) => r.id === TRIAL_TEAM_PLAN.id);
   if (teamTrial) Object.assign(TRIAL_TEAM_PLAN, shape(teamTrial));
   if (bundles.length) BUNDLES.splice(0, BUNDLES.length, ...bundles.map((r) => ({ id: r.id, name: [r.name_ar, r.name_en], priceEgp: r.price_egp, credits: r.credits })));
-  ALL.splice(0, ALL.length, ...PLANS, FREE, TRIAL_PLAN, TRIAL_TEAM_PLAN);
+  ALL.splice(0, ALL.length, ...PLANS, FREE, TRIAL_PLAN, TRIAL_TEAM_PLAN, ...RETIRED);
 }
 
 /** What a broker is told when the plan's unit cap is reached (limit = { used, limit, plan }). */
@@ -86,4 +99,4 @@ function unitLimitText(limit, lang = "ar") {
     : `⛔ وصلت للحد الأقصى لباقة ${name}: ${n} وحدة (المتاحة والمؤرشفة والمباعة). امسح الوحدات اللي مش محتاجها عشان تضيف تاني.`;
 }
 
-module.exports = { isTrialPlan, TRIAL_TEAM_SEATS, TRIAL_PHOTO_CAP, UNLIMITED, unitLimitText, hydrate, periodsOf, priceFor, perMonth, tierOf, EXTRA_SEAT, ALL, PLANS, FREE, TRIAL_PLAN, BUNDLES, TRIAL, planById, planName, bundleById };
+module.exports = { isTrialPlan, TRIAL_TEAM_SEATS, TRIAL_PHOTO_CAP, UNLIMITED, unitLimitText, hydrate, periodsOf, priceFor, perMonth, tierOf, plansFor, EXTRA_SEAT, ALL, PLANS, FREE, TRIAL_PLAN, BUNDLES, TRIAL, planById, planName, bundleById };

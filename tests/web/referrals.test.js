@@ -25,6 +25,9 @@ beforeAll(() => {
 });
 beforeEach(async () => {
   h = await createHarness();
+  // The test agency has a team: Solo is given room for it, so the rules under test are met and not the seat check (which has its own tests).
+  await h.query("UPDATE credit_plans SET seats = 20 WHERE id = 'solo'");
+  await require("../../services/credits").refresh(h.pool);
   process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
   resetConfig();
 });

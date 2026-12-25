@@ -33,6 +33,8 @@ beforeEach(async () => {
   // These tests move plan dates straight in the database, so the 15 s plan-state memo must be dropped on every write.
   const query = h.query;
   h.query = async (...args) => { const r = await query(...args); PlanGuard.forget(h.AGENCY_A); return r; };
+  // The test agency has a team: Solo is given room for it, so the rules under test are met and not the seat check (which has its own tests).
+  await h.query("UPDATE credit_plans SET seats = 20 WHERE id = 'solo'");
   await Credits.refresh(h.pool); // the plans of this fresh database, not the last test's
   process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
   resetConfig();
@@ -87,6 +89,11 @@ describe("phase boundaries (derived from dates, injectable now)", () => {
   });
 
   test("no Free step after a trial or paid period; an agency with neither keeps Free; a pilot is untouched", () => {
+    // Announced before the trial ended: it stays open while the payment waits (3 days at most), then read-only.
+    const waiting = { plan: "trial", paid_until: null, trial_ends_at: E, pilot: false, pending_plan_at: at(-1) };
+    expect([0, 0.1, 2.9, 3].map((d) => src(waiting, at(d)))).toEqual(["trial", "trial", "trial", "trial"]);
+    expect(src(waiting, at(3.1))).toBe("readonly");
+    expect(src({ ...waiting, pending_plan_at: at(1) }, at(2))).toBe("readonly"); // announced after the end
     expect(src({ plan: "solo", paid_until: null, trial_ends_at: null, pilot: false }, at(0))).toBe("free");
     expect(Billing.effectivePlan({ plan: "solo", pilot: false }, at(0)).plan.id).toBe("free");
     for (const d of [0, 5, 50, 500]) {
@@ -228,6 +235,27 @@ describe("top-ups and restoring on payment", () => {
     expect(Billing.effectivePlan(r.agency).source).toBe("paid");
   });
 
+  test("paid after a grace the owner extended: only the plan's own grace days are charged, and the period is never already past", async () => {
+    const now = new Date();
+    await endedAgo(40, 42); // a monthly plan, 40 days into an extended grace
+    expect((await Billing.allowance(h.pool, h.AGENCY_A)).source).toBe("grace");
+    const r = await Billing.confirmPayment(h.pool, (await pay(1)).id, { now });
+    expect(r.ok).toBe(true);
+    expect(Math.round(gapDays(now, r.payment.period_start))).toBe(3);
+    expect(gapDays(r.agency.paid_until, now)).toBeGreaterThan(24);
+    expect(new Date(r.payment.period_end)).toEqual(new Date(r.agency.paid_until));
+  });
+
+  test("a removed account's payment is refused at the confirmation", async () => {
+    await endedAgo(1);
+    const p = await pay(1);
+    await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1", [h.AGENCY_A]);
+    expect(await Billing.confirmPayment(h.pool, p.id)).toMatchObject({ error: "account_closed" });
+    // Suspended by the platform owner is not closed.
+    await h.query("UPDATE agencies SET crm_settings = crm_settings || '{\"suspended_at\": \"2026-01-01\"}'::jsonb WHERE id = $1", [h.AGENCY_A]);
+    expect(await Billing.confirmPayment(h.pool, p.id)).toMatchObject({ ok: true });
+  });
+
   test("paid in read-only or blocked: the new period starts today; full access at once", async () => {
     for (const [days, from] of [[5, "readonly"], [15, "blocked"]]) {
       await h.query("DELETE FROM payments");
@@ -311,6 +339,11 @@ describe("the central guard (web, API, bot, links)", () => {
     expect(["/", "/units", "/leads", "/search", "/dashboard", "/units/new"].map((p) => d("blocked", "GET", p))).toEqual(Array(6).fill("plan"));
     expect(d("blocked", "POST", "/plan/pay")).toBe("ok");
     expect(d("blocked", "POST", "/leads/new")).toBe("deny");
+    // Removing people stays open (a smaller plan needs it); the rest of the team page does not change anything.
+    for (const phase of ["readonly", "blocked"]) {
+      for (const decide of [d, PlanGuard.apiDecision]) expect(["deactivate", "reactivate", "role"].map((a) => decide(phase, "POST", `/team/7/${a}`))).toEqual(["ok", "deny", "deny"]);
+      expect([d(phase, "GET", "/team"), PlanGuard.apiDecision(phase, "GET", "/team")]).toEqual(["ok", "ok"]);
+    }
     // The API.
     expect(PlanGuard.apiDecision("readonly", "GET", "/units")).toBe("ok");
     expect(PlanGuard.apiDecision("readonly", "POST", "/units")).toBe("deny");

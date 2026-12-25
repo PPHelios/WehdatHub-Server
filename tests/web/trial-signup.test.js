@@ -130,9 +130,11 @@ test("Team trial keeps its plan after hydration and offers four teammate seats",
 
   const end = new Date(agency.trial_ends_at);
   const pending = { ...agency, pending_plan_at: new Date(end.getTime() - DAY) };
+  // A payment announced before the end keeps the trial open while it waits.
   expect(Billing.effectivePlan(pending, new Date(end.getTime() + DAY))).toMatchObject({
-    source: "readonly", plan: { id: "trial_team" }, paused: true
+    source: "trial", plan: { id: "trial_team" }, paused: true
   });
+  expect(Billing.effectivePlan(agency, new Date(end.getTime() + DAY))).toMatchObject({ source: "readonly", plan: { id: "trial_team" } });
   expect(Billing.effectivePlan(agency, new Date(end.getTime() + 8 * DAY))).toMatchObject({
     source: "blocked", plan: { id: "trial_team" }
   });

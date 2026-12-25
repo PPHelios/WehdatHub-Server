@@ -54,3 +54,72 @@ test("only the owner sees and uses the agency controls", async () => {
   const log = await h.query("SELECT operation_type FROM operation_logs WHERE operation_type LIKE 'owner_%' ORDER BY created_at");
   expect(log.map((l) => l.operation_type)).toEqual(["owner_plan", "owner_suspend", "owner_resume", "owner_announcement"]);
 });
+
+const agencyB = async () => (await h.query("SELECT plan, paid_until, pilot FROM agencies WHERE id = $1", [h.AGENCY_B]))[0];
+const setB = (sql) => h.query(`UPDATE agencies SET pilot = false, plan = 'solo', ${sql} WHERE id = $1`, [h.AGENCY_B]);
+const DAY = 86400000;
+
+test("changing a plan never drops paid time by an empty or an earlier date", async () => {
+  const { agent, csrf } = await signIn(h, "admin");
+  const save = (body) => agent.post(`/app/owner/agencies/${h.AGENCY_B}/plan`).type("form").send({ _csrf: csrf, plan: "team", ...body });
+  await setB("paid_until = now() + interval '100 days'");
+  const before = await agencyB();
+  expect((await save({})).status).toBe(422);
+  expect((await save({ until: "", months: "" })).status).toBe(422);
+  const short = await save({ months: "1" });
+  expect(short.status).toBe(422);
+  expect(short.text).toContain("Shorten the time");
+  expect(await agencyB()).toEqual(before);
+  // The date the form opened with keeps the exact end.
+  expect((await save({ until: new Date(before.paid_until).toISOString().slice(0, 10) })).status).toBe(200);
+  expect(await agencyB()).toEqual({ ...before, plan: "team" });
+  expect((await save({ months: "1", shorten: "1" })).status).toBe(200);
+  expect(Math.round((new Date((await agencyB()).paid_until) - Date.now()) / DAY)).toBe(30);
+  // A pilot has no end: switching it on needs no date and keeps the paid time.
+  const kept = (await agencyB()).paid_until;
+  expect((await save({ pilot: "1" })).status).toBe(200);
+  expect(await agencyB()).toMatchObject({ pilot: true, paid_until: kept });
+});
+
+test("Extend adds months to the end (or to today when it lapsed) and records the money, or a gift that is no revenue", async () => {
+  const OwnerAgencies = require("../../services/ownerAgencies");
+  const Overview = require("../../services/ownerOverview");
+  const { agent, csrf } = await signIn(h, "admin");
+  const extend = (body) => agent.post(`/app/owner/agencies/${h.AGENCY_B}/extend`).type("form").send({ _csrf: csrf, ...body });
+  const value = async () => Overview.agencyValue((await OwnerAgencies.list(h.pool)).find((a) => a.id === h.AGENCY_B));
+  expect((await extend({ months: "2", amount: "398" })).status).toBe(422); // a pilot
+  await setB("paid_until = now() + interval '10 days'");
+  for (const bad of [{}, { months: "2" }, { amount: "300" }, { months: "0", amount: "300" }, { months: "2", amount: "0" }, { months: "2", amount: "-5" }, { months: "2", amount: "300", gift: "1" }]) expect([bad, (await extend(bad)).status]).toEqual([bad, 422]);
+  expect(await h.query("SELECT 1 FROM payments WHERE agency_id = $1", [h.AGENCY_B])).toEqual([]);
+  expect(await value()).toBeNull();
+  const old = new Date((await agencyB()).paid_until);
+  const ok = await extend({ months: "2", amount: "300" });
+  expect(ok.status).toBe(200);
+  const [end] = await h.query("SELECT $1::timestamptz + interval '2 months' AS at", [old.toISOString()]);
+  expect(new Date((await agencyB()).paid_until)).toEqual(new Date(end.at));
+  expect((await h.query("SELECT kind, status, months, amount_egp, gift, period_start FROM payments WHERE agency_id = $1", [h.AGENCY_B]))[0]).toEqual({ kind: "plan", status: "confirmed", months: 2, amount_egp: 300, gift: false, period_start: old });
+  expect(await value()).toBe(150);
+  // Lapsed: from today. A gift is recorded as 0 and is not revenue, and it does not change the length the agency renews for.
+  await h.query("DELETE FROM payments WHERE agency_id = $1", [h.AGENCY_B]);
+  await setB("paid_until = now() - interval '30 days'");
+  expect((await extend({ months: "1", gift: "1" })).status).toBe(200);
+  const days = (new Date((await agencyB()).paid_until) - Date.now()) / DAY;
+  expect(days).toBeGreaterThan(27);
+  expect(days).toBeLessThan(32);
+  expect((await h.query("SELECT amount_egp, gift FROM payments WHERE agency_id = $1", [h.AGENCY_B]))[0]).toEqual({ amount_egp: 0, gift: true });
+  expect(await value()).toBeNull();
+  expect((await require("../../services/billing").agencyRow(h.pool, h.AGENCY_B)).last_months).toBeNull();
+  // A closed account is not extended; only the platform owner may.
+  await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1", [h.AGENCY_B]);
+  expect((await extend({ months: "1", gift: "1" })).status).toBe(422);
+  const b = await signIn(h, "broker");
+  expect((await b.agent.post(`/app/owner/agencies/${h.AGENCY_B}/extend`).type("form").send({ _csrf: b.csrf, months: "1", gift: "1" })).status).toBe(404);
+});
+
+test("the platform owner cannot suspend their own agency", async () => {
+  const { agent, csrf } = await signIn(h, "admin");
+  const res = await agent.post(`/app/owner/agencies/${h.AGENCY_A}/suspend`).type("form").send({ _csrf: csrf });
+  expect(res.status).toBe(422);
+  expect((await h.query("SELECT is_active FROM brokers WHERE id = $1", [h.BROKERS.admin.id]))[0].is_active).toBe(true);
+  expect((await agent.get("/app/owner?tab=agencies")).status).toBe(200);
+});
