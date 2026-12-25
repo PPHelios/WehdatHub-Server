@@ -45,12 +45,19 @@ const withMessages = () => ErrorText.middleware(errorLang);
 // Requests about the phone and the real account, not the office on screen.
 const SAMPLE_OPEN = /^\/(auth|config|devices|client-error|usage-events|app-fixes|webhooks)(\/|$)/;
 
+/** The app's chosen language (X-App-Lang) wins over the account's for this request's texts; the account is not changed. */
+function useAppLang(req) {
+  const lang = req.get("x-app-lang");
+  if (req.session?.broker && (lang === "ar" || lang === "en")) req.session.broker = { ...req.session.broker, preferred_lang: lang };
+}
+
 function loadBearer(pool) {
   return async (req, res, next) => {
     try {
       req.token = bearerOf(req);
       req.session = req.token ? await WebAuth.getSession(pool, req.token) : null;
       if (req.session) await require("../lib/testRole").applyActing(pool, req.session, req.token);
+      useAppLang(req);
       // Same test switch as the website: while this session views NCH, it sees that agency read-only.
       const TestRole = require("../lib/testRole");
       if (req.session && TestRole.canView(req.session.broker) && TestRole.isViewing(req.token)) {
@@ -70,6 +77,7 @@ function loadBearer(pool) {
         if (!session) return res.status(409).json({ error: "sample_unavailable" });
         if (!Sample.allowed(req.method, req.path)) return res.status(403).json({ error: "sample_view", message: Sample.viewOnly(session.broker.preferred_lang) });
         req.session = session;
+        useAppLang(req);
         return ViewGuard.runSample(() => next());
       }
       next();

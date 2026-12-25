@@ -38,13 +38,16 @@ function captureFilters(criteria, kind, token) {
   let listTypes = [...new Set((rawTypes || []).filter((t) => typeof t === "string" && t.trim()).map((t) => t.trim()))];
   // Older apps edit only `type` and send the stored `types` back: the corrected single type wins.
   if (one && !listTypes.includes(one)) listTypes = [one];
-  if (!place && !listTypes.length && !budget) return {};
+  // Rooms: whole numbers from 1 (a studio is 1 room; there is no 0), as on the website.
+  const [bedsMin, bedsMax] = ["bedrooms_min", "bedrooms_max"].map((k) => normalizeDigits(String(criteria[k] ?? "")).trim());
+  if ([bedsMin, bedsMax].some((v) => v && !(/^[0-9]{1,2}$/.test(v) && Number(v) >= 1 && Number(v) <= 20)) || (bedsMin && bedsMax && Number(bedsMin) > Number(bedsMax))) return { error: "request_invalid" };
+  if (!place && !listTypes.length && !budget && !bedsMin && !bedsMax) return {};
   if (place.length > 120 ||
       listTypes.some((t) => !PROPERTY_TYPES.includes(t)) ||
       !["EGP", "USD", "EUR"].includes(currency) ||
       (budget !== "" && !/^[0-9]{1,12}$/.test(String(budget))) ||
       (budget !== "" && Number(budget) <= 0)) return { error: "request_invalid" };
-  const filters = SearchLink.filtersFromForm({ place, type: listTypes.length === 1 ? listTypes[0] : listTypes, price_max: budget || undefined });
+  const filters = SearchLink.filtersFromForm({ place, type: listTypes.length === 1 ? listTypes[0] : listTypes, price_max: budget || undefined, bedrooms_min: bedsMin || undefined, bedrooms_max: bedsMax || undefined });
   if (!Q.hasAnyFilter({ filters })) return { error: "request_invalid" };
   return { filters: SearchLink.sanitizeFilters({ ...filters, listing_type: kind === "tenant" ? "rent" : "sale", currency: budget ? currency : null }) };
 }
@@ -59,6 +62,7 @@ function captureSuggestion(rawFilters, kind, lang) {
     type: form.type[0] || "",
     ...(form.type.length > 1 ? { types: form.type } : {}),
     budget: String(form.price_max),
+    ...roomsOfForm(form),
     currency: filters.currency || "EGP"
   };
   const rebuilt = captureFilters(criteria, kind).filters;
@@ -71,10 +75,14 @@ function captureSuggestion(rawFilters, kind, lang) {
   return rebuilt && SearchLink.encodeFilters(rebuilt) === SearchLink.encodeFilters(expected) ? criteria : null;
 }
 
-/** A saved request as the app's short form shows it: place, types, budget and its currency. */
+const ROOM_KEYS = ["bedrooms_min", "bedrooms_max"];
+/** The rooms a form shows, as text; a side that was not asked is left out. */
+const roomsOfForm = (form) => Object.fromEntries(ROOM_KEYS.filter((k) => form[k] !== "").map((k) => [k, String(form[k])]));
+
+/** A saved request as the app's short form shows it: place, types, rooms, budget and its currency. */
 function editableCriteria(filters, lang = "ar") {
   const form = SearchLink.formFromFilters(filters, lang);
-  return { place: form.place, type: form.type[0] || "", ...(form.type.length > 1 ? { types: form.type } : {}), budget: String(form.price_max), currency: filters.currency || "EGP" };
+  return { place: form.place, type: form.type[0] || "", ...(form.type.length > 1 ? { types: form.type } : {}), budget: String(form.price_max), ...roomsOfForm(form), currency: filters.currency || "EGP" };
 }
 
 const PLACE_KEYS = ["places", "place_terms", "area_scope"];
@@ -82,7 +90,7 @@ const pickKeys = (from, keys) => Object.fromEntries(keys.map((k) => [k, from[k]]
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * The app's short form edits place, types and budget. Only what was changed in it replaces the saved value, so rooms, area
+ * The app's short form edits place, types, rooms and budget. Only what was changed in it replaces the saved value, so area
  * and the other filters of a request made on the website or from a search stay.
  */
 function editFromCriteria(old, criteria, kind) {
@@ -97,6 +105,10 @@ function editFromCriteria(old, criteria, kind) {
   const placeNow = String(c.place || "").trim();
   if (placeNow !== before.place && placeNow !== editableCriteria(old, c.lang === "en" ? "ar" : "en").place) Object.assign(out, pickKeys(next, PLACE_KEYS));
   if (!same(typesOf(c), typesOf(before))) Object.assign(out, pickKeys(next, ["property_types", "property_type_order"]));
+  // An app without the rooms fields sends neither: the saved rooms stay.
+  for (const k of ROOM_KEYS) {
+    if (c[k] !== undefined && normalizeDigits(String(c[k])).trim() !== (before[k] || "")) out[k] = next[k];
+  }
   if (normalizeDigits(String(c.budget ?? "")).trim() !== before.budget || (c.currency || "EGP") !== before.currency) {
     const others = ["price_min", "max_down_payment", "max_installment"].filter((k) => old[k] != null);
     out.price_max = next.price_max;

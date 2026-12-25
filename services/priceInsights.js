@@ -5,10 +5,16 @@
 const Vis = require("../lib/visibility");
 
 const MIN_UNITS = 5;
+// Below these a price is a typing mistake (the limits domain/read/sanity.js flags on import): it never enters the figures.
+const SALE_MIN_PRICE = 100000;
+const SALE_MIN_PER_M2 = 1500;
+const RENT_MIN_PRICE = 500;
 
 const PLACE = "COALESCE(NULLIF(trim(compound), ''), NULLIF(trim(district), ''))";
 const BASE = `agency_id = $1 AND status = 'active' AND listing_type IN ('sale', 'rent') AND price_value > 0 AND area_value >= 20
-  AND coalesce(details->>'currency', 'EGP') = 'EGP'`; // a USD/EUR unit never enters an EGP median
+  AND coalesce(details->>'currency', 'EGP') = 'EGP'
+  AND price_value >= CASE listing_type WHEN 'sale' THEN ${SALE_MIN_PRICE} ELSE ${RENT_MIN_PRICE} END
+  AND (listing_type <> 'sale' OR price_value / area_value >= ${SALE_MIN_PER_M2})`; // a USD/EUR unit never enters an EGP median
 // Resale and Primary prices are never compared: the overview is Resale, one unit is compared within its own market.
 
 /** All groups with enough units: [{ place, listing_type, units, median, low, high }], busiest first. */
@@ -48,6 +54,8 @@ async function forUnit(db, listing, { minUnits = MIN_UNITS } = {}) {
   const place = String(listing?.compound || listing?.district || "").trim();
   if ((listing?.details?.currency || "EGP") !== "EGP") return null;
   if (!place || !(Number(listing.price_value) > 0) || !(Number(listing.area_value) >= 20) || !["sale", "rent"].includes(listing.listing_type)) return null;
+  const sale = listing.listing_type === "sale";
+  if (Number(listing.price_value) < (sale ? SALE_MIN_PRICE : RENT_MIN_PRICE) || (sale && listing.price_value / listing.area_value < SALE_MIN_PER_M2)) return null;
   const finishing = String(listing.finishing || "").trim() || null;
   const extras = listing.listing_type === "rent" ? extrasOf(listing) : null;
   const tiers = [];

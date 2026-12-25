@@ -23,7 +23,7 @@ function register(api, { pool }) {
     const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
     if (offset > ReadCaps.maxOffset(broker, 100000)) return res.status(403).json({ error: "too_deep" });
     const page = await Today.overduePage(pool, broker, offset);
-    const cap = await ReadCaps.takeListRows(pool, broker, "units", page.items.length);
+    const cap = await ReadCaps.takeListRows(pool, broker, "units", page.items.length, page.items.map((i) => i.code));
     if (!cap.allowed) return res.set("Retry-After", String(cap.retryAfterSec)).status(429).json({ error: "daily_cap" });
     return res.json(page);
   });

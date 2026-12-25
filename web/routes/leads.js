@@ -1089,12 +1089,17 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       not_interested: L(lang, "اتسجل إنه مش مهتم — اقفل الليد بسبب لو خلصت.", "Marked as not interested — mark lost with a reason if done."),
       wrong_number: L(lang, "اتسجل إنه رقم غلط — تقدر تحوله سبام.", "Marked as wrong number — you can mark it junk."),
       assigned: L(lang, "اتسلم.", "Assigned."),
-      undone: L(lang, "اتلغى.", "Undone."),
+      undone: L(lang, "اتلغى آخر تعديل.", "Last change undone."),
+      undone_call: L(lang, "رجّعنا مكالمة المتابعة.", "Follow-up call restored."),
       merged: L(lang, "السجلين اتدمجوا في سجل واحد.", "The two records are now one."),
       request: L(lang, "الطلب اتحفظ؛ هتتبلغ بالوحدات الجديدة اللي تناسبه.", "Request saved; you'll hear about new units that fit."),
+      request_off: L(lang, "الطلب اتحفظ. التنبيهات لسه مش شغالة؛ السبب جنب الطلب.", "Request saved. Alerts aren't on yet; see why next to the request."),
+      alerts_off: L(lang, "التنبيهات اتوقفت.", "Alerts paused."),
       offer: L(lang, "العرض اتسجل.", "Offer saved."),
       request_removed: L(lang, "الطلب اتمسح.", "Request removed."),
       flag: L(lang, "المدير اتبلّغ.", "The manager has been told."),
+      flag_team_lead: L(lang, "التيم ليدر اتبلّغ.", "Your team lead has been told."),
+      flag_owner: L(lang, "المالك اتبلّغ.", "The owner has been told."),
       lang: L(lang, "لغة الرسائل لليد اتحفظت.", "Client message language saved."),
       flag_handled: L(lang, "اتقفل الطلب.", "Marked as handled."),
       viewing_cancelled: L(lang, "المعاينة اتلغت. ابعت لليد إنها اتلغت لو كان مستنيها.", "Showing cancelled. Tell the client if they were expecting it."),
@@ -1139,7 +1144,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       if ((r.ok || r.unchanged) && (path === "assign" || path === "claim") && req.body.back_to) {
         return res.redirect(303, withParam(backTo(req.body.back_to), "assigned", Card.refLabel((r.lead || lead).ref)));
       }
-      if (r.ok || r.unchanged) return res.redirect(303, `${V.leadPath(r.lead || lead)}?done=${typeof doneKey === "function" ? doneKey(req) : doneKey}${r.eventId ? `&undo=${r.eventId}` : ""}`);
+      if (r.ok || r.unchanged) return res.redirect(303, `${V.leadPath(r.lead || lead)}?done=${typeof doneKey === "function" ? doneKey(req, r) : doneKey}${r.eventId ? `&undo=${r.eventId}` : ""}`);
       const fresh = (await Leads.getLead(pool, req.session.broker, lead.id)) || lead;
       if (r.conflict) {
         return leadPage(req, res, fresh, { status: 409, notice: L(lang, "الليد اتعدل من مكان تاني (واتساب أو صفحة تانية) بعد ما فتحت الصفحة. دي آخر نسخة؛ عيد التعديل.", "This lead was changed elsewhere (WhatsApp or another tab) after you opened the page. This is the latest version; make your change again.") });
@@ -1181,7 +1186,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
   }
 
   const actor = (req) => req.session.broker;
-  write("flag", (req, lead, version) => Leads.flagForManager(pool, actor(req), lead.id, req.body.text, { to: ["owner", "team_lead"].includes(req.body.to) ? req.body.to : "manager", version }), "flag");
+  write("flag", (req, lead, version) => Leads.flagForManager(pool, actor(req), lead.id, req.body.text, { to: ["owner", "team_lead"].includes(req.body.to) ? req.body.to : "manager", version }), (req) => (["owner", "team_lead"].includes(req.body.to) ? `flag_${req.body.to}` : "flag"));
   write("flag/handle", (req, lead, version) => Leads.handleFlag(pool, actor(req), lead.id, req.body.reply, { version }), "flag_handled");
   write(
     "stage",
@@ -1367,12 +1372,14 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     if (editing) return LeadRequests.editRequest(pool, actor(req), lead.id, editing, (old) => ({ filters: LeadRequests.editFromForm(old, req.body, langOf(req)) }));
     return LeadRequests.saveRequest(pool, actor(req), lead.id, filters);
   };
-  write("requests", saveLeadRequest, "request");
-  write("requests/edit", saveLeadRequest, "request");
+  // Only promise alerts when this request really has them on.
+  const savedKey = (req, r) => (r.request?.alerts_enabled ? "request" : "request_off");
+  write("requests", saveLeadRequest, savedKey);
+  write("requests/edit", saveLeadRequest, savedKey);
   write("offers", (req, lead, version) => LeadOffers.add(pool, actor(req), lead.id, { amount: req.body.amount, by: req.body.by, unit: req.body.unit, validUntil: req.body.valid_until, deposit: req.body.deposit }, { version }), "offer");
   write("offers/answer", (req, lead) => LeadOffers.answer(pool, actor(req), lead.id, req.body.offer, req.body.status), "offer");
   write("requests/delete", (req, lead) => LeadRequests.removeRequest(pool, actor(req), lead.id, req.body.request), "request_removed");
-  write("requests/alerts", (req, lead) => LeadRequests.setAlertsEnabled(pool, actor(req), lead.id, req.body.request, req.body.enabled === "1" || req.body.enabled === "true"), "request");
+  write("requests/alerts", (req, lead) => LeadRequests.setAlertsEnabled(pool, actor(req), lead.id, req.body.request, req.body.enabled === "1" || req.body.enabled === "true"), (req, r) => (r.alertsEnabled ? "request" : "alerts_off"));
   write("requests/fulfil", (req, lead) => LeadRequests.fulfilRequest(pool, actor(req), lead.id, req.body.request), "request_removed");
   web.post("/leads/:ref/send/confirm", async (req, res, next) => {
     if (!(await writeGate(req, res))) return;
@@ -1395,9 +1402,9 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     "undo",
     async (req) => {
       const r = await Leads.undo(pool, actor(req), req.body.event);
-      return r.ok ? { ok: true, lead: r.lead } : r.conflict ? { error: "undo_blocked" } : r;
+      return r.ok ? { ok: true, lead: r.lead, undoneKind: r.undoneKind } : r.conflict ? { error: "undo_blocked" } : r;
     },
-    "undone"
+    (req, r) => (r.undoneKind === "follow_up_cancelled" ? "undone_call" : "undone")
   );
 }
 
