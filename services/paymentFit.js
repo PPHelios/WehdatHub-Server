@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Every way to pay one unit: its developer plans, or its resale numbers when they are all known. */
 function optionsOf(listing, price, now) {
-  const plans = (listing.payment_terms?.plans || []).filter(ClientPlans.usable).slice(0, ClientPlans.MAX_PLANS);
+  const plans = (Source.ownResale(listing) ? [] : listing.payment_terms?.plans || []).filter(ClientPlans.usable).slice(0, ClientPlans.MAX_PLANS);
   const delivery = F.planDeliveryMonths(listing, now);
   if (plans.length) {
     return plans.map((p) => {

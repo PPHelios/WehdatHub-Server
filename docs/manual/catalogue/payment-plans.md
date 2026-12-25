@@ -17,7 +17,7 @@ updated: 2026-12-25
 3. من الوحدة دوس «حاسبة السداد»، اختار النظام، ودوس «ابعت عرض سداد».
 
 **وحدات الريسيل**
-1. خطة الريسيل ثابتة: افتح الوحدة ودوس «حاسبة السداد» تشوف «خطة السداد الحالية»: المدفوع والباقي والقسط وآخر قسط.
+1. خطة الريسيل ثابتة: افتح الوحدة ودوس «خطة السداد» تشوف «خطة السداد الحالية»: المدفوع والباقي والقسط وآخر قسط.
 2. دوس «ابعت خطة السداد» عشان تبعتها للعميل.
 3. لو الأرقام مكتوبة في وصف الوحدة بس، هتظهر لك: دوس «احفظها في الوحدة».
 
@@ -33,6 +33,6 @@ Work out installments and send the client a clear plan with every date.
 3. On a unit open "Payment calculator", pick a plan, then "Send payment offer".
 
 **Resale units**
-1. A resale plan is fixed: open "Payment calculator" on the unit to see the "Current payment plan": paid, remaining, installment and last date.
+1. A resale plan is fixed: open "Payment plan" on the unit to see the "Current payment plan": paid, remaining, installment and last date.
 2. Tap "Send payment plan" to send it to the client.
 3. If the numbers are only written in the unit's description, they are shown to you: tap "Save them on the unit".

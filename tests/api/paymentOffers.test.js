@@ -64,6 +64,16 @@ test("a dollar unit keeps its currency, and a resale unit its own numbers", asyn
   expect(changed.body.results[0]).toMatchObject({ grand_total: 5100000, current: { remaining: 3500000 } });
 });
 
+test("a resale linked to a developer project keeps its own plan; installments with no balance cannot be sent", async () => {
+  await h.insertListing({ code: "RS-2", price_value: 5000000, inventory_type: "resale_unit", down_payment_value: 1500000, remaining_amount: 3500000, payment_terms: { plans: [{ name: "10/8", down_payment_pct: 10, years: 8, source: "project" }] } });
+  const linked = (await read("broker", "/payment/source?unit=RS-2")).body;
+  expect(linked).toMatchObject({ plans: [], unit: { resale: { to_owner: 1500000, remaining: 3500000 } } });
+  await h.insertListing({ code: "RS-3", price_value: 5000000, inventory_type: "resale_unit", down_payment_value: 1500000, installment_value: 250000 });
+  const quote = await post("broker", "/payment/quote", { unit: "RS-3", options: [{}] });
+  expect(quote.body).toMatchObject({ field: "to_owner" });
+  expect((await post("broker", "/payment/offers", { unit: "RS-3", options: [{}], client_name: "Mona Adel", lang: "ar" })).status).toBe(422);
+});
+
 test("quote works the numbers itself, names what steps outside, and refuses bad or tampered input", async () => {
   const ok = await post("broker", "/payment/quote", { unit: "A-1", options: [{ plan: plan() }] });
   expect(ok.body.results[0]).toMatchObject({ down: 600000, installments: 32, installment: 168750, maintenance: 480000 });

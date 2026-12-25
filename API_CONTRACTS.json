@@ -4564,6 +4564,7 @@
       "leadFor": ["db", "actor", "ref"],
       "headlineOf": ["listing", "lang"],
       "resaleOf": ["l"],
+      "ownResale": ["l"],
       "number": ["v", "max"],
       "today": ["now"],
       "priceOf": ["l"]
