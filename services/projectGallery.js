@@ -44,10 +44,10 @@ async function upload(pool, actor, projectId, { files = [], pages = "", sort = f
   const enabled = (await PriceReading.settingOf(pool, actor.agency_id)).enabled;
   const hasPdf = files.some((f) => f.mimetype === "application/pdf");
   // The platform owner's and the agency owner's photo sorting switches (services/photoSort.js): off means no AI call here.
-  // A PDF is still added then, unsorted (every page shared with all units), whether or not sorting was asked for.
+  // Files are still added then, unsorted, even when sorting was asked for (old apps, stale pages). Unsorted PDF pages are
+  // hidden (managers only) until a manager sets their role: nobody has checked what is on them.
   const sortOn = enabled && (await PhotoSort.available(pool, actor.agency_id));
   if (!enabled && hasPdf) return { error: "OFF" }; // a PDF needs AI to know what each page is
-  if (enabled && sort && !sortOn && !hasPdf) return { error: "OFF" };
   if (sortOn && hasPdf && !sort) return { error: "SORT_PDF" };
   const ai = sortOn && Boolean(sort);
   const got = await PriceReading.pagesOf(files, pages, { version: G.VERSION, maxPages: G.MAX_FILES });
@@ -67,7 +67,7 @@ async function upload(pool, actor, projectId, { files = [], pages = "", sort = f
   for (const p of got.list) {
     const named = ai ? null : G.fromFileName(p.name, units);
     const c = results.get(p.fingerprint) || (named ? { kind: "layout", layout: named.layout } : { kind: ai ? "other" : "render", layout: {} });
-    const role = ai && failed.includes(p.label) ? "shared" : G.roleOf(c.kind);
+    const role = !ai && p.mime === "application/pdf" ? "hidden" : ai && failed.includes(p.label) ? "shared" : G.roleOf(c.kind);
     const saved = await store(actor, project, p.data, p.mime);
     if (!saved) continue;
     const match = role === "layout" ? named?.match || G.matchUnits(c.layout, units) : null;

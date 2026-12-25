@@ -44,14 +44,14 @@ test("no AI call unless both switches are on", async () => {
   FakeAI.respond(() => (calls++, { kind: "render" }));
   const sort = () => Gallery.upload(h.pool, admin, project.id, { files: [img("a")], sort: true });
 
-  expect(await sort()).toEqual({ error: "OFF" }); // platform off by default
+  expect(await sort()).toMatchObject({ ok: true, shared: 1, ai: false }); // platform off by default
   // A PDF is still added, unsorted, even from a form or app that asks to sort it.
-  for (const s of [false, true]) expect(await Gallery.upload(h.pool, admin, project.id, { files: [pdf], pages: "1", sort: s })).toMatchObject({ ok: true, added: 1, shared: 1, ai: false });
+  for (const s of [false, true]) expect(await Gallery.upload(h.pool, admin, project.id, { files: [pdf], pages: "1", sort: s })).toMatchObject({ ok: true, added: 1, shared: 0, hidden: 1, ai: false });
   expect(await Gallery.upload(h.pool, admin, project.id, { files: [img("b")] })).toMatchObject({ ok: true, ai: false });
 
   await PhotoSort.setPlatform(h.pool, true);
   await Switches.save(h.pool, owner, { tab_documents: "on", f_doc_reads: "on" }); // agency switch off
-  expect(await sort()).toEqual({ error: "OFF" });
+  expect(await sort()).toMatchObject({ ok: true, ai: false });
   expect(await Gallery.upload(h.pool, admin, project.id, { files: [pdf], pages: "1" })).toMatchObject({ ok: true, ai: false });
   expect(calls).toBe(0);
 
@@ -69,7 +69,23 @@ test("owner page saves the platform switch; the agency switch is offered only wh
   Switches.clearCache();
   expect(await Switches.isOn(h.pool, h.BROKERS.admin.agency_id, "photo_sort")).toBe(true);
   await PhotoSort.setPlatform(h.pool, true);
-  expect((await agent.get("/app/usage/ai")).text).toContain("f_photo_sort");
+  expect((await agent.get("/app/usage/ai")).text).toContain("photo_sort_shown");
+  const agency = h.BROKERS.admin.agency_id;
+  const save = async (extra) => {
+    await agent.post("/app/usage/ai").type("form").send({ _csrf: csrf, tab_documents: "on", ...extra });
+    Switches.clearCache();
+    return Switches.isOn(h.pool, agency, "photo_sort");
+  };
+  expect(await save({ photo_sort_shown: "1" })).toBe(false);
+  // A page drawn while the switch was hidden carries no marker: the saved "off" stays.
+  expect(await save({})).toBe(false);
+
+  // A PDF's hidden or shared pages never become a project's cover.
+  const admin = await row("admin");
+  const project = (await Catalogue.saveProject(h.pool, admin, { name: "Cover" })).project;
+  await h.query("INSERT INTO project_images (agency_id, project_id, url, mime, role, kind, position) VALUES ($1, $2, 'https://x/a.pdf', 'application/pdf', 'shared', 'render', 0), ($1, $2, 'https://x/b.png', 'image/png', 'shared', 'render', 1)", [agency, project.id]);
+  const listed = (await Catalogue.listProjectsPage(h.pool, admin, {})).items.find((p) => p.id === project.id);
+  expect(listed.cover_url).toContain("b.png");
 });
 
 test("the unit form asks to arrange the photos, with no AI ordering option", async () => {

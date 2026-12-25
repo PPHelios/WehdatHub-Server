@@ -138,7 +138,7 @@ async function search(pool, agencyId, filters = {}, { sort = "best", page = 1, p
       `SELECT p.id, p.name, p.name_en, p.status, p.district, p.city, p.governorate, p.delivery_year, p.delivery_quarter, p.delivery_raw, p.notes, p.updated_at,
               p.price_from, p.area_acres, p.down_pct_min, p.years_max, p.discount_pct, p.bedroom_options, p.property_types, p.feature_keys, p.place_ids, p.developer_id,
               COALESCE(d.name, p.developer_name) AS developer_name,
-              (SELECT url FROM project_images i WHERE i.project_id = p.id AND i.role = 'shared' ORDER BY i.position, i.created_at LIMIT 1) AS cover_url
+              (SELECT url FROM project_images i WHERE i.project_id = p.id AND i.role = 'shared' AND i.mime LIKE 'image/%' ORDER BY i.position, i.created_at LIMIT 1) AS cover_url
          FROM projects p LEFT JOIN developers d ON d.id = p.developer_id WHERE p.agency_id = $1 AND p.archived_at IS NULL`,
       [agencyId]
     ),
