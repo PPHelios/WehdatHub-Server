@@ -256,6 +256,9 @@
       "counts": ["db", "agencyId", "since", "until"]
     },
     "domain/clientPlans.js": {
+      "MAX_PLANS": "Number",
+      "usable": ["p"],
+      "withTerms": ["plan", "listing", "start"],
       "clientPlans": ["listing", "lang"],
       "schedule": ["listing", "index", "params"],
       "basePrice": ["listing"]
@@ -688,6 +691,7 @@
       "VERSION": "String",
       "PROMPT": "String",
       "plansFromAnswer": ["text"],
+      "uniquePlans": ["pages"],
       "mergePlans": ["pages"],
       "formInput": ["p"]
     },
@@ -1201,6 +1205,8 @@
       "normalizeFrequency": ["plan"],
       "planDeliveryMonths": ["listing", "now"],
       "maintenanceTerms": ["plan", "listing"],
+      "planInput": ["plan", "listing"],
+      "computePlan": ["price", "plan", "params"],
       "addMonths": ["date", "months"],
       "formatDate": ["d"],
       "calculatePlanSummary": ["basePrice", "plan"],
@@ -1332,6 +1338,7 @@
     "lib/links.js": {
       "otherSiteUrl": ["env"],
       "ownerConfirmUrl": ["agencySlug", "token"],
+      "paymentOfferUrl": ["agencySlug", "token"],
       "compareUrl": ["agencySlug", "token"],
       "viewingUrl": ["token"],
       "waRedirectUrl": ["token"],
@@ -1606,8 +1613,11 @@
     },
     "lib/schedulePdf.js": {
       "renderSchedulePdf": ["data"],
+      "renderPages": ["data"],
       "imagePdf": ["images"],
-      "pages": ["data"]
+      "pages": ["data"],
+      "segments": ["str", "rtl"],
+      "PAGE": "Object"
     },
     "lib/scheduler.js": {
       "createScheduler": ["params"],
@@ -2186,7 +2196,8 @@
       "saveProject": ["db", "actor", "input"],
       "archiveProject": ["db", "actor", "id", "archived"],
       "getProject": ["db", "actor", "id"],
-      "availableUnits": ["db", "actor", "projectId"],
+      "availableUnits": ["db", "actor", "projectId", "params"],
+      "withDelivery": ["db", "listing"],
       "savePhase": ["db", "actor", "projectId", "input"],
       "deletePhase": ["db", "actor", "projectId", "phaseId"],
       "planFields": ["input"],
@@ -4465,6 +4476,67 @@
       "noRateNotice": ["noRate", "lang", "canSet"],
       "labelOf": ["view", "lang", "solo"],
       "amount": ["totals"]
+    },
+    "domain/paymentMath.js": {
+      "STEP_MONTHS": "Object",
+      "MAX_YEARS": "Number",
+      "frequencyOf": ["raw"],
+      "addMonths": ["start", "months"],
+      "split": ["total", "count"],
+      "compute": ["input"]
+    },
+    "domain/paymentOfferText.js": {
+      "disclaimer": ["lang"],
+      "disclaimerShort": ["lang"],
+      "reasonText": ["reason", "lang"]
+    },
+    "domain/paymentRows.js": {
+      "rowLabel": ["row", "lang"]
+    },
+    "domain/unitTypes.js": {
+      "roomsOf": ["u"],
+      "unitTypes": ["units"]
+    },
+    "services/paymentFit.js": {
+      "fit": ["db", "actor", "q", "params"]
+    },
+    "services/paymentOffers.js": {
+      "source": ["db", "actor", "input", "params"],
+      "quote": ["db", "actor", "body", "params"],
+      "create": ["pool", "actor", "input", "params"],
+      "list": ["db", "actor", "f", "params"],
+      "get": ["db", "actor", "id", "params"],
+      "approve": ["pool", "actor", "id", "opts"],
+      "decline": ["pool", "actor", "id", "params", "opts"],
+      "revoke": ["pool", "actor", "id", "params"],
+      "send": ["pool", "actor", "id", "params"],
+      "pdf": ["pool", "actor", "id"],
+      "tokenOf": ["id"],
+      "resolveByToken": ["pool", "slug", "token", "params"],
+      "recordOpen": ["pool", "resolved", "visit", "params"],
+      "recordPdf": ["pool", "resolved", "visit"],
+      "recordShowing": ["pool", "resolved", "visit"],
+      "renderPdf": ["pool", "r"],
+      "fit": ["db", "actor", "q", "params"]
+    },
+    "services/paymentOffersClient.js": {
+      "resolveByToken": ["pool", "slug", "token", "params"],
+      "recordOpen": ["pool", "resolved", "visit", "params"],
+      "recordPdf": ["pool", "resolved", "visit"],
+      "recordShowing": ["pool", "resolved", "visit"],
+      "renderPdf": ["pool", "r"]
+    },
+    "services/paymentOffersSource.js": {
+      "source": ["db", "actor", "input", "params"],
+      "quote": ["db", "actor", "body", "params"],
+      "quoteFrom": ["s", "body", "params"],
+      "load": ["db", "actor", "params", "params"],
+      "leadFor": ["db", "actor", "ref"],
+      "headlineOf": ["listing", "lang"],
+      "resaleOf": ["l"],
+      "number": ["v", "max"],
+      "today": ["now"],
+      "priceOf": ["l"]
     }
   },
   "invariant_variable_names": {

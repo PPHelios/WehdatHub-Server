@@ -1,0 +1,6718 @@
+{
+ "disclaimer": {
+  "ar": "هذا العرض استرشادي ولأغراض التوضيح فقط، ولا يُعد عقدًا أو التزامًا من أي طرف. الأسعار وأنظمة السداد والمساحات والمواعيد قابلة للتغيير في أي وقت دون إشعار مسبق وفقًا لسياسة المطور أو تغيّر الأسعار، والعبرة بما يرد في العقد النهائي الموقَّع.",
+  "en": "This offer is indicative and for illustration only. It is not a contract or a commitment by any party. Prices, payment plans, areas and dates may change at any time without prior notice, in line with the developer's policy or price changes. Only the final signed contract is binding.",
+  "short_ar": "عرض استرشادي، والأسعار وأنظمة السداد قابلة للتغيير في أي وقت دون إشعار مسبق.",
+  "short_en": "Indicative offer. Prices and payment plans may change at any time without prior notice."
+ },
+ "cases": [
+  {
+   "name": "quarterly 10% over 8 years, maintenance at delivery",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 281250,
+    "installments": 32,
+    "last_installment": 281250,
+    "frequency": "quarterly",
+    "monthly": 93750,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 2125000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2125000
+     },
+     {
+      "year": 2,
+      "total": 1125000
+     },
+     {
+      "year": 3,
+      "total": 1925000
+     },
+     {
+      "year": 4,
+      "total": 1125000
+     },
+     {
+      "year": 5,
+      "total": 1125000
+     },
+     {
+      "year": 6,
+      "total": 1125000
+     },
+     {
+      "year": 7,
+      "total": 1125000
+     },
+     {
+      "year": 8,
+      "total": 1125000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 800000
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 281250
+     }
+    ]
+   }
+  },
+  {
+   "name": "monthly installments, last takes the rest",
+   "input": {
+    "price": 1000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 1,
+     "frequency": "monthly",
+     "maintenance_pct": 0,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 1000000,
+    "discount": 0,
+    "net": 1000000,
+    "down": 100000,
+    "down_pct": 10,
+    "installment": 75000,
+    "installments": 12,
+    "last_installment": 75000,
+    "frequency": "monthly",
+    "monthly": 75000,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 0,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 1000000,
+    "first12": {
+     "total": 1000000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 1000000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 100000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 1,
+      "date": "2026-02-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 2,
+      "date": "2026-03-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 4,
+      "date": "2026-05-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 5,
+      "date": "2026-06-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 7,
+      "date": "2026-08-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 8,
+      "date": "2026-09-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 10,
+      "date": "2026-11-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 11,
+      "date": "2026-12-15",
+      "amount": 75000
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 75000
+     }
+    ]
+   }
+  },
+  {
+   "name": "semi annual over a fraction of years",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 2.5,
+     "frequency": "semi_annual",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 1800000,
+    "installments": 5,
+    "last_installment": 1800000,
+    "frequency": "semi_annual",
+    "monthly": 300000,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 4600000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 4600000
+     },
+     {
+      "year": 2,
+      "total": 3600000
+     },
+     {
+      "year": 3,
+      "total": 2600000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 1800000
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 1800000
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 1800000
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 1800000
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 1800000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "annual installments",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 5,
+     "frequency": "annual",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 1800000,
+    "installments": 5,
+    "last_installment": 1800000,
+    "frequency": "annual",
+    "monthly": 150000,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 2800000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2800000
+     },
+     {
+      "year": 2,
+      "total": 1800000
+     },
+     {
+      "year": 3,
+      "total": 2600000
+     },
+     {
+      "year": 4,
+      "total": 1800000
+     },
+     {
+      "year": 5,
+      "total": 1800000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 1800000
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 1800000
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 1800000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 800000
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 1800000
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 1800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "discount: percentages on the net, maintenance on the price",
+   "input": {
+    "price": 6700000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery",
+     "discount_pct": 15
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 6700000,
+    "discount": 1005000,
+    "net": 5695000,
+    "down": 569500,
+    "down_pct": 10,
+    "installment": 160171,
+    "installments": 32,
+    "last_installment": 160199,
+    "frequency": "quarterly",
+    "monthly": 53390,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 536000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 6231000,
+    "first12": {
+     "total": 1210184,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 1210184
+     },
+     {
+      "year": 2,
+      "total": 640684
+     },
+     {
+      "year": 3,
+      "total": 1176684
+     },
+     {
+      "year": 4,
+      "total": 640684
+     },
+     {
+      "year": 5,
+      "total": 640684
+     },
+     {
+      "year": 6,
+      "total": 640684
+     },
+     {
+      "year": 7,
+      "total": 640684
+     },
+     {
+      "year": 8,
+      "total": 640712
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 569500
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 160171
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 536000
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 160171
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 160199
+     }
+    ]
+   }
+  },
+  {
+   "name": "down payment as an amount wins over the percentage",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery",
+     "down_payment_amount": 1234567
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1234567,
+    "down_pct": 12.3,
+    "installment": 273919,
+    "installments": 32,
+    "last_installment": 273944,
+    "frequency": "quarterly",
+    "monthly": 91306,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 2330243,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2330243
+     },
+     {
+      "year": 2,
+      "total": 1095676
+     },
+     {
+      "year": 3,
+      "total": 1895676
+     },
+     {
+      "year": 4,
+      "total": 1095676
+     },
+     {
+      "year": 5,
+      "total": 1095676
+     },
+     {
+      "year": 6,
+      "total": 1095676
+     },
+     {
+      "year": 7,
+      "total": 1095676
+     },
+     {
+      "year": 8,
+      "total": 1095701
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1234567
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 273919
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 800000
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 273919
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 273944
+     }
+    ]
+   }
+  },
+  {
+   "name": "down payment amount above the price is held to it",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery",
+     "down_payment_amount": 20000000
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 10000000,
+    "down_pct": 100,
+    "installment": 0,
+    "installments": 0,
+    "last_installment": 0,
+    "frequency": "quarterly",
+    "monthly": 0,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 10000000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 10000000
+     },
+     {
+      "year": 2,
+      "total": 0
+     },
+     {
+      "year": 3,
+      "total": 800000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 10000000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "milestones fall on their real month",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 2,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery",
+     "milestones": [
+      {
+       "pct": 10,
+       "due_after_months": 14,
+       "label": "A"
+      },
+      {
+       "pct": 5,
+       "due_after_months": 12
+      }
+     ]
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 937500,
+    "installments": 8,
+    "last_installment": 937500,
+    "frequency": "quarterly",
+    "monthly": 312500,
+    "milestones_total": 1500000,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 5250000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 5250000
+     },
+     {
+      "year": 2,
+      "total": 4750000
+     },
+     {
+      "year": 3,
+      "total": 800000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 937500
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 937500
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 937500
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 937500
+     },
+     {
+      "kind": "milestone",
+      "n": 0,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 500000
+     },
+     {
+      "kind": "milestone",
+      "n": 0,
+      "month": 14,
+      "date": "2027-03-15",
+      "amount": 1000000,
+      "label": "A"
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 937500
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 937500
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 937500
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 937500
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "payment at delivery",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery",
+     "delivery_pct": 20
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 218750,
+    "installments": 32,
+    "last_installment": 218750,
+    "frequency": "quarterly",
+    "monthly": 72917,
+    "milestones_total": 0,
+    "at_delivery": 2000000,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 1875000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 1875000
+     },
+     {
+      "year": 2,
+      "total": 875000
+     },
+     {
+      "year": 3,
+      "total": 3675000
+     },
+     {
+      "year": 4,
+      "total": 875000
+     },
+     {
+      "year": 5,
+      "total": 875000
+     },
+     {
+      "year": 6,
+      "total": 875000
+     },
+     {
+      "year": 7,
+      "total": 875000
+     },
+     {
+      "year": 8,
+      "total": 875000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "delivery",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 2000000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 800000
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 218750
+     }
+    ]
+   }
+  },
+  {
+   "name": "payment at delivery, delivery unknown",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": null,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery",
+     "delivery_pct": 20
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 218750,
+    "installments": 32,
+    "last_installment": 218750,
+    "frequency": "quarterly",
+    "monthly": 72917,
+    "milestones_total": 0,
+    "at_delivery": 2000000,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 1875000,
+     "missing": [
+      "delivery",
+      "maintenance"
+     ]
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 1875000
+     },
+     {
+      "year": 2,
+      "total": 875000
+     },
+     {
+      "year": 3,
+      "total": 875000
+     },
+     {
+      "year": 4,
+      "total": 875000
+     },
+     {
+      "year": 5,
+      "total": 875000
+     },
+     {
+      "year": 6,
+      "total": 875000
+     },
+     {
+      "year": 7,
+      "total": 875000
+     },
+     {
+      "year": 8,
+      "total": 875000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 218750
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 218750
+     },
+     {
+      "kind": "delivery",
+      "n": 0,
+      "month": null,
+      "date": null,
+      "amount": 2000000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": null,
+      "date": null,
+      "amount": 800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "cash, one row",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "years": 0,
+     "discount_pct": 20,
+     "maintenance_pct": 8,
+     "maintenance_due": "contract"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 2000000,
+    "net": 8000000,
+    "down": 8000000,
+    "down_pct": 100,
+    "installment": 0,
+    "installments": 0,
+    "last_installment": 0,
+    "frequency": "quarterly",
+    "monthly": 0,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 8800000,
+    "first12": {
+     "total": 8800000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 8800000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "cash",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 8000000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "zero years: the rest falls at delivery",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "years": 0,
+     "down_payment_pct": 10,
+     "maintenance_pct": null
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 10000000,
+    "down_pct": 100,
+    "installment": 0,
+    "installments": 0,
+    "last_installment": 0,
+    "frequency": "quarterly",
+    "monthly": 0,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": null,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10000000,
+    "first12": {
+     "total": 10000000,
+     "missing": [
+      "maintenance"
+     ]
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 10000000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "cash",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 10000000
+     }
+    ]
+   }
+  },
+  {
+   "name": "zero years with an unknown delivery is refused",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": null,
+    "plan": {
+     "years": 0,
+     "down_payment_pct": 10,
+     "delivery_pct": 10
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": "balance_undated"
+   }
+  },
+  {
+   "name": "parts above 100 percent are refused",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 60,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery",
+     "delivery_pct": 50
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": "over_100"
+   }
+  },
+  {
+   "name": "no price is refused",
+   "input": {
+    "price": 0,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": "price"
+   }
+  },
+  {
+   "name": "negative years are refused",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": -1,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": "years"
+   }
+  },
+  {
+   "name": "nothing left after the down payment: no zero installments",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 100,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 10000000,
+    "down_pct": 100,
+    "installment": 0,
+    "installments": 0,
+    "last_installment": 0,
+    "frequency": "quarterly",
+    "monthly": 0,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 10000000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 10000000
+     },
+     {
+      "year": 2,
+      "total": 0
+     },
+     {
+      "year": 3,
+      "total": 800000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 10000000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "maintenance at contract",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "contract"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 281250,
+    "installments": 32,
+    "last_installment": 281250,
+    "frequency": "quarterly",
+    "monthly": 93750,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 2925000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2925000
+     },
+     {
+      "year": 2,
+      "total": 1125000
+     },
+     {
+      "year": 3,
+      "total": 1125000
+     },
+     {
+      "year": 4,
+      "total": 1125000
+     },
+     {
+      "year": 5,
+      "total": 1125000
+     },
+     {
+      "year": 6,
+      "total": 1125000
+     },
+     {
+      "year": 7,
+      "total": 1125000
+     },
+     {
+      "year": 8,
+      "total": 1125000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 800000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 281250
+     }
+    ]
+   }
+  },
+  {
+   "name": "maintenance split before delivery",
+   "input": {
+    "price": 10000001,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery",
+     "maintenance_splits": 3
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000001,
+    "discount": 0,
+    "net": 10000001,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 281250,
+    "installments": 32,
+    "last_installment": 281251,
+    "frequency": "quarterly",
+    "monthly": 93750,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800001,
+    "first12": {
+     "total": 2125000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2125000
+     },
+     {
+      "year": 2,
+      "total": 1125000
+     },
+     {
+      "year": 3,
+      "total": 1925000
+     },
+     {
+      "year": 4,
+      "total": 1125000
+     },
+     {
+      "year": 5,
+      "total": 1125000
+     },
+     {
+      "year": 6,
+      "total": 1125000
+     },
+     {
+      "year": 7,
+      "total": 1125000
+     },
+     {
+      "year": 8,
+      "total": 1125001
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 266666
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 266666
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 266668
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 281251
+     }
+    ]
+   }
+  },
+  {
+   "name": "maintenance split does not start before today",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 3,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery",
+     "maintenance_splits": 4
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 281250,
+    "installments": 32,
+    "last_installment": 281250,
+    "frequency": "quarterly",
+    "monthly": 93750,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 2925000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2925000
+     },
+     {
+      "year": 2,
+      "total": 1125000
+     },
+     {
+      "year": 3,
+      "total": 1125000
+     },
+     {
+      "year": 4,
+      "total": 1125000
+     },
+     {
+      "year": 5,
+      "total": 1125000
+     },
+     {
+      "year": 6,
+      "total": 1125000
+     },
+     {
+      "year": 7,
+      "total": 1125000
+     },
+     {
+      "year": 8,
+      "total": 1125000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 200000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 200000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 200000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 200000
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 281250
+     }
+    ]
+   }
+  },
+  {
+   "name": "maintenance with the installments",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "installments",
+     "maintenance_splits": 3
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 281250,
+    "installments": 32,
+    "last_installment": 281250,
+    "frequency": "quarterly",
+    "monthly": 93750,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 2925000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2925000
+     },
+     {
+      "year": 2,
+      "total": 1125000
+     },
+     {
+      "year": 3,
+      "total": 1125000
+     },
+     {
+      "year": 4,
+      "total": 1125000
+     },
+     {
+      "year": 5,
+      "total": 1125000
+     },
+     {
+      "year": 6,
+      "total": 1125000
+     },
+     {
+      "year": 7,
+      "total": 1125000
+     },
+     {
+      "year": 8,
+      "total": 1125000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 266666
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 266666
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 266668
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 281250
+     }
+    ]
+   }
+  },
+  {
+   "name": "maintenance over all the installments",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 1,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "installments"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 2250000,
+    "installments": 4,
+    "last_installment": 2250000,
+    "frequency": "quarterly",
+    "monthly": 750000,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 10800000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 10800000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 2250000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 200000
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 2250000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 200000
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 2250000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 200000
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 2250000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 200000
+     }
+    ]
+   }
+  },
+  {
+   "name": "maintenance due with installments on a cash plan is at contract",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "years": 0,
+     "maintenance_pct": 8,
+     "maintenance_due": "installments"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 10000000,
+    "down_pct": 100,
+    "installment": 0,
+    "installments": 0,
+    "last_installment": 0,
+    "frequency": "quarterly",
+    "monthly": 0,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 10800000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 10800000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "cash",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 10000000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "maintenance at delivery, delivery unknown",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": null,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 281250,
+    "installments": 32,
+    "last_installment": 281250,
+    "frequency": "quarterly",
+    "monthly": 93750,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 2125000,
+     "missing": [
+      "maintenance"
+     ]
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2125000
+     },
+     {
+      "year": 2,
+      "total": 1125000
+     },
+     {
+      "year": 3,
+      "total": 1125000
+     },
+     {
+      "year": 4,
+      "total": 1125000
+     },
+     {
+      "year": 5,
+      "total": 1125000
+     },
+     {
+      "year": 6,
+      "total": 1125000
+     },
+     {
+      "year": 7,
+      "total": 1125000
+     },
+     {
+      "year": 8,
+      "total": 1125000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": null,
+      "date": null,
+      "amount": 800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "maintenance percentage unknown",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": null,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 281250,
+    "installments": 32,
+    "last_installment": 281250,
+    "frequency": "quarterly",
+    "monthly": 93750,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": null,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10000000,
+    "first12": {
+     "total": 2125000,
+     "missing": [
+      "maintenance"
+     ]
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2125000
+     },
+     {
+      "year": 2,
+      "total": 1125000
+     },
+     {
+      "year": 3,
+      "total": 1125000
+     },
+     {
+      "year": 4,
+      "total": 1125000
+     },
+     {
+      "year": 5,
+      "total": 1125000
+     },
+     {
+      "year": 6,
+      "total": 1125000
+     },
+     {
+      "year": 7,
+      "total": 1125000
+     },
+     {
+      "year": 8,
+      "total": 1125000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 281250
+     }
+    ]
+   }
+  },
+  {
+   "name": "ready unit: delivery now",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 0,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery",
+     "delivery_pct": 5
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 265625,
+    "installments": 32,
+    "last_installment": 265625,
+    "frequency": "quarterly",
+    "monthly": 88542,
+    "milestones_total": 0,
+    "at_delivery": 500000,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 3362500,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 3362500
+     },
+     {
+      "year": 2,
+      "total": 1062500
+     },
+     {
+      "year": 3,
+      "total": 1062500
+     },
+     {
+      "year": 4,
+      "total": 1062500
+     },
+     {
+      "year": 5,
+      "total": 1062500
+     },
+     {
+      "year": 6,
+      "total": 1062500
+     },
+     {
+      "year": 7,
+      "total": 1062500
+     },
+     {
+      "year": 8,
+      "total": 1062500
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "delivery",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 500000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 800000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 265625
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 265625
+     }
+    ]
+   }
+  },
+  {
+   "name": "fees at contract, at delivery and with no date",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    },
+    "fees": [
+     {
+      "label": "Club",
+      "amount": 150000,
+      "due": "contract"
+     },
+     {
+      "label": "Garage",
+      "amount": 200000,
+      "due": "delivery"
+     },
+     {
+      "label": "Other",
+      "amount": 50000,
+      "due": "installments"
+     }
+    ]
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 281250,
+    "installments": 32,
+    "last_installment": 281250,
+    "frequency": "quarterly",
+    "monthly": 93750,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 400000,
+    "other_fees": [],
+    "grand_total": 11200000,
+    "first12": {
+     "total": 2275000,
+     "missing": [
+      "fees"
+     ]
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2275000
+     },
+     {
+      "year": 2,
+      "total": 1125000
+     },
+     {
+      "year": 3,
+      "total": 2125000
+     },
+     {
+      "year": 4,
+      "total": 1125000
+     },
+     {
+      "year": 5,
+      "total": 1125000
+     },
+     {
+      "year": 6,
+      "total": 1125000
+     },
+     {
+      "year": 7,
+      "total": 1125000
+     },
+     {
+      "year": 8,
+      "total": 1125000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "fee",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 150000,
+      "label": "Club"
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 800000
+     },
+     {
+      "kind": "fee",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 200000,
+      "label": "Garage"
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "fee",
+      "n": 0,
+      "month": null,
+      "date": null,
+      "amount": 50000,
+      "label": "Other"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a fee in another currency is not added",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    },
+    "fees": [
+     {
+      "label": "Club",
+      "amount": 2000,
+      "due": "contract",
+      "currency": "USD"
+     }
+    ]
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 10000000,
+    "discount": 0,
+    "net": 10000000,
+    "down": 1000000,
+    "down_pct": 10,
+    "installment": 281250,
+    "installments": 32,
+    "last_installment": 281250,
+    "frequency": "quarterly",
+    "monthly": 93750,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 800000,
+    "fees_total": 0,
+    "other_fees": [
+     {
+      "label": "Club",
+      "amount": 2000,
+      "currency": "USD",
+      "due": "contract"
+     }
+    ],
+    "grand_total": 10800000,
+    "first12": {
+     "total": 2125000,
+     "missing": [
+      "fees"
+     ]
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2125000
+     },
+     {
+      "year": 2,
+      "total": 1125000
+     },
+     {
+      "year": 3,
+      "total": 1925000
+     },
+     {
+      "year": 4,
+      "total": 1125000
+     },
+     {
+      "year": 5,
+      "total": 1125000
+     },
+     {
+      "year": 6,
+      "total": 1125000
+     },
+     {
+      "year": 7,
+      "total": 1125000
+     },
+     {
+      "year": 8,
+      "total": 1125000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 1000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 800000
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 281250
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 281250
+     }
+    ]
+   }
+  },
+  {
+   "name": "month ends are held",
+   "input": {
+    "price": 1200000,
+    "currency": "EGP",
+    "start": "2027-12-31",
+    "deliveryMonths": 2,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 1,
+     "frequency": "monthly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 1200000,
+    "discount": 0,
+    "net": 1200000,
+    "down": 120000,
+    "down_pct": 10,
+    "installment": 90000,
+    "installments": 12,
+    "last_installment": 90000,
+    "frequency": "monthly",
+    "monthly": 90000,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 96000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 1296000,
+    "first12": {
+     "total": 1296000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 1296000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2027-12-31",
+      "amount": 120000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 1,
+      "date": "2028-01-31",
+      "amount": 90000
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 2,
+      "date": "2028-02-29",
+      "amount": 90000
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 2,
+      "date": "2028-02-29",
+      "amount": 96000
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 3,
+      "date": "2028-03-31",
+      "amount": 90000
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 4,
+      "date": "2028-04-30",
+      "amount": 90000
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 5,
+      "date": "2028-05-31",
+      "amount": 90000
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 6,
+      "date": "2028-06-30",
+      "amount": 90000
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 7,
+      "date": "2028-07-31",
+      "amount": 90000
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 8,
+      "date": "2028-08-31",
+      "amount": 90000
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 9,
+      "date": "2028-09-30",
+      "amount": 90000
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 10,
+      "date": "2028-10-31",
+      "amount": 90000
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 11,
+      "date": "2028-11-30",
+      "amount": 90000
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 12,
+      "date": "2028-12-31",
+      "amount": 90000
+     }
+    ]
+   }
+  },
+  {
+   "name": "a dollar unit",
+   "input": {
+    "price": 250000,
+    "currency": "USD",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "USD",
+    "price": 250000,
+    "discount": 0,
+    "net": 250000,
+    "down": 25000,
+    "down_pct": 10,
+    "installment": 7031,
+    "installments": 32,
+    "last_installment": 7039,
+    "frequency": "quarterly",
+    "monthly": 2344,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 20000,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 270000,
+    "first12": {
+     "total": 53124,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 53124
+     },
+     {
+      "year": 2,
+      "total": 28124
+     },
+     {
+      "year": 3,
+      "total": 48124
+     },
+     {
+      "year": 4,
+      "total": 28124
+     },
+     {
+      "year": 5,
+      "total": 28124
+     },
+     {
+      "year": 6,
+      "total": 28124
+     },
+     {
+      "year": 7,
+      "total": 28124
+     },
+     {
+      "year": 8,
+      "total": 28132
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 25000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 7031
+     },
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 20000
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 15,
+      "month": 45,
+      "date": "2029-10-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 16,
+      "month": 48,
+      "date": "2030-01-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 17,
+      "month": 51,
+      "date": "2030-04-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 18,
+      "month": 54,
+      "date": "2030-07-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 19,
+      "month": 57,
+      "date": "2030-10-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 20,
+      "month": 60,
+      "date": "2031-01-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 21,
+      "month": 63,
+      "date": "2031-04-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 22,
+      "month": 66,
+      "date": "2031-07-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 23,
+      "month": 69,
+      "date": "2031-10-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 24,
+      "month": 72,
+      "date": "2032-01-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 25,
+      "month": 75,
+      "date": "2032-04-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 26,
+      "month": 78,
+      "date": "2032-07-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 27,
+      "month": 81,
+      "date": "2032-10-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 28,
+      "month": 84,
+      "date": "2033-01-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 29,
+      "month": 87,
+      "date": "2033-04-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 30,
+      "month": 90,
+      "date": "2033-07-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 31,
+      "month": 93,
+      "date": "2033-10-15",
+      "amount": 7031
+     },
+     {
+      "kind": "installment",
+      "n": 32,
+      "month": 96,
+      "date": "2034-01-15",
+      "amount": 7039
+     }
+    ]
+   }
+  },
+  {
+   "name": "resale: owner, fees, then the installments",
+   "input": {
+    "price": 6000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": null,
+    "plan": {},
+    "resale": {
+     "to_owner": 2000000,
+     "remaining": 4000000,
+     "installment": 300000,
+     "frequency": "quarterly",
+     "transfer_fee": 100000,
+     "club_fee": 50000,
+     "maintenance": 200000
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 6000000,
+    "discount": 0,
+    "net": 6000000,
+    "down": 2000000,
+    "down_pct": 33.3,
+    "installment": 300000,
+    "installments": 14,
+    "last_installment": 100000,
+    "frequency": "quarterly",
+    "monthly": 100000,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 200000,
+    "fees_total": 150000,
+    "other_fees": [],
+    "grand_total": 6350000,
+    "first12": {
+     "total": 3550000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 3550000
+     },
+     {
+      "year": 2,
+      "total": 1200000
+     },
+     {
+      "year": 3,
+      "total": 1200000
+     },
+     {
+      "year": 4,
+      "total": 400000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "maintenance",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 200000
+     },
+     {
+      "kind": "owner",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 2000000
+     },
+     {
+      "kind": "transfer",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 100000
+     },
+     {
+      "kind": "club",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 50000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": 15,
+      "date": "2027-04-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 6,
+      "month": 18,
+      "date": "2027-07-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 7,
+      "month": 21,
+      "date": "2027-10-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 8,
+      "month": 24,
+      "date": "2028-01-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 9,
+      "month": 27,
+      "date": "2028-04-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 10,
+      "month": 30,
+      "date": "2028-07-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 11,
+      "month": 33,
+      "date": "2028-10-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 12,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 13,
+      "month": 39,
+      "date": "2029-04-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 14,
+      "month": 42,
+      "date": "2029-07-15",
+      "amount": 100000
+     }
+    ]
+   }
+  },
+  {
+   "name": "resale: the last installment takes the rest",
+   "input": {
+    "price": 6000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": null,
+    "plan": {},
+    "resale": {
+     "to_owner": 2000000,
+     "remaining": 1000000,
+     "installment": 300000,
+     "frequency": "quarterly"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 6000000,
+    "discount": 0,
+    "net": 6000000,
+    "down": 2000000,
+    "down_pct": 33.3,
+    "installment": 300000,
+    "installments": 4,
+    "last_installment": 100000,
+    "frequency": "quarterly",
+    "monthly": 100000,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": null,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 3000000,
+    "first12": {
+     "total": 3000000,
+     "missing": [
+      "maintenance"
+     ]
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 3000000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "owner",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 2000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 100000
+     }
+    ]
+   }
+  },
+  {
+   "name": "resale: installments stop at the end date",
+   "input": {
+    "price": 6000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": null,
+    "plan": {},
+    "resale": {
+     "to_owner": 2000000,
+     "remaining": 4000000,
+     "installment": 300000,
+     "frequency": "quarterly",
+     "end": "2027-02-01",
+     "maintenance": 0
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 6000000,
+    "discount": 0,
+    "net": 6000000,
+    "down": 2000000,
+    "down_pct": 33.3,
+    "installment": 300000,
+    "installments": 4,
+    "last_installment": 300000,
+    "frequency": "quarterly",
+    "monthly": 100000,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 0,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 6000000,
+    "first12": {
+     "total": 3200000,
+     "missing": [
+      "installments"
+     ]
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 3200000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "owner",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 2000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": 3,
+      "date": "2026-04-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 2,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 3,
+      "month": 9,
+      "date": "2026-10-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 4,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 300000
+     },
+     {
+      "kind": "installment",
+      "n": 5,
+      "month": null,
+      "date": null,
+      "amount": 2800000
+     }
+    ]
+   }
+  },
+  {
+   "name": "resale with the installment unknown",
+   "input": {
+    "price": 6000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": null,
+    "plan": {},
+    "resale": {
+     "to_owner": 2000000,
+     "remaining": 4000000,
+     "installment": 0,
+     "frequency": "quarterly"
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 6000000,
+    "discount": 0,
+    "net": 6000000,
+    "down": 2000000,
+    "down_pct": 33.3,
+    "installment": 0,
+    "installments": 0,
+    "last_installment": 0,
+    "frequency": "quarterly",
+    "monthly": 0,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": null,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 6000000,
+    "first12": {
+     "total": 2000000,
+     "missing": [
+      "maintenance",
+      "installments"
+     ]
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 2000000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "owner",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 2000000
+     },
+     {
+      "kind": "installment",
+      "n": 1,
+      "month": null,
+      "date": null,
+      "amount": 4000000
+     }
+    ]
+   }
+  },
+  {
+   "name": "resale paid in full is a cash resale",
+   "input": {
+    "price": 6000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": null,
+    "plan": {},
+    "resale": {
+     "to_owner": 6000000,
+     "remaining": 0,
+     "installment": 0,
+     "frequency": "quarterly",
+     "maintenance": 0
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 6000000,
+    "discount": 0,
+    "net": 6000000,
+    "down": 6000000,
+    "down_pct": 100,
+    "installment": 0,
+    "installments": 0,
+    "last_installment": 0,
+    "frequency": "quarterly",
+    "monthly": 0,
+    "milestones_total": 0,
+    "at_delivery": 0,
+    "maintenance": 0,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 6000000,
+    "first12": {
+     "total": 6000000,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 6000000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "owner",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 6000000
+     }
+    ]
+   }
+  },
+  {
+   "name": "resale with a negative number is refused",
+   "input": {
+    "price": 6000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": null,
+    "plan": {},
+    "resale": {
+     "to_owner": -1,
+     "remaining": 4000000,
+     "installment": 300000,
+     "frequency": "quarterly"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": "resale"
+   }
+  },
+  {
+   "name": "rounding above the price comes off the last milestone",
+   "input": {
+    "price": 1000002,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 50,
+     "years": 8,
+     "frequency": "quarterly",
+     "maintenance_pct": 0,
+     "maintenance_due": "delivery",
+     "milestones": [
+      {
+       "pct": 25,
+       "due_after_months": 6
+      },
+      {
+       "pct": 25,
+       "due_after_months": 12
+      }
+     ]
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 1000002,
+    "discount": 0,
+    "net": 1000002,
+    "down": 500001,
+    "down_pct": 50,
+    "installment": 0,
+    "installments": 0,
+    "last_installment": 0,
+    "frequency": "quarterly",
+    "monthly": 0,
+    "milestones_total": 500001,
+    "at_delivery": 0,
+    "maintenance": 0,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 1000002,
+    "first12": {
+     "total": 1000002,
+     "missing": []
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 1000002
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 500001
+     },
+     {
+      "kind": "milestone",
+      "n": 0,
+      "month": 6,
+      "date": "2026-07-15",
+      "amount": 250001
+     },
+     {
+      "kind": "milestone",
+      "n": 0,
+      "month": 12,
+      "date": "2027-01-15",
+      "amount": 250000
+     }
+    ]
+   }
+  },
+  {
+   "name": "rounding above the price comes off the delivery payment",
+   "input": {
+    "price": 1000001,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "years": 0,
+     "down_payment_pct": 50,
+     "delivery_pct": 50
+    }
+   },
+   "result": {
+    "ok": true,
+    "currency": "EGP",
+    "price": 1000001,
+    "discount": 0,
+    "net": 1000001,
+    "down": 500001,
+    "down_pct": 50,
+    "installment": 0,
+    "installments": 0,
+    "last_installment": 0,
+    "frequency": "quarterly",
+    "monthly": 0,
+    "milestones_total": 0,
+    "at_delivery": 500000,
+    "maintenance": null,
+    "fees_total": 0,
+    "other_fees": [],
+    "grand_total": 1000001,
+    "first12": {
+     "total": 500001,
+     "missing": [
+      "maintenance"
+     ]
+    },
+    "by_year": [
+     {
+      "year": 1,
+      "total": 500001
+     },
+     {
+      "year": 2,
+      "total": 0
+     },
+     {
+      "year": 3,
+      "total": 500000
+     }
+    ],
+    "rows": [
+     {
+      "kind": "down",
+      "n": 0,
+      "month": 0,
+      "date": "2026-01-15",
+      "amount": 500001
+     },
+     {
+      "kind": "delivery",
+      "n": 0,
+      "month": 36,
+      "date": "2029-01-15",
+      "amount": 500000
+     }
+    ]
+   }
+  },
+  {
+   "name": "more than 30 years is refused",
+   "input": {
+    "price": 10000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": 36,
+    "plan": {
+     "down_payment_pct": 10,
+     "years": 31,
+     "frequency": "quarterly",
+     "maintenance_pct": 8,
+     "maintenance_due": "delivery"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": "years"
+   }
+  },
+  {
+   "name": "a resale running past 360 months is refused",
+   "input": {
+    "price": 6000000,
+    "currency": "EGP",
+    "start": "2026-01-15",
+    "deliveryMonths": null,
+    "plan": {},
+    "resale": {
+     "to_owner": 2000000,
+     "remaining": 10000000,
+     "installment": 1,
+     "frequency": "monthly"
+    }
+   },
+   "result": {
+    "ok": false,
+    "error": "resale"
+   }
+  }
+ ]
+}

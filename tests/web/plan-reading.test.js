@@ -80,3 +80,27 @@ test("a CSV plans file: preview, edit, save ticked plans; the file is kept inter
   expect((await agent.get(url)).text).not.toContain("data-plans-draft");
   expect((await h.query("SELECT plans_draft FROM projects WHERE id = $1", [project.id]))[0].plans_draft.applied.file_name).toBe("plans.csv");
 });
+
+test("plans differing only by frequency are both kept; a cut list and why a plan failed are told", async () => {
+  const plan = { name: "Plan", down_payment_pct: 10, years: 8, frequency: "quarterly" };
+  const merged = P.plansFromAnswer(JSON.stringify({ plans: [plan, { ...plan, frequency: "monthly" }, plan] }));
+  expect(P.mergePlans([merged.result]).map((p) => p.frequency)).toEqual(["quarterly", "monthly"]);
+
+  const admin = await row("admin");
+  const project = (await Catalogue.saveProject(h.pool, admin, { name: "Badya" })).project;
+  await PriceReading.setForAgency(h.pool, admin.agency_id, { enabled: "on", pages_month: "10" });
+  FakeAI.respond(() => ({ plans: Array.from({ length: P.MAX_PLANS + 3 }, (_, i) => ({ name: `Plan ${i + 1}`, down_payment_pct: 10, years: 8 })) }));
+  const file = { buffer: Buffer.from(CSV), mimetype: "text/csv", originalname: "plans.csv" };
+  const read = await PlanReading.read(h.pool, admin, project.id, { files: [file] });
+  expect(read.plans).toHaveLength(P.MAX_PLANS);
+  expect(read.cut).toBe(3);
+
+  const { agent, csrf } = await signIn(h, "admin");
+  const url = `/app/catalogue/projects/${project.id}`;
+  expect((await agent.get(url)).text).toContain("data-plans-cut");
+  const saved = await agent.post(`${url}/plans/draft/apply`).set("X-CSRF-Token", csrf).type("form").send("pick=0&pick=1&down_1=140");
+  expect(saved.headers.location).toContain(`plans_failed=${encodeURIComponent("down_payment_pct:Plan 2")}`);
+  const page = (await agent.get(saved.headers.location.split("#")[0])).text;
+  expect(page).toContain("Plan 2");
+  expect(page).toMatch(/المقدم نسبة من 0 لـ 100|The down payment is a % from 0 to 100/);
+});

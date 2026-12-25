@@ -22,6 +22,10 @@ const PlanReading = require("../../services/planReading");
 const PR = require("../../domain/planReading");
 const RateLimit = require("../../lib/rateLimit");
 const Clarify = require("../../domain/projectClarify");
+const Vis = require("../../lib/visibility");
+const Describe = require("../../domain/describe");
+const { roomsOf } = require("../../domain/fieldRules");
+const { arCount } = require("../../domain/arabicCount");
 const { html } = require("../html");
 const { icon } = require("../icons");
 const { tabs } = require("../views/tabs");
@@ -72,11 +76,16 @@ function plansReadSection(lang, project, reading, query = {}) {
   const notice = err
     ? Kit.notice({ tone: "bad", text: html`${err[lang === "en" ? 1 : 0]}${query.plans_error === "ALLOWANCE" ? L(lang, ` محتاج ${Number(query.needed) || 0} وفاضل ${Number(query.left) || 0}.`, ` Needs ${Number(query.needed) || 0}, ${Number(query.left) || 0} left.`) : ""}` })
     : query.plans_saved
-      ? Kit.notice({ tone: "ok", text: html`${L(lang, `اتحفظ ${Number(query.plans_saved) || 0} نظام.`, `${Number(query.plans_saved) || 0} plan(s) saved.`)}${query.plans_failed ? html` ${icon("stop", 14)} ${L(lang, "مااتحفظش", "Not saved")}: ${String(query.plans_failed).slice(0, 200)}` : ""}` })
+      ? Kit.notice({ tone: "ok", text: html`${L(lang, `اتحفظ ${Number(query.plans_saved) || 0} نظام.`, `${Number(query.plans_saved) || 0} plan(s) saved.`)}${[].concat(query.plans_failed || []).slice(0, PR.MAX_PLANS).map((v) => {
+          // "field:name": why each plan was not saved.
+          const [, field, name] = /^([a-z_]*):(.*)$/s.exec(String(v)) || [null, "", String(v)];
+          return html`<br>${icon("stop", 14)} ${L(lang, "مااتحفظش", "Not saved")}: <bdi>${name.slice(0, 80)}</bdi>. ${errorText({ field }, lang)}`;
+        })}` })
       : "";
   const preview = draft?.plans?.length
     ? html`<form method="post" action="${base}/plans/draft/apply" class="stack" data-plans-draft>
     <p>${icon("spark", 16)} ${L(lang, `أنظمة اتقرت من ${draft.file_name}. علّم اللي عايزه، عدّل لو محتاج، واحفظ.`, `Plans read from ${draft.file_name}. Tick the ones you want, edit if needed, and save.`)}</p>
+    ${draft.cut > 0 ? Kit.notice({ tone: "warn", data: { "plans-cut": true }, text: L(lang, `الملف فيه أنظمة أكتر: بنعرض أول ${PR.MAX_PLANS} بس، و${draft.cut} مش ظاهرين. ضيفهم بإيدك لو محتاجهم.`, `The file has more plans: only the first ${PR.MAX_PLANS} are shown, ${draft.cut} are not. Add them by hand if you need them.`) }) : ""}
     ${draft.plans.map((pl, i) => html`<fieldset data-draft-plan="${i}"><legend><label><input type="checkbox" name="pick" value="${i}" checked> ${pl.name}</label></legend>
       <div class="row">
         <label>${L(lang, "الاسم", "Name")} <input name="name_${i}" maxlength="80" value="${pl.name}"></label>
@@ -295,7 +304,7 @@ function clarifyCard(lang, base, notes) {
 }
 
 function projectPage(lang, manager, data, developers, { notice = null, prices = null, commissionTerms = null, highlights = null, plansRead = null, gallery = null, photos = [], askContext = null } = {}) {
-  const { project: p, developer: d, phases, plans, materials, units } = data;
+  const { project: p, developer: d, phases, plans, materials, units, unitTotal = units.length } = data;
   const base = `/app/catalogue/projects/${p.id}`;
   const phaseName = (id) => phases.find((x) => x.id === id)?.name;
   const facts = [
@@ -390,7 +399,8 @@ ${commissionTerms ? html`<h2 id="commission-area">${icon("lock", 18)} ${L(lang, 
 
 `;
   const unitsTab = html`<section class="ui-card" id="units">
-  <h2>${icon("home", 18)} ${L(lang, "وحدات المشروع", "Project units")} (${units.length})</h2>
+  <h2>${icon("home", 18)} ${L(lang, "وحدات المشروع", "Project units")} (${unitTotal})</h2>
+  ${unitTotal > units.length ? Kit.notice({ tone: "warn", data: { "units-cut": true }, text: L(lang, `القايمة دي فيها أول ${units.length} وحدة بس من ${unitTotal}.`, `This list shows only ${units.length} of ${unitTotal} units.`) }) : ""}
   ${units.length ? html`<ul>${units.map((u) => html`<li data-unit="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a>${u.developer_unit_code ? ` · ${u.developer_unit_code}` : ""}${u.phase_id ? ` · ${phaseName(u.phase_id) || ""}` : ""} · ${u.status}${manager ? html` <form method="post" action="${base}/units/${u.id}/unlink" class="inline" data-confirm="${L(lang, `تشيل الوحدة ${u.code} من المشروع؟`, `Remove unit ${u.code} from the project?`)}">${Kit.button({ label: L(lang, "شيلها من المشروع", "Remove from project"), variant: "quiet", danger: true, size: "sm" })}</form>` : ""}</li>`)}</ul>` : html`<p class="muted">${L(lang, "لسه مفيش وحدات مربوطة بالمشروع.", "No units linked yet.")}</p>`}
   ${manager ? html`<form method="post" action="${base}/units" class="stack" data-link-units>
     <label>${L(lang, "اربط وحدات بأكوادها (مسافة أو فاصلة بينهم)", "Link units by code (space or comma between)")} <input name="codes" required dir="ltr"></label>
@@ -482,12 +492,23 @@ function register(web, { pool, page, assets }) {
     return data ? showForm(req, res, { project: data.project, notice, status }) : notFound(req, res);
   };
 
+  /** How many of the project's units this person may see (all statuses, or one). */
+  const unitCount = async (actor, projectId, status = null) => {
+    const { rows } = await pool.query(
+      `SELECT count(*)::int AS n FROM listings WHERE ${Vis.units("listings")} AND project_id = $1 AND agency_id = $2 AND ($3::text IS NULL OR status = $3)`,
+      [projectId, actor.agency_id, status]
+    );
+    return rows[0].n;
+  };
+
   const showProject = async (req, res, notice = null, status = 200) => {
     const lang = langOf(req);
     const actor = req.session.broker;
     const data = await Catalogue.getProject(pool, actor, req.params.id);
     if (!data) return notFound(req, res);
     const manager = isManager(actor);
+    // getProject lists at most 200 units; the page says so when there are more.
+    data.unitTotal = data.units.length >= 200 ? await unitCount(actor, data.project.id) : data.units.length;
     const [developers, sheets, increases] = await Promise.all([
       manager ? Catalogue.listDevelopers(pool, actor) : [],
       manager ? PriceSheets.listSheets(pool, actor, data.project.id) : [],
@@ -632,9 +653,12 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     const money = (n) => Math.round(Number(n) || 0).toLocaleString(lang === "en" ? "en-US" : "ar-EG-u-nu-latn") + (lang === "en" ? " EGP" : " ج.م");
     const types = new Map();
     const available = await Catalogue.availableUnits(pool, actor, req.params.id);
-    for (const u of available.filter((x) => Number(x.price_value) > 0)) {
-      const key = `${u.property_type || "other"}|${u.bedrooms ?? ""}`;
-      const t = types.get(key) || { type: u.property_type || "other", bedrooms: u.bedrooms, count: 0, from: Infinity, areaMin: Infinity, areaMax: 0 };
+    const listed = available.filter((x) => Number(x.price_value) > 0);
+    const notListed = (await unitCount(actor, req.params.id, "active")) - listed.length;
+    for (const u of listed) {
+      const rooms = roomsOf(u);
+      const key = `${u.property_type || "other"}|${rooms ?? ""}`;
+      const t = types.get(key) || { type: u.property_type || "other", bedrooms: rooms, count: 0, from: Infinity, areaMin: Infinity, areaMax: 0 };
       t.count += 1;
       t.from = Math.min(t.from, Number(u.price_value));
       if (Number(u.area_value) > 0) { t.areaMin = Math.min(t.areaMin, Number(u.area_value)); t.areaMax = Math.max(t.areaMax, Number(u.area_value)); }
@@ -650,11 +674,18 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
   ${Kit.pageHeading({ title: lang === "en" ? p.name_en || p.name : p.name, glyph: "building", description: `${data.developer?.name || ""}${delivery ? ` · ${L(lang, "التسليم", "Delivery")} ${delivery}` : ""}` })}
   ${featureChips.length ? html`<p class="row wrap">${featureChips.map((c) => Kit.tag({ text: c }))}</p>` : ""}
   ${unitTypes.length ? html`<div class="stack"><h2>${L(lang, "الوحدات المتاحة", "Available units")}</h2>
-    ${unitTypes.map((t) => html`<div class="ui-card"><strong>${require("../../domain/describe").typeLabel({ property_type: t.type }, lang)}${t.bedrooms ? ` · ${t.bedrooms} ${L(lang, "غرف", "bed")}` : ""}</strong>
-      <p>${L(lang, "من", "From")} ${money(t.from)} · ${t.count} ${L(lang, "وحدة", "units")}${t.areaMax ? ` · ${Math.round(t.areaMin)}–${Math.round(t.areaMax)} ${L(lang, "م²", "m²")}` : ""}</p></div>`)}
+    ${unitTypes.map((t) => {
+      const unit = { property_type: t.type, bedrooms: t.bedrooms };
+      // A studio says it in its type; one room reads "غرفة واحدة" / "1 bed".
+      const beds = Describe.bedsLabel(unit, lang);
+      const areas = [...new Set([Math.round(t.areaMin), Math.round(t.areaMax)])].join("–");
+      return html`<div class="ui-card"><strong>${Describe.typeLabel(unit, lang)}${beds ? ` · ${beds}` : ""}</strong>
+      <p>${L(lang, "من", "From")} ${money(t.from)} · ${L(lang, arCount(t.count, "1 وحدة", "وحدتين", "وحدات", "وحدة"), `${t.count} ${t.count === 1 ? "unit" : "units"}`)}${t.areaMax ? ` · ${areas} ${L(lang, "م²", "m²")}` : ""}</p></div>`;
+    })}
   </div>` : ""}
+  ${notListed > 0 ? Kit.notice({ tone: "warn", data: { "not-listed": true }, text: L(lang, "مش كل الوحدات المتاحة معروضة هنا: بنعرض اللي ليها سعر بالجنيه بس.", "Not every available unit is listed here: only units with a price in EGP are shown.") }) : ""}
   ${plans.length ? html`<div class="stack"><h2>${L(lang, "أنظمة السداد", "Payment plans")}</h2>
-    ${plans.map((pl) => html`<div class="ui-card"><strong>${pl.name}</strong><p>${L(lang, "المقدم", "Down payment")} ${Number(pl.down_payment_pct)}%${Number(pl.years) ? ` · ${Number(pl.years)} ${L(lang, "سنين", "years")}` : ""} · ${label2(FREQ, pl.frequency, lang)}</p></div>`)}
+    ${plans.map((pl) => html`<div class="ui-card"><strong>${pl.name}</strong><p>${Number(pl.years) ? `${L(lang, "المقدم", "Down payment")} ${Number(pl.down_payment_pct)}% · ${Number(pl.years)} ${L(lang, "سنين", "years")} · ${label2(FREQ, pl.frequency, lang)}` : Number(pl.down_payment_pct) < 100 ? `${L(lang, "المقدم", "Down payment")} ${Number(pl.down_payment_pct)}% · ${L(lang, "كاش", "Cash")}` : L(lang, "كاش", "Cash")}</p></div>`)}
   </div>` : ""}
   ${files.length ? html`<div class="stack"><h2>${L(lang, "ملفات ولينكات", "Files and links")}</h2>
     <ul>${files.map((m) => html`<li><a href="${Storage.photoUrl(m.url)}" target="_blank" rel="noopener noreferrer">${m.label}</a> · ${label2(KIND, m.kind, lang)}</li>`)}</ul></div>` : ""}
@@ -745,7 +776,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     if (r.error === "forbidden") return forbidden(req, res);
     if (r.error === "not_found") return notFound(req, res);
     if (r.error) return res.redirect(303, `/app/catalogue/projects/${req.params.id}?plans_error=${r.error}#plans-read`);
-    const failed = r.failed.length ? `&plans_failed=${encodeURIComponent(r.failed.join(", "))}` : "";
+    const failed = r.failed.map((f) => `&plans_failed=${encodeURIComponent(`${f.field || ""}:${f.name}`)}`).join("");
     return res.redirect(303, `/app/catalogue/projects/${req.params.id}?plans_saved=${r.saved}${failed}#plans`);
   });
   web.post("/catalogue/projects/:id/plans/draft/discard", write((req) => PlanReading.discard(pool, actorOf(req), req.params.id), { show: showProject, done: (req) => `/app/catalogue/projects/${req.params.id}#plans` }));

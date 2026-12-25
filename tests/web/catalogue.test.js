@@ -72,7 +72,7 @@ describe("projects and plans", () => {
     const s = Financials.calculatePlanSummary(10000000, one[0]);
     expect(s).toMatchObject({ down_payment: 1000000, total_installments_count: 32, installment_amount: 281250, total_maintenance: 800000 });
     const s2 = Financials.calculatePlanSummary(10000000, { ...(await plansOf("BD-2"))[1], maintenance_pct: 8 });
-    expect(s2).toMatchObject({ down_payment: 500000, total_milestones_amount: 500000, total_installments_count: 28, installment_amount: 321429 });
+    expect(s2).toMatchObject({ down_payment: 500000, total_milestones_amount: 500000, total_installments_count: 28, installment_amount: 321428 });
 
     // Deleting the plan takes it off the units; unlinking a unit removes the project's plans only.
     await Catalogue.deletePlan(h.pool, admin, project.id, r.plan.id);
