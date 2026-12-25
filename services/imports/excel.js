@@ -1,5 +1,6 @@
 // services/imports/excel.js — part of services/imports.js (moved unchanged; use services/imports.js from outside).
 "use strict";
+const { roomsOf } = require("../../domain/fieldRules");
 
 const Store = require("../../lib/listingStore");
 const Edits = require("../../lib/edits");
@@ -220,7 +221,7 @@ async function planExcel(pool, broker, sheet, { lang = "ar", source = null, seen
   // Earlier new rows of this sheet, kept by type and bedrooms (what sameUnit checks first): a 3,000-row sheet compared
   // every row with every earlier one took minutes on the small server. Numbers are checked before the text compare.
   const newByKind = new Map();
-  const kindKey = (l) => `${l.listing_type || "sale"}|${l.bedrooms ?? -1}`;
+  const kindKey = (l) => `${l.listing_type || "sale"}|${roomsOf(l) ?? -1}`;
   const rememberNew = (item) => {
     sheetNew.push(item);
     const k = kindKey(item.fields || {});

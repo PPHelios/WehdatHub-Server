@@ -2,6 +2,7 @@
 // visibility rule (lib/visibility). Owner contacts, commission, notes and exact location are NOT returned yet: they follow
 // the unit privacy rules (services/unitPrivacy.js) and arrive with the unit screen.
 "use strict";
+const { roomsOf } = require("../domain/fieldRules");
 
 const Vis = require("../lib/visibility");
 const Store = require("../lib/listingStore");
@@ -50,7 +51,7 @@ function unitView(r) {
     currency: r.details?.currency || "EGP",
     rentPeriod: r.listing_type === "rent" ? (r.details?.rent_period || null) : null,
     area: r.area_value === null ? null : Number(r.area_value),
-    bedrooms: r.bedrooms,
+    bedrooms: roomsOf(r),
     bathrooms: r.bathrooms,
     compound: r.compound,
     compoundEn: r.compound_en || r.details?.compound_en || null,

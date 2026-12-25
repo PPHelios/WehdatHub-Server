@@ -43,7 +43,7 @@ describe("single values, typical floors and missing fields", () => {
     const { sql } = buildSearchQuery("agency-1", Q.normalizeAiSearch({
       filters: { bedrooms_min: 2, area_min: 100, bathrooms_min: 2, floor_min: 1 }
     }));
-    expect(sql).toContain("(l.bedrooms IS NULL OR l.bedrooms >=");
+    expect(sql).toContain("ELSE l.bedrooms END) IS NULL OR");
     expect(sql).toContain("(l.area_value IS NULL OR l.area_value >=");
     expect(sql).toContain("(l.bathrooms IS NULL OR l.bathrooms >=");
     expect(sql).toContain("(l.floor_level IS NULL OR l.floor_level >=");

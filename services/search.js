@@ -1,6 +1,7 @@
 // services/search.js — The one search service (WhatsApp text, voice, and later the web). Returns data.
 // Same input → same filters → same SQL → same ids in the same order.
 "use strict";
+const { roomsSql } = require("../domain/fieldRules");
 
 const Q = require("../domain/searchQuery");
 const Vis = require("../lib/visibility");
@@ -309,13 +310,14 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
     if (aMin !== null) where.push(`(l.area_value IS NULL OR l.area_value >= ${add(aMin)})`);
     if (aMax !== null) where.push(`(l.area_value IS NULL OR l.area_value <= ${add(aMax)})`);
 
+    const rooms = roomsSql("l"); // a studio is one room
     if (f.bedrooms_min !== null && f.bedrooms_min === f.bedrooms_max) {
       if (f.bedrooms_min === 0) where.push(`(l.bedrooms IS NULL OR l.bedrooms = 0 OR l.property_type = 'studio')`);
-      else if (relaxed) where.push(`(l.bedrooms IS NULL OR l.bedrooms BETWEEN ${add(Math.max(1, f.bedrooms_min - 1))} AND ${add(f.bedrooms_max + 1)})`);
-      else where.push(`(l.bedrooms IS NULL OR l.bedrooms = ${add(f.bedrooms_min)})`);
+      else if (relaxed) where.push(`(${rooms} IS NULL OR ${rooms} BETWEEN ${add(Math.max(1, f.bedrooms_min - 1))} AND ${add(f.bedrooms_max + 1)})`);
+      else where.push(`(${rooms} IS NULL OR ${rooms} = ${add(f.bedrooms_min)})`);
     } else {
-      if (f.bedrooms_min !== null) where.push(`(l.bedrooms IS NULL OR l.bedrooms >= ${add(relaxed ? Math.max(0, f.bedrooms_min - 1) : f.bedrooms_min)})`);
-      if (f.bedrooms_max !== null) where.push(`(l.bedrooms IS NULL OR l.bedrooms <= ${add(relaxed ? f.bedrooms_max + 1 : f.bedrooms_max)})`);
+      if (f.bedrooms_min !== null) where.push(`(${rooms} IS NULL OR ${rooms} >= ${add(relaxed ? Math.max(0, f.bedrooms_min - 1) : f.bedrooms_min)})`);
+      if (f.bedrooms_max !== null) where.push(`(${rooms} IS NULL OR ${rooms} <= ${add(relaxed ? f.bedrooms_max + 1 : f.bedrooms_max)})`);
     }
 
     if (!relaxed) {
@@ -414,7 +416,7 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
   // An exact bedroom count (e.g. 2) lists that count first, then larger counts (3, 4...), then the rest (near matches, unknown).
   // A plain count ("2 bedrooms") is parsed as 2 or more, so the open-ended form counts too.
   const bedRank = f.bedrooms_min > 0 && (f.bedrooms_max == null || f.bedrooms_max === f.bedrooms_min)
-    ? `CASE WHEN l.bedrooms - ${add(f.bedrooms_min)} = 0 THEN 0 WHEN l.bedrooms - ${add(f.bedrooms_min)} > 0 THEN l.bedrooms - ${add(f.bedrooms_min)} ELSE 100 END, `
+    ? `CASE WHEN ${roomsSql("l")} - ${add(f.bedrooms_min)} = 0 THEN 0 WHEN ${roomsSql("l")} - ${add(f.bedrooms_min)} > 0 THEN ${roomsSql("l")} - ${add(f.bedrooms_min)} ELSE 100 END, `
     : "";
   // A price in the search lists the cheapest first (units with no price last).
   const priceRank = f.price_max || f.price_min ? `${priceEgp()} ASC NULLS LAST, ` : "";

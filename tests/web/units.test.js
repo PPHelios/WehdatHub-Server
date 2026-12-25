@@ -134,10 +134,10 @@ describe("add a unit on the web", () => {
     expect(h.Storage.objects.size).toBe(0);
   });
 
-  test("a studio gets 0 bedrooms; a villa keeps the area as BUA and no floor", async () => {
+  test("a studio gets 1 bedroom; a villa keeps the area as BUA and no floor", async () => {
     const { agent, csrf } = await signIn(h, "broker");
     await post(agent, "/app/units/new", csrf, { ...FULL, code: "ST-1", property_type: "studio", bedrooms: "" });
-    expect((await unit("ST-1")).bedrooms).toBe(0);
+    expect((await unit("ST-1")).bedrooms).toBe(1);
     await post(agent, "/app/units/new", csrf, { ...FULL, code: "VL-1", property_type: "villa", bedrooms: "4", land_area: "400" });
     const v = await unit("VL-1");
     expect([v.floor_level, v.details.bua, v.details.land_area]).toEqual([null, 150, 400]);

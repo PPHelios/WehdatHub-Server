@@ -3,6 +3,7 @@
 // price_from, down_pct_min, project_offers) and keeps the offer rules of domain/projectNotes.js. Pure reading: nothing is saved or guessed.
 // search(pool, agencyId, filters, { sort, page, perPage, q }) → { total_projects, total_options, page, pages, per_page, sort, projects: [...] }
 "use strict";
+const { roomsOf } = require("../domain/fieldRules");
 
 const ProjectNotes = require("../domain/projectNotes");
 const A = require("../domain/areas");
@@ -269,8 +270,8 @@ function missingForProject(p, all, plans, f, hasTypes) {
     if (hasTypes && u.type && !f.property_types.includes(u.type)) continue;
     if (f.area_min != null && u.area != null && u.area < f.area_min) continue;
     if (f.area_max != null && u.area != null && u.area > f.area_max) continue;
-    if (f.bedrooms_min != null && u.bedrooms != null && u.bedrooms < f.bedrooms_min) continue;
-    if (f.bedrooms_max != null && f.bedrooms_min != null && f.bedrooms_max !== f.bedrooms_min && u.bedrooms != null && u.bedrooms > f.bedrooms_max) continue;
+    if (f.bedrooms_min != null && roomsOf(u) != null && roomsOf(u) < f.bedrooms_min) continue;
+    if (f.bedrooms_max != null && f.bedrooms_min != null && f.bedrooms_max !== f.bedrooms_min && roomsOf(u) != null && roomsOf(u) > f.bedrooms_max) continue;
     if (f.price_max != null && u.price != null && u.price > f.price_max) continue;
     if (f.price_min != null && u.price != null && u.price < f.price_min) continue;
     const mo = u.monthly ?? u.monthly_est;
@@ -287,7 +288,7 @@ function missingForProject(p, all, plans, f, hasTypes) {
     const baseMiss = [
       hasTypes && !u.type && "type",
       (f.area_min != null || f.area_max != null) && u.area == null && "area",
-      (f.bedrooms_min != null || f.bedrooms_max != null) && u.bedrooms == null && "bedrooms",
+      (f.bedrooms_min != null || f.bedrooms_max != null) && roomsOf(u) == null && "bedrooms",
       (f.price_min != null || f.price_max != null) && u.price == null && "price",
       f.max_installment != null && mo == null && "installment"
     ].filter(Boolean);

@@ -85,7 +85,7 @@ function rowToEntry(cells = {}) {
   const statusText = has("status") ? normalizeSearch(String(cells.status)) : "";
   const sold = SOLD.test(statusText);
   if (statusText && !sold && !AVAILABLE.test(statusText)) return { error: "status" };
-  const bedrooms = has("bedrooms") ? (/studio|استوديو/i.test(String(cells.bedrooms)) ? 0 : num(cells.bedrooms)) : null;
+  const bedrooms = has("bedrooms") ? (/studio|استوديو/i.test(String(cells.bedrooms)) ? 1 : num(cells.bedrooms) || null) : null;
   const kind = devCode ? "unit" : "model";
   if (kind === "model" && !type) return { error: "property_type" };
   return {

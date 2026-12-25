@@ -553,8 +553,6 @@
     "property_types": [
      "studio"
     ],
-    "bedrooms_min": 0,
-    "bedrooms_max": 0,
     "places": [
      "madinaty"
     ]
@@ -4118,8 +4116,6 @@
     "property_types": [
      "studio"
     ],
-    "bedrooms_min": 0,
-    "bedrooms_max": 0,
     "places": [
      "madinaty"
     ]
@@ -5706,8 +5702,6 @@
     "property_types": [
      "studio"
     ],
-    "bedrooms_min": 0,
-    "bedrooms_max": 0,
     "furnishing": "furnished",
     "features": [
      "furnished"
@@ -5772,8 +5766,6 @@
      "studio"
     ],
     "price_max": 40000,
-    "bedrooms_min": 0,
-    "bedrooms_max": 0,
     "places": [
      "hyde_park"
     ]

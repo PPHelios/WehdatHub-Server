@@ -21,11 +21,11 @@ describe("Mandatory fields (block saving)", () => {
     }
   });
 
-  test("studio: bedrooms set to 0 automatically; a 0-bedroom apartment becomes a studio", () => {
+  test("studio: bedrooms set to 1 automatically; a 0-bedroom apartment stays an apartment and is asked", () => {
     const r = R.evaluate({ ...base, property_type: "studio", bedrooms: null });
     expect(r.ok).toBe(true);
-    expect(r.listing.bedrooms).toBe(0);
-    expect(R.evaluate({ ...base, bedrooms: 0 }).listing.property_type).toBe("studio");
+    expect(r.listing.bedrooms).toBe(1);
+    expect(R.evaluate({ ...base, bedrooms: 0 }).listing).toMatchObject({ property_type: "apartment", bedrooms: null });
   });
 
   test("villa, townhouse, twin house need bedrooms; area means BUA", () => {

@@ -1,6 +1,7 @@
 // services/mapPlaces.js — The map: places (owner-edited, global) and the pins an agency sees (its own visible active units
 // grouped by the place their compound belongs to). The unit read goes through lib/visibility like every other read.
 "use strict";
+const { roomsOf, roomsSql } = require("../domain/fieldRules");
 
 const Vis = require("../lib/visibility");
 const P = require("../domain/mapPlaces");
@@ -44,7 +45,7 @@ function cleanFilters(q = {}) {
 }
 
 // 5 means "5 or more"; the other numbers are exact.
-const ROOMS_SQL = "($3::int IS NULL OR ($3::int < 5 AND l.bedrooms = $3::int) OR ($3::int >= 5 AND l.bedrooms >= 5))";
+const ROOMS_SQL = `($3::int IS NULL OR ($3::int < 5 AND ${roomsSql("l")} = $3::int) OR ($3::int >= 5 AND l.bedrooms >= 5))`;
 // Prices are compared in EGP: a dollar or euro unit is converted with the agency's rate (no rate set: it matches no price).
 const rateSql = (v) => (Number(v) > 0 ? String(Number(v)) : "NULL");
 const priceEgp = (fx = {}) => `(CASE coalesce(l.details->>'currency', 'EGP') WHEN 'EGP' THEN l.price_value WHEN 'USD' THEN l.price_value * ${rateSql(fx.USD)} WHEN 'EUR' THEN l.price_value * ${rateSql(fx.EUR)} END)`;
@@ -131,7 +132,7 @@ async function facets(pool, broker, query = {}) {
   let pmax = null;
   for (const r of rows) {
     if (r.property_type) types.set(r.property_type, (types.get(r.property_type) || 0) + r.n);
-    if (r.bedrooms !== null && r.bedrooms !== undefined) rooms.add(Math.min(Number(r.bedrooms), 5));
+    if (roomsOf(r) !== null) rooms.add(Math.min(Number(roomsOf(r)), 5));
     if (r.pmin !== null) pmin = pmin === null ? Number(r.pmin) : Math.min(pmin, Number(r.pmin));
     if (r.pmax !== null) pmax = pmax === null ? Number(r.pmax) : Math.max(pmax, Number(r.pmax));
   }

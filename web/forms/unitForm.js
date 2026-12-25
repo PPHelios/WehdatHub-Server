@@ -242,7 +242,7 @@ function formFromUnit(l = {}) {
     city: fmt(l.city),
     price_value: fmt(l.price_value),
     area_value: fmt(l.area_value),
-    bedrooms: fmt(l.bedrooms),
+    bedrooms: fmt(l.property_type === "studio" ? 1 : l.bedrooms),
     bathrooms: fmt(l.bathrooms),
     floor_level: fmt(l.floor_level),
     finishing: fmt(l.finishing),

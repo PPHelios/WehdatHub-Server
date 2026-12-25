@@ -3,6 +3,7 @@
 // The CRM owner (/app/owner/map): places, coordinates (pin drop or a pasted Google Maps link), aliases and the first seed.
 // Tiles come from one .pmtiles file in Cloudflare R2 (MAP_TILES_URL); the browser reads only the pieces it shows.
 "use strict";
+const { roomsOf } = require("../../domain/fieldRules");
 
 const Kit = require("../views/kit");
 
@@ -121,7 +122,7 @@ function drawerBody(lang, units, place, covers = new Map()) {
   if (!units.length) return html`<p class="muted">${words(lang).none}</p>`;
   return html`<ul class="map-units">${units.map((u) => {
     const price = Describe.money(u.price_value, lang) || u.price_display || "—";
-    const facts = [Describe.typeLabel(u, lang), u.bedrooms != null ? `${u.bedrooms} ${L(lang, "غرف", "bd")}` : "", u.area_value ? `${Math.round(u.area_value)} ${L(lang, "م²", "m²")}` : ""].filter(Boolean).join(" · ");
+    const facts = [Describe.typeLabel(u, lang), roomsOf(u) != null ? `${roomsOf(u)} ${L(lang, "غرف", "bd")}` : "", u.area_value ? `${Math.round(u.area_value)} ${L(lang, "م²", "m²")}` : ""].filter(Boolean).join(" · ");
     const kind = u.listing_type === "rent" ? "rent" : "sale";
     const cover = covers.get(u.id);
     return html`<li data-unit="${u.code}"><a href="/app/units/${encodeURIComponent(u.code)}" class="map-row">${cover ? html`<img class="map-thumb" src="${cover.thumb}" alt="" loading="lazy" width="88" height="66">` : ""}<span class="map-body"><span class="map-top"><strong dir="ltr">${u.code}</strong><span class="badge ${kind}" data-listing-type="${kind}">${kind === "rent" ? L(lang, "إيجار", "Rent") : L(lang, "بيع", "Sale")}</span></span><span class="map-facts">${facts}</span><span class="map-price">${price}</span></span></a></li>`;

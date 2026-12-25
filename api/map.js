@@ -1,6 +1,7 @@
 // api/map.js — The map for the app: the same pins, filters and units as the website's Map page (services/mapPlaces),
 // behind the same visibility rule. The phone draws the map itself from the public .pmtiles file whose address is sent here.
 "use strict";
+const { roomsOf } = require("../domain/fieldRules");
 
 const Maps = require("../services/mapPlaces");
 const { getConfig } = require("../config");
@@ -25,7 +26,7 @@ function register(api, { pool }) {
         title: u.title,
         propertyType: u.property_type,
         listingType: u.listing_type,
-        bedrooms: u.bedrooms,
+        bedrooms: roomsOf(u),
         bathrooms: u.bathrooms,
         area: u.area_value,
         price: u.price_value,
