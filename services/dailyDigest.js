@@ -13,6 +13,7 @@ const DealCounted = require("../lib/dealCounted");
 const { MANAGER_ROLES } = require("../lib/authz");
 const { amountsText } = require("../domain/dealMoney");
 const Vis = require("../lib/visibility");
+const { STRANDED_SQL } = require("./leads/flags");
 
 const BRIEF_HOURS = [9, 12];
 const DIGEST_HOURS = [19, 22];
@@ -222,9 +223,16 @@ async function digestData(pool, agencyId, now, teamLeadId = null) {
       WHERE ${Vis.leads("leads")} AND agency_id = $1 AND ${Stages.neverTriedSql()}${within("assigned_broker_id", ua)}`,
     ua
   );
-  const fa = [agencyId];
+  // Only the requests the reader can open: a team lead their own team's; managers theirs (and stranded ones), the owner also the owner's.
+  const fa = teamLeadId ? [agencyId, teamLeadId] : [agencyId];
+  const mine = teamLeadId
+    ? "r.to_role = 'team_lead' AND f.team_lead_id = $2 AND (a.team_lead_id = $2 OR l.assigned_broker_id = $2)"
+    : `(r.to_role = 'manager' OR ${STRANDED_SQL})`;
   const flagged = await pool.query(
-    `SELECT count(*)::int AS n, min(r.created_at) AS oldest FROM lead_requests r JOIN leads ON leads.id = r.lead_id WHERE ${Vis.leads("leads")} AND r.agency_id = $1 AND r.handled_at IS NULL${within("leads.assigned_broker_id", fa)}`,
+    `SELECT count(*) FILTER (WHERE ${mine})::int AS n, count(*) FILTER (WHERE ${teamLeadId ? "FALSE" : "r.to_role = 'owner'"})::int AS owner_n
+       FROM lead_requests r JOIN leads l ON l.id = r.lead_id LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id
+       LEFT JOIN brokers f ON f.id = r.broker_id
+      WHERE ${Vis.leads("l")} AND r.agency_id = $1 AND r.handled_at IS NULL`,
     fa
   );
   const ea = [agencyId, since];
@@ -278,6 +286,7 @@ async function digestData(pool, agencyId, now, teamLeadId = null) {
     uncontacted: untouched.rows[0].n,
     uncontactedOld: untouched.rows[0].old,
     flagged: flagged.rows[0].n,
+    flaggedOwner: flagged.rows[0].owner_n,
     stageMoves,
     deals: dealCount,
     commission,
@@ -291,7 +300,8 @@ const money = (n, m) => `${Math.round(n).toLocaleString("en-US")} ${L(m, "ج.م"
 /** The digest as a notification message for one manager, or null on a day with nothing at all. */
 function digestMessage(manager, d) {
   const lg = lang(manager);
-  if (!d.newLeads && !d.uncontacted && !d.flagged && !Object.keys(d.stageMoves).length && !d.deals) return null;
+  const waiting = d.flagged + (String(manager.role || "").toLowerCase() === "owner" ? d.flaggedOwner || 0 : 0);
+  if (!d.newLeads && !d.uncontacted && !waiting && !Object.keys(d.stageMoves).length && !d.deals) return null;
   const lines = [];
   const src = d.sources.slice(0, 3).map(([s, n]) => `${s === "—" ? L(manager, "بدون مصدر", "no source") : Stages.sourceLabel(s, lg) || s} ${n}`).join(" · ");
   lines.push(L(manager, `🆕 ليدز جديدة النهارده: ${d.newLeads}`, `🆕 New leads today: ${d.newLeads}`) + (d.newLeads && src ? ` (${src})` : ""));
@@ -303,7 +313,7 @@ function digestMessage(manager, d) {
         (d.uncontactedOld ? L(manager, ` (${d.uncontactedOld} أكتر من 24 ساعة)`, ` (${d.uncontactedOld} over 24 hours)`) : "")
     );
   }
-  if (d.flagged) lines.push(L(manager, `🙋 مستنيينك: ${d.flagged}`, `🙋 Waiting on you: ${d.flagged}`));
+  if (waiting) lines.push(L(manager, `🙋 مستنيينك: ${waiting}`, `🙋 Waiting on you: ${waiting}`));
   const moves = Stages.STAGES.filter((s) => d.stageMoves[s]).map((s) => `${Stages.stageLabel(s, lg)} ${d.stageMoves[s]}`);
   if (moves.length) lines.push(L(manager, `🔀 تحركات المراحل: `, `🔀 Stage moves: `) + moves.join(" · "));
   lines.push(L(manager, `🤝 صفقات النهارده: ${d.deals}`, `🤝 Deals today: ${d.deals}`) + (d.deals ? ` · ${L(manager, "عمولة", "commission")} ${money(d.commission, manager)}` : ""));

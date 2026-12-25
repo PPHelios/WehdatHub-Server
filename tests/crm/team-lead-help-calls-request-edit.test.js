@@ -93,3 +93,29 @@ test("editing a request keeps its alerts state and the filters the short form do
   expect(rows[0].filters).toMatchObject({ price_max: 7000000, property_types: expect.arrayContaining(["villa"]) });
 
 });
+
+test("a team-lead request falls to the managers when the asker has no team lead any more", async () => {
+  const sent = await Leads.flagForManager(h.pool, await row("broker"), "L-0001", "Help", { to: "team_lead" });
+  expect(sent.ok).toBe(true);
+  const note = await h.query("SELECT kind FROM notifications WHERE broker_id = $1 AND dedupe_key LIKE 'flag:%'", [h.BROKERS.colleague.id]);
+  expect((note.rows || note).map((n) => n.kind)).toEqual(["manager_alert"]);
+  const Digest = require("../../services/dailyDigest");
+  const agency = (await row("manager")).agency_id;
+  expect((await Digest.digestData(h.pool, agency, new Date())).flagged).toBe(0);
+  expect((await Digest.digestData(h.pool, agency, new Date(), h.BROKERS.colleague.id)).flagged).toBe(1);
+  await h.query("UPDATE brokers SET role = 'broker' WHERE id = $1", [h.BROKERS.colleague.id]);
+  const manager = await row("manager");
+  expect(await Leads.flagCount(h.pool, manager)).toBe(1);
+  expect((await Digest.digestData(h.pool, agency, new Date())).flagged).toBe(1);
+  const lead = await Leads.getLead(h.pool, manager, "L-0001");
+  expect((await Leads.openRequestsOn(h.pool, manager, lead.id)).length).toBe(1);
+  expect((await Leads.handleFlag(h.pool, manager, "L-0001", "Done")).closed).toBe(1);
+});
+
+test("the app's short edit keeps rent, and the currency of the money filters that stay", () => {
+  const old = SearchLink.sanitizeFilters({ listing_type: "rent", currency: "USD", price_min: 1000, price_max: 2000, property_types: ["apartment"] });
+  const form = LeadRequests.editableCriteria(old, "en");
+  const out = LeadRequests.editFromCriteria(old, { ...form, budget: "", currency: "EGP", lang: "en" }, "buyer").filters;
+  expect(out).toMatchObject({ listing_type: "rent", currency: "USD", price_min: 1000 });
+  expect(out.price_max).toBeFalsy();
+});

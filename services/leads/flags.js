@@ -12,6 +12,14 @@ const { mutate } = require("./changes");
 /** Who may receive a request: every manager, the agency owner only, or the asking broker's own team lead (null). */
 const REQUEST_ROLES = { manager: ["admin", "owner", "manager"], owner: ["owner"], team_lead: null };
 
+/**
+ * A team-lead request no team lead can handle: the asker has no active team lead now (removed, demoted, promoted), or
+ * that team lead can no longer open the lead. It falls to the managers and the owner, so it never gets stuck.
+ * SQL over lead_requests r, leads l, the lead's assignee a and the asker f.
+ */
+const STRANDED_SQL = `(r.to_role = 'team_lead' AND NOT EXISTS (SELECT 1 FROM brokers t WHERE t.id = f.team_lead_id AND t.agency_id = r.agency_id
+  AND t.is_active AND t.role = 'team_lead' AND t.id <> f.id AND (a.team_lead_id = t.id OR l.assigned_broker_id = t.id)))`;
+
 /** The active team lead of this broker, or null. */
 async function teamLeadOf(pool, actor) {
   const { rows } = await pool.query(
@@ -30,7 +38,7 @@ async function teamLeadOf(pool, actor) {
 function handleScope(actor, params) {
   if (Authz.canManageLeads(actor)) {
     params.push(Authz.isAgencyOwner(actor) ? ["manager", "owner"] : ["manager"]);
-    return `r.to_role = ANY($${params.length}::text[])`;
+    return `(r.to_role = ANY($${params.length}::text[]) OR ${STRANDED_SQL})`;
   }
   if (!actor?.agency_id || !Authz.isTeamLead(actor)) return null;
   params.push(actor.id);
@@ -66,7 +74,8 @@ async function flagForManager(pool, actor, key, text, { to = "manager", version 
     for (const m of teamLead ? [teamLead] : await Notifications.brokersWithRoles(pool, actor.agency_id, REQUEST_ROLES[to])) {
       if (m.id === actor.id) continue;
       await Notifications.notifyBroker(pool, m, {
-        kind: teamLead ? "team_activity" : "manager_alert",
+        // For a team lead too: not one of their switchable kinds, so a request for help always reaches them.
+        kind: "manager_alert",
         dedupeKey: `flag:${rows[0].id}:${m.id}`,
         title: L(m, `🙋 ${actor.name} محتاج ${ar}: ${Card.displayName(r.lead, m.preferred_lang)}`, `🙋 ${actor.name} needs ${en}: ${Card.displayName(r.lead, m.preferred_lang)}`),
         body: `${Card.refLabel(r.lead.ref)} · ${note.slice(0, 140)}`,
@@ -144,14 +153,15 @@ async function openFlags(pool, actor) {
  */
 async function openRequestsOn(pool, actor, leadId) {
   const { rows } = await pool.query(
-    `SELECT r.id, r.note, r.to_role, r.broker_id, f.name AS broker_name, f.team_lead_id AS asker_team_lead_id, r.created_at
-       FROM lead_requests r LEFT JOIN brokers f ON f.id = r.broker_id
-      WHERE r.lead_id = $1 AND r.agency_id = $2 AND r.handled_at IS NULL ORDER BY r.created_at`,
+    `SELECT r.id, r.note, r.to_role, r.broker_id, f.name AS broker_name, f.team_lead_id AS asker_team_lead_id, r.created_at, ${STRANDED_SQL} AS stranded
+       FROM lead_requests r JOIN leads l ON l.id = r.lead_id LEFT JOIN brokers a ON a.id = l.assigned_broker_id AND a.agency_id = l.agency_id
+       LEFT JOIN brokers f ON f.id = r.broker_id
+      WHERE ${Vis.leads("l")} AND r.lead_id = $1 AND r.agency_id = $2 AND r.handled_at IS NULL ORDER BY r.created_at`,
     [leadId, actor.agency_id]
   );
   return rows
     .map((r) => ({ ...r, mine: r.broker_id === actor.id }))
-    .filter((r) => r.mine || (r.to_role === "manager" && Authz.canManageLeads(actor)) || (r.to_role === "owner" && Authz.isAgencyOwner(actor)) || (r.to_role === "team_lead" && Authz.isTeamLead(actor) && r.asker_team_lead_id === actor.id));
+    .filter((r) => r.mine || ((r.to_role === "manager" || r.stranded) && Authz.canManageLeads(actor)) || (r.to_role === "owner" && Authz.isAgencyOwner(actor)) || (r.to_role === "team_lead" && Authz.isTeamLead(actor) && r.asker_team_lead_id === actor.id));
 }
 
 /** How many open requests wait on this actor (null for a broker: they have no such list). */
@@ -166,4 +176,4 @@ async function flagCount(pool, actor) {
   return rows[0].n;
 }
 
-module.exports = { teamLeadOf, flagForManager, handleFlag, openFlags, openRequestsOn, flagCount };
+module.exports = { STRANDED_SQL, teamLeadOf, flagForManager, handleFlag, openFlags, openRequestsOn, flagCount };

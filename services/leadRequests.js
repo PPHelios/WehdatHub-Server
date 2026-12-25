@@ -92,11 +92,21 @@ function editFromCriteria(old, criteria, kind) {
   if (!next) return { error: "request_empty" };
   const before = editableCriteria(old, c.lang === "en" ? "en" : "ar");
   const typesOf = (x) => [...new Set([x.type, ...(x.types || [])].filter(Boolean))].sort();
-  const out = { ...old, listing_type: next.listing_type };
+  // The short form has no buy/rent choice: the saved one stays.
+  const out = { ...old, listing_type: old.listing_type || next.listing_type };
   const placeNow = String(c.place || "").trim();
   if (placeNow !== before.place && placeNow !== editableCriteria(old, c.lang === "en" ? "ar" : "en").place) Object.assign(out, pickKeys(next, PLACE_KEYS));
   if (!same(typesOf(c), typesOf(before))) Object.assign(out, pickKeys(next, ["property_types", "property_type_order"]));
-  if (normalizeDigits(String(c.budget ?? "")).trim() !== before.budget || (c.currency || "EGP") !== before.currency) Object.assign(out, { price_max: next.price_max, currency: next.currency });
+  if (normalizeDigits(String(c.budget ?? "")).trim() !== before.budget || (c.currency || "EGP") !== before.currency) {
+    const others = ["price_min", "max_down_payment", "max_installment"].filter((k) => old[k] != null);
+    out.price_max = next.price_max;
+    // With the budget emptied, the other money filters keep their currency. A new currency cannot keep the old amounts.
+    if (next.price_max == null && others.length) out.currency = old.currency;
+    else {
+      out.currency = next.currency;
+      if ((next.currency || "EGP") !== (old.currency || "EGP")) for (const k of others) out[k] = null;
+    }
+  }
   return { filters: SearchLink.sanitizeFilters(out) };
 }
 

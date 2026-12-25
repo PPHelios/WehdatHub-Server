@@ -301,6 +301,7 @@
       "num": ["v"]
     },
     "domain/dealMoney.js": {
+      "moneyWords": ["text", "en"],
       "latinDigits": ["value"],
       "currencyDigits": ["currency"],
       "decimalAmount": ["minor", "currency"],
@@ -916,6 +917,8 @@
       "catalogueMatch": ["a", "b"]
     },
     "domain/unitFilters.js": {
+      "areaOf": ["text"],
+      "areaSql": ["alias", "key", "add"],
       "read": ["q", "params"],
       "conditions": ["f", "params"],
       "appendTo": ["where", "args", "list"],
