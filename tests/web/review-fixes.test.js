@@ -96,3 +96,16 @@ test("one locked price is used once, and a closed account is not coming money", 
   await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1", [h.AGENCY_A]);
   expect(await due()).not.toContain(h.AGENCY_A);
 });
+
+test("an earned lock counts again when the manual one runs out, and Extend waits for a pending upgrade", async () => {
+  const day = 86400000;
+  const agency = { price_lock_manual: true, locked_prices: { team: { 1: 9 } }, lock_until: new Date(Date.now() - day), lock_before: { prices: { team: { 1: 5 } }, until: new Date(Date.now() + day).toISOString() } };
+  expect(Billing.priceAt(agency, "team", 1)).toEqual({ amount: 5, locked: true });
+  await h.query("UPDATE agencies SET pilot = false, plan = 'team', paid_until = NOW() + interval '5 days' WHERE id = $1", [h.AGENCY_A]);
+  await h.query("INSERT INTO payments (agency_id, kind, plan, months, amount_egp, reference, status) VALUES ($1, 'upgrade', 'office', 1, 200, 'U2', 'pending')", [h.AGENCY_A]);
+  process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
+  require("../../config").resetConfig();
+  expect(await Billing.extendPaid(h.pool, { id: h.BROKERS.admin.id, is_active: true }, h.AGENCY_A, { months: 1, amount: 100 })).toEqual({ error: "upgrade_first" });
+  delete process.env.OWNER_BROKER_IDS;
+  require("../../config").resetConfig();
+});

@@ -110,6 +110,8 @@ async function approveReward(pool, id, { now = new Date() } = {}) {
     const r = found[0];
     if (!r) return { error: "not_waiting" };
     const paying = !r.pilot && r.paid_until && new Date(r.paid_until) > now;
+    // Moving the end date would outdate a waiting upgrade's price: confirm or cancel that first.
+    if (paying && (await client.query("SELECT 1 FROM payments WHERE agency_id = $1 AND kind = 'upgrade' AND status = 'pending' LIMIT 1", [r.id])).rows.length) return { error: "upgrade_first" };
     const days = paying ? rewardDays(w.amount_egp, await monthPrice(client, r.plan)) : 0;
     const full = days === MONTH_DAYS;
     await client.query(

@@ -143,7 +143,7 @@ const agencyRow = async (db, agencyId) => (await agencyRows(db, [agencyId]))[0] 
 async function agencyRows(db, agencyIds) {
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.grace_extra_until, a.signed_up_at, a.created_at,
-            a.extra_seats, a.locked_prices, a.lock_until, a.founding_partner, a.price_lock_manual, a.next_plan, a.next_plan_from,
+            a.extra_seats, a.locked_prices, a.lock_until, a.lock_before, a.founding_partner, a.price_lock_manual, a.next_plan, a.next_plan_from,
             (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot,
             (SELECT jsonb_agg(jsonb_build_object('from', COALESCE(p.period_start, p.confirmed_at), 'terms', p.terms) ORDER BY p.confirmed_at)
                FROM payments p WHERE p.agency_id = a.id AND p.status = 'confirmed' AND p.terms IS NOT NULL) AS terms,
@@ -415,8 +415,12 @@ function priceOf({ kind, plan, months, bundle }, agency = null) {
   return p && MONTHS.includes(months) ? Plans.priceFor(p, months) : null;
 }
 
-/** Whether the agency's price lock is in force: { plan: { months: EGP } } with lock_until in the future. */
-const lockOf = (agency, now) => (agency?.locked_prices && agency.lock_until && new Date(agency.lock_until) > now ? agency.locked_prices : null);
+/** The price lock in force, { plan: { months: EGP } }. After the owner's manual lock runs out, an earned one kept in lock_before counts again. */
+const lockOf = (agency, now) => {
+  if (agency?.locked_prices && agency.lock_until && new Date(agency.lock_until) > now) return agency.locked_prices;
+  const earned = agency?.price_lock_manual ? agency.lock_before : null;
+  return earned && new Date(earned.until) > now ? earned.prices : null;
+};
 
 /**
  * The price an agency pays for a plan and period: the list price, or its locked price (agencies.locked_prices while lock_until
@@ -755,8 +759,8 @@ async function setPriceLock(db, owner, agencyId, on, { now = new Date() } = {}) 
     return { ok: true, until: rows[0].lock_until };
   }
   const prices = priceSnapshot(agency);
-  if (agency.lock_until && new Date(agency.lock_until) > now) {
-    for (const [plan, periods] of Object.entries(agency.locked_prices || {})) {
+  if (lockOf(agency, now)) {
+    for (const [plan, periods] of Object.entries(lockOf(agency, now))) {
       for (const [months, price] of Object.entries(periods)) prices[plan] = { ...prices[plan], [months]: Math.min(price, prices[plan]?.[months] ?? price) };
     }
   }
@@ -825,6 +829,7 @@ async function extendPaid(pool, owner, agencyId, { months, amount, gift = false 
     if (agency.pilot) return { error: "pilot" };
     if (Plans.tierOf(agency.plan) < 0) return { error: "no_plan" };
     if (await isClosed(client, agencyId)) return { error: "account_closed" };
+    if (await upgradeWaiting(client, agencyId)) return { error: "upgrade_first" }; // added months would outdate its price
     // With a smaller plan paid and waiting, added months come after it starts: they are that plan's.
     const extended = agency.next_plan && new Date(agency.next_plan_from) > now ? agency.next_plan : planIdOf(agency, now);
     const start = new Date(Math.max(agency.paid_until ? new Date(agency.paid_until).getTime() : 0, now.getTime()));
@@ -1035,7 +1040,7 @@ async function rejectPayment(db, id, reason) {
 /** A late transfer: the owner puts an expired request back in the queue. */
 async function reopenPayment(db, id, { now = new Date() } = {}) {
   const { rows: used } = await db.query(
-    `SELECT 1 FROM payments p JOIN agencies a ON a.id = p.agency_id WHERE p.id = $1 AND p.detail->>'locked' = 'true' AND (a.locked_prices IS NULL OR a.lock_until <= $2)`,
+    `SELECT 1 FROM payments p JOIN agencies a ON a.id = p.agency_id WHERE p.id = $1 AND p.detail->>'locked' = 'true' AND (a.locked_prices IS NULL OR a.lock_until <= $2) AND NOT COALESCE(a.price_lock_manual AND (a.lock_before->>'until')::timestamptz > $2::timestamptz, false)`,
     [id, now.toISOString()]
   );
   if (used.length) return { error: "lock_gone" };

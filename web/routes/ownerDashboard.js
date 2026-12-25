@@ -541,7 +541,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const id = uuidParam(req);
     const approve = req.params.decision === "approve";
     const r = id ? approve ? await Referrals.approveReward(pool, id) : await Referrals.declineReward(pool, id) : { error: "not_waiting" };
-    if (r.error) return ownerView(req, res, bad(L(lang, "المكافأة دي مش مستنية.", "That reward isn't waiting.")), 400);
+    if (r.error) return ownerView(req, res, bad(r.error === "upgrade_first" ? errorText("upgrade_first", lang) : L(lang, "المكافأة دي مش مستنية.", "That reward isn't waiting.")), 400);
     if (approve) await BillingNotices.referralApproved(pool, r).catch((e) => console.warn("Referral notice failed:", e.message));
     return ownerView(req, res, ok(approve ? L(lang, "المكافأة اتضافت.", "Reward given.") : L(lang, "المكافأة اترفضت.", "Reward declined.")));
   }));
