@@ -79,10 +79,22 @@ async function paymentConfirmed(pool, { payment, agency, referral = null, restor
  */
 async function remindEnding(pool, { now = new Date() } = {}) {
   let sent = 0;
+  await Billing.applyPlanChanges(pool, { now });
   for (const a of await Billing.endingSoon(pool, { now, days: Math.max(...Billing.REMINDER_DAYS.long) })) {
     const paid = a.paid_until && new Date(a.paid_until) > now;
     const end = paid ? a.paid_until : a.trial_ends_at;
     const kind = paid ? (Number(a.last_months) >= 6 ? "long" : "monthly") : "trial";
+    // A new price is told as soon as the renewal is 30 days away (or at once for a shorter period), once per period.
+    const change = paid ? await Billing.priceChange(pool, a.id, { now }) : null;
+    if (change) {
+      sent += await toManagers(pool, a.id, {
+        url: "/app/usage#plan",
+        dedupeKey: `price_change:${a.id}:${day(end)}`,
+        title: (m) => L(m, `💳 سعر تجديد باقتك بيتغير من ${change.from} لـ ${change.to} ج.م.`, `💳 Your renewal price changes from ${change.from} to ${change.to} EGP.`),
+        body: (m) => L(m, `الباقة الحالية بتخلص ${day(end)}.`, `Your current period ends on ${day(end)}.`),
+        now
+      });
+    }
     const due = Billing.reminderDue(kind, new Date(end) - now);
     if (!due) continue;
     const left = (m) => (due.days === 1 ? L(m, "فاضل يوم", "1 day left") : L(m, `فاضل ${due.days} أيام`, `${due.days} days left`));

@@ -2147,6 +2147,10 @@
       "cancelPending": ["db", "agencyId"],
       "extendPaid": ["pool", "owner", "agencyId", "params", "params"],
       "planChangeError": ["agency", "eff", "planId", "months"],
+      "applyPlanChanges": ["db", "params"],
+      "setPriceLock": ["db", "owner", "agencyId", "on", "params"],
+      "priceChange": ["db", "agencyId", "params"],
+      "planIdOf": ["agency", "now"],
       "quoteUpgrade": ["agency", "planId", "now"],
       "upgradeQuotes": ["agency", "now"],
       "addExtraSeats": ["pool", "owner", "agencyId", "seats", "params"],
@@ -2795,6 +2799,7 @@
       "summary": ["pool", "viewer", "params"]
     },
     "services/ownerAgencies.js": {
+      "setPriceLock": ["pool", "owner", "agencyId", "on"],
       "ACTIONS": "Array",
       "setTest": ["pool", "owner", "agencyId", "on"],
       "setSource": ["pool", "owner", "agencyId", "source"],

@@ -315,6 +315,13 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
     const r = id ? await AccountDeletion.markHandled(pool, req.session.broker, id) : { error: "not_found" };
     return r.error ? ownerView(req, res, bad(L(lang, "الطلب مش موجود أو اتقفل قبل كده.", "That request is not there, or was closed before.")), 404) : ownerView(req, res, ok(L(lang, "الطلب اتقفل.", "The request is closed.")));
   }));
+  web.post("/owner/agencies/:id/price-lock", ownerOnly(async (req, res, lang) => {
+    if (!uuidParam(req)) return notFound(req, res, page);
+    const r = await OwnerAgencies.setPriceLock(pool, req.session.broker, req.params.id, req.body.lock === "1");
+    if (r.error === "not_found") return notFound(req, res, page);
+    if (r.error) return agencyView(req, res, lang, bad(errorText(r.error, lang)), 403);
+    return agencyView(req, res, lang, ok(r.until ? L(lang, "السعر اتثبّت ١٢ شهر.", "The price is locked for 12 months.") : L(lang, "تثبيت السعر اتشال.", "The price lock is off.")));
+  }));
   web.post("/owner/agencies/:id/founding", ownerOnly(async (req, res, lang) => {
     if (!uuidParam(req)) return notFound(req, res, page);
     const r = await OwnerAgencies.setFounding(pool, req.session.broker, req.params.id, req.body.founding === "1");

@@ -559,6 +559,9 @@ CREATE TABLE IF NOT EXISTS public.agencies (
   locked_prices jsonb,
   lock_until timestamp with time zone,
   founding_partner boolean DEFAULT false NOT NULL,
+  next_plan text,
+  next_plan_from timestamp with time zone,
+  price_lock_manual boolean DEFAULT false NOT NULL,
   extra_seats smallint DEFAULT 0 NOT NULL,
   analytics_enabled boolean DEFAULT false NOT NULL,
   team_style text DEFAULT 'shared'::text NOT NULL,
@@ -1155,6 +1158,7 @@ CREATE TABLE IF NOT EXISTS public.payments (
   bundle_id text,
   seats smallint,
   detail jsonb,
+  terms jsonb,
   gift boolean DEFAULT false NOT NULL,
   period_start timestamp with time zone,
   period_end timestamp with time zone

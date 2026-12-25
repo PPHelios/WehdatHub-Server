@@ -89,6 +89,13 @@ function controls(a, lang, founding) {
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "حفظ", "Save") })}
   </form>
 </section>
+<section class="ui-card stack" id="price-lock"><h2>${L(lang, "تثبيت السعر", "Price lock")}</h2>
+  <p class="muted">${a.lock_until && new Date(a.lock_until) > new Date() ? L(lang, `السعر متثبّت لحد ${new Date(a.lock_until).toISOString().slice(0, 10)}.`, `Prices are locked until ${new Date(a.lock_until).toISOString().slice(0, 10)}.`) : L(lang, "مفيش تثبيت دلوقتي.", "No lock now.")}</p>
+  <form method="post" action="/app/owner/agencies/${a.id}/price-lock" class="stack">
+    ${switchField({ name: "lock", value: "1", on: Boolean(a.price_lock_manual && new Date(a.lock_until) > new Date()), lang, label: L(lang, "ثبّت أسعار النهارده ١٢ شهر", "Keep today's prices for 12 months"), sentence: L(lang, "للدفع الشهري أو السنوي.", "For monthly or yearly payments.") })}
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "حفظ", "Save") })}
+  </form>
+</section>
 <section class="ui-card stack" id="analytics" data-analytics-enabled="${a.analytics_enabled ? "1" : "0"}"><h2>${L(lang, "تحليلات السوق", "Market analytics")}</h2>
   <p class="muted">${L(lang, "لو فتحتها، مديرين الشركة (مش البروكرز) بيشوفوا صفحة «السوق»: مسار الليدز بتوعهم جنب متوسط السوق وتقارير المناطق اللي عندهم فيها وحدات. الأرقام مجمّعة ومجهولة.", "When on, the agency's managers (not brokers) see the Market page: their own lead funnel next to the market median and reports for the places where they have units. The numbers are anonymous aggregates.")}</p>
   <form method="post" action="/app/owner/agencies/${a.id}/analytics" class="stack">

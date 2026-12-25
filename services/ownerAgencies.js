@@ -11,14 +11,14 @@ const { withTransaction, logOperation } = require("../lib/db");
 const Vis = require("../lib/visibility");
 
 const DAY = 86400000;
-const ACTIONS = ["owner_plan", "owner_extend", "owner_deletion", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_extra_seats", "owner_analytics", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
+const ACTIONS = ["owner_plan", "owner_extend", "owner_deletion", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_price_lock", "owner_extra_seats", "owner_analytics", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
 // The first agencies on the Founding Partner list (flag set here; the extras are operational: no setup fee, migration help).
 const FOUNDING_MAX = 20;
 
 /** Every approved or pending agency with its plan in force and its size. guided_pilot: a 14-day pilot the owner made (services/agencyCreate.js pilot14), nothing paid. */
 async function list(db, { now = new Date() } = {}) {
   const { rows } = await db.query(
-    `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.created_at, a.signed_up_at, a.grace_extra_until, a.extra_seats, a.founding_partner, a.analytics_enabled, a.is_test, a.lock_until,
+    `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.created_at, a.signed_up_at, a.grace_extra_until, a.extra_seats, a.founding_partner, a.analytics_enabled, a.is_test, a.lock_until, a.price_lock_manual,
             COALESCE(a.signup_source, CASE WHEN a.referred_by IS NOT NULL THEN 'referral' END) AS signup_source,
             (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot, a.locked_prices IS NOT NULL AS price_locked,
             (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift ORDER BY p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
@@ -83,7 +83,7 @@ async function setPlan(db, owner, agencyId, { plan, months = null, until = null,
   } else return { error: "invalid", field: "until" };
   if (current && current > now && !(paidUntil && paidUntil >= current) && shorten !== true) return { error: "shortens_paid_time" };
   const { rows } = await db.query(
-    `UPDATE agencies SET plan = $2, paid_until = $3, pilot = COALESCE($4, pilot), updated_at = now()
+    `UPDATE agencies SET plan = $2, next_plan = NULL, next_plan_from = NULL, paid_until = $3, pilot = COALESCE($4, pilot), updated_at = now()
       WHERE id = $1 RETURNING id, name, plan, paid_until, pilot`,
     [agencyId, p.id, paidUntil ? paidUntil.toISOString() : null, pilot === null ? null : Boolean(pilot)]
   );
@@ -128,6 +128,13 @@ async function foundingCount(db) {
  * The platform owner switches the Founding Partner flag of an agency on or off. Turning it on is refused (error "full") once 20
  * agencies hold it; turning it on again for one that already has it is not counted twice.
  */
+/** The owner's 12 month price lock on or off (services/billing.js setPriceLock), kept in the action log. */
+async function setPriceLock(pool, owner, agencyId, on) {
+  const r = await Billing.setPriceLock(pool, owner, agencyId, on);
+  if (r.ok) logOperation(pool, { agency_id: agencyId, broker_id: owner.id, operation_type: "owner_price_lock", status: "success", metadata: { on: Boolean(on) } });
+  return r;
+}
+
 async function setFounding(pool, owner, agencyId, on) {
   const out = await withTransaction(pool, async (client) => {
     // One lock for the count, so two owners' clicks cannot both take the last place.
@@ -215,4 +222,4 @@ async function auditLog(db, { limit = 50 } = {}) {
   return rows;
 }
 
-module.exports = { ACTIONS, setTest, setSource, FOUNDING_MAX, foundingCount, setFounding, addExtraSeats, list, get, setPlan, extend, suspend, resume, announce, auditLog };
+module.exports = { setPriceLock, ACTIONS, setTest, setSource, FOUNDING_MAX, foundingCount, setFounding, addExtraSeats, list, get, setPlan, extend, suspend, resume, announce, auditLog };

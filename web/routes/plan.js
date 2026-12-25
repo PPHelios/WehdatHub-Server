@@ -53,6 +53,8 @@ const ERRORS = {
   upgrade_required: ["الباقة الأعلى بتتشترى كترقية بسعر متناسب مع المدة اللي فاضلة. استخدم زرار الترقية.", "A higher plan is bought as an upgrade, priced for the time left. Use the upgrade button."],
   same_plan: ["دي باقتك الحالية بالفعل. للتجديد اختار نفس الباقة والمدة.", "That is already your plan. To renew pick the same plan and length."],
   not_paid: ["الترقية لباقة مدفوعة شغالة بس. اختار باقة واشتريها عادي.", "An upgrade needs a running paid plan. Pick a plan and buy it as usual."],
+  lock_pending: ["عندك طلب دفع بالسعر المثبّت مستني التأكيد. استنى تأكيده أو الغيه الأول.", "A payment at your locked price is already waiting. Wait for it to be confirmed, or cancel it first."],
+  downgrade_queued: ["عندك باقة أقل مدفوعة وهتبدأ بعد الفترة الحالية، فالترقية مش متاحة دلوقتي.", "A smaller plan is paid and starts after this period, so an upgrade isn't available now."],
   upgrade_pending: ["عندك ترقية مستنية التأكيد. استنى تأكيدها أو كلّمنا.", "You already have an upgrade waiting for confirmation. Wait for it or contact us."],
   amount: ["مفيش فرق سعر يتحسب للترقية دي.", "There is no price difference to charge for this upgrade."]
 };
@@ -195,11 +197,11 @@ ${(canRenew || canBuyCredits) && !created && !pendingOpen.length ? payMethodsCar
 ${canRenew
   ? html`<form method="post" action="/app/plan/pay" class="ui-card stack plan-picker" id="plan-picker">
   <h2>${running ? L(lang, "الاشتراك والتجديد", "Subscription & renewal") : L(lang, "اختار باقة", "Choose a plan")}</h2>
-  ${running ? html`<p class="muted" data-plan-rules>${L(lang, "طول ما باقتك شغالة تقدر تجدد نفس الباقة بنفس المدة (بتبدأ بعد ما الحالية تخلص)، أو ترقّي لباقة أعلى بسعر متناسب مع الأيام اللي فاضلة. النزول لباقة أقل أو تغيير المدة بيكون بعد ما الفترة تخلص، ومفيش استرداد جزئي.", "While your plan runs you can renew the same plan for the same length (it starts after the current one ends) or upgrade to a higher plan, priced for the days left. A lower plan or another length can be chosen after the period ends; there are no partial refunds.")}</p>` : ""}
+  ${running ? html`<p class="muted" data-plan-rules>${L(lang, "طول ما باقتك شغالة تقدر تجدد نفس الباقة بنفس المدة (بتبدأ بعد ما الحالية تخلص)، أو ترقّي لباقة أعلى بسعر متناسب مع الأيام اللي فاضلة. ولو دفعت باقة أقل بتبدأ بعد ما الفترة الحالية تخلص. تغيير المدة بيكون بعد ما الفترة تخلص، ومفيش استرداد جزئي.", "While your plan runs you can renew the same plan for the same length (it starts after the current one ends) or upgrade to a higher plan, priced for the days left. A lower plan can be paid now and starts when the period ends. Another length can be chosen after it; there are no partial refunds.")}</p>` : ""}
   <div class="plancards">${Billing.plansFor(a.agency).filter((x) => Plans.periodsOf(x).length).map((x) => {
     const tier = Plans.tierOf(x.id);
-    if (running && curTier >= 0 && tier < curTier) return ""; // a lower plan: not offered mid-cycle
-    const facts = html`<ul><li>${x.seats} ${L(lang, "مستخدم", "users")}</li><li>${num(x.credits)} ${L(lang, "رصيد ذكاء اصطناعي في الشهر", "AI credits a month")}</li><li>${(limits[x.id] ?? x.units) >= Plans.UNLIMITED ? L(lang, "وحدات بلا حد", "Unlimited units") : `${num(limits[x.id] ?? x.units)} ${L(lang, "وحدة", "units")}`}</li></ul>`;
+    const smaller = running && curTier >= 0 && tier < curTier; // a lower plan starts when this period ends
+    const facts = html`${smaller ? html`<p class="muted" data-next-period>${L(lang, "بتبدأ بعد ما الفترة الحالية تخلص.", "Starts when your current period ends.")}</p>` : ""}<ul><li>${x.seats} ${L(lang, "مستخدم", "users")}</li><li>${num(x.credits)} ${L(lang, "رصيد ذكاء اصطناعي في الشهر", "AI credits a month")}</li><li>${(limits[x.id] ?? x.units) >= Plans.UNLIMITED ? L(lang, "وحدات بلا حد", "Unlimited units") : `${num(limits[x.id] ?? x.units)} ${L(lang, "وحدة", "units")}`}</li></ul>`;
     if (running && curTier >= 0 && tier > curTier) {
       const q = quotes[x.id];
       return html`<fieldset class="plancard" data-plan-card="${x.id}" data-upgrade-card><legend><strong>${Plans.planName(x, lang)}</strong></legend>
@@ -207,7 +209,7 @@ ${canRenew
       ${q ? html`<p data-upgrade-quote="${q.amount}">${L(lang, "الترقية دلوقتي", "Upgrade now")}: <span class="price">${num(q.amount)} <small>${L(lang, "ج.م", "EGP")}</small></span> <small class="muted">${L(lang, `لـ ${q.detail.remainingDays} يوم فاضلين. تاريخ نهاية الباقة مش بيتغير.`, `for the ${q.detail.remainingDays} days left. Your end date does not change.`)}</small></p>
       ${Kit.button({ type: "submit", variant: "quiet", name: "choice", value: `upgrade:${x.id}`, label: L(lang, "رقّي", "Upgrade"), attrs: { "data-upgrade-to": x.id } })}` : ""}</fieldset>`;
     }
-    const periods = running && curTier >= 0 && lastMonths && Plans.priceFor(x, lastMonths) ? [lastMonths] : Plans.periodsOf(x);
+    const periods = running && !smaller && curTier >= 0 && lastMonths && Plans.priceFor(x, lastMonths) ? [lastMonths] : Plans.periodsOf(x);
     const first = x.id === (a.source === "paid" ? p.id : "office");
     return html`<fieldset class="plancard" data-plan-card="${x.id}"><legend><strong>${Plans.planName(x, lang)}</strong></legend>
       ${facts}

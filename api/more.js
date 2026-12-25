@@ -162,7 +162,7 @@ function register(api, { pool }) {
     if (canPay) for (const p of Billing.plansFor(agency)) {
       const pid = p.id;
       const tier = Plans.tierOf(pid);
-      if (running && currentTier >= 0 && tier !== currentTier) {
+      if (running && currentTier >= 0 && tier > currentTier) {
         if (upgrades[pid]) paymentChoices.push({ kind: "upgrade", plan: pid, name: p.name, amount: upgrades[pid].amount });
         continue;
       }
