@@ -19,7 +19,7 @@ const PublicUnit = require("../domain/publicUnit");
 const { highlightsFor } = require("../domain/brochure");
 const { unitTypes } = require("../domain/unitTypes");
 const Source = require("./paymentOffersSource");
-const { parseCommission, commissionLines, fits } = require("../domain/offerCommission");
+const { parseCommission, commissionLines } = require("../domain/offerCommission");
 const Client = require("./paymentOffersClient");
 
 const PAGE = 20;
@@ -307,9 +307,9 @@ async function revoke(pool, actor, id, { now = new Date() } = {}) {
 
 /**
  * The link and the WhatsApp message of a ready offer; the first send is recorded (sent_at, the lead's timeline).
- * commission: the broker's text ("2.5%" or money); "" removes it, undefined keeps what the offer has.
+ * commission: the broker's text ("2.5%" or money, in commission_currency); "" removes it, undefined keeps it.
  */
-async function send(pool, actor, id, { commission, now = new Date(), planState = null } = {}) {
+async function send(pool, actor, id, { commission, commission_currency: currency, now = new Date(), planState = null } = {}) {
   const r = await row(pool, actor, id);
   if (!r) return { error: "not_found" };
   const offer = view(r, actor, { now });
@@ -320,8 +320,8 @@ async function send(pool, actor, id, { commission, now = new Date(), planState =
   const refused = await planRefusal(pool, actor, { now, planState });
   if (refused) return refused;
   if (commission !== undefined) {
-    const read = parseCommission(commission);
-    if (read.error || !fits(read.commission, r.snapshot)) return { error: "invalid", field: "commission" };
+    const read = parseCommission(commission, currency || r.snapshot.currency || "EGP");
+    if (read.error) return { error: "invalid", field: "commission" };
     r.snapshot = { ...r.snapshot, commission: read.commission };
     await pool.query("UPDATE payment_offers SET snapshot = $3::jsonb, updated_at = $4 WHERE id = $1 AND agency_id = $2", [r.id, actor.agency_id, JSON.stringify(r.snapshot), now.toISOString()]);
   }

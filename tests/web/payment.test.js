@@ -88,8 +88,10 @@ describe("payment offer", () => {
     const bad = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf, commission: "2" });
     expect(bad.status).toBe(422);
     const withFee = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf, commission: "2%" });
-    expect(withFee.text).toContain("العمولة: 2% من المقدم = 20,000");
-    expect((await request(h.app.app).get(path)).text).toContain("20,000");
+    expect(withFee.text).toContain("العمولة: 2%");
+    const usd = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf, commission: "2000", commission_currency: "USD" });
+    expect(usd.text).toContain("العمولة: 2,000 USD");
+    expect((await request(h.app.app).get(path)).text).toContain("2,000 USD");
 
     await h.query("UPDATE payment_offers SET sent_at = now() - interval '1 minute', created_at = now() - interval '1 minute'");
     const client = request(h.app.app);

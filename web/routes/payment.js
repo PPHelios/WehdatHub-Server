@@ -6,6 +6,7 @@
 const Kit = require("../views/kit");
 const V = require("../views/payment");
 const Offers = require("../../services/paymentOffers");
+const { CURRENCIES } = require("../../domain/offerCommission");
 const Leads = require("../../services/leads");
 const Card = require("../../domain/leadCard");
 const Describe = require("../../domain/describe");
@@ -36,7 +37,7 @@ const ERRORS = {
   not_waiting: ["العرض مش مستني موافقة.", "The offer is not waiting for approval."],
   link_expired: ["اللينك بقى قديم ومبيفتحش. اعمل عرض جديد.", "This link is too old to open. Make a new offer."],
   to: ["اكتب رقم موبايل صحيح.", "Enter a valid mobile number."],
-  commission: ["العمولة: نسبة زي 2.5% (لحد 20%)، أو مبلغ من 1,000. النسبة محتاجة مبلغ مدفوع على الوحدة.", "Commission: a percentage like 2.5% (up to 20%), or an amount from 1,000. A percentage needs a paid amount on the unit."]
+  commission: ["العمولة: نسبة زي 2.5% (لحد 20%)، أو مبلغ من 100.", "Commission: a percentage like 2.5% (up to 20%), or an amount from 100."]
 };
 
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -520,6 +521,7 @@ function register(web, { pool, page, assets }) {
     ${o.can_send
       ? html`<form method="post" action="${action("send")}" class="ui-card stack" data-offer-send>${csrf}
           ${Kit.textInput({ name: "commission", label: s.commission, value: o.commission ? (o.commission.pct ? `${o.commission.pct}%` : String(o.commission.amount)) : "", width: "full", dir: "ltr", maxlength: 20, autocomplete: "off" })}
+          ${Kit.select({ name: "commission_currency", label: s.commissionCurrency, value: o.commission?.currency || o.currency, width: "full", options: CURRENCIES.map((c) => [c, V.currencyName(c, lang)]) })}
           <p class="muted ui-small">${s.commissionHint}</p>
           ${Kit.button({ label: sent ? s.updateOffer : s.send, icon: "send", variant: sent ? "quiet" : undefined })}
         </form>`
@@ -549,7 +551,7 @@ function register(web, { pool, page, assets }) {
   change("revoke", "withdrawn", (req) => Offers.revoke(pool, me(req), req.params.id));
 
   web.post("/payment/offers/:id/send", async (req, res) => {
-    const out = await Offers.send(pool, me(req), req.params.id, { commission: req.body.commission });
+    const out = await Offers.send(pool, me(req), req.params.id, { commission: req.body.commission, commission_currency: req.body.commission_currency });
     if (out.error) return offerPage(req, res, req.params.id, { error: errorLine(out, langOf(req)), status: 422 });
     return offerPage(req, res, req.params.id, { sent: out });
   });
