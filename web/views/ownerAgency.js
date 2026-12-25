@@ -71,7 +71,7 @@ function controls(a, lang, founding) {
   </form>
   <p class="muted ui-small">${L(lang, "هنا بتغير باقة الشركة ومدتها بس، من غير تسجيل فلوس. لو الشركة دفعت، استخدم «مدّد الاشتراك».", "This only changes the agency's plan and dates and records no money. If the agency paid, use Extend.")}</p>
 </section>
-${a.source === "trial" ? "" : html`<section class="ui-card stack" id="extend"><h2>${L(lang, "مدّد الاشتراك", "Extend the subscription")}</h2>
+${Plans.tierOf(a.plan) < 0 ? "" : html`<section class="ui-card stack" id="extend"><h2>${L(lang, "مدّد الاشتراك", "Extend the subscription")}</h2>
   <p class="muted">${L(lang, "الشهور بتتضاف على النهاية الحالية، أو من النهارده لو الباقة خلصت، والمبلغ بيتسجّل كدفعة مؤكدة.", "The months are added to the current end, or from today if the plan has ended, and the amount is recorded as a confirmed payment.")}${a.paid_until ? html` ${L(lang, "النهاية الحالية:", "Current end:")} <time dir="ltr">${day(a.paid_until)}</time>` : ""}</p>
   <form method="post" action="/app/owner/agencies/${a.id}/extend" class="stack" data-confirm="${L(lang, `تمدّد اشتراك ${a.name} وتسجّل المبلغ؟`, `Extend ${a.name} and record the amount?`)}">
     <div class="grid two">
@@ -103,7 +103,7 @@ ${a.source === "trial" ? "" : html`<section class="ui-card stack" id="extend"><h
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "حفظ", "Save") })}
   </form>
 </section>
-${a.source === "trial" ? "" : html`<section class="ui-card stack" id="extra-seats" data-extra-seats="${a.extra_seats || 0}"><h2>${L(lang, "مستخدمين إضافيين (إداري)", "Extra seats (admin)")}</h2>
+${Plans.tierOf(a.plan) < 0 ? "" : html`<section class="ui-card stack" id="extra-seats" data-extra-seats="${a.extra_seats || 0}"><h2>${L(lang, "مستخدمين إضافيين (إداري)", "Extra seats (admin)")}</h2>
   <p class="muted">${L(lang, `حاليا: ${a.extra_seats || 0} من ${Plans.EXTRA_SEAT.max}. ${Plans.EXTRA_SEAT.priceEgp} ج.م للمستخدم في الشهر، بتتحاسب مقدماً على الشهور اللي فاضلة، وكل مستخدم بيزود ${Plans.EXTRA_SEAT.credits} رصيد في الشهر. مش ظاهرة للشركة غير في الإجماليات. بتتصفر لما تبدأ فترة مدفوعة جديدة بعد الانتهاء.`, `Now: ${a.extra_seats || 0} of ${Plans.EXTRA_SEAT.max}. ${Plans.EXTRA_SEAT.priceEgp} EGP a seat a month, billed up front for the months left; each seat adds ${Plans.EXTRA_SEAT.credits} credits a month. Agencies only see it in their seat and credit totals. Reset when a new paid period starts after expiry.`)}</p>
   <form method="post" action="/app/owner/agencies/${a.id}/extra-seats" class="row" data-confirm="${L(lang, "تسجّل دفعة مؤكدة وتزود المستخدمين؟", "Record a confirmed payment and add the seats?")}">
     <label>${L(lang, "عدد المستخدمين", "Seats")} <input name="seats" type="number" min="1" max="${Plans.EXTRA_SEAT.max}" required size="3"></label>

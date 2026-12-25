@@ -80,3 +80,19 @@ test("a reported transfer outlives the account closing; an old locked request is
   await h.query("UPDATE payments SET cancel_reason = 'expired' WHERE id = $1", [locked.id]);
   expect(await Billing.reopenPayment(h.pool, locked.id)).toEqual({ error: "lock_gone" });
 });
+
+test("an upgrade priced before time was added can't be confirmed", async () => {
+  await h.query("UPDATE agencies SET pilot = false, plan = 'team', paid_until = NOW() + interval '5 days' WHERE id = $1", [h.AGENCY_A]);
+  const [p] = await h.query("INSERT INTO payments (agency_id, kind, plan, months, amount_egp, reference, status, proof_at, detail) VALUES ($1, 'upgrade', 'office', 1, 200, 'U1', 'pending', NOW(), $2::jsonb) RETURNING id", [h.AGENCY_A, JSON.stringify({ paidUntil: new Date().toISOString() })]);
+  expect(await Billing.confirmPayment(h.pool, p.id)).toMatchObject({ error: "upgrade_stale" });
+});
+
+test("one locked price is used once, and a closed account is not coming money", async () => {
+  await h.query("UPDATE agencies SET pilot = false, plan = 'team', paid_until = NOW() + interval '5 days' WHERE id = $1", [h.AGENCY_A]);
+  const locked = await payment("pending", { detail: '{"locked":true}' });
+  expect(await Billing.confirmPayment(h.pool, locked.id)).toEqual({ error: "lock_gone" });
+  const due = async () => (await Billing.renewalsDue(h.pool)).map((r) => r.id);
+  expect(await due()).toContain(h.AGENCY_A);
+  await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1", [h.AGENCY_A]);
+  expect(await due()).not.toContain(h.AGENCY_A);
+});

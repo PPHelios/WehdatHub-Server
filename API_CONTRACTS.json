@@ -2107,6 +2107,7 @@
       "parseBankSms": ["text"]
     },
     "services/billing.js": {
+      "CLOSED_SQL": "String",
       "GRACE_EXTEND_DAYS": "Array",
       "LADDER": "Object",
       "LAPSED": "Array",

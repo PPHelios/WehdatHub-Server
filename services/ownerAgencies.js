@@ -21,8 +21,8 @@ async function list(db, { now = new Date() } = {}) {
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.created_at, a.signed_up_at, a.grace_extra_until, a.extra_seats, a.founding_partner, a.analytics_enabled, a.is_test, a.lock_until, a.price_lock_manual,
             COALESCE(a.signup_source, CASE WHEN a.referred_by IS NOT NULL THEN 'referral' END) AS signup_source,
-            (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot, a.locked_prices IS NOT NULL AS price_locked, a.next_plan, a.next_plan_from,
-            (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift ORDER BY (p.detail->>'extended' IS NOT NULL), p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
+            (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot, a.locked_prices IS NOT NULL AS price_locked, a.next_plan, a.next_plan_from, ${Billing.CLOSED_SQL} AS closed,
+            (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift ORDER BY (p.detail->>'extended' IS NOT NULL AND p.months < 6), p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
             pay.amount_egp AS paid_egp, pay.months AS paid_months,
             (SELECT COALESCE(sum((u.detail->>'toPerMonth')::numeric - (u.detail->>'fromPerMonth')::numeric), 0)::float FROM payments u
               WHERE u.agency_id = a.id AND u.kind = 'upgrade' AND u.status = 'confirmed' AND u.confirmed_at > pay.confirmed_at) AS upgrade_egp,

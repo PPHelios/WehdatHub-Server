@@ -96,6 +96,16 @@ async function remindEnding(pool, { now = new Date() } = {}) {
   let sent = 0;
   await Billing.applyPlanChanges(pool, { now });
   await Billing.expirePayments(pool, { now });
+  const { rows: ran } = await pool.query("SELECT id, agency_id, reference FROM payments WHERE status = 'cancelled' AND cancel_reason = 'expired' AND created_at > $1", [new Date(now.getTime() - 14 * 86400000).toISOString()]);
+  for (const p of ran) {
+    sent += await toManagers(pool, p.agency_id, {
+      url: null,
+      dedupeKey: `payment_expired:${p.id}`,
+      title: (m) => L(m, `طلب الدفع ${p.reference} انتهت مدته.`, `Payment request ${p.reference} expired.`),
+      body: (m) => L(m, "لو حوّلت فعلاً، كلّمنا.", "If you already transferred, contact us."),
+      now
+    });
+  }
   for (const a of await Billing.endingSoon(pool, { now, days: Math.max(...Billing.REMINDER_DAYS.long) })) {
     const paid = a.paid_until && new Date(a.paid_until) > now;
     const end = paid ? a.paid_until : a.trial_ends_at;

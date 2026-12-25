@@ -479,7 +479,8 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     if (r.error === "upgrade_first") return ownerView(req, res, bad(L(lang, "فيه ترقية مستنية للشركة دي. أكّدها أو الغيها الأول.", "An upgrade is waiting for this agency. Confirm or cancel it first.")), 409);
     if (r.error === "short_amount") return ownerView(req, res, bad(L(lang, "المبلغ أقل من المطلوب. علّم «اقبل أقل» وأكّد تاني لو عايز تفعّل.", "The amount is less than asked. Tick \"Accept less\" and confirm again to activate.")), 422);
     if (r.error === "invalid_amount") return ownerView(req, res, bad(L(lang, "اكتب المبلغ اللي وصل أرقام بس.", "Enter the amount received as a number.")), 422);
-    if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة أو الفترة أو السعر اتغيروا). الغيه أو كلّم الشركة.", "This payment can no longer be confirmed (the plan, period or price changed). Cancel it or contact the agency.")), 409);
+    if (r.error === "lock_gone") return ownerView(req, res, bad(errorText("lock_gone", lang)), 409);
+    if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة أو الفترة أو السعر اتغيروا). لو الفلوس وصلت: ارفض الطلب وسجّل المبلغ من «مدّد الاشتراك».", "This payment can no longer be confirmed (the plan, period or price changed). If the money arrived, reject it and record the amount with Extend.")), 409);
     if (r.error === "seats_over") return ownerView(req, res, bad(L(lang, `الفريق فيه ${r.used} مستخدمين شغالين والباقة بتاخد ${r.limit}. مالك الشركة لازم يوقف ${r.remove} الأول، وبعدين أكّد الدفع.`, `The team has ${r.used} active people and the plan holds ${r.limit}. The agency owner must remove ${r.remove} first, then confirm the payment.`)), 409);
     if (r.error === "account_closed") return ownerView(req, res, bad(L(lang, "الحساب ده مقفول أو طلب حذفه اتأكد. الغي الدفع.", "This account is closed or its deletion was confirmed. Cancel the payment.")), 409);
     if (r.error) return ownerView(req, res, bad(L(lang, "الدفع ده مش مستني.", "That payment isn't waiting.")), 400);
@@ -510,7 +511,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
   web.post("/owner/payments/:id/reopen", ownerOnly(async (req, res, lang) => {
     const id = idParam(req);
     const r = id ? await Billing.reopenPayment(pool, id) : { error: "not_expired" };
-    return r.error ? ownerView(req, res, bad(L(lang, "الطلب ده مش منتهي.", "That request hasn't expired.")), 400) : ownerView(req, res, ok(L(lang, `${r.payment.reference} رجع للانتظار.`, `${r.payment.reference} is waiting again.`)));
+    return r.error ? ownerView(req, res, bad(r.error === "lock_gone" ? errorText("lock_gone", lang) : L(lang, "الطلب ده مش منتهي.", "That request hasn't expired.")), 400) : ownerView(req, res, ok(L(lang, `${r.payment.reference} رجع للانتظار.`, `${r.payment.reference} is waiting again.`)));
   }));
 
   web.get("/owner/payments/:id/proof", ownerOnly(async (req, res) => {

@@ -40,7 +40,7 @@ function dormant(agencies, now = new Date(), lastActive = new Map()) {
  * plans set by hand with no payment.
  */
 function agencyValue(a) {
-  if (a.effective?.source !== "paid" || a.guided_pilot || a.suspended_at || !(a.paid_egp > 0)) return null;
+  if (a.effective?.source !== "paid" || a.guided_pilot || a.suspended_at || a.closed || !(a.paid_egp > 0)) return null;
   return Math.round(a.paid_egp / a.paid_months + (Number(a.upgrade_egp) || 0));
 }
 

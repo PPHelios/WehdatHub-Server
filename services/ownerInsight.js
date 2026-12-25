@@ -1,6 +1,7 @@
 // services/ownerInsight.js — Every agency as the platform owner reads it: use, value, health and why, the list filters, and one
 // agency in depth. The rules (judge, FILTERS) are pure; rows() runs a fixed number of queries however many agencies there are.
 "use strict";
+const Plans = require("../domain/plans");
 
 const OwnerAgencies = require("./ownerAgencies");
 const Overview = require("./ownerOverview");
@@ -101,7 +102,7 @@ async function rows(pool, { now = new Date() } = {}) {
     return {
       id: a.id, name: a.name, plan, source, until: iso(a.effective.until), monthlyEgp: Overview.agencyValue(a) || 0,
       brokers: a.brokers, activeWeek: active.get(a.id)?.people || 0, units: a.units, leads30: a.leads30, lastSeen: iso(lastSeen), ...judge(a, use, now),
-      nextPlan: a.next_plan || null, nextPlanFrom: a.next_plan ? iso(a.next_plan_from) : null,
+      canExtend: Plans.tierOf(a.plan) >= 0, nextPlan: a.next_plan || null, nextPlanFrom: a.next_plan ? iso(a.next_plan_from) : null,
       isTest: a.is_test, suspended: Boolean(a.suspended_at), signupSource: a.signup_source || null,
       approval: a.approval, isNew: now.getTime() - ms(a.signed_up_at || a.created_at) < LIMITS.newListDays * DAY,
       lost: source === "free" && (Number(a.last_months) > 0 || (Boolean(a.paid_until) && !a.guided_pilot)),
@@ -125,7 +126,7 @@ async function list(pool, { filter = "all", q = "", now = new Date(), data = nul
   return { items, counts: Object.fromEntries(Object.keys(FILTERS).map((f) => [f, all.filter((r) => keeps(f, r)).length])) };
 }
 
-const paymentRow = (p) => ({ id: String(p.id), kind: p.kind, plan: p.plan || null, months: p.months, amountEgp: Number(p.received_egp ?? p.amount_egp), status: p.status, at: iso(p.confirmed_at || p.created_at) });
+const paymentRow = (p) => ({ id: String(p.id), kind: p.kind, plan: p.plan || null, months: p.months, amountEgp: Number(p.received_egp ?? p.amount_egp), status: p.status, at: iso(p.confirmed_at || p.created_at), proofRef: p.proof_ref || null, reported: Boolean(p.proof_at) });
 
 /** One agency in depth (the agency page): its row plus people, main actions, 14 days, open errors, money and who to call. null when unknown. */
 async function insight(pool, agencyId, { now = new Date() } = {}) {
