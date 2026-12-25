@@ -1015,10 +1015,10 @@ main .ui-options [data-lang-switch] button { min-height:36px; padding:6px 12px; 
 .ads-workspace label.stack { gap: 5px; font-weight: 600; }
 .ads-workspace button.ui-btn { justify-self: start; inline-size: auto; }
 .ads-panels, .ads-copy, .ads-workspace [data-own-form] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
-.ads-workspace [data-ad-style-form] { grid-template-columns: minmax(18rem, 34%) minmax(0,1fr); align-items: start; }
+.ads-workspace [data-post-style-form] { grid-template-columns: minmax(18rem, 34%) minmax(0,1fr); align-items: start; }
 .ads-copy { align-items: end; }
 .ads-copy > h2, .ads-panels > :is(p,button), .ads-workspace :is(.ads-copy,[data-own-form]) > :is(label:has([name=hashtags]),p,button) { grid-column: 1/-1; }
-.ads-workspace [data-ad-style-form] h2 + p { margin-block: 6px 12px; }
+.ads-workspace [data-post-style-form] h2 + p { margin-block: 6px 12px; }
 .ads-workspace [data-block] { display: grid; grid-template-columns: 3.75rem minmax(0,1fr); gap: 10px; align-items: center; border-block-start: var(--ui-hair); padding-block: 4px; }
 .ads-workspace [data-block] input.narrow { inline-size: 100%; padding-inline: 6px; text-align: center; font-variant-numeric: tabular-nums; }
 .ads-workspace [data-block] label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 44px; cursor: pointer; }
@@ -1043,7 +1043,7 @@ main .ui-options [data-lang-switch] button { min-height:36px; padding:6px 12px; 
 .ads-opacity input { min-inline-size: 0; padding: 0; accent-color: var(--brand-ink); }
 .ads-preview { display: grid; grid-template-rows: auto 1fr; gap: 12px; }
 .ads-preview [data-logo-preview] { object-fit: contain; inline-size: 100%; max-block-size: 22rem; align-self: center; }
-.ads-preview [data-ads-no-logo] { display: grid; align-content: center; justify-items: center; gap: 10px; text-align: center; background: var(--card-sub); border: 1px dashed var(--line-strong); border-radius: var(--radius-field); padding: 20px; }
+.ads-preview [data-posts-no-logo] { display: grid; align-content: center; justify-items: center; gap: 10px; text-align: center; background: var(--card-sub); border: 1px dashed var(--line-strong); border-radius: var(--radius-field); padding: 20px; }
 .ads-preview p { max-inline-size: 32ch; }
 @media (min-width: 1024px) and (pointer: fine) {
   .ads-workspace :is(input:not([type=checkbox],[type=radio],[type=range]),select,button.ui-btn) { block-size: 38px; min-block-size: 38px; padding-block: 0; font-size: var(--t-sm); }

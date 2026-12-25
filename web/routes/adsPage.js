@@ -113,7 +113,7 @@ ${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: Stri
     return shell(req, res, lang, "style", html`
 ${errorNote(lang, error)}${saved && !Object.keys(warnings).length ? savedNote(req, lang) : ""}
 ${Object.keys(warnings).length ? warningsBox(lang, warnings, s, textNames) : ""}
-<form method="post" action="${BASE}/style" class="ads-panels" data-ad-style-form>
+<form method="post" action="${BASE}/style" class="ads-panels" data-post-style-form>
   <section class="ui-card">
     <h2>${icon("board", 18)} ${L(lang, "أجزاء الإعلان وترتيبها", "Ad parts and their order")}</h2>
     <p class="ui-card-sub">${L(lang, "الرقم الأصغر يظهر الأول. الأجزاء الفاضية بتختفي تلقائيًا.", "Lower numbers appear first. Empty sections are skipped.")}</p>
@@ -161,7 +161,7 @@ ${owner ? html`<section class="ui-card stack" data-logo-upload>
     ${Kit.button({ type: "submit", variant: "quiet", label: agency.logo_url ? L(lang, "غيّر اللوجو", "Change the logo") : L(lang, "رفع اللوجو", "Upload logo") })}
   </form>
 </section>` : ""}
-<form method="post" action="${BASE}/logo" class="ads-panels" data-ad-logo-form data-preview="${BASE}/logo-preview">
+<form method="post" action="${BASE}/logo" class="ads-panels" data-post-logo-form data-preview="${BASE}/logo-preview">
   <input type="hidden" name="back" value="${back}">
   <section class="ui-card stack">
     <h2>${icon("settings", 18)} ${L(lang, "إعدادات اللوجو", "Logo settings")}</h2>
@@ -174,7 +174,7 @@ ${owner ? html`<section class="ui-card stack" data-logo-upload>
   <section class="ui-card ads-preview">
     <h2>${icon("card", 18)} ${L(lang, "معاينة الصورة", "Photo preview")}</h2>
     ${agency.logo_url ? html`<img src="${preview}" alt="${L(lang, "شكل اللوجو على صورة", "The logo on a sample photo")}" data-logo-preview class="preview">`
-      : html`<div data-ads-no-logo>
+      : html`<div data-posts-no-logo>
         <span class="ads-symbol">${icon("building", 24)}</span>
         <strong>${L(lang, "لسه مفيش لوجو للشركة", "No agency logo yet")}</strong>
         <p class="ui-card-sub">${owner ? L(lang, "ارفع اللوجو فوق عشان تشوف شكله على صور الوحدات.", "Upload your logo above to preview it on property photos.") : L(lang, "صاحب الشركة بس يقدر يرفع اللوجو. اطلب منه يضيفه.", "Only the agency owner can upload the logo. Ask them to add it.")}</p>

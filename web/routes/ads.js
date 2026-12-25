@@ -72,7 +72,7 @@ function register(web, { pool, page }) {
       title: listing.code,
       nav: "units",
       body: html`${Kit.pageHeading({ title: L(lang, `إعلان ${listing.code}`, `Ad for ${listing.code}`) })}
-<form method="get" action="/app/units/${code}/ad" class="ui-card stack" data-ad-options>
+<form method="get" action="/app/units/${code}/ad" class="ui-card stack" data-post-options>
   <fieldset class="row"><legend class="muted ui-small">${L(lang, "هتنشر فين؟", "Where will you post?")}</legend>${AdText.PLATFORM_KEYS.map((k) => Kit.choice({ name: "platform", value: k, checked: k === platform, text: pick(PLATFORM_NAMES[k], lang) }))}</fieldset>
   ${radios("lang", AdText.LANGS, LANG_NAMES, opts.lang)}
   ${radios("price", AdText.PRICE_MODES, PRICE_NAMES, opts.price)}
@@ -80,29 +80,29 @@ function register(web, { pool, page }) {
   <label><input type="hidden" name="logo" value="0"><input type="checkbox" name="logo" value="1"${opts.logo ? raw(" checked") : ""}> ${L(lang, "لوجو الشركة على الصور", "Agency logo on photos")}</label>
   ${Authz.isManager(broker) ? html`<p class="row">${Kit.button({ href: `/app/ads?tab=logo&back=${encodeURIComponent(`/app/units/${code}/ad`)}`, variant: "quiet", size: "sm", icon: "photos", label: !hasLogo && Authz.isAgencyOwner(broker) ? L(lang, "ضيف لوجو الشركة", "Add the agency logo") : L(lang, "مكان وحجم اللوجو", "Logo place and size"), data: { "logo-settings": "" } })}</p>` : ""}
   ${hooks.length ? html`<fieldset class="row"><legend class="muted ui-small">${L(lang, "جملة جذب (من بيانات الوحدة)", "Hook (from the unit's data)")}</legend>${hooks.map((h) => Kit.choice({ type: "checkbox", name: "hooks", value: h.key, checked: opts.hooks.includes(h.key), text: pick([h.ar, h.en], lang) }))}</fieldset>` : ""}
-  ${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "طبّق", "Apply"), data: { "ad-apply": "" } })}
+  ${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "طبّق", "Apply"), data: { "post-apply": "" } })}
 </form>
-<section class="ui-card stack" id="ad-box" data-ad-platform="${platform}" data-ad-lang="${opts.lang}" data-ad-logo="${opts.logo && hasLogo ? "1" : "0"}" data-ad-price="${opts.price}" data-ad-name="${listing.code}" data-ad-user="${broker.id}">
-  ${opts.logo && !hasLogo ? html`<p class="muted" data-ad-no-logo>${L(lang, "لسه مفيش لوجو للشركة: الصور هتطلع من غيره.", "No agency logo yet: photos go without it.")} ${Authz.isAgencyOwner(broker) ? "" : L(lang, "صاحب الشركة بس يقدر يضيفه.", "Only the agency owner can add it.")}</p>` : ""}
+<section class="ui-card stack" id="post-box" data-post-platform="${platform}" data-post-lang="${opts.lang}" data-post-logo="${opts.logo && hasLogo ? "1" : "0"}" data-post-price="${opts.price}" data-post-name="${listing.code}" data-post-user="${broker.id}">
+  ${opts.logo && !hasLogo ? html`<p class="muted" data-post-no-logo>${L(lang, "لسه مفيش لوجو للشركة: الصور هتطلع من غيره.", "No agency logo yet: photos go without it.")} ${Authz.isAgencyOwner(broker) ? "" : L(lang, "صاحب الشركة بس يقدر يضيفه.", "Only the agency owner can add it.")}</p>` : ""}
   ${images.length
     ? html`<p class="muted ui-small">${L(lang, `اختار الصور (أول صورة هي الغلاف، الحد ${p.photos})`, `Pick the photos (the first is the cover, up to ${p.photos})`)}</p>
-  <div class="photos" data-ad-photos>${images.map((i, n) => html`<label><input type="checkbox" value="${i.id}" data-ad-photo${n < p.photos ? raw(" checked") : ""}><img src="${photoSrc(i.id)}" alt="" loading="lazy" data-src="${photoSrc(i.id)}"></label>`)}</div>`
+  <div class="photos" data-post-photos>${images.map((i, n) => html`<label><input type="checkbox" value="${i.id}" data-post-photo${n < p.photos ? raw(" checked") : ""}><img src="${photoSrc(i.id)}" alt="" loading="lazy" data-src="${photoSrc(i.id)}"></label>`)}</div>`
     : html`<p class="muted">${L(lang, "مفيش صور للوحدة دي.", "This unit has no photos.")}</p>`}
-  ${ad.format === "listing" ? ad.parts.map((part, i) => html`<div class="stack" data-ad-part="${part.lang}">
+  ${ad.format === "listing" ? ad.parts.map((part, i) => html`<div class="stack" data-post-part="${part.lang}">
     ${ad.parts.length > 1 ? html`<h2>${pick(LANG_NAMES[part.lang], lang)}</h2>` : ""}
-    <label class="stack">${L(lang, "العنوان", "Title")} <span class="muted ui-small">(${AdText.TITLE_MAX})</span><input id="ad-title-${part.lang}" value="${part.title}" maxlength="120" dir="${part.lang === "ar" ? "rtl" : "ltr"}" data-ad-title></label>
-    ${Kit.button({ type: "button", variant: "quiet", size: "sm", icon: "clipboard", label: L(lang, "انسخ العنوان", "Copy title"), data: { "ad-copy-el": `ad-title-${part.lang}` } })}
-    <label class="stack">${L(lang, "الوصف (عدّل براحتك)", "Description (edit freely)")}<textarea id="ad-text-${part.lang}" name="text" rows="16" dir="${part.lang === "ar" ? "rtl" : "ltr"}"${i === 0 ? raw(" data-ad-text") : ""} hx-post="/app/units/${code}/ad/check" hx-trigger="keyup changed delay:800ms" hx-target="#ad-warnings" hx-swap="innerHTML">${part.text}</textarea></label>
-    ${Kit.button({ type: "button", variant: "quiet", size: "sm", icon: "clipboard", label: L(lang, "انسخ الوصف", "Copy description"), data: { "ad-copy-el": `ad-text-${part.lang}` } })}
+    <label class="stack">${L(lang, "العنوان", "Title")} <span class="muted ui-small">(${AdText.TITLE_MAX})</span><input id="post-title-${part.lang}" value="${part.title}" maxlength="120" dir="${part.lang === "ar" ? "rtl" : "ltr"}" data-post-title></label>
+    ${Kit.button({ type: "button", variant: "quiet", size: "sm", icon: "clipboard", label: L(lang, "انسخ العنوان", "Copy title"), data: { "post-copy-el": `post-title-${part.lang}` } })}
+    <label class="stack">${L(lang, "الوصف (عدّل براحتك)", "Description (edit freely)")}<textarea id="post-text-${part.lang}" name="text" rows="16" dir="${part.lang === "ar" ? "rtl" : "ltr"}"${i === 0 ? raw(" data-post-text") : ""} hx-post="/app/units/${code}/ad/check" hx-trigger="keyup changed delay:800ms" hx-target="#post-warnings" hx-swap="innerHTML">${part.text}</textarea></label>
+    ${Kit.button({ type: "button", variant: "quiet", size: "sm", icon: "clipboard", label: L(lang, "انسخ الوصف", "Copy description"), data: { "post-copy-el": `post-text-${part.lang}` } })}
   </div>`)
-    : html`<label class="stack">${L(lang, "نص الإعلان (عدّل براحتك)", "Ad text (edit freely)")}<textarea name="text" rows="16" dir="auto" data-ad-text hx-post="/app/units/${code}/ad/check" hx-trigger="keyup changed delay:800ms" hx-target="#ad-warnings" hx-swap="innerHTML">${ad.text}</textarea></label>`}
-  <div id="ad-warnings" aria-live="polite">${warningsBox(lang, { text: warnings }, { text: ad.text }, { text: L(lang, "نص الإعلان", "Ad text") }, { title: L(lang, "راجع الأجزاء المعلّمة قبل النشر (مجرد تنبيه):", "Check the marked parts before posting (a warning only):") })}</div>
+    : html`<label class="stack">${L(lang, "نص الإعلان (عدّل براحتك)", "Ad text (edit freely)")}<textarea name="text" rows="16" dir="auto" data-post-text hx-post="/app/units/${code}/ad/check" hx-trigger="keyup changed delay:800ms" hx-target="#post-warnings" hx-swap="innerHTML">${ad.text}</textarea></label>`}
+  <div id="post-warnings" aria-live="polite">${warningsBox(lang, { text: warnings }, { text: ad.text }, { text: L(lang, "نص الإعلان", "Ad text") }, { title: L(lang, "راجع الأجزاء المعلّمة قبل النشر (مجرد تنبيه):", "Check the marked parts before posting (a warning only):") })}</div>
   <div class="row">
-    ${ad.format === "listing" ? "" : Kit.button({ type: "button", icon: "clipboard", label: L(lang, "انسخ النص", "Copy text"), data: { "ad-copy": "" } })}
-    ${images.length ? html`${Kit.button({ type: "button", variant: "quiet", icon: "send", label: L(lang, "شارك الصور والنص", "Share photos and text"), data: { "ad-share": "" } })}
-    ${Kit.button({ type: "button", variant: "quiet", icon: "photos", label: L(lang, "نزّل الصور", "Download photos"), data: { "ad-download": "" } })}` : ""}
+    ${ad.format === "listing" ? "" : Kit.button({ type: "button", icon: "clipboard", label: L(lang, "انسخ النص", "Copy text"), data: { "post-copy": "" } })}
+    ${images.length ? html`${Kit.button({ type: "button", variant: "quiet", icon: "send", label: L(lang, "شارك الصور والنص", "Share photos and text"), data: { "post-share": "" } })}
+    ${Kit.button({ type: "button", variant: "quiet", icon: "photos", label: L(lang, "نزّل الصور", "Download photos"), data: { "post-download": "" } })}` : ""}
   </div>
-  <p class="muted" data-ad-status aria-live="polite"></p>
+  <p class="muted" data-post-status aria-live="polite"></p>
 </section>
 <p class="row">${Kit.button({ href: `/app/units/${code}`, label: L(lang, "رجوع للوحدة", "Back to the unit"), variant: "quiet", size: "sm" })}
 ${Authz.isManager(broker) ? Kit.button({ href: listing.place_id ? `/app/ads/compounds/${listing.place_id}` : "/app/ads?tab=style", variant: "quiet", size: "sm", icon: "edit", label: listing.place_id ? L(lang, "عدّل وصف الكمبوند لشركتك", "Edit the compound text for your agency") : L(lang, "شكل الإعلان", "Ad style"), data: { "edit-ad-settings": "" } }) : ""}</p>`

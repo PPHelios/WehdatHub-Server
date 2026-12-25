@@ -132,7 +132,7 @@ test("Prepare ad leads to the logo settings and back: the owner uploads, a manag
 test("the form's logo pair keeps the logo on, and unticking the last hook stays unticked", async () => {
   await upload(await png({ r: 255, g: 0, b: 0, alpha: 1 }));
   const get = async (qs) => (await owner.agent.get(`/app/units/LOGO-1/ad?platform=facebook&${qs}`)).text;
-  expect(await get("lang=en&logo=0&logo=1")).toContain('data-ad-logo="1"');
-  expect(await get("")).toContain('data-ad-logo="1"'); // remembered
-  expect(await get("lang=en&logo=0")).toContain('data-ad-logo="0"');
+  expect(await get("lang=en&logo=0&logo=1")).toContain('data-post-logo="1"');
+  expect(await get("")).toContain('data-post-logo="1"'); // remembered
+  expect(await get("lang=en&logo=0")).toContain('data-post-logo="0"');
 });

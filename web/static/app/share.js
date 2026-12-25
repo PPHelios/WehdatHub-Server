@@ -41,10 +41,10 @@
       try { fetch("/app/usage-events", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "X-CSRF-Token": meta.content }, body: body }).catch(function () {}); } catch (e) {}
     }
     document.addEventListener("change", function (e) {
-      var form = e.target.closest && e.target.closest("[data-ad-options]");
+      var form = e.target.closest && e.target.closest("[data-post-options]");
       if (form) form.submit();
       // Ads page, Logo tab: the sample photo follows the choices before saving.
-      var logoForm = e.target.closest && e.target.closest("[data-ad-logo-form]");
+      var logoForm = e.target.closest && e.target.closest("[data-post-logo-form]");
       var img = logoForm && logoForm.querySelector("[data-logo-preview]");
       if (img) {
         var q = new URLSearchParams();
@@ -55,17 +55,17 @@
         img.src = logoForm.getAttribute("data-preview") + "?" + q.toString();
       }
     });
-    function box() { return document.getElementById("ad-box"); }
+    function box() { return document.getElementById("post-box"); }
     function adFields(b, extra) {
-      var ta = b.querySelector("[data-ad-text]");
-      return Object.assign({ platform: b.getAttribute("data-ad-platform"), lang: b.getAttribute("data-ad-lang"), logo: b.getAttribute("data-ad-logo") === "1", price: b.getAttribute("data-ad-price"), edited: ta ? ta.value !== ta.defaultValue : false }, extra || {});
+      var ta = b.querySelector("[data-post-text]");
+      return Object.assign({ platform: b.getAttribute("data-post-platform"), lang: b.getAttribute("data-post-lang"), logo: b.getAttribute("data-post-logo") === "1", price: b.getAttribute("data-post-price"), edited: ta ? ta.value !== ta.defaultValue : false }, extra || {});
     }
     // Edited ad text survives a change of options (the page reloads) and a visit to the logo settings: kept for this tab.
-    function textFields(b) { return b.querySelectorAll("textarea[name=text], [data-ad-title]"); }
-    function textKey(b, el) { return "aq_ad_text:" + b.getAttribute("data-ad-user") + ":" + b.getAttribute("data-ad-name") + ":" + (el.id || "post"); }
+    function textFields(b) { return b.querySelectorAll("textarea[name=text], [data-post-title]"); }
+    function textKey(b, el) { return "aq_ad_text:" + b.getAttribute("data-post-user") + ":" + b.getAttribute("data-post-name") + ":" + (el.id || "post"); }
     document.addEventListener("input", function (e) {
       var b = box();
-      if (!b || !e.target.matches || !e.target.matches("textarea[name=text], [data-ad-title]") || !b.contains(e.target)) return;
+      if (!b || !e.target.matches || !e.target.matches("textarea[name=text], [data-post-title]") || !b.contains(e.target)) return;
       try {
         if (e.target.value === e.target.defaultValue) sessionStorage.removeItem(textKey(b, e.target));
         else sessionStorage.setItem(textKey(b, e.target), e.target.value);
@@ -85,7 +85,7 @@
       if (!restored.length) return;
       var note = document.createElement("p");
       note.className = "row muted";
-      note.setAttribute("data-ad-kept", "");
+      note.setAttribute("data-post-kept", "");
       note.textContent = en ? "Your edited text is kept. " : "النص اللي عدّلته محفوظ. ";
       var reset = document.createElement("button");
       reset.type = "button";
@@ -105,14 +105,14 @@
       b.insertBefore(note, b.firstChild);
       setTimeout(function () { restored.forEach(recheck); }, 0);
     });
-    function say(b, t) { var s = b.querySelector("[data-ad-status]"); if (s) s.textContent = t; }
+    function say(b, t) { var s = b.querySelector("[data-post-status]"); if (s) s.textContent = t; }
     function picked(b) {
-      return Array.prototype.filter.call(b.querySelectorAll("[data-ad-photo]"), function (c) { return c.checked; })
+      return Array.prototype.filter.call(b.querySelectorAll("[data-post-photo]"), function (c) { return c.checked; })
         .map(function (c) { return c.parentNode.querySelector("img").getAttribute("data-src"); });
     }
     function fetchFiles(b, urls) {
       var files = [];
-      var name = b.getAttribute("data-ad-name") || "unit";
+      var name = b.getAttribute("data-post-name") || "unit";
       files.noLogo = false;
       return urls.reduce(function (p, url, i) {
         return p.then(function () {
@@ -123,7 +123,7 @@
       }, Promise.resolve()).then(function () { return files; });
     }
     function copyText(b) {
-      var ta = b.querySelector("[data-ad-text]");
+      var ta = b.querySelector("[data-post-text]");
       var text = ta ? ta.value : "";
       if (!navigator.clipboard || !text) return Promise.resolve(false);
       return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
@@ -132,26 +132,26 @@
       var b = box();
       if (!b || !e.target.closest) return;
       // Portals: the title and each language's description are copied one by one (they go in separate fields).
-      var one = e.target.closest("[data-ad-copy-el]");
+      var one = e.target.closest("[data-post-copy-el]");
       if (one) {
-        var el = document.getElementById(one.getAttribute("data-ad-copy-el"));
+        var el = document.getElementById(one.getAttribute("data-post-copy-el"));
         var value = el ? el.value : "";
         var done = navigator.clipboard && value ? navigator.clipboard.writeText(value).then(function () { return true; }, function () { return false; }) : Promise.resolve(false);
         done.then(function (ok) {
           say(b, ok ? (en ? "Copied. Paste it in the matching field." : "اتنسخ. الصقه في الخانة بتاعته.") : (en ? "Copy did not work: select the text and copy it." : "النسخ ماشتغلش: علّم النص وانسخه."));
-          usage("ad_copy", adFields(b, { ok: ok, part: /title/.test(one.getAttribute("data-ad-copy-el")) ? "title" : "text" }));
+          usage("ad_copy", adFields(b, { ok: ok, part: /title/.test(one.getAttribute("data-post-copy-el")) ? "title" : "text" }));
         });
         return;
       }
-      if (e.target.closest("[data-ad-copy]")) {
+      if (e.target.closest("[data-post-copy]")) {
         copyText(b).then(function (ok) {
           say(b, ok ? (en ? "Text copied. Paste it in your post." : "النص اتنسخ. الصقه في البوست.") : (en ? "Copy did not work: select the text and copy it." : "النسخ ماشتغلش: علّم النص وانسخه."));
           usage("ad_copy", adFields(b, { ok: ok }));
         });
         return;
       }
-      var shareBtn = e.target.closest("[data-ad-share]");
-      var downBtn = e.target.closest("[data-ad-download]");
+      var shareBtn = e.target.closest("[data-post-share]");
+      var downBtn = e.target.closest("[data-post-download]");
       if (!shareBtn && !downBtn) return;
       var urls = picked(b);
       if (!urls.length) return say(b, en ? "Pick at least one photo." : "اختار صورة واحدة على الأقل.");
@@ -181,7 +181,7 @@
             usage("ad_share", adFields(b, { photos: files.length, ok: false, result: "unsupported" }));
             return false;
           }
-          var ta = b.querySelector("[data-ad-text]");
+          var ta = b.querySelector("[data-post-text]");
           if (note) say(b, note.trim());
           return navigator.share({ files: files, text: ta ? ta.value : "" }).catch(function (err) {
             if (err && err.name === "AbortError") return "cancelled";

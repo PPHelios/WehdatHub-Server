@@ -144,6 +144,31 @@ test("the offer's pictures: fetched for the PDF, left out when they fail or the 
   expect(Client.coverFacts({ specs: ["🏢 الدور 2 · تشطيب كامل", "📐 185م · 3 غرف · 2 حمام", "✨ x"] })).toEqual(["185م", "3 غرف", "2 حمام", "الدور 2"]);
 });
 
+test("a white logo gets a dark tile in the header, a dark logo keeps the white one", async () => {
+  const mark = await sharp({ create: { width: 60, height: 60, channels: 4, background: "#ffffff" } }).png().toBuffer();
+  const original = global.fetch;
+  const draw = jest.spyOn(Pdf, "renderSchedulePdf").mockResolvedValue(Buffer.from("%PDF-"));
+  const pool = { query: async () => ({ rows: [{ name: "A", logo_url: "logos/l.png" }] }) };
+  const tile = async (ink) => {
+    const bytes = await sharp({ create: { width: 120, height: 120, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite([{ input: await sharp(mark).linear(ink, 0).png().toBuffer() }]).png().toBuffer();
+    global.fetch = async () => ({ ok: true, arrayBuffer: async () => bytes });
+    await Client.renderPdf(pool, { id: "12345678", agency_id: "a", lang: "en", snapshot: { title: "T", price: 1, currency: "EGP", options: [] } });
+    const { agency } = draw.mock.calls.at(-1)[0];
+    const find = (node) => [].concat(node?.props?.children || []).reduce((hit, c) => hit || (c?.type === "img" ? node : typeof c === "object" ? find(c) : null), null);
+    return find(Pdf.pages({ ...offerData("en", "Palm Hills"), agency })[0]).props.style.background;
+  };
+  try {
+    const dark = await tile(0.1);
+    const light = await tile(1);
+    expect(light).not.toBe(dark);
+    expect(dark).toBe(require("../../domain/designTokens").COLORS.light.card);
+  } finally {
+    global.fetch = original;
+    draw.mockRestore();
+  }
+});
+
 test("mixed text keeps its reading order", () => {
   const read = (s, rtl = true) => Pdf.segments(s, rtl).map((x) => x.lead.join("") + (x.words ?? x.core) + x.trail.join(""));
   expect(read(NAME)).toEqual(["كمبوند", "Palm Hills New Cairo", "المرحلة", "2"]);

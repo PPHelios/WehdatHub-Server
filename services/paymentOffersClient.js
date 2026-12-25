@@ -154,9 +154,12 @@ async function renderPdf(pool, r) {
     pictureData(s.photo_keys?.[0], (i) => i.resize(Pdf.COVER.width, Pdf.COVER.height, { fit: "cover", position: "attention" }), "jpeg"),
     pictureData(hideAvatar ? null : broker?.avatar_path, (i) => i.resize(184, 184, { fit: "cover", position: "attention" }))
   ]);
+  // A white logo would vanish on the header's white tile: it gets a dark one, as on ad photos (lib/watermark).
+  const { isLightLogo } = require("../lib/flyerAssets");
+  const logoLight = logo ? await isLightLogo(Buffer.from(logo.split(",")[1], "base64")).catch(() => false) : false;
   const pdf = await Pdf.renderSchedulePdf({
     lang: r.lang,
-    agency: { name: agency.name, logo },
+    agency: { name: agency.name, logo, logoLight },
     photo,
     facts: coverFacts(s),
     unit: s.code ? { code: s.code, headline: s.title } : null,
