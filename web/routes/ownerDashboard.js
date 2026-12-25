@@ -168,7 +168,8 @@ function register(web, { pool, page }) {
         part("payments", async () => Pages.pendingCard((await data).pending, lang)),
         part("credit-requests", async () => { const list = await Credits.pendingRequests(pool); return list.length ? Sections.creditRequestsSection(list, lang) : ""; }),
         part("money", async () => Pages.money(await data, lang)),
-        part("renewals", async () => Pages.renewalsCard(await Billing.renewalsDue(pool), lang))
+        part("renewals", async () => Pages.renewalsCard(await Billing.renewalsDue(pool), lang)),
+        part("expired", async () => Pages.expiredCard(await Billing.expiredPayments(pool), lang))
       ];
     },
     problems: ({ part, lang, req }) => [part("problems", async () => {

@@ -102,6 +102,13 @@ function renewalsCard(list, lang, now = new Date()) {
     ${Kit.button({ href: "/app/owner/renewals.csv", variant: "quiet", size: "sm", label: L(lang, "نزّل الملف", "Download sheet") })}` : ""}` });
 }
 
+/** Transfer requests that ran out after 7 days with no proof; the owner can open one again. */
+function expiredCard(list, lang) {
+  if (!list.length) return "";
+  return UI.card({ title: L(lang, "طلبات دفع انتهت", "Expired payment requests"), id: "expired", body: html`<ul class="rows">${list.map((p) => html`<li class="listrow" data-expired="${p.id}"><span><a href="${agencyHref(p.agency_id)}">${p.agency_name}</a> · <span dir="ltr">${p.reference}</span> · ${egp(lang, p.amount_egp)}</span>
+    <form method="post" action="/app/owner/payments/${p.id}/reopen">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "افتحه تاني", "Reopen") })}</form></li>`)}</ul>` });
+}
+
 function money(d, lang) {
   const board = (tab) => OwnerBar.boardLink(tab, 30);
   const tile = (href, label, value, note = "") => UI.metricTile({ href, label, value: egp(lang, value), note });
@@ -241,6 +248,6 @@ function targetsCard(targets, lang, { typed = null, field = "" } = {}) {
 }
 
 module.exports = {
-  renewalsCard, hrefOf, agencyTags, kpiTiles, needsCard, trendCard, FILTERS, agencies, pendingCard, paymentWhat, money, problemCard, problemsHref, problems, growth, quality,
+  renewalsCard, expiredCard, hrefOf, agencyTags, kpiTiles, needsCard, trendCard, FILTERS, agencies, pendingCard, paymentWhat, money, problemCard, problemsHref, problems, growth, quality,
   moreList, moreTitle, targetsCard
 };

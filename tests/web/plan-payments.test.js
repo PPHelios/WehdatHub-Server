@@ -60,6 +60,8 @@ test("reject needs a reason; an unanswered request expires after 7 days and can 
   expect(await Billing.rejectPayment(h.pool, payment.id, "no money")).toMatchObject({ ok: true, payment: { status: "cancelled", cancel_reason: "rejected" } });
   const second = (await request({ kind: "plan", plan: "team", months: 1 })).payment;
   expect(await Billing.expirePayments(h.pool, { now: new Date(Date.now() + 8 * DAY) })).toBe(1);
+  const boss = await signIn(h, "admin");
+  expect((await boss.agent.get("/app/owner?tab=money")).text).toContain(`data-expired="${second.id}"`);
   expect(await Billing.reopenPayment(h.pool, second.id)).toMatchObject({ ok: true, payment: { status: "pending" } });
   expect(await Billing.reopenPayment(h.pool, payment.id)).toEqual({ error: "not_expired" });
 });
