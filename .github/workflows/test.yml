@@ -27,7 +27,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.ref }}
+  # A run started by hand (or by full-in-background) has its own group, so it never holds up a push run.
+  group: tests-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'full' || 'push' }}
   # Runs on main are never cancelled, so every commit that lands on main keeps its own result.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/staging' }}
 
@@ -238,11 +239,25 @@ jobs:
           fi
           curl --fail --silent --show-error -X POST -H "Authorization: Bearer $TOKEN" "$DEPLOY_URL"
 
+  # After a push to staging, the whole set runs as a separate run to catch what the quick set missed. It holds up no merge
+  # and no staging deploy; a failure shows on the staging branch and is fixed forward.
+  full-in-background:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run test.yml --ref staging --repo "$GITHUB_REPOSITORY"
+
   # The staging site (docs/staging.md), after the quick set passed on the staging branch (or the full run, by hand). Needs COOLIFY_STAGING_DEPLOY_URL (the
   # staging app's deploy webhook) and COOLIFY_TOKEN. Without them it does nothing.
   deploy-staging:
     needs: [fast, test, browser]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/staging' && (needs.fast.result == 'success' || (needs.test.result == 'success' && (needs.browser.result == 'success' || needs.browser.result == 'skipped'))) }}
+    # The background run (started by github-actions) never deploys: the push run already did.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.actor != 'github-actions[bot]' && github.ref == 'refs/heads/staging' && (needs.fast.result == 'success' || (needs.test.result == 'success' && (needs.browser.result == 'success' || needs.browser.result == 'skipped'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
