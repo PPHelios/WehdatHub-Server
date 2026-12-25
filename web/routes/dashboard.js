@@ -373,7 +373,7 @@ function register(web, { pool, page }) {
     } catch {
       return res.status(503).type("text/plain").send(L(langOf(req), "مقدرناش نسجّل التنزيل عشان كده ماتنفذش. جرّب تاني بعد شوية.", "Could not record this download, so it was not done. Try again shortly."));
     }
-    const { rows: listings } = await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND agency_id = $1 AND status = 'active' ORDER BY created_at DESC", [broker.agency_id]);
+    const { rows: listings } = await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND agency_id = $1 AND status IN ('active', 'sold', 'archived') ORDER BY created_at DESC", [broker.agency_id]);
     const { rows: agencies } = await pool.query("SELECT * FROM agencies WHERE id = $1", [broker.agency_id]);
     let buf;
     try {

@@ -393,7 +393,7 @@ function register(web, { pool, page, assets = null }) {
       name: req.body?.name,
       notes: req.body?.notes,
       kind: req.body?.kind,
-      requestCriteria: { place: req.body?.request_place, type: req.body?.request_type, budget: req.body?.request_budget, currency: req.body?.request_currency },
+      requestCriteria: { place: req.body?.request_place, type: req.body?.request_type, budget: req.body?.request_budget, currency: req.body?.request_currency, bedrooms_min: req.body?.request_bedrooms_min, bedrooms_max: req.body?.request_bedrooms_max },
       route: req.body?.route,
       version: req.body?.version
     });

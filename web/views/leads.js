@@ -114,6 +114,8 @@ function requestFields(lang, v = {}, { card = false } = {}) {
       <datalist id="request-place-list">${placeOptions(lang).map((name) => html`<option value="${name}"></option>`)}</datalist>
       <label><span class="request-sale-budget">${L(lang, "أقصى سعر شراء", "Maximum purchase price")}</span><span class="request-rent-budget">${L(lang, "أقصى إيجار شهري", "Maximum monthly rent")}</span><input name="request_budget" dir="ltr" inputmode="numeric" maxlength="12" value="${v.request_budget || ""}" ${raw(PREVIEW)}></label>
       <label>${L(lang, "العملة", "Currency")}<select name="request_currency" ${raw(PREVIEW)}>${["EGP", "USD", "EUR"].map((currency) => html`<option${sel(v.request_currency === currency)}>${currency}</option>`)}</select></label>
+      <label>${L(lang, "غرف من", "Bedrooms from")}<input name="request_bedrooms_min" dir="ltr" inputmode="numeric" maxlength="2" value="${v.request_bedrooms_min || ""}" ${raw(PREVIEW)}></label>
+      <label>${L(lang, "غرف لحد", "Bedrooms up to")}<input name="request_bedrooms_max" dir="ltr" inputmode="numeric" maxlength="2" value="${v.request_bedrooms_max || ""}" ${raw(PREVIEW)}></label>
     </div>
     <fieldset class="stack"><legend class="ui-form-hint">${L(lang, "نوع الوحدة (تقدر تختار أكتر من نوع)", "Unit type (pick one or more)")}</legend>
       <div class="pills">${PROPERTY_TYPES.map((type) => Kit.checkbox({ name: "request_type", value: type, checked: selectedTypes.includes(type), label: typeLabel({ property_type: type }, lang), attrs: PREVIEW_ATTRS }))}</div>
@@ -121,7 +123,7 @@ function requestFields(lang, v = {}, { card = false } = {}) {
     <div id="request-preview" aria-live="polite"></div>
     <p class="ui-form-hint">${L(lang, "التنبيهات بتشتغل لما تحدد كمبوند أو منطقة فرعية، نوع وحدة، وميزانية (الطلب الأوسع بيتحفظ من غير تنبيهات).", "Alerts turn on when you pick a compound or subarea, a unit type, and a budget (broader requests save with alerts off).")}</p>`;
   if (card) return html`<section class="ui-card stack lead-request-fields"><h2>${title}</h2>${body}</section>`;
-  return html`<details class="fgroup lead-request-fields"${v.request_place || v.request_type || v.request_budget ? raw(" open") : ""}>
+  return html`<details class="fgroup lead-request-fields"${v.request_place || v.request_type || v.request_budget || v.request_bedrooms_min || v.request_bedrooms_max ? raw(" open") : ""}>
     <summary>${title}</summary>
     ${body}
   </details>`;

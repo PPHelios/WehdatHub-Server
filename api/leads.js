@@ -550,7 +550,7 @@ function register(api, { pool }) {
     const lead = await load(req, res);
     if (!lead) return;
     const b = req.body || {};
-    const r = await Leads.flagForManager(pool, req.session.broker, lead.id, b.text, { to: b.to === "owner" ? "owner" : "manager", version: versionOf(b) });
+    const r = await Leads.flagForManager(pool, req.session.broker, lead.id, b.text, { to: ["owner", "team_lead"].includes(b.to) ? b.to : "manager", version: versionOf(b) });
     if (r.error === "already_flagged") return res.status(409).json({ error: "already_flagged" });
     return answer(req, res, lead, r);
   });

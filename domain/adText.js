@@ -245,12 +245,14 @@ function normalizeOptions(input = {}) {
   const platform = PLATFORM_KEYS.includes(input.platform) ? input.platform : "facebook";
   const p = PLATFORMS[platform];
   const hooks = Array.isArray(input.hooks) ? input.hooks : String(input.hooks || "").split(",");
+  // The web form sends a hidden "0" before the checkbox's "1": the last value is the choice.
+  const logo = [].concat(input.logo).pop();
   return {
     platform,
     lang: LANGS.includes(input.lang) ? input.lang : p.lang,
     price: PRICE_MODES.includes(input.price) ? input.price : "show",
     contact: CONTACTS.includes(input.contact) ? input.contact : p.contact,
-    logo: input.logo === undefined || input.logo === null || input.logo === "" ? p.logo : input.logo === true || input.logo === "1" || input.logo === "on",
+    logo: logo === undefined || logo === null || logo === "" ? p.logo : logo === true || logo === "1" || logo === "on",
     hooks: hooks.map((h) => String(h).trim()).filter(Boolean).slice(0, 6)
   };
 }

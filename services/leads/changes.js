@@ -630,7 +630,7 @@ async function undo(pool, actor, eventId, { now = new Date() } = {}) {
     if (freed && after.assigned_broker_id === lead.assigned_broker_id) {
       after = (await client.query("UPDATE leads SET assigned_broker_id = NULL, assigned_at = NULL, response_due_at = NULL WHERE id = $1 AND agency_id = $2 RETURNING *", [lead.id, actor.agency_id])).rows[0];
     }
-    return { ok: true, lead: after };
+    return { ok: true, lead: after, undoneKind: ev.kind };
   });
 }
 

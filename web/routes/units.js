@@ -228,7 +228,7 @@ function register(web, { pool, page }) {
       `SELECT ${LIST_COLS} FROM listings WHERE ${Vis.units("listings")} AND ${cond} ORDER BY ${review || oldOnly ? "COALESCE(confirmed_at, updated_at, created_at) ASC, id" : "confirmed_at DESC NULLS LAST, created_at DESC, id DESC"} LIMIT ${UNITS_PAGE} OFFSET ${pageNo * UNITS_PAGE}`,
       args
     );
-    if (!(await ReadCaps.allowListRows(res, pool, broker, "units", rows.length, lang))) return;
+    if (!(await ReadCaps.allowListRows(res, pool, broker, "units", rows.length, lang, rows.map((r) => r.id)))) return;
     const covers = status === "deleted" ? new Map() : await Store.coverImages(pool, broker.agency_id, rows);
     const link = (over = {}) => {
       const p = new URLSearchParams();

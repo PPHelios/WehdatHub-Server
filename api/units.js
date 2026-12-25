@@ -122,7 +122,7 @@ function register(api, { pool }) {
        ORDER BY ${review ? "COALESCE(listings.confirmed_at, listings.updated_at, listings.created_at), listings.id" : "listings.confirmed_at DESC NULLS LAST, listings.created_at DESC, listings.id DESC"} LIMIT ${limit} OFFSET ${offset}`,
       args
     );
-    const cap = await ReadCaps.takeListRows(pool, broker, "units", rows.length);
+    const cap = await ReadCaps.takeListRows(pool, broker, "units", rows.length, rows.map((r) => r.id));
     if (!cap.allowed) return res.set("Retry-After", String(cap.retryAfterSec)).status(429).json({ error: "daily_cap" });
     return res.json({
       total,
