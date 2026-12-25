@@ -43,6 +43,17 @@ const SECTIONS = [
     ]
   },
   {
+    id: "payment",
+    who: "leads",
+    title: ["أنظمة وعروض السداد", "Payment plans and offers"],
+    items: [
+      ["من صفحة وحدة للبيع افتح «حاسبة السداد»، اختار النظام، ودوس «ابعت عرض سداد».", "On a unit for sale open \"Payment calculator\", pick a plan, then \"Send payment offer\"."],
+      ["وحدة الريسيل بتعرض «خطة السداد الحالية»: المدفوع والباقي والقسط وآخر قسط.", "A resale unit shows its \"Current payment plan\": paid, remaining, installment and last date."],
+      ["تقدر تكتب العمولة: 2.5% أو مبلغ بالجنيه أو الدولار أو اليورو. العميل بيشوفها.", "You can add your commission: 2.5% or an amount in EGP, USD or EUR. The client sees it."],
+      ["من العرض: «ملف PDF»، «حمّل الجدول (إكسيل)»، أو «ابعت واتساب».", "From an offer: \"PDF\", \"Download schedule (Excel)\" or \"Send on WhatsApp\"."]
+    ]
+  },
+  {
     id: "clients",
     who: "leads",
     title: ["الليدز", "Leads"],
@@ -50,6 +61,7 @@ const SECTIONS = [
       ["ضيف ليد من زرار الإضافة، بالاسم والرقم.", "Add a lead from the Add button with a name and phone."],
       ["بعد المكالمة سجّل «ردوا» أو «ما ردش» وحدد الخطوة الجاية.", "After a call, record \"Reached\" or \"No answer\" and set the next step."],
       ["احجز المعاينة من صفحة الليد، وتابعها من «التقويم والمعاينات».", "Book a showing from the lead page and follow it in \"Calendar & showings\"."],
+      ["مكالمة المتابعة بتظهر في التقويم. لو مش هتحصل، دوس «الغي المكالمة».", "A follow-up call shows on the calendar. If it is off, tap \"Cancel call\"."],
       ["لو فيه عرض سعر، سجّله في «العروض» في صفحة الليد. هنفكرك قبل ما مدته تخلص بيوم.", "When there is a price offer, record it under \"Offers\" on the lead page. We remind you a day before it expires."],
       ["لو الليد رفض وحدة، سجّل السبب. بيظهر لك لما الوحدة تتعرض عليه تاني.", "If a client says no to a unit, record why. You see it when the unit comes up for them again."],
       ["محتاج مديرك؟ افتح الليد من الموقع ودوس «اطلب مساعدة».", "Need your manager? Open the client on the website and tap \"Ask for help\"."]
