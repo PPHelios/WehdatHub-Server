@@ -12,7 +12,9 @@ const Text = require("../domain/paymentOfferText");
 const PublicUnit = require("../domain/publicUnit");
 const { unitTypes } = require("../domain/unitTypes");
 const { CURRENCIES } = require("../domain/fx");
+const { parseResale } = require("../domain/resaleText");
 const Catalogue = require("./catalogue");
+const Store = require("../lib/listingStore");
 const PlanRules = require("./planRules");
 const Leads = require("./leads");
 const Card = require("../domain/leadCard");
@@ -96,8 +98,33 @@ function resaleOf(l) {
     installment: installment || null,
     frequency: PaymentMath.STEP_MONTHS[l.payment_frequency] ? l.payment_frequency : null,
     end: l.installments_end ? new Date(l.installments_end).toISOString().slice(0, 10) : null,
+    paid: paid || null,
     maintenance: d.maintenance_paid === true ? 0 : amount(d.maintenance_fee) || null
   };
+}
+
+/** Numbers written in the description that the unit's own fields lack; null when there is nothing to add. */
+function foundResale(l) {
+  const read = parseResale(l.description || l.raw_text);
+  const out = {};
+  for (const [key, column] of Object.entries(FOUND_COLUMNS)) if (read[key] && !amount(l[column])) out[key] = read[key];
+  if (out.installment && read.frequency) out.frequency = read.frequency;
+  return Object.keys(out).length ? out : null;
+}
+const FOUND_COLUMNS = { paid: "down_payment_value", remaining: "remaining_amount", installment: "installment_value" };
+
+/** Saves what the description states into the unit's empty fields (never over a number, never from the request). */
+async function fillResale(db, actor, code) {
+  const listing = await unitByCode(db, actor, code);
+  if (!listing) return { error: "not_found" };
+  const found = listing.inventory_type === "resale_unit" ? foundResale(listing) : null;
+  if (!found) return { error: "not_found" };
+  const patch = Object.fromEntries(Object.entries(FOUND_COLUMNS).filter(([key]) => found[key]).map(([key, column]) => [column, found[key]]));
+  if (found.frequency) patch.payment_frequency = found.frequency;
+  const out = await Store.applyListingPatch(db, actor, { listing, patch });
+  if (out.forbidden) return { error: "forbidden" };
+  if (out.conflict) return { error: "invalid", field: "input" };
+  return { ok: true };
 }
 
 /** Everything about the unit or project the calculator needs, kept on the server (the rows stay out of the answer). */
@@ -114,9 +141,11 @@ async function load(db, actor, { unit = null, project = null } = {}, { now = new
     const plans = (listing.payment_terms?.plans || []).filter(ClientPlans.usable).slice(0, ClientPlans.MAX_PLANS).map((p, i) => ({ key: `u${i}`, raw: p, name: String(p.name || "").slice(0, 80), phase: null, delivery_months: delivery, plan: F.planInput(p, listing) }));
     const developer = listing.inventory_type !== "resale_unit" || plans.some((p) => p.raw.source === "project");
     const resale = !plans.length && !developer ? resaleOf(listing) : null;
-    const fees = feeList(proj, plans, new Set(listing.feature_keys || []));
+    // A resale's plan is fixed: the developer's optional fees are not added to it.
+    const fees = resale ? [] : feeList(proj, plans, new Set(listing.feature_keys || []));
     return {
       kind: "unit", listing, project: proj, developer, resale, plans, fees,
+      found: resale && Authz.canEdit(actor, listing) ? foundResale(listing) : null,
       price: priceOf(listing), currency: currencyOf(listing), delivery,
       price_date: dateOf(listing.confirmed_at || proj?.prices_updated_at || listing.updated_at)
     };
@@ -174,7 +203,7 @@ async function source(db, actor, input = {}, { now = new Date() } = {}) {
   return {
     kind: s.kind,
     ...(s.kind === "unit"
-      ? { unit: { code: s.listing.code, title: headlineOf(s.listing, lang), price: s.price, currency: s.currency, property_type: s.listing.property_type, resale: s.resale } }
+      ? { unit: { code: s.listing.code, title: headlineOf(s.listing, lang), price: s.price, currency: s.currency, property_type: s.listing.property_type, resale: s.resale, ...(s.found ? { found: s.found } : {}) } }
       : {}),
     ...(s.project ? { project: { id: s.project.id, name: nameOf(s.project) } } : {}),
     ...(lead ? { lead } : {}),
@@ -275,6 +304,9 @@ const sameTerms = (a, b) => ["down_payment_pct", "years", "frequency", "discount
 function quoteFrom(s, body = {}, { now = new Date() } = {}) {
   const asked = body.options;
   if (!Array.isArray(asked) || asked.length < 1 || asked.length > 3) return bad("options");
+  if (s.resale && asked.length > 1) return bad("options");
+  // A resale's plan cannot be edited: the unit's own numbers and price are used, whatever was sent.
+  if (s.resale) body = { price: s.price || (s.resale.to_owner || 0) + (s.resale.remaining || 0) || null, options: [{}] };
   const typed = number(body.price);
   if (Number.isNaN(typed) || typed === 0) return bad("price");
   const price = typed === null ? s.price : Math.round(typed);
@@ -282,7 +314,7 @@ function quoteFrom(s, body = {}, { now = new Date() } = {}) {
   const listed = s.kind === "unit" ? s.price : s.min_price;
   const options = [];
   const exceptions = [];
-  for (const o of asked) {
+  for (const o of body.options) {
     if (!o || typeof o !== "object") return bad("options");
     const keys = o.fees ?? [];
     if (!Array.isArray(keys) || keys.length > MAX_FEES) return bad("fees");
@@ -295,18 +327,23 @@ function quoteFrom(s, body = {}, { now = new Date() } = {}) {
     const approved = o.key ? s.plans.find((p) => p.key === o.key) : null;
     const delivery = approved ? approved.delivery_months : s.delivery;
     const input = { price, currency: s.currency, start: today(now), deliveryMonths: delivery, plan: {}, fees };
-    if (o.resale) {
-      // Only a resale unit takes resale numbers: they would step around a developer's price and rules.
-      if (!s.resale) return bad("resale");
-      const r = cleanResale(o.resale);
+    if (s.resale) {
+      const r = cleanResale(s.resale);
       if (r.error) return r;
       input.resale = r.resale;
+    } else if (o.resale) {
+      // Only a resale unit has resale numbers: sent ones would step around a developer's price and rules.
+      return bad("resale");
     } else {
       const p = cleanPlan(o.plan);
       if (p.error) return p;
       input.plan = p.plan;
     }
-    const result = PaymentMath.compute(input);
+    const computed = PaymentMath.compute(input);
+    // What the buyer takes over, shown beside the figures.
+    const result = s.resale && computed.ok
+      ? { ...computed, current: { paid: s.resale.paid, remaining: s.resale.remaining, end: s.resale.end } }
+      : computed;
     const reasons = [];
     // An approved plan is inside the rules by definition; anything else is checked against them.
     if (result.ok && !input.resale && !s.plans.some((p) => sameTerms(input.plan, p.plan))) {
@@ -336,4 +373,4 @@ async function quote(db, actor, body = {}, { now = new Date() } = {}) {
   return q.error ? q : { results: q.results, exceptions: q.exceptions };
 }
 
-module.exports = { source, quote, quoteFrom, load, leadFor, headlineOf, resaleOf, number, today, priceOf };
+module.exports = { source, quote, quoteFrom, fillResale, load, leadFor, headlineOf, resaleOf, number, today, priceOf };

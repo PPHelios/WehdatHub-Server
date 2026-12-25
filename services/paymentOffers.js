@@ -336,6 +336,7 @@ async function pdf(pool, actor, id) {
 module.exports = {
   source: Source.source,
   quote: Source.quote,
+  fillResale: Source.fillResale,
   create,
   list,
   get,

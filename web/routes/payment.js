@@ -19,7 +19,7 @@ const { icon } = require("../icons");
 const MAX_OPTIONS = 3;
 const PAGE = 20;
 // The calculator's fields of one option: the address carries them with the option's number (dp0, dp1, …), plus fee0, fee1.
-const FIELDS = ["k", "dp", "da", "y", "f", "dl", "ds", "mp", "md", "ms", "msp", "to", "tr", "cl", "rm", "in", "rf"];
+const FIELDS = ["k", "dp", "da", "y", "f", "dl", "ds", "mp", "md", "ms", "msp"];
 // What makes a chosen plan "edited".
 const TERMS = ["dp", "da", "y", "f", "dl", "ds", "mp", "md"];
 
@@ -52,25 +52,18 @@ const targetOf = (params) => (params.get("unit") ? { unit: params.get("unit") } 
 function formFromPlan(source, plan) {
   const p = plan?.plan || {};
   const rules = source.rules || {};
-  const resale = source.unit?.resale || null;
   return {
     k: plan?.key || "",
-    dp: plan ? text(p.down_payment_pct) : resale ? "" : String(rules.min_down_payment_pct ?? 10),
+    dp: plan ? text(p.down_payment_pct) : String(rules.min_down_payment_pct ?? 10),
     da: text(p.down_payment_amount),
-    y: plan ? String(p.years ?? 0) : resale ? "" : String(rules.max_years ?? 5),
-    f: resale ? resale.frequency || "" : p.frequency || rules.frequencies?.[0] || "quarterly",
+    y: plan ? String(p.years ?? 0) : String(rules.max_years ?? 5),
+    f: p.frequency || rules.frequencies?.[0] || "quarterly",
     dl: text(p.delivery_pct),
     ds: text(p.discount_pct),
-    mp: String((plan ? p.maintenance_pct : resale ? null : rules.maintenance_pct) ?? ""),
-    md: p.maintenance_due || (resale ? "" : rules.maintenance_due || ""),
+    mp: String((plan ? p.maintenance_pct : rules.maintenance_pct) ?? ""),
+    md: p.maintenance_due || rules.maintenance_due || "",
     ms: p.milestones?.length ? JSON.stringify(p.milestones) : "",
     msp: text(p.maintenance_splits),
-    to: resale ? String(resale.to_owner ?? "") : "",
-    tr: resale ? text(resale.transfer_fee) : "",
-    cl: resale ? text(resale.club_fee) : "",
-    rm: resale ? text(resale.remaining) : "",
-    in: resale ? text(resale.installment) : "",
-    rf: resale ? resale.frequency || "" : "",
     fee: [...(plan?.fees || [])]
   };
 }
@@ -100,7 +93,8 @@ function readState(source, params) {
   }
   const [at, key] = String(params.get("pick") || "").split(":");
   if (params.has("pick") && options[at]) options[at] = switchPlan(source, options[at], key);
-  if (params.has("add") && options.length < MAX_OPTIONS) {
+  if (source.unit?.resale) options = options.slice(0, 1);
+  else if (params.has("add") && options.length < MAX_OPTIONS) {
     const next = source.plans[options.length];
     options.push(next ? formFromPlan(source, next) : { ...options[options.length - 1] });
   }
@@ -154,14 +148,8 @@ function bodyOf(source, target, state, lang) {
     const fees = o.fee.filter((k) => source.fees.some((f) => f.key === k));
     const base = { ...(chosen ? { key: chosen.key, ...(edited ? { title: `${chosen.name} (${V.t(lang).edited})` } : {}) } : {}), fees };
     if (resale) {
-      const stored = resale.maintenance;
-      return {
-        ...base,
-        resale: {
-          to_owner: clean(o.to), transfer_fee: clean(o.tr), club_fee: clean(o.cl), remaining: clean(o.rm), installment: clean(o.in),
-          ...(o.rf ? { frequency: o.rf } : {}), ...(resale.end ? { end: resale.end } : {}), ...(stored === null || stored === undefined ? {} : { maintenance: stored })
-        }
-      };
+      // A resale's plan is fixed; the service takes the unit's own numbers.
+      return {};
     }
     return {
       ...base,
@@ -174,7 +162,7 @@ function bodyOf(source, target, state, lang) {
     };
   });
   // A resale unit with no price of its own is priced at what the buyer pays: the owner and what is left to the developer.
-  const price = clean(state.price) || (resale && !source.unit.price ? String((Number(clean(state.options[0].to)) || 0) + (Number(clean(state.options[0].rm)) || 0) || "") : "");
+  const price = resale ? String(source.unit.price || (resale.to_owner || 0) + (resale.remaining || 0) || "") : clean(state.price);
   return { ...target, ...(price ? { price } : {}), options };
 }
 
@@ -224,9 +212,10 @@ function resultPart(view) {
   const ready = !quote.error && quote.results.every((r) => r.ok);
   const approval = !quote.error && quote.exceptions.some((x) => x.length) && !view.source.can_approve;
   const parts = barParts(view);
+  const sendLabel = approval ? s.sendApproval : view.source.unit?.resale ? s.sendPlan : s.send;
   return html`<section class="ui-card pay-bar" data-pay-bar data-ready="${ready ? "1" : "0"}" data-approval="${approval ? "1" : "0"}" data-state="${query}" aria-live="polite">
   ${parts.error || html`${parts.warning}${parts.failed}${parts.figures}`}
-  <div class="pay-actions">${parts.tag || ""}${ready ? Kit.button({ href: "#pay-send", label: approval ? s.sendApproval : s.send, icon: "send", size: "sm", cls: "pay-go" }) : ""}</div>
+  <div class="pay-actions">${parts.tag || ""}${ready ? Kit.button({ href: "#pay-send", label: sendLabel, icon: "send", size: "sm", cls: "pay-go" }) : ""}</div>
 </section>
 <div class="stack pay-more">
   ${parts.narrow || ""}
@@ -242,7 +231,6 @@ const hidden = (name, value) => html`<input type="hidden" name="${name}" value="
 function optionFields(view, o, i) {
   const { source, lang, state } = view;
   const s = V.t(lang);
-  const resale = source.unit?.resale;
   const frequencies = V.FREQUENCIES.map((f) => [f, s[f]]);
   const chip = (key, label) => Kit.chip({ text: html`<bdi>${label}</bdi>`, type: "submit", name: "pick", value: `${i}:${key}`, pressed: o.k === key });
   const milestones = parsed(o.ms);
@@ -250,22 +238,56 @@ function optionFields(view, o, i) {
     ? html`<fieldset class="pay-fees"><legend>${s.fees}</legend>${source.fees.map((f) => Kit.checkbox({ name: `fee${i}`, value: f.key, checked: o.fee.includes(f.key), label: `${f.label}: ${V.money(f.amount, lang, f.currency)}` }))}</fieldset>`
     : "";
   return html`<fieldset class="pay-option stack" data-option="${i}"><legend${state.options.length > 1 ? "" : html` class="sr-only"`}>${V.fill(s.option, { n: i + 1 })}</legend>
-  ${resale
-    ? html`<div class="grid">${input(`to${i}`, s.toOwner, o.to)}${input(`rm${i}`, s.remaining, o.rm)}${input(`in${i}`, s.installmentValue, o.in)}${Kit.select({ name: `rf${i}`, label: s.frequency, value: o.rf, width: "full", options: [["", "—"], ...frequencies] })}</div>
-      <details class="pay-advanced"${o.tr || o.cl ? html` open` : ""}><summary>${s.advanced}</summary><div class="grid">${input(`tr${i}`, s.transferFee, o.tr)}${input(`cl${i}`, s.clubFee, o.cl)}</div></details>`
-    : html`${source.plans.length ? html`<div class="row wrap" data-plans role="group" aria-label="${s.plans}">${source.plans.map((p) => chip(p.key, p.phase ? `${p.name} · ${p.phase}` : p.name))}${chip("", s.customPlan)}</div>` : ""}
+  ${source.plans.length ? html`<div class="row wrap" data-plans role="group" aria-label="${s.plans}">${source.plans.map((p) => chip(p.key, p.phase ? `${p.name} · ${p.phase}` : p.name))}${chip("", s.customPlan)}</div>` : ""}
       ${hidden(`k${i}`, o.k)}${hidden(`ms${i}`, o.ms)}${hidden(`msp${i}`, o.msp)}
       <div class="grid">${input(`dp${i}`, s.downPct, o.dp, { "data-clears": `da${i}` })}${input(`da${i}`, s.downAmount, o.da, { "data-clears": `dp${i}` })}${input(`y${i}`, s.years, o.y)}${Kit.select({ name: `f${i}`, label: s.frequency, value: o.f, width: "full", options: frequencies })}</div>
       ${milestones.length ? html`<p class="muted ui-small">${s.milestones}: ${V.list(lang, milestones.map((m) => `${m.pct}% ${L(lang, `بعد ${m.due_after_months} شهر`, `after ${m.due_after_months} months`)}`))}</p>` : ""}
-      <details class="pay-advanced"><summary>${s.advanced}</summary><div class="grid">${input(`dl${i}`, s.deliveryPct, o.dl)}${input(`ds${i}`, s.discount, o.ds)}${input(`mp${i}`, s.maintenance, o.mp)}${Kit.select({ name: `md${i}`, label: s.maintenanceDue, value: o.md, width: "full", options: [["", "—"], ["delivery", s.dueDelivery], ["installments", s.dueInstallments], ["contract", s.dueContract]] })}</div></details>`}
+      <details class="pay-advanced"><summary>${s.advanced}</summary><div class="grid">${input(`dl${i}`, s.deliveryPct, o.dl)}${input(`ds${i}`, s.discount, o.ds)}${input(`mp${i}`, s.maintenance, o.mp)}${Kit.select({ name: `md${i}`, label: s.maintenanceDue, value: o.md, width: "full", options: [["", "—"], ["delivery", s.dueDelivery], ["installments", s.dueInstallments], ["contract", s.dueContract]] })}</div></details>
   ${fees}
   ${state.options.length > 1 ? html`<p>${Kit.button({ label: s.removeOption, name: "drop", value: String(i), variant: "quiet", size: "sm" })}</p>` : ""}
 </fieldset>`;
 }
 
+/** A resale unit: the plan as it stands, read only. */
+function currentPlan(view) {
+  const { source, lang } = view;
+  const s = V.t(lang);
+  const r = source.unit.resale;
+  const line = (label, value) => (value ? [label, V.money(value, lang, source.currency)] : null);
+  return html`<section class="ui-card stack" data-current-plan><h2>${s.currentPlan}</h2>
+  ${V.pairs([
+    line(s.price, source.unit.price), line(s.paid, r.paid), line(s.toOwner, r.to_owner), line(s.remaining, r.remaining),
+    r.installment ? [s.installmentValue, `${V.money(r.installment, lang, source.currency)}${r.frequency ? ` · ${s[r.frequency]}` : ""}`] : null,
+    r.end ? [s.lastDate, V.date(r.end)] : null, line(s.transferFee, r.transfer_fee), line(s.clubFee, r.club_fee)
+  ])}
+  <p>${Kit.button({ href: `/app/units/${encodeURIComponent(source.unit.code)}/edit`, label: s.editUnit, variant: "quiet", size: "sm" })}</p>
+</section>`;
+}
+
+/** The numbers found in an older unit's description, saved in one tap. */
+function foundPart(req, view) {
+  const { source, lang } = view;
+  const found = source.unit?.found;
+  if (!found) return "";
+  const s = V.t(lang);
+  const line = (label, value) => (value ? [label, V.money(value, lang, source.currency)] : null);
+  return html`<form method="post" action="/app/payment/resale-fill" class="ui-card stack" data-found>
+  <input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="unit" value="${source.unit.code}">
+  <h2>${s.foundTitle}</h2>
+  ${V.pairs([line(s.paid, found.paid), line(s.remaining, found.remaining), line(s.installmentValue, found.installment), found.frequency ? [s.frequency, s[found.frequency]] : null])}
+  ${Kit.button({ label: s.foundSave, icon: "check" })}
+</form>`;
+}
+
 function calcForm(view) {
   const { source, state, lang, target } = view;
   const s = V.t(lang);
+  if (source.unit?.resale) {
+    return html`<form method="get" action="/app/payment" class="stack" data-calc data-prices="{}">
+  ${hidden("unit", target.unit)}${source.lead ? hidden("lead", source.lead.ref) : ""}${hidden("n", 1)}
+  ${currentPlan(view)}
+</form>`;
+  }
   const prices = Object.fromEntries(priceable(source).map((u) => [u.code, u.price]));
   return html`<form method="get" action="/app/payment" class="ui-card stack pay-form" data-calc data-prices="${JSON.stringify(prices)}">
   ${Kit.button({ label: s.calculate, cls: "sr-only", attrs: { tabindex: "-1" } })}
@@ -287,7 +309,7 @@ function sendForm(req, view, values = {}) {
   const approval = !quote.error && quote.exceptions.some((x) => x.length) && !source.can_approve;
   const lead = source.lead;
   return html`<form method="post" action="/app/payment/offers" class="ui-card stack pay-send" id="pay-send">
-  <h2>${icon("send", 18)} ${s.offer}</h2>
+  <h2>${icon("send", 18)} ${source.unit?.resale ? s.currentPlan : s.offer}</h2>
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
   <input type="hidden" name="state" value="${view.query}" data-pay-state>
   ${lead
@@ -296,7 +318,7 @@ function sendForm(req, view, values = {}) {
       ${Kit.textInput({ name: "client_name", label: s.clientName, value: values.client_name || "", width: "full", maxlength: 80 })}
       ${Kit.phoneField(lang, { name: "to", label: s.clientPhone, value: values.to })}`}
   ${Kit.select({ name: "lang", label: s.messageLang, value: values.lang || view.clientLang, options: [["ar", "العربية"], ["en", "English"]] })}
-  ${Kit.button({ label: approval ? s.sendApproval : s.create, icon: "send", disabled: !ready, data: { "pay-create": true }, attrs: { "data-send": s.create, "data-approval": s.sendApproval } })}
+  ${Kit.button({ label: approval ? s.sendApproval : source.unit?.resale ? s.sendPlan : s.create, icon: "send", disabled: !ready, data: { "pay-create": true }, attrs: { "data-send": s.create, "data-approval": s.sendApproval } })}
 </form>`;
 }
 
@@ -347,17 +369,19 @@ function register(web, { pool, page, assets }) {
     const lead = source.lead ? await Leads.getLead(pool, me(req), source.lead.ref) : null;
     view.clientLang = lead?.lang === "en" ? "en" : "ar";
     const name = source.unit ? source.unit.title : source.project.name;
+    const heading = source.unit?.resale ? s.currentPlan : s.calculator;
     const price = source.unit?.price ? V.money(source.unit.price, lang, source.currency) : "";
     const back = target.unit ? { href: `/app/units/${encodeURIComponent(source.unit.code)}`, label: source.unit.code } : { href: `/app/catalogue/projects/${source.project.id}`, label: source.project.name };
-    const body = html`${Kit.pageHeading({ title: s.calculator, glyph: "calculator", description: html`<bdi>${name}</bdi>${price ? html` · <bdi>${price}</bdi>` : ""}`, back })}
+    const body = html`${Kit.pageHeading({ title: heading, glyph: "calculator", description: html`<bdi>${name}</bdi>${price ? html` · <bdi>${price}</bdi>` : ""}`, back })}
     ${error ? Kit.notice({ tone: "bad", text: error, data: { "pay-failed": true } }) : ""}
+    ${foundPart(req, view)}
     <div class="pay-layout" data-pay>
       ${calcForm(view)}
       <div class="pay-result" data-pay-result>${resultPart(view)}</div>
       ${sendForm(req, view, values)}
     </div>
     <script src="${assets.url("calculator.js")}" defer></script>`;
-    return page(req, res, { title: `${s.calculator} · ${name}`, nav: "catalogue", body }, status);
+    return page(req, res, { title: `${heading} · ${name}`, nav: "catalogue", body }, status);
   }
 
   web.get("/payment", (req, res) => {
@@ -416,6 +440,12 @@ function register(web, { pool, page, assets }) {
     const buf = await wb.xlsx.writeBuffer();
     const file = String(source.unit?.code || "project").replace(/[^A-Za-z0-9_-]/g, "");
     return res.set({ "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="schedule-${file}.xlsx"` }).send(Buffer.from(buf));
+  });
+
+  web.post("/payment/resale-fill", async (req, res) => {
+    const out = await Offers.fillResale(pool, me(req), req.body.unit);
+    if (out.error) return fail(req, res, out);
+    return res.redirect(303, `/app/payment?unit=${encodeURIComponent(String(req.body.unit))}`);
   });
 
   web.post("/payment/offers", async (req, res) => {

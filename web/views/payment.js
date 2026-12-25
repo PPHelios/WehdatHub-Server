@@ -26,7 +26,8 @@ const TEXT = {
     err_price: "اكتب السعر عشان نحسب.", err_over_100: "المقدم والدفعات أكبر من السعر. قلل منهم.", err_balance_undated: "ميعاد الاستلام مش معروف، فلازم سنين تقسيط للباقي.",
     err_years: "راجع سنين التقسيط.", err_resale: "راجع أرقام الريسيل.", err_input: "راجع الأرقام المكتوبة.",
     outside: "النظام ده بره حدود المطور: {s}",
-    send: "ابعت عرض سداد", sendApproval: "ابعت للموافقة",
+    send: "ابعت عرض سداد", currentPlan: "خطة السداد الحالية", sendPlan: "ابعت خطة السداد", paid: "المدفوع", lastDate: "آخر قسط", editUnit: "عدّل أرقام الوحدة",
+    foundTitle: "أرقام مكتوبة في وصف الوحدة", foundSave: "احفظها في الوحدة", sendApproval: "ابعت للموافقة",
     calculate: "احسب", excel: "حمّل الجدول (إكسيل)", edited: "معدّل",
     pickUnit: "الوحدة", anyUnit: "سعر تاني", unitTypes: "أنواع الوحدات", from: "من",
     forWhom: "العرض لمين؟", leadRef: "رقم الليد (اختياري)", clientName: "اسم العميل (اختياري)", clientPhone: "رقم العميل (اختياري)", messageLang: "لغة العرض",
@@ -58,7 +59,8 @@ const TEXT = {
     err_price: "Enter the price to calculate.", err_over_100: "The down payment and payments are more than the price. Lower them.", err_balance_undated: "The delivery date is unknown, so the balance needs installment years.",
     err_years: "Check the installment years.", err_resale: "Check the resale numbers.", err_input: "Check the numbers you typed.",
     outside: "This plan is outside the developer's limits: {s}",
-    send: "Send payment offer", sendApproval: "Send for approval",
+    send: "Send payment offer", currentPlan: "Current payment plan", sendPlan: "Send payment plan", paid: "Already paid", lastDate: "Last installment", editUnit: "Edit the unit's numbers",
+    foundTitle: "Numbers written in the unit's description", foundSave: "Save them on the unit", sendApproval: "Send for approval",
     calculate: "Calculate", excel: "Download schedule (Excel)", edited: "edited",
     pickUnit: "Unit", anyUnit: "Another price", unitTypes: "Unit types", from: "from",
     forWhom: "Who is the offer for?", leadRef: "Lead reference (optional)", clientName: "Client name (optional)", clientPhone: "Client number (optional)", messageLang: "Offer language",
@@ -113,6 +115,9 @@ function resultDetails(r, lang, { name = "pay", open = false } = {}) {
   const others = r.other_fees || [];
   return html`<div class="stack" data-result>
   ${pairs([
+    line(s.paid, r.current?.paid),
+    line(s.remaining, r.current?.remaining),
+    r.current?.end ? [s.lastDate, date(r.current.end)] : null,
     r.discount ? line(s.netPrice, r.net) : null,
     [isCash(r) ? s.cash : s.down, money(r.down, lang, r.currency), "down"],
     r.installments ? [s.installment, installments(r, lang, r.currency), "installment"] : null,

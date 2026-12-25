@@ -20,6 +20,7 @@ function register(api, { pool }) {
     });
 
   route("get", "/payment/source", (me, req) => Offers.source(pool, me, req.query));
+  route("post", "/payment/resale-fill", (me, req) => Offers.fillResale(pool, me, req.body?.unit));
   route("post", "/payment/quote", (me, req) => Offers.quote(pool, me, req.body || {}));
   route("get", "/payment/fit", (me, req) => Offers.fit(pool, me, req.query));
   route("post", "/payment/offers", (me, req) => Offers.create(pool, me, req.body || {}), 201);
