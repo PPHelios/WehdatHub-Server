@@ -113,6 +113,9 @@ function foundResale(l) {
 }
 const FOUND_COLUMNS = { paid: "down_payment_value", remaining: "remaining_amount", installment: "installment_value" };
 
+/** A resale with its own numbers stays one, also when it is linked to a developer project whose plans follow its units. */
+const ownResale = (l) => l.inventory_type === "resale_unit" && Object.values(FOUND_COLUMNS).some((column) => amount(l[column]));
+
 /** Saves what the description states into the unit's empty fields (never over a number, never from the request). */
 async function fillResale(db, actor, code) {
   const listing = await unitByCode(db, actor, code);
@@ -139,13 +142,18 @@ async function load(db, actor, { unit = null, project = null } = {}, { now = new
     const proj = listing.project_id ? await projectById(db, actor, listing.project_id) : null;
     const delivery = F.planDeliveryMonths(listing, now);
     const plans = (listing.payment_terms?.plans || []).filter(ClientPlans.usable).slice(0, ClientPlans.MAX_PLANS).map((p, i) => ({ key: `u${i}`, raw: p, name: String(p.name || "").slice(0, 80), phase: null, delivery_months: delivery, plan: F.planInput(p, listing) }));
-    const developer = listing.inventory_type !== "resale_unit" || plans.some((p) => p.raw.source === "project");
+    const text = listing.inventory_type === "resale_unit" ? foundResale(listing) : null;
+    const own = ownResale(listing);
+    if (own) plans.length = 0;
+    const developer = !own && (listing.inventory_type !== "resale_unit" || plans.some((p) => p.raw.source === "project"));
     const resale = !plans.length && !developer ? resaleOf(listing) : null;
+    // Installments with no balance would leave the balance out of the client's total: nothing can be sent until it is saved.
+    if (resale && !resale.remaining && (resale.installment || text?.remaining || text?.installment)) resale.to_owner = null;
     // A resale's plan is fixed: the developer's optional fees are not added to it.
     const fees = resale ? [] : feeList(proj, plans, new Set(listing.feature_keys || []));
     return {
       kind: "unit", listing, project: proj, developer, resale, plans, fees,
-      found: resale && Authz.canEdit(actor, listing) ? foundResale(listing) : null,
+      found: resale && Authz.canEdit(actor, listing) ? text : null,
       price: priceOf(listing), currency: currencyOf(listing), delivery,
       price_date: dateOf(listing.confirmed_at || proj?.prices_updated_at || listing.updated_at)
     };
@@ -212,7 +220,7 @@ async function source(db, actor, input = {}, { now = new Date() } = {}) {
     start: today(now),
     price_date: s.price_date,
     plans: s.plans.map((p) => ({ key: p.key, name: p.name, phase: p.phase, approved: true, delivery_months: p.delivery_months, fees: p.fees, plan: p.plan })),
-    rules: rulesOf(s.project),
+    rules: rulesOf(s.kind === "unit" && s.resale ? null : s.project),
     fees: s.fees,
     ...(s.kind === "project"
       ? {
@@ -373,4 +381,4 @@ async function quote(db, actor, body = {}, { now = new Date() } = {}) {
   return q.error ? q : { results: q.results, exceptions: q.exceptions };
 }
 
-module.exports = { source, quote, quoteFrom, fillResale, load, leadFor, headlineOf, resaleOf, number, today, priceOf };
+module.exports = { source, quote, quoteFrom, fillResale, load, leadFor, headlineOf, resaleOf, ownResale, number, today, priceOf };

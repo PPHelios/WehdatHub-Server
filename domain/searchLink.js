@@ -118,7 +118,10 @@ function filtersFromForm(q = {}) {
   });
   // Feature checkboxes are keys; classifyFeatures maps keys only through their labels, so keep them as given.
   const keys = many(q.feature).filter((k) => Features.featureLabel(k, "en"));
-  return sanitizeFilters({ ...parsed.filters, features: [...new Set([...parsed.filters.features, ...keys])] });
+  // A form's from and to are both meant: "3 to 3" is exactly 3, not the "3 or more" one number means in search text.
+  const [bedsFrom, bedsTo] = [parsed.filters.bedrooms_min, finite(one(q.bedrooms_max))];
+  const exact = bedsFrom > 0 && bedsTo === bedsFrom ? { bedrooms_max: bedsTo } : {};
+  return sanitizeFilters({ ...parsed.filters, ...exact, features: [...new Set([...parsed.filters.features, ...keys])] });
 }
 
 /** Canonical filters → values for the refine form fields. */

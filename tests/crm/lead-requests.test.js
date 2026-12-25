@@ -103,7 +103,8 @@ test("invalid capture budget leaves the lead unsaved and blank criteria create n
 
 test("paste suggestions prefill editable criteria only when no search restrictions would be lost", () => {
   expect(Requests.captureSuggestion(HP, "buyer", "en")).toMatchObject({ type: "apartment", budget: "9000000", currency: "EGP" });
-  expect(Requests.captureSuggestion({ ...HP, bedrooms_min: 3 }, "buyer", "en")).toBeNull();
+  expect(Requests.captureSuggestion({ ...HP, bedrooms_min: 3 }, "buyer", "en")).toMatchObject({ bedrooms_min: "3" });
+  expect(Requests.captureSuggestion({ ...HP, area_min: 100 }, "buyer", "en")).toBeNull();
   expect(Requests.captureSuggestion({ ...HP, listing_type: "rent" }, "buyer", "en")).toBeNull();
 });
 

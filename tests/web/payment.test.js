@@ -178,6 +178,8 @@ test("a resale unit shows its fixed plan, and numbers in its description are sav
   expect(page.text).not.toContain('name="dp0"');
   const old = await agent.get("/app/payment?unit=RES-2");
   expect(old.text).toContain("data-found");
+  // Its text states installments that are not saved: the full price in cash must not go to a client.
+  expect(old.text).toContain('data-pay-error="to_owner"');
   const csrf = old.text.match(/name="_csrf" value="([^"]+)"/)[1];
   expect((await agent.post("/app/payment/resale-fill").type("form").send({ _csrf: csrf, unit: "RES-2" })).status).toBe(303);
   const [row] = await h.query("SELECT down_payment_value, remaining_amount, installment_value FROM listings WHERE code = 'RES-2'");

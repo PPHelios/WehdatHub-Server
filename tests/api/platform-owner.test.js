@@ -132,7 +132,7 @@ describe("problems", () => {
     expect(p).toMatchObject({ kind: "error", n: 2, people: 2, state: "open", cameBack: false, isTest: false, agencies: [{ id: A(), name: expect.any(String) }], reporter: null });
     expect(typeof p.lastId).toBe("string");
     expect((await set(p.key, "fixed")).body).toEqual({ ok: true });
-    expect(await open()).toEqual({ items: [], counts: { errors: 0, reports: 0 } });
+    expect(await open()).toEqual({ items: [], counts: { errors: 0, reports: 0, slow: 0 } });
     expect((await closed()).items[0]).toMatchObject({ key: p.key, state: "fixed", cameBack: false });
 
     await hit();
@@ -163,7 +163,7 @@ describe("problems", () => {
   test("each report is its own item; kinds, bad keys and test agencies", async () => {
     for (const text of ["first", "second"]) await h.query("INSERT INTO error_events (kind, source, fingerprint, message, agency_id, broker_id) VALUES ('report', 'app', 'report', $1, $2, $3)", [text, A(), h.BROKERS.broker.id]);
     await hit();
-    expect((await open()).counts).toEqual({ errors: 1, reports: 2 });
+    expect((await open()).counts).toEqual({ errors: 1, reports: 2, slow: 0 });
     const { items } = await open("&kind=report");
     expect(items.map((p) => p.kind)).toEqual(["report", "report"]);
     expect(items[0].reporter).toEqual({ name: expect.any(String), agency: expect.any(String) });

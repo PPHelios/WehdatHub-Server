@@ -35,7 +35,6 @@ function applyLang(){
  numberStories();
  $('#lang span').textContent=lang==='en'?'عربي':'EN';
  document.title=L('وحدات هب | برنامج العقارات للبروكر والشركات في مصر','Wehdat Hub | Real estate CRM for brokers and agencies in Egypt');
- $('.voice-query').setAttribute('aria-label',L('شوف مثال للبحث بالصوت','See voice search in action'));
  $('#menuB').setAttribute('aria-label',L('القائمة','Menu'));
  $$('[data-n]').forEach(e=>e.textContent=N(+e.dataset.n));
  renderHero();widgets();showCapture();buildTabs();renderPlans();applyTheme(document.documentElement.dataset.theme==='light'?'light':'dark');
@@ -112,7 +111,8 @@ DEFS.targets=page('dashboard',()=>L('أهداف الشهر','Monthly targets'),[
 DEFS.campaigns=page('campaigns',()=>L('أداء الحملات','Campaign overview'),['chart-platform','campaigns']);
 
 /* ---------- units: voice commands / whatsapp / excel ---------- */
-const demoPhoto=i=>DATA.demos[[0,1,3,1,0,3,2][i%7]];
+const demoIndex=i=>[0,1,3,1,0,3,2][i%7];
+const demoPhoto=i=>DATA.demos[demoIndex(i)];
 const photo=(i,cls='')=>`<img class="${cls}" src="${demoPhoto(i)}" alt="">`;
 const UL=()=>[
  {price:3800000,c:'A1031',a:155,place:L('اللوتس','El Lotus')},
@@ -224,7 +224,7 @@ DEFS.map={
   S.sel=null;S.rooms=0;S.pt='';u();await c.wait(1000);
  }};
 /* ---------- feature marquee ---------- */
-const FEAT=[['أوامر صوتية','Voice commands'],['استيراد من واتساب','WhatsApp import'],['استيراد Excel','Excel import'],['ليدز فيسبوك','Facebook leads'],['عداد الليد الجديد','New-lead timer'],['الخطوة الجاية','Next actions'],['متابعة تلقائية','Auto follow-up'],['تنبيهات على الموبايل والموقع','Alerts on phone and web'],['طلبات العملاء والمطابقة','Client requests that match units'],['سعر السوق للمنطقة','Market prices by area'],['إعلانات جاهزة','Ready ads'],['لينك للعميل','Client link'],['قوايم مكالمات','Call lists'],['لوحة الليدز','Lead board'],['الخريطة','Map'],['مقارنة الوحدات','Compare units'],['ترشيحات العميل','Client shortlist'],['تأكيد المالك','Owner confirmation'],['المطلوب أول سنة','First-year cash'],['مراجعة رسايل واتساب','WhatsApp review list'],['مشاريع المطورين','New projects'],['جداول السداد','Payment schedules'],['الصفقات والعمولات','Deals and commissions'],['أهداف الشهر','Monthly targets'],['عقود الإيجار','Leases'],['توزيع الليدز بالدور','Round robin','agency'],['تكلفة الليد','Cost per lead','agency'],['صلاحيات الفريق','Team roles','agency'],['سجل النشاط','Activity log'],['تطبيق تليجرام المصغّر','Telegram mini app']];
+const FEAT=[['أوامر صوتية','Voice commands'],['استيراد من واتساب','WhatsApp import'],['استيراد Excel','Excel import'],['ليدز فيسبوك','Facebook leads'],['عداد الليد الجديد','New-lead timer'],['الخطوة الجاية','Next actions'],['متابعة تلقائية','Auto follow-up'],['تنبيهات على الموبايل والموقع','Alerts on phone and web'],['طلبات العملاء والمطابقة','Client requests that match units'],['سعر السوق للمنطقة','Market prices by area'],['إعلانات جاهزة','Ready ads'],['لينك للعميل','Client link'],['قوايم مكالمات','Call lists'],['لوحة الليدز','Lead board'],['الخريطة','Map'],['مقارنة الوحدات','Compare units'],['ترشيحات العميل','Client shortlist'],['تأكيد المالك','Owner confirmation'],['المطلوب أول سنة','First-year cash'],['مراجعة رسايل واتساب','WhatsApp review list'],['برايمري','Primary'],['جداول السداد','Payment schedules'],['الصفقات والعمولات','Deals and commissions'],['أهداف الشهر','Monthly targets'],['عقود الإيجار','Leases'],['توزيع الليدز بالدور','Round robin','agency'],['تكلفة الليد','Cost per lead','agency'],['صلاحيات الفريق','Team roles','agency'],['سجل النشاط','Activity log'],['تطبيق تليجرام المصغّر','Telegram mini app']];
 function buildMarquee(){
  $$('.mq').forEach(r=>{const set=FEAT.filter((_,i)=>i%2===+r.dataset.row).map(f=>`<span class="mc"${f[2]?' data-only="agency"':''}>${lang==='ar'?f[0]:f[1]}</span>`).join('');
   r.innerHTML=`<div class="track">${set+set}<span class="mq-dup" aria-hidden="true">${set+set}</span></div>`});
@@ -327,7 +327,7 @@ function initForm(){
 /* ---------- stories: new screens ---------- */
 let role='broker',arrived=false,done=false,detail='',gallery='web',report='web';
 function renderHero(){
- $('#matches').innerHTML=`<b class="found">${L('٣ وحدات مطابقة','3 matching units')}</b>`+UL().map((u,i)=>`<span class="match-row"><img width="58" height="48" src="${demoPhoto(i)}" alt=""><strong>${u.place}</strong><span>${N(u.price)} ${EGP()}</span></span>`).join('');
+ $('#matches').innerHTML=`<b class="found">${L('٣ وحدات مطابقة','3 matching units')}</b>`+UL().map((u,i)=>`<span class="match-row"><img width="58" height="48" src="${DATA.thumbs[demoIndex(i)]}" alt=""><strong>${u.place}</strong><span>${N(u.price)} ${EGP()}</span></span>`).join('');
 }
 // The app's bottom menu for each role (roleNav.ts in the app).
 function appMenu(r){
@@ -368,6 +368,26 @@ function widgets(){
 function resetRole(next){
  role=next;arrived=done=false;detail='';widgets();
 }
+/* slides one highlight under the selected button of a switch; works for re-rendered switches too */
+function glide(box){
+ let last=null;
+ const move=()=>{
+  const on=box.querySelector(':scope>button:is([aria-selected=true],[aria-pressed=true])');
+  let g=box.querySelector(':scope>.glide');
+  if(!on||!on.offsetWidth){if(g)g.hidden=true;box.classList.remove('gliding');return}
+  const to={transform:'translate('+on.offsetLeft+'px,'+on.offsetTop+'px)',width:on.offsetWidth+'px',height:on.offsetHeight+'px'};
+  if(!g){
+   g=document.createElement('i');g.className='glide';g.setAttribute('aria-hidden','true');box.prepend(g);
+   if(last){Object.assign(g.style,last);void g.offsetWidth}
+  }
+  g.hidden=false;box.classList.add('gliding');
+  Object.assign(g.style,to);
+  last=to;
+ };
+ new MutationObserver(move).observe(box,{subtree:true,childList:true,attributeFilter:['aria-selected','aria-pressed']});
+ new ResizeObserver(move).observe(box);
+ move();
+}
 function showCapture(){
  const choices={
   web:[L('ملخص الشركة','Agency dashboard'),L('راجع الليدز والصفقات والعمولات على الموقع وعلى الموبايل.','Review leads, closed deals and commissions on desktop and mobile.')],
@@ -375,7 +395,7 @@ function showCapture(){
   targets:[L('تارجت كل بروكر','Individual targets'),L('شوف كل بروكر حقّق كام من تارجت الصفقات والعمولة الشهر ده.','See each broker’s progress against their monthly deal and commission targets.')],
   campaigns:[L('الحملات','Campaigns'),L('قارن مصاريف كل منصة بالليدز اللي جابتها، وشوف تكلفة الصفقة في كل حملة.','Compare spend and leads by platform, then check the cost per deal for each campaign.')],
   units:[L('الوحدات','Inventory'),L('راجع صور الوحدات وأسعارها وفلتر المتاح للبيع أو الإيجار.','Browse photos and prices and filter homes for sale or rent.')],
-  projects:[L('مشاريع المطورين','Projects'),L('قارن بيانات المشاريع اللي مكتبك ضافها.','Compare project details entered by your agency.')]
+  projects:[L('برايمري','Primary'),L('قارن بيانات المشاريع اللي مكتبك ضافها.','Compare project details entered by your agency.')]
  };
  const agency=document.documentElement.dataset.view==='agency';
  const keys=agency?Object.keys(choices):['units','projects'];
@@ -457,7 +477,7 @@ const GTX=()=>({
  home:[L('مين مستني رد؟ مين متأخر؟ التطبيق بيقولك','Who\'s waiting? Who\'s late? The app tells you.'),L('أولويات النهارده والفلوس وأهداف الشهر قدامك','Today\'s priorities, money and the month\'s targets in front of you')],
  leads:[L('ليدز فيسبوك والمنصات تدخل لقايمتك','Facebook and portal leads land in your list'),L('والرقم تكتبه مرة واحدة بس','And you type the number only once')],
  req:[L('العميل عايز حاجة مش عندك؟ سجّل طلبه','Client wants something you don\'t have? Save the request'),L('والبرنامج حينبهك أول ما تظهر وحدة مطابقة','You are alerted when a matching unit shows up')],
- calls:[L('قوايم مكالمات بترجعلك ليدز ووحدات','Call lists that bring back leads and units'),L('كلّم اللي في القايمة واحد ورا التاني: سجّل اللي حصل بدوسة، والرقم اللي بعده يظهرلك على طول.','Call down the list: log what happened in one tap, and the next number is right there.')],
+ calls:[L('قوايم مكالمات بترجعلك ليدز ووحدات','Call lists that bring back leads and units'),L('وزّع القوايم على البروكرز وتابع نتيجة كل مكالمة. سجّل اللي حصل بدوسة، والرقم اللي بعده يظهرلك على طول.','Distribute the lists to your brokers and track every call result. Log what happened in one tap and the next number is right there.')],
  board:[L('كل ليد في مرحلته، اسحبه لما يتحرك','Every lead in its stage. Drag it when it moves.'),L('من الموقع: اسحب الكارت للمرحلة اللي بعدها','On the website: drag a card to the next stage')],
  showing:[L('مين عنده معاينة النهارده؟','Who has a showing today?'),L('معاينات الفريق كلها في مكان واحد','All the team\'s showings in one place')],
  team:[L('أداء الفريق، بالأرقام','Team performance, in numbers'),L('رتّب بالمعاينات أو الصفقات أو وقت الرد','Sort by showings, deals or response time')],
@@ -593,6 +613,7 @@ function boot(){
   root.setProperty('--tour-space',available+'px');
   root.setProperty('--phone-scale',Math.min(.86,available/620,innerWidth*.88/350));
  }
+ $$('#viewSeg,#viewSeg2,#bill,#roles,#screenMenu,#reportRange,.scenario-options').forEach(glide);
  fitPhones();
  addEventListener('resize',fitPhones);
  const barSize=new ResizeObserver(fitPhones);

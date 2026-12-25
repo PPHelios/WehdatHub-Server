@@ -7,7 +7,7 @@ const { visual, VISUAL_SLUGS } = require(cwd + "/web/landing/visuals");
 const { cssTokens } = require(cwd + "/domain/brand");
 const out = "web/static/landing/guides";
 const css = fs.readFileSync("web/static/landing/visuals.css", "utf8");
-const fontFaces = [400, 700].map(w => `@font-face{font-family:Readex; font-weight:${w}; src:url(data:font/woff2;base64,${fs.readFileSync(`web/static/fonts/readex-${w}.woff2`).toString("base64")})}`).join("");
+const fontFaces = [["arabic", "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF"], ["latin", "U+0000-05FF,U+2000-22FF"]].map(([set, range]) => `@font-face{font-family:Readex; font-weight:160 700; unicode-range:${range}; src:url(data:font/woff2;base64,${fs.readFileSync(`web/static/fonts/readex-${set}.woff2`).toString("base64")})}`).join("");
 const photo = "data:image/webp;base64," + fs.readFileSync("web/static/landing/interior.webp").toString("base64");
 const build = (slug, lang, theme, shot) => `<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>${cssTokens()}${fontFaces}${css} *{box-sizing:border-box}body{margin:0;font-family:Readex,system-ui}.gv{border:0; padding:12px} ${shot ? "html{font-size:22px}.gv{min-block-size:630px;border-radius:0;padding:24px 68px}" : ""}</style></head><body>${visual(slug,lang === "en").replace("/app/static/landing/interior.webp",photo)}</body></html>`;

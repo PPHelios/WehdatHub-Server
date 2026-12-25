@@ -37,6 +37,7 @@ const ERRORS = {
   not_waiting: ["العرض مش مستني موافقة.", "The offer is not waiting for approval."],
   link_expired: ["اللينك بقى قديم ومبيفتحش. اعمل عرض جديد.", "This link is too old to open. Make a new offer."],
   to: ["اكتب رقم موبايل صحيح.", "Enter a valid mobile number."],
+  to_owner: ["أرقام السداد ناقصة في الوحدة. كمّل المدفوع والمتبقي من تعديل الوحدة عشان تقدر تبعت.", "The unit's payment numbers are incomplete. Add what is paid and what remains in the unit to send this."],
   commission: ["العمولة: نسبة زي 2.5% (لحد 20%)، أو مبلغ من 100.", "Commission: a percentage like 2.5% (up to 20%), or an amount from 100."]
 };
 

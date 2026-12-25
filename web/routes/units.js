@@ -228,7 +228,7 @@ function register(web, { pool, page }) {
       `SELECT ${LIST_COLS} FROM listings WHERE ${Vis.units("listings")} AND ${cond} ORDER BY ${review || oldOnly ? "COALESCE(confirmed_at, updated_at, created_at) ASC, id" : "confirmed_at DESC NULLS LAST, created_at DESC, id DESC"} LIMIT ${UNITS_PAGE} OFFSET ${pageNo * UNITS_PAGE}`,
       args
     );
-    if (!(await ReadCaps.allowListRows(res, pool, broker, "units", rows.length, lang))) return;
+    if (!(await ReadCaps.allowListRows(res, pool, broker, "units", rows.length, lang, rows.map((r) => r.id)))) return;
     const covers = status === "deleted" ? new Map() : await Store.coverImages(pool, broker.agency_id, rows);
     const link = (over = {}) => {
       const p = new URLSearchParams();
@@ -755,7 +755,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const moreItems = [
       sendable ? editItem : "",
       active && mayAskOwner ? html`<a href="${base}/ask-owner" data-ask-owner>${icon("send", 17)} ${L(lang, "اسأل المالك", "Ask the owner")}</a>` : "",
-      active && listing.listing_type !== "rent" && !Authz.isDataEntry(broker) ? html`<a href="/app/payment?unit=${encodeURIComponent(listing.code)}" data-payment-start>${icon("calculator", 17)} ${L(lang, "حاسبة السداد", "Payment calculator")}</a>` : "",
+      active && listing.listing_type !== "rent" && !Authz.isDataEntry(broker) ? html`<a href="/app/payment?unit=${encodeURIComponent(listing.code)}" data-payment-start>${icon("calculator", 17)} ${listing.inventory_type === "resale_unit" ? L(lang, "خطة السداد", "Payment plan") : L(lang, "حاسبة السداد", "Payment calculator")}</a>` : "",
       active && !Authz.isDataEntry(broker) ? html`<a href="/app/compare?codes=${encodeURIComponent(listing.code)}" data-compare-start>${icon("compare", 17)} ${L(lang, "قارن", "Compare")}</a>` : "",
       active && !Authz.isDataEntry(broker) ? html`<a href="${base}/flyer">${icon("photos", 17)} ${L(lang, "الفلاير", "Flyer")}</a><a href="${base}/ad" data-prepare-ad>${icon("send", 17)} ${L(lang, "جهّز إعلان", "Prepare ad")}</a>` : "",
       images.length && active ? html`<a href="${base}/share-media">${icon("photos", 17)} ${L(lang, "ابعت الصور لليد", "Send photos to a client")}</a>` : "",

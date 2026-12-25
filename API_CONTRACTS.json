@@ -3668,6 +3668,7 @@
     "web/security.js": {
       "CSP": "String",
       "securityHeaders": ["_req", "res", "next"],
+      "publicSecurityHeaders": ["req", "res", "next"],
       "sameOrigin": []
     },
     "web/session.js": {
@@ -4564,6 +4565,7 @@
       "leadFor": ["db", "actor", "ref"],
       "headlineOf": ["listing", "lang"],
       "resaleOf": ["l"],
+      "ownResale": ["l"],
       "number": ["v", "max"],
       "today": ["now"],
       "priceOf": ["l"]
