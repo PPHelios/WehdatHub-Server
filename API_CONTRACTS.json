@@ -4509,6 +4509,11 @@
     "domain/paymentRows.js": {
       "rowLabel": ["row", "lang"]
     },
+    "domain/offerCommission.js": {
+      "parseCommission": ["raw"],
+      "commissionLines": ["snapshot", "lang"],
+      "fits": ["commission", "snapshot"]
+    },
     "domain/resaleText.js": {
       "parseResale": ["text"]
     },

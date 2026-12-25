@@ -19,6 +19,7 @@ const PublicUnit = require("../domain/publicUnit");
 const { highlightsFor } = require("../domain/brochure");
 const { unitTypes } = require("../domain/unitTypes");
 const Source = require("./paymentOffersSource");
+const { parseCommission, commissionLines, fits } = require("../domain/offerCommission");
 const Client = require("./paymentOffersClient");
 
 const PAGE = 20;
@@ -128,6 +129,8 @@ function view(r, actor, { now = new Date() } = {}) {
     currency: s.currency,
     price_date: s.price_date,
     options: s.options,
+    commission: s.commission || null,
+    commission_lines: commissionLines(s, r.lang),
     opens: r.open_count,
     pdfs: r.pdf_count,
     showings: r.showing_count,
@@ -302,8 +305,11 @@ async function revoke(pool, actor, id, { now = new Date() } = {}) {
   return get(pool, actor, r.id, { now });
 }
 
-/** The link and the WhatsApp message of a ready offer; the first send is recorded (sent_at, the lead's timeline). */
-async function send(pool, actor, id, { now = new Date(), planState = null } = {}) {
+/**
+ * The link and the WhatsApp message of a ready offer; the first send is recorded (sent_at, the lead's timeline).
+ * commission: the broker's text ("2.5%" or money); "" removes it, undefined keeps what the offer has.
+ */
+async function send(pool, actor, id, { commission, now = new Date(), planState = null } = {}) {
   const r = await row(pool, actor, id);
   if (!r) return { error: "not_found" };
   const offer = view(r, actor, { now });
@@ -313,9 +319,15 @@ async function send(pool, actor, id, { now = new Date(), planState = null } = {}
   if (r.listing_id && r.unit_status !== "active") return { error: "not_active" };
   const refused = await planRefusal(pool, actor, { now, planState });
   if (refused) return refused;
+  if (commission !== undefined) {
+    const read = parseCommission(commission);
+    if (read.error || !fits(read.commission, r.snapshot)) return { error: "invalid", field: "commission" };
+    r.snapshot = { ...r.snapshot, commission: read.commission };
+    await pool.query("UPDATE payment_offers SET snapshot = $3::jsonb, updated_at = $4 WHERE id = $1 AND agency_id = $2", [r.id, actor.agency_id, JSON.stringify(r.snapshot), now.toISOString()]);
+  }
   const { rows: agency } = await pool.query("SELECT slug FROM agencies WHERE id = $1", [actor.agency_id]);
   const url = Links.paymentOfferUrl(agency[0].slug, tokenOf(r.id));
-  const message = [`${L(r.lang, "عرض سداد", "Payment offer")}: ${r.snapshot.title}`, url, Text.disclaimerShort(r.lang)].join("\n");
+  const message = [`${L(r.lang, "عرض سداد", "Payment offer")}: ${r.snapshot.title}`, ...commissionLines(r.snapshot, r.lang), url, Text.disclaimerShort(r.lang)].join("\n");
   const digits = String(r.recipient_phone || "").replace(/\D/g, "");
   const first = await pool.query("UPDATE payment_offers SET sent_at = $3, updated_at = $3 WHERE id = $1 AND agency_id = $2 AND sent_at IS NULL", [r.id, actor.agency_id, now.toISOString()]);
   if (first.rowCount && r.lead_id) {

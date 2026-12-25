@@ -85,6 +85,11 @@ describe("payment offer", () => {
     const sent = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf });
     const link = sent.text.match(/data-share-url dir="ltr">([^<]+)</)[1];
     const path = new URL(link).pathname;
+    const bad = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf, commission: "2" });
+    expect(bad.status).toBe(422);
+    const withFee = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf, commission: "2%" });
+    expect(withFee.text).toContain("العمولة: 2% من المقدم = 20,000");
+    expect((await request(h.app.app).get(path)).text).toContain("20,000");
 
     await h.query("UPDATE payment_offers SET sent_at = now() - interval '1 minute', created_at = now() - interval '1 minute'");
     const client = request(h.app.app);

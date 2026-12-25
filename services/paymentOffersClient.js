@@ -3,6 +3,7 @@
 // one alert every 6 hours, a hot lead).
 "use strict";
 
+const { commissionLines } = require("../domain/offerCommission");
 const crypto = require("crypto");
 const Vis = require("../lib/visibility");
 const Share = require("../lib/shareLinks");
@@ -164,6 +165,7 @@ async function renderPdf(pool, r) {
     currency: s.currency,
     price_date: s.price_date,
     options: s.options.map((o) => ({ title: o.title, result: o.result })),
+    commission: commissionLines(s, r.lang),
     contact: { ...PublicUnit.contactOf(broker, agency), photo: face, hideAvatar },
     today: Stages.toCairoLocal(new Date()).slice(0, 10)
   });

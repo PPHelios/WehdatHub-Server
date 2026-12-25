@@ -35,7 +35,8 @@ const ERRORS = {
   revoked: ["العرض ده اتسحب.", "This offer was withdrawn."],
   not_waiting: ["العرض مش مستني موافقة.", "The offer is not waiting for approval."],
   link_expired: ["اللينك بقى قديم ومبيفتحش. اعمل عرض جديد.", "This link is too old to open. Make a new offer."],
-  to: ["اكتب رقم موبايل صحيح.", "Enter a valid mobile number."]
+  to: ["اكتب رقم موبايل صحيح.", "Enter a valid mobile number."],
+  commission: ["العمولة: نسبة زي 2.5% (لحد 20%)، أو مبلغ من 1,000. النسبة محتاجة مبلغ مدفوع على الوحدة.", "Commission: a percentage like 2.5% (up to 20%), or an amount from 1,000. A percentage needs a paid amount on the unit."]
 };
 
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -515,8 +516,15 @@ function register(web, { pool, page, assets }) {
           <p class="row wrap">${Kit.button({ href: sent.wa_url, label: s.whatsapp, icon: "send", attrs: { target: "_blank", rel: "noopener noreferrer" }, data: { "send-whatsapp": true, "wa-base": sent.wa_url.split("?")[0] } })} ${Kit.button({ label: L(lang, "انسخ اللينك", "Copy link"), type: "button", variant: "quiet", data: { copy: "[data-share-url]", "copy-fail": L(lang, "مقدرتش أنسخ اللينك. حدده وانسخه بإيدك.", "Couldn't copy the link. Select it and copy it yourself.") } })}</p>
         </section>`
       : ""}
+    ${o.commission_lines.map((line) => html`<p data-commission><strong dir="auto">${line}</strong></p>`)}
+    ${o.can_send
+      ? html`<form method="post" action="${action("send")}" class="ui-card stack" data-offer-send>${csrf}
+          ${Kit.textInput({ name: "commission", label: s.commission, value: o.commission ? (o.commission.pct ? `${o.commission.pct}%` : String(o.commission.amount)) : "", width: "full", dir: "ltr", maxlength: 20, autocomplete: "off" })}
+          <p class="muted ui-small">${s.commissionHint}</p>
+          ${Kit.button({ label: sent ? s.updateOffer : s.send, icon: "send", variant: sent ? "quiet" : undefined })}
+        </form>`
+      : ""}
     <p class="row wrap" data-offer-actions>
-      ${!sent && o.can_send ? post("send", Kit.button({ label: s.send, icon: "send" })) : ""}
       ${o.status === "ready" ? Kit.button({ href: `/app/payment/offers/${o.id}/pdf`, label: s.pdf, variant: "quiet", icon: "book" }) : ""}
     </p>
     ${o.sent_at
@@ -541,7 +549,7 @@ function register(web, { pool, page, assets }) {
   change("revoke", "withdrawn", (req) => Offers.revoke(pool, me(req), req.params.id));
 
   web.post("/payment/offers/:id/send", async (req, res) => {
-    const out = await Offers.send(pool, me(req), req.params.id);
+    const out = await Offers.send(pool, me(req), req.params.id, { commission: req.body.commission });
     if (out.error) return offerPage(req, res, req.params.id, { error: errorLine(out, langOf(req)), status: 422 });
     return offerPage(req, res, req.params.id, { sent: out });
   });
