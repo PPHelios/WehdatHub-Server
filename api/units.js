@@ -229,6 +229,7 @@ function register(api, { pool }) {
       ...(await phaseOf(pool, found.subzone_id)),
       mine: found.broker_id === broker.id,
       isPrimary: found.inventory_type === "developer_model" || Boolean(found.is_primary_developer),
+      isResale: found.inventory_type === "resale_unit",
       canEdit: Boolean(mayWrite),
       canDelete: Authz.canDeleteUnit(broker, found),
       canEditColleague,
