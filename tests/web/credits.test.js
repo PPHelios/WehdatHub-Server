@@ -40,11 +40,12 @@ describe("AI credit pool (053)", () => {
     expect(byId.enterprise.prices).toEqual({ 6: 29900, 12: 53900 });
     expect(byId.trial).toMatchObject({ price_egp: 0, seats: 1, units: 50, credits: 80, active: false, prices: {} });
     // Hydrated into domain/plans.js: the seed copy and the database agree; trial and enterprise are not sold.
+    // A plan that is off the sale list (enterprise) still resolves, for an agency already on it.
     await Credits.refresh(h.pool);
     for (const id of ["solo", "team", "office", "agency"]) expect(Plans.planById(id).prices).toEqual(byId[id].prices);
     expect(Plans.PLANS.map((p) => p.id)).toEqual(["solo", "team", "office", "agency"]);
     expect(Plans.planById("trial")).toMatchObject({ seats: 1, units: 50, credits: 80 });
-    expect(Plans.planById("enterprise")).toBeNull();
+    expect(Plans.planById("enterprise")).toMatchObject({ seats: 50, credits: 20000 });
     expect(Plans.periodsOf(Plans.planById("agency"))).toEqual([6, 12]);
   });
 
