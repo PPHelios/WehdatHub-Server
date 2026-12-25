@@ -56,7 +56,7 @@ function intakeSection(intakes, log, lang) {
     return html`<div class="ui-card ui-notice bad" id="intake-${i.id}" data-intake-detail data-intake-banner>
       <h3>${i.name} · ${L(lang, "ربط فيسبوك وقف", "Facebook connection stopped")}</h3>
       <p>${reason} ${L(lang, "الليدز الجديدة من الصفحة مش هتوصل لحد ما الربط يرجع.", "New leads will not arrive until the connection is restored.")}</p>
-      <p>${L(lang, "ابعت لدعم WehdatHub توصّل الصفحة تاني.", "Ask WehdatHub support to reconnect the Page.")}</p>
+      <p>${L(lang, "ابعت لدعم وحدات هب توصّل الصفحة تاني.", "Ask Wehdat Hub support to reconnect the Page.")}</p>
       ${Kit.button({ href: support || "/app/settings#support", variant: "quiet", label: L(lang, "تواصل مع الدعم لإعادة الربط", "Contact support to reconnect") })}
     </div>`;
   })}

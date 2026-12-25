@@ -114,7 +114,7 @@ const INVITED = {
 };
 
 function referralSection(r, lang) {
-  const text = L(lang, `جرّب WehdatHub لشركتك. سجّل بالكود ${r.code} وناخد إحنا الاتنين شهر مجاني لما تشترك: ${r.link}`, `Try WehdatHub for your agency. Sign up with code ${r.code} and we both get a free month when you subscribe: ${r.link}`);
+  const text = L(lang, `جرّب وحدات هب لشركتك. سجّل بالكود ${r.code} وناخد إحنا الاتنين شهر مجاني لما تشترك: ${r.link}`, `Try Wehdat Hub for your agency. Sign up with code ${r.code} and we both get a free month when you subscribe: ${r.link}`);
   return html`<section class="ui-card stack" id="referral" data-referral="${r.code}">
   <h2>${icon("gift", 16)} ${L(lang, "ادعي شركة تانية", "Invite another agency")}</h2>
   <p>${L(lang, "لما الشركة اللي دعيتها تدفع أول باقة، إنتوا الاتنين تاخدوا شهر مجاني.", "When an agency you invite pays for its first plan, you both get a free month.")}</p>

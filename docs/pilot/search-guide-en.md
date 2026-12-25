@@ -1,6 +1,6 @@
 # Step-by-Step Beginner's Guide: Searching and Filtering Properties (Search Guide)
 
-An illustrated, step-by-step guide explaining how to search for properties in **WehdatHub** using natural language AI, voice search, or advanced refine filters, along with saving client searches.
+An illustrated, step-by-step guide explaining how to search for properties in **Wehdat Hub** using natural language AI, voice search, or advanced refine filters, along with saving client searches.
 
 ---
 
@@ -17,7 +17,7 @@ An illustrated, step-by-step guide explaining how to search for properties in **
 
 Direct URL: `/app/search`
 
-WehdatHub offers an omnichannel search engine that accepts queries written naturally, just like speaking to an assistant on WhatsApp or Telegram, but renders the inventory on a rich desktop/mobile interface with photos, specs, and status tabs.
+Wehdat Hub offers an omnichannel search engine that accepts queries written naturally, just like speaking to an assistant on WhatsApp or Telegram, but renders the inventory on a rich desktop/mobile interface with photos, specs, and status tabs.
 
 ---
 

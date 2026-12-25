@@ -279,8 +279,8 @@ function webGuideContent(lang, assets) {
 <section class="ui-card" id="web-search">
   <h2>${icon("search", 16)} ${T(lang, ["البحث وتصفح الوحدات", "The Search Process & Browsing Inventory"])}</h2>
   <p class="muted">${T(lang, [
-    "في WehdatHub تقدر تدور على أي وحدة بكلامك العادي بالذكاء الاصطناعي أو بالصوت أو بالفلاتر:",
-    "WehdatHub provides an intelligent search engine to find properties using natural language AI, voice notes, or detailed filters:"
+    "في وحدات هب تقدر تدور على أي وحدة بكلامك العادي بالذكاء الاصطناعي أو بالصوت أو بالفلاتر:",
+    "Wehdat Hub provides an intelligent search engine to find properties using natural language AI, voice notes, or detailed filters:"
   ])}</p>
 
   <h3>${T(lang, ["1. البحث بكلامك العادي بالذكاء الاصطناعي", "1. Natural Language & AI Search"])}</h3>
@@ -387,8 +387,8 @@ function excelGuideContent(lang, assets) {
 <section class="ui-card" id="excel-rules">
   <h2>${icon("shield", 16)} ${T(lang, ["الخطوة 4: منع التكرار وسعة الباقة والتراجع", "Step 4: Duplicate Protection, Plan Capacity & 30-Day Undo"])}</h2>
   <p>${T(lang, [
-    "عشان بيانات شركتك تفضل نضيفة ومنظمة، WehdatHub بيحميها لوحده:",
-    "To protect your agency's inventory integrity, WehdatHub enforces automatic safeguards:"
+    "عشان بيانات شركتك تفضل نضيفة ومنظمة، وحدات هب بيحميها لوحده:",
+    "To protect your agency's inventory integrity, Wehdat Hub enforces automatic safeguards:"
   ])}</p>
 
   <h3>${T(lang, ["1. منع تكرار الوحدات", "1. Smart Duplicate Listing Protection"])}</h3>
@@ -541,8 +541,8 @@ function leadsGuideContent(lang, assets) {
 <section class="ui-card" id="lead-create">
   <h2>${icon("plus", 16)} ${T(lang, ["الجزء 1: تسجيل ليد جديد وتظبيط رقم التليفون لوحده", "Part 1: New Lead Registration & Automatic Phone Formatting"])}</h2>
   <p>${T(lang, [
-    "في WehdatHub تقدر تسجل الليدز الجديدة بكذا طريقة سريعة: من الموقع، أو تبعت جهة الاتصال من تليفونك، أو تبعت رسالة أو فويس لبوت تيليجرام وهو هيفهم طلب الليد وتفاصيله على طول.",
-    "WehdatHub supports flexible ways to register new clients: via the web form, sharing a contact from your phone, or sending a voice note or message to the Telegram bot."
+    "في وحدات هب تقدر تسجل الليدز الجديدة بكذا طريقة سريعة: من الموقع، أو تبعت جهة الاتصال من تليفونك، أو تبعت رسالة أو فويس لبوت تيليجرام وهو هيفهم طلب الليد وتفاصيله على طول.",
+    "Wehdat Hub supports flexible ways to register new clients: via the web form, sharing a contact from your phone, or sending a voice note or message to the Telegram bot."
   ])}</p>
 
   <div class="guide-example">
@@ -588,7 +588,7 @@ function leadsGuideContent(lang, assets) {
   <h2>${icon("team", 16)} ${T(lang, ["متابعة الفريق وصلاحيات التيم ليد", "Team Follow-Up & Team Lead Tools"])}</h2>
   <p>${T(lang, [
     "في الشركات اللي فيها أكتر من فريق، تقدر تعيّن تيم ليد لكل فريق عشان يتابع الشغل يوم بيوم ويساعد البروكرز:",
-    "In agencies with multiple sales teams, WehdatHub supports Team Leads to manage daily follow-up and assist brokers:"
+    "In agencies with multiple sales teams, Wehdat Hub supports Team Leads to manage daily follow-up and assist brokers:"
   ])}</p>
 
   <ul>
@@ -651,8 +651,8 @@ function leadsGuideContent(lang, assets) {
 <section class="ui-card" id="lead-privacy">
   <h2>${icon("lock", 16)} ${T(lang, ["خصوصية الليدز وتصدير أو مسح بياناتهم لو طلبوا", "Client Privacy, Data Export & Erasing Upon Request"])}</h2>
   <p>${T(lang, [
-    "WehdatHub بيحافظ على خصوصية البيانات الشخصية، وبيدي لمديرين الشركة أدوات واضحة عشان يحموا بيانات الليدز:",
-    "WehdatHub adheres to personal data protection standards, providing managers with clear tools to govern customer privacy:"
+    "وحدات هب بيحافظ على خصوصية البيانات الشخصية، وبيدي لمديرين الشركة أدوات واضحة عشان يحموا بيانات الليدز:",
+    "Wehdat Hub adheres to personal data protection standards, providing managers with clear tools to govern customer privacy:"
   ])}</p>
 
   <h3>${T(lang, ["1. تصدير كل بيانات الليد", "1. Exporting Complete Client Records"])}</h3>

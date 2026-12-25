@@ -319,7 +319,7 @@ describe("boot setup", () => {
     resetConfig();
   });
 
-  test("registers the webhook, the WehdatHub menu button and the commands only when fully configured", async () => {
+  test("registers the webhook, the Wehdat Hub menu button and the commands only when fully configured", async () => {
     expect(await Setup.setup({ log: () => {} })).toEqual({ ok: false, skipped: "no_token" });
     process.env.TELEGRAM_BOT_TOKEN = "123:test";
     resetConfig();

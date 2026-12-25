@@ -26,4 +26,4 @@ jobs:
           CHAT: ${{ secrets.ALERT_CHAT_ID }}
         run: |
           [ -n "$TOKEN" ] && [ -n "$CHAT" ] || exit 0
-          curl -fsS -o /dev/null --max-time 20 "https://api.telegram.org/bot${TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT}" --data-urlencode "text=WehdatHub is not answering (health check failed 3 times)." || echo "message not sent"
+          curl -fsS -o /dev/null --max-time 20 "https://api.telegram.org/bot${TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT}" --data-urlencode "text=Wehdat Hub is not answering (health check failed 3 times)." || echo "message not sent"

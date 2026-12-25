@@ -198,7 +198,7 @@ test("search and sharing: English home has its own head, icons and preview card 
     expect(card).toContain(`og-${lang}.jpg`);
     await web.get(card).expect(200).expect("Content-Type", /image\/jpeg/);
   }
-  expect((await web.get("/?lang=en")).text).toContain("<title>WehdatHub | Real estate CRM");
+  expect((await web.get("/?lang=en")).text).toContain("<title>Wehdat Hub | Real estate CRM");
   await web.get("/favicon.ico").expect(200);
   const sitemap = (await web.get("/sitemap.xml")).text;
   for (const path of ["/?lang=en", "/privacy", "/terms", "/delete-account"]) expect(sitemap).toContain(`<loc>https://wehdathub.com${path}</loc>`);

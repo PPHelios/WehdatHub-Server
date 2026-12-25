@@ -68,9 +68,9 @@ function register(web, { pool, page }) {
     const r = await CompoundAds.agencyList(pool, req.session.broker.agency_id, { q, filter: String(req.query.filter || "ours"), page: req.query.page });
     const link = (over) => `${BASE}?${new URLSearchParams({ tab: "compounds", q, filter: r.filter, page: String(r.page), ...over })}`;
     const chip = (c) =>
-      c.own && c.updated ? Kit.tag({ text: L(lang, "WehdatHub حدّث الوصف", "WehdatHub updated"), tone: "warn", data: { status: "updated" } })
+      c.own && c.updated ? Kit.tag({ text: L(lang, "وحدات هب حدّث الوصف", "Wehdat Hub updated"), tone: "warn", data: { status: "updated" } })
         : c.own ? Kit.tag({ text: L(lang, "نسختنا", "Ours"), data: { status: "ours" } })
-          : c.ad_ready ? Kit.tag({ text: "WehdatHub", data: { status: "library" } })
+          : c.ad_ready ? Kit.tag({ text: L(lang, "وحدات هب", "Wehdat Hub"), data: { status: "library" } })
             : Kit.tag({ text: L(lang, "مفيش وصف", "Missing"), tone: "bad", data: { status: "missing" } });
     return shell(req, res, lang, "compounds", html`
 <form method="get" action="${BASE}" class="ui-filter ui-card" role="search">
@@ -233,22 +233,22 @@ ${owner ? html`<section class="ui-card stack" data-logo-upload>
     return page(req, res, { title: placeName(lib, lang), nav: "ads", body: html`<div class="ads-workspace"><header class="workspace-list-header">${Kit.pageHeading({ title: placeName(lib, lang), description: [lib.name_en, lib.name_ar, lib.developer, lang === "en" ? lib.district_en : lib.district_ar].filter(Boolean).join(" · ") })}</header>
 ${errorNote(lang, error)}${saved && !Object.keys(warnings).length ? savedNote(req, lang) : ""}
 ${Object.keys(warnings).length ? warningsBox(lang, warnings, r.own, fieldNames) : ""}
-${r.libraryUpdated ? Kit.notice({ tone: "info", text: L(lang, "WehdatHub حدّث وصف الكمبوند ده بعد ما حفظتوا نسختكم. قارن تحت، وخد اللي يعجبك.", "WehdatHub updated this compound's text after you saved yours. Compare below and keep what you like."), data: { "library-updated": "" } }) : ""}
+${r.libraryUpdated ? Kit.notice({ tone: "info", text: L(lang, "وحدات هب حدّث وصف الكمبوند ده بعد ما حفظتوا نسختكم. قارن تحت، وخد اللي يعجبك.", "Wehdat Hub updated this compound's text after you saved yours. Compare below and keep what you like."), data: { "library-updated": "" } }) : ""}
 <section class="ui-card stack" data-library-text>
-  <h2>${L(lang, "وصف WehdatHub", "WehdatHub version")}</h2>
-  ${libReady ? readOnly(lib) : html`<p class="muted">${L(lang, "لسه مفيش وصف من WehdatHub للكمبوند ده.", "No WehdatHub text for this compound yet.")}</p>`}
+  <h2>${L(lang, "وصف وحدات هب", "Wehdat Hub version")}</h2>
+  ${libReady ? readOnly(lib) : html`<p class="muted">${L(lang, "لسه مفيش وصف من وحدات هب للكمبوند ده.", "No Wehdat Hub text for this compound yet.")}</p>`}
   ${libReady && edit ? html`<p>${Kit.button({ href: `${BASE}/compounds/${lib.place_id}?copy=1`, variant: "quiet", size: "sm", label: L(lang, "انسخه لنسختنا", "Copy to ours"), data: { "copy-library": "" } })}</p>` : ""}
 </section>
 <section class="ui-card stack" data-own-text>
   <h2>${L(lang, "نسختنا", "Our version")}</h2>
-  <p class="muted ui-small">${r.own ? L(lang, "إعلاناتنا بتستخدم النسخة دي.", "Our ads use this version.") : libReady ? L(lang, "إعلاناتنا بتستخدم وصف WehdatHub لحد ما نعمل نسختنا.", "Our ads use the WehdatHub text until we write our own.") : L(lang, "مفيش وصف: الإعلان هيكتب اسم الكمبوند والمطور والمنطقة بس.", "No text: the ad shows only the compound, developer and area.")}</p>
+  <p class="muted ui-small">${r.own ? L(lang, "إعلاناتنا بتستخدم النسخة دي.", "Our ads use this version.") : libReady ? L(lang, "إعلاناتنا بتستخدم وصف وحدات هب لحد ما نعمل نسختنا.", "Our ads use the Wehdat Hub text until we write our own.") : L(lang, "مفيش وصف: الإعلان هيكتب اسم الكمبوند والمطور والمنطقة بس.", "No text: the ad shows only the compound, developer and area.")}</p>
   ${edit ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}" class="stack" data-own-form>
     ${area("short_ar", 3)}${area("short_en", 3)}${area("long_ar", 6)}${area("long_en", 6)}
     <label class="stack">${L(lang, "هاشتاجات (مسافة بين كل واحد)", "Hashtags (space between each)")}<input name="hashtags" maxlength="1200" dir="auto" value="${(v.hashtags || []).join(" ")}"></label>
-    <p class="muted ui-small">${L(lang, "نسختكم بتوصل لـ WehdatHub للمراجعة، وممكن تتضاف للمكتبة من غير اسم الشركة.", "Your version reaches WehdatHub for review and may be added to the library without your agency's name.")}</p>
+    <p class="muted ui-small">${L(lang, "نسختكم بتوصل لوحدات هب للمراجعة، وممكن تتضاف للمكتبة من غير اسم الشركة.", "Your version reaches Wehdat Hub for review and may be added to the library without your agency's name.")}</p>
     ${Kit.button({ type: "submit", label: L(lang, "احفظ نسختنا", "Save our version") })}
   </form>
-  ${r.own ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}/reset" data-confirm="${L(lang, "نرجع لوصف WehdatHub ونمسح نسختنا؟", "Go back to the WehdatHub text and delete our version?")}">${Kit.button({ label: L(lang, "ارجع لوصف WehdatHub", "Back to the WehdatHub version"), variant: "quiet", size: "sm", data: { "reset-own": true } })}</form>` : ""}`
+  ${r.own ? html`<form method="post" action="${BASE}/compounds/${lib.place_id}/reset" data-confirm="${L(lang, "نرجع لوصف وحدات هب ونمسح نسختنا؟", "Go back to the Wehdat Hub text and delete our version?")}">${Kit.button({ label: L(lang, "ارجع لوصف وحدات هب", "Back to the Wehdat Hub version"), variant: "quiet", size: "sm", data: { "reset-own": true } })}</form>` : ""}`
     : r.own ? readOnly(r.own) : ""}
 </section>
 ${sample ? html`<p>${Kit.button({ href: `/app/units/${encodeURIComponent(sample)}/ad`, variant: "quiet", size: "sm", icon: "send", label: L(lang, `شوفه في إعلان ${sample}`, `See it in the ad for ${sample}`), data: { "try-ad": "" } })}</p>` : ""}

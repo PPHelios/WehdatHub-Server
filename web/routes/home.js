@@ -102,7 +102,7 @@ ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sectio
     const when = (d) => new Date(d).toLocaleString(en ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
     return page(req, res, {
       title: en ? "App" : "التطبيق",
-      body: html`${Kit.pageHeading({ title: en ? "WehdatHub app" : "تطبيق WehdatHub" })}
+      body: html`${Kit.pageHeading({ title: en ? "Wehdat Hub app" : "تطبيق وحدات هب" })}
 <div class="tiles">
   <a class="tile-link" href="/app/owner">${icon("chart", 28)}<span><b>${en ? "Tracking" : "المتابعة"}</b><span class="muted">${en ? "Agencies, plans, credits, payments" : "الشركات والباقات والرصيد والمدفوعات"}</span></span></a>
   <a class="tile-link" href="/app/failures">${icon("gauge", 28)}<span><b>${en ? "Failures" : "الأخطاء"}</b><span class="muted">${en ? "Failed and refused actions, with reasons" : "العمليات اللي فشلت أو اترفضت بالسبب"}</span></span></a>

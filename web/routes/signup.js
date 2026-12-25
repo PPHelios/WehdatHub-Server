@@ -64,7 +64,7 @@ function pausedPage(lang) {
 
 // The link in the WhatsApp and Telegram sign-up messages: opens the app, or the store when it isn't on this phone.
 function openPage(lang) {
-  return html`<div class="ui-card auth stack">${Kit.pageHeading({ title: L(lang, "ارجع للتطبيق", "Back to the app"), description: L(lang, "افتح WehdatHub واكتب الكود اللي وصلك.", "Open WehdatHub and type the code you received.") })}
+  return html`<div class="ui-card auth stack">${Kit.pageHeading({ title: L(lang, "ارجع للتطبيق", "Back to the app"), description: L(lang, "افتح وحدات هب واكتب الكود اللي وصلك.", "Open Wehdat Hub and type the code you received.") })}
 ${Kit.button({ href: "wehdathub://open", label: L(lang, "افتح التطبيق", "Open the app") })}
 ${Kit.button({ href: "/app/signup", variant: "quiet", label: L(lang, "التطبيق مش عندي", "I don't have the app") })}</div>`;
 }
@@ -75,7 +75,7 @@ function installPage(lang, { android, ios, ref, platform, tiers, ch }) {
   const openTiers = [["solo", tiers.solo], ["team", tiers.team]].filter(([, t]) => t && t.enabled);
   return html`<div class="ui-install stack">
   <div class="ui-card auth stack">
-    ${Kit.pageHeading({ title: L(lang, "جرّب وحدات هَب مجانًا", "Try WehdatHub free") })}
+    ${Kit.pageHeading({ title: L(lang, "جرّب وحدات هب مجانًا", "Try Wehdat Hub free") })}
     <p class="muted">${L(lang, "نظّم وحداتك وعملاءك ومتابعاتك من مكان واحد. ابدأ من غير فيزا أو أي التزام.", "Organize your units, leads and follow-ups in one place. Start with no credit card and no commitment.")}</p>
     ${matchedCard
       ? html`<div class="row" data-hero-download>
