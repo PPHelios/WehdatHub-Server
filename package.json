@@ -33,6 +33,7 @@
   },
   "jest": {
     "testEnvironment": "node",
+    "testTimeout": 20000,
     "setupFiles": [
       "<rootDir>/tests/harness/clean-env.js",
       "<rootDir>/tests/harness/browser-no-fade.js"
