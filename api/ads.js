@@ -26,9 +26,9 @@ function register(api, { pool }) {
     const listing = await unitFor(req);
     if (!listing) return res.status(404).json(NOT_FOUND);
     const q = req.query;
-    const { opts, ad, warnings, hooks, images, hasLogo, platform: p } = await AdPrepare.prepare(pool, listing, broker, { platform: q.platform, lang: q.lang, price: q.price, contact: q.contact, logo: q.logo, hooks: q.hooks });
+    const { opts, ad, warnings, hooks, images, hasLogo, logoVersion, platform: p } = await AdPrepare.prepare(pool, listing, broker, { platform: q.platform, lang: q.lang, price: q.price, contact: q.contact, logo: q.logo, hooks: q.hooks });
     const code = encodeURIComponent(listing.code);
-    const logo = opts.logo && hasLogo ? "&logo=1" : "";
+    const logo = opts.logo && hasLogo ? `&logo=1&v=${logoVersion}` : "";
     logOperation(pool, { agency_id: broker.agency_id, broker_id: broker.id, listing_code: listing.code, operation_type: "ad_prepared", metadata: { platform: opts.platform, lang: opts.lang, logo: opts.logo, price: opts.price, channel: "app" } });
     return res.json({
       text: ad.text,
@@ -60,7 +60,7 @@ function register(api, { pool }) {
   api.get("/units/:code/ad/photos/:id", async (req, res) => {
     const out = await AdPrepare.photo(pool, req.session.broker, { code: req.params.code, id: req.params.id, fit: req.query.fit, logo: req.query.logo }, { channel: "app", path: "/api/v1/units/:code/ad/photos/:id" });
     if (!out) return res.status(404).json(NOT_FOUND);
-    return res.set({ "Content-Type": out.type, "Cache-Control": "private, max-age=3600" }).send(out.buffer);
+    return res.set(AdPrepare.photoHeaders(out, req.query)).send(out.buffer);
   });
 
   // ---- The agency's Ads settings (owner and managers) ----------------------------------------------------------------------
@@ -98,7 +98,9 @@ function register(api, { pool }) {
       limits: AdSettings.TEXTS,
       hashtags: s.hashtags || [],
       logo: Watermark.logoStyle(s),
-      hasLogo: Boolean(agency.logo_url)
+      hasLogo: Boolean(agency.logo_url),
+      logoVersion: Watermark.logoVersion(agency.logo_url, s),
+      canUploadLogo: Authz.isAgencyOwner(req.session.broker)
     });
   });
 
@@ -130,7 +132,7 @@ function register(api, { pool }) {
   api.get("/ads/logo-preview", managers, async (req, res) => {
     const out = await AdPrepare.logoPreview(pool, req.session.broker, req.query, { path: "/api/v1/ads/logo-preview" });
     if (!out) return res.status(404).json(NOT_FOUND);
-    return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=60" }).send(out);
+    return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, no-cache" }).send(out);
   });
 }
 

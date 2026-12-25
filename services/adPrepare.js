@@ -66,12 +66,13 @@ async function prepare(pool, listing, broker, input) {
   const { ctx, agency, source } = await contextFor(pool, listing, broker);
   const ad = AdText.buildAd(listing, ctx, opts);
   const { rows: images } = await pool.query(`SELECT id FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND ${Store.SHOWABLE} ORDER BY position`, [listing.id, listing.agency_id]);
-  return { opts, ad, warnings: warningsFor(ad.text, listing, broker, agency), hooks: AdText.hooksFor(listing, ctx.signals), images, hasLogo: Boolean(agency.logo_url), platform: AdText.PLATFORMS[opts.platform], agency, source };
+  return { opts, ad, warnings: warningsFor(ad.text, listing, broker, agency), hooks: AdText.hooksFor(listing, ctx.signals), images, hasLogo: Boolean(agency.logo_url), logoVersion: Watermark.logoVersion(agency.logo_url, agency.ad_settings || {}), platform: AdText.PLATFORMS[opts.platform], agency, source };
 }
 
 /**
  * A unit photo for an ad: shaped for the platform (fit) and with the agency logo (logo "1"). Same access as the unit's photos.
- * { buffer, type } or null (the ordinary 404). Busy broker or a failed watermark: the photo as stored, never an error.
+ * { buffer, type, noLogo } or null (the ordinary 404). Busy broker or a failed watermark: the photo as stored, never an error;
+ * noLogo says a logo was asked for and is not on it, so the caller can tell the user.
  */
 async function photo(pool, broker, { code, id, fit: fitIn, logo: logoIn }, { channel, path }) {
   const t0 = Date.now();
@@ -87,7 +88,8 @@ async function photo(pool, broker, { code, id, fit: fitIn, logo: logoIn }, { cha
   const plain = { buffer: file.buffer, type: /^image\/(jpeg|png|webp)$/.test(file.mimeType) ? file.mimeType : "image/jpeg" };
   if (fit === "original" && !wantsLogo) return plain;
   const gate = await RateLimit.hit(pool, `adphoto:${broker.id}`, PHOTO_LIMIT).catch(() => ({ allowed: true }));
-  if (!gate.allowed) return plain;
+  const unbranded = { ...plain, noLogo: wantsLogo };
+  if (!gate.allowed) return unbranded;
   let out;
   try {
     const agency = wantsLogo ? await agencyOf(pool, listing.agency_id) : {};
@@ -96,10 +98,19 @@ async function photo(pool, broker, { code, id, fit: fitIn, logo: logoIn }, { cha
   } catch (e) {
     ErrorReports.capture(e, { pool, source: "ads", broker, path, metadata: { step: "watermark", fit } }).catch(() => {});
     track(false, { fit, logo: wantsLogo });
-    return plain;
+    return unbranded;
   }
   track(true, { fit, logo: out.branded });
-  return { buffer: out.buffer, type: "image/jpeg" };
+  return { buffer: out.buffer, type: "image/jpeg", noLogo: wantsLogo && !out.branded };
+}
+
+/**
+ * Headers of an ad photo. With a logo, a browser may keep it for an hour only under a versioned address (?v=, which changes
+ * with the logo and its settings); otherwise it asks again. A photo that should have had the logo is flagged and never kept.
+ */
+function photoHeaders(out, query) {
+  const cache = out.noLogo ? "no-store" : query.logo === "1" && !query.v ? "private, no-cache" : "private, max-age=3600";
+  return { "Content-Type": out.type, "Cache-Control": cache, ...(out.noLogo ? { "X-Logo": "missing" } : {}) };
 }
 
 /** Warnings per Ad style text field ({ intro_ar: [...], … }, empty ones left out); the agency's own number is allowed. */
@@ -136,4 +147,4 @@ async function logoPreview(pool, broker, query, { path }) {
   }
 }
 
-module.exports = { agencyOf, unitFor, signalsFor, contextFor, allowedPhones, warningsFor, prepare, photo, styleWarnings, sampleUnit, logoPreview };
+module.exports = { agencyOf, unitFor, signalsFor, contextFor, allowedPhones, warningsFor, prepare, photo, photoHeaders, styleWarnings, sampleUnit, logoPreview };

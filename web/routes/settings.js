@@ -536,7 +536,13 @@ ${planHtml}
   web.post("/settings/logo", uploadLogo, async (req, res) => {
     const out = await AgencyLogo.setLogo(pool, req.session.broker, (req.files?.logo || [])[0]);
     if (out.error === "forbidden") return res.status(403).send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
-    return res.redirect(303, `/app/settings?logo=${out.ok ? "saved" : out.error === "bad" ? "bad" : "failed"}#brand`);
+    const result = out.ok ? "saved" : out.error === "bad" ? "bad" : "failed";
+    // Uploaded from the Ads page (reached from Prepare ad): stay there.
+    if (req.body?.from === "ads") {
+      const back = require("./adsPage").backOf(req.body.back);
+      return res.redirect(303, `/app/ads?tab=logo&logo=${result}${back ? `&back=${encodeURIComponent(back)}` : ""}`);
+    }
+    return res.redirect(303, `/app/settings?logo=${result}#brand`);
   });
 
   web.post("/settings/avatar", uploadAvatar, async (req, res) => {
