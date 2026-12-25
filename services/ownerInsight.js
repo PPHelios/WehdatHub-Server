@@ -105,7 +105,7 @@ async function rows(pool, { now = new Date() } = {}) {
       approval: a.approval, isNew: now.getTime() - ms(a.signed_up_at || a.created_at) < LIMITS.newListDays * DAY,
       lost: source === "free" && (Number(a.last_months) > 0 || (Boolean(a.paid_until) && !a.guided_pilot)),
       // Paid and past the end: in grace, read-only or blocked (what "lapsed" counts on the home card).
-      lapsed: ["grace", "readonly", "blocked"].includes(source) && Boolean(a.paid_until),
+      lapsed: Billing.LAPSED.includes(a.effective.source) && Boolean(a.paid_until),
       peopleErrors: errs.get(a.id)?.people || 0, errors: use.errors, week: use.week, prevWeek: use.prevWeek, record: a
     };
   });

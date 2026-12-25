@@ -3202,7 +3202,7 @@
       "waNumber": ["config"]
     },
     "services/signup.js": {
-      "releaseRemoved": ["db", "digits"],
+      "releaseRemoved": ["db", "digits", "telegramUserId"],
       "REMOVED": "String",
       "trialSettings": ["db"],
       "saveTrialSettings": ["db", "body"],

@@ -559,9 +559,6 @@ CREATE TABLE IF NOT EXISTS public.agencies (
   locked_prices jsonb,
   lock_until timestamp with time zone,
   founding_partner boolean DEFAULT false NOT NULL,
-  next_plan text,
-  next_plan_from timestamp with time zone,
-  price_lock_manual boolean DEFAULT false NOT NULL,
   extra_seats smallint DEFAULT 0 NOT NULL,
   analytics_enabled boolean DEFAULT false NOT NULL,
   team_style text DEFAULT 'shared'::text NOT NULL,
@@ -576,7 +573,10 @@ CREATE TABLE IF NOT EXISTS public.agencies (
   default_broker_rate_pct numeric(5,2),
   data_entry_cold_call_upload boolean DEFAULT false NOT NULL,
   is_test boolean DEFAULT false NOT NULL,
-  signup_source text
+  signup_source text,
+  next_plan text,
+  next_plan_from timestamp with time zone,
+  price_lock_manual boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.brokers (
@@ -1143,13 +1143,6 @@ CREATE TABLE IF NOT EXISTS public.app_settings (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS public.payment_proofs (
-  payment_id bigint NOT NULL,
-  mime text NOT NULL,
-  bytes bytea NOT NULL,
-  created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS public.payments (
   id bigint DEFAULT nextval('payments_id_seq'::regclass) NOT NULL,
   agency_id uuid NOT NULL,
@@ -1165,15 +1158,15 @@ CREATE TABLE IF NOT EXISTS public.payments (
   bundle_id text,
   seats smallint,
   detail jsonb,
+  gift boolean DEFAULT false NOT NULL,
+  period_start timestamp with time zone,
+  period_end timestamp with time zone,
   terms jsonb,
   proof_ref text,
   proof_at timestamp with time zone,
   received_egp integer,
   cancel_reason text,
-  reject_reason text,
-  gift boolean DEFAULT false NOT NULL,
-  period_start timestamp with time zone,
-  period_end timestamp with time zone
+  reject_reason text
 );
 
 CREATE TABLE IF NOT EXISTS public.viewings (
@@ -2848,6 +2841,13 @@ CREATE TABLE IF NOT EXISTS public.payment_offers (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.payment_proofs (
+  payment_id bigint NOT NULL,
+  mime text NOT NULL,
+  bytes bytea NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2935,6 +2935,7 @@ ALTER TABLE owner_change_requests ADD CONSTRAINT owner_change_requests_pkey PRIM
 ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_pkey PRIMARY KEY (id);
 ALTER TABLE passkey_challenges ADD CONSTRAINT passkey_challenges_pkey PRIMARY KEY (challenge);
 ALTER TABLE payment_offers ADD CONSTRAINT payment_offers_pkey PRIMARY KEY (id);
+ALTER TABLE payment_proofs ADD CONSTRAINT payment_proofs_pkey PRIMARY KEY (payment_id);
 ALTER TABLE payments ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
 ALTER TABLE place_names ADD CONSTRAINT place_names_pkey PRIMARY KEY (id);
 ALTER TABLE place_proposals ADD CONSTRAINT place_proposals_pkey PRIMARY KEY (id);
@@ -3315,7 +3316,7 @@ ALTER TABLE projects ADD CONSTRAINT projects_years_max_check CHECK (((years_max 
 ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_endpoint_check CHECK ((endpoint ~~ 'https://%'::text));
 ALTER TABLE referral_rewards ADD CONSTRAINT referral_rewards_amount_egp_check CHECK ((amount_egp >= 0));
 ALTER TABLE referral_rewards ADD CONSTRAINT referral_rewards_days_check CHECK ((days >= 0));
-ALTER TABLE referral_rewards ADD CONSTRAINT referral_rewards_status_check CHECK ((status = ANY (ARRAY['applied'::text, 'credit'::text, 'over_limit'::text])));
+ALTER TABLE referral_rewards ADD CONSTRAINT referral_rewards_status_check CHECK ((status = ANY (ARRAY['applied'::text, 'credit'::text, 'over_limit'::text, 'waiting'::text, 'declined'::text])));
 ALTER TABLE review_items ADD CONSTRAINT review_items_body_check CHECK ((length(body) <= 8000));
 ALTER TABLE review_items ADD CONSTRAINT review_items_saved_as_check CHECK ((saved_as = ANY (ARRAY['unit'::text, 'lead'::text])));
 ALTER TABLE review_items ADD CONSTRAINT review_items_source_check CHECK ((source = ANY (ARRAY['app'::text, 'whatsapp'::text])));
@@ -3548,6 +3549,7 @@ ALTER TABLE payment_offers ADD CONSTRAINT payment_offers_decided_by_fkey FOREIGN
 ALTER TABLE payment_offers ADD CONSTRAINT payment_offers_lead_id_fkey FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE SET NULL;
 ALTER TABLE payment_offers ADD CONSTRAINT payment_offers_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE SET NULL;
 ALTER TABLE payment_offers ADD CONSTRAINT payment_offers_project_id_fkey FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL;
+ALTER TABLE payment_proofs ADD CONSTRAINT payment_proofs_payment_id_fkey FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE CASCADE;
 ALTER TABLE payments ADD CONSTRAINT payments_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE payments ADD CONSTRAINT payments_bundle_id_fkey FOREIGN KEY (bundle_id) REFERENCES credit_bundles(id);
 ALTER TABLE payments ADD CONSTRAINT payments_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES brokers(id) ON DELETE SET NULL;

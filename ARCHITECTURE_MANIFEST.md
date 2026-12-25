@@ -190,6 +190,7 @@
 | `231_team_lead_requests_and_call_cancel.sql` | `lead_requests.to_role` also allows `team_lead`; `lead_events.kind` also allows `follow_up_cancelled`. |
 | `235_payment_offers.sql` | `payment_offers`: a payment plan offer frozen as client-safe facts, with its approval state, link token hash and open counts. |
 | `236_payment_periods_and_gifts.sql` | `payments.gift`, `period_start`, `period_end`: what each confirmed or gifted period covers. |
+| `239_referral_approval.sql` | `referral_rewards` statuses `waiting` and `declined`. |
 | `237_plan_terms.sql` | `payments.terms` (seats, units, credits each period bought), `agencies.next_plan` / `next_plan_from` (smaller plan from the next period), `price_lock_manual` (owner's 12 month price lock). |
 | `238_payment_proofs.sql` | `payments.proof_ref`, `proof_at`, `received_egp`, `cancel_reason`, `reject_reason`; `payment_proofs` (transfer screenshots, private). |
 | `205_owner_confirm.sql` | "Ask the owner" links: the owner's answer and the agency's decision (`services/ownerConfirm.js`, `web/routes/ownerConfirm.js`, `api/ownerConfirm.js`). |
