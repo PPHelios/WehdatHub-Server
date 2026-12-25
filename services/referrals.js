@@ -5,6 +5,7 @@
 // it is paying now, otherwise as a credit month added to its next confirmed plan payment. Once per invited agency. The inviter's month is worth at most what the invited agency
 // paid (fewer days on a dearer plan), and an agency is rewarded for at most 6 invites in 12 months.
 "use strict";
+const { withTransaction } = require("../lib/db");
 
 const crypto = require("crypto");
 const Links = require("../lib/links");
@@ -84,28 +85,50 @@ async function rewardReferrer(client, referrerId, invitedId, amount, now) {
     [r.id, now.toISOString()]
   );
   const over = past[0].n >= YEAR_LIMIT;
-  // Paying now (and not a free pilot): the days go on its paid period; otherwise they wait as a credit, worked out on the plan it buys.
-  const paying = !r.pilot && r.paid_until && new Date(r.paid_until) > now;
-  const days = !over && paying ? rewardDays(amount, await monthPrice(client, r.plan)) : 0;
-  const full = days === MONTH_DAYS;
-  if (!over) {
+  await client.query(
+    "INSERT INTO referral_rewards (referrer_id, agency_id, amount_egp, status, days, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
+    [r.id, invitedId, Math.round(amount), over ? "over_limit" : "waiting", 0, now.toISOString()]
+  );
+  const count = past[0].n + 1;
+  return {
+    referrer: null, // told when the owner approves (approveReward)
+    // Several rewards in a year may be fine; the owner takes a look.
+    flag: count > 1 ? { name: r.name, count, over } : null
+  };
+}
+
+/**
+ * The platform owner gives a waiting reward: on the inviter's paid period when it is paying (and not a free pilot),
+ * else as a credit for its next plan payment. { ok, referrer: { id, name, credited, days? }, agencyName } or { error }.
+ */
+async function approveReward(pool, id, { now = new Date() } = {}) {
+  const out = await withTransaction(pool, async (client) => {
+    const { rows } = await client.query("SELECT * FROM referral_rewards WHERE id = $1 AND status = 'waiting' FOR UPDATE", [id]);
+    const w = rows[0];
+    if (!w) return { error: "not_waiting" };
+    const { rows: found } = await client.query("SELECT id, name, plan, pilot, paid_until FROM agencies WHERE id = $1 FOR UPDATE", [w.referrer_id]);
+    const r = found[0];
+    if (!r) return { error: "not_waiting" };
+    const paying = !r.pilot && r.paid_until && new Date(r.paid_until) > now;
+    const days = paying ? rewardDays(w.amount_egp, await monthPrice(client, r.plan)) : 0;
+    const full = days === MONTH_DAYS;
     await client.query(
       paying
         ? "UPDATE agencies SET paid_until = paid_until + make_interval(months => $2, days => $3), updated_at = NOW() WHERE id = $1"
         : "UPDATE agencies SET referral_credit_months = referral_credit_months + $2, updated_at = NOW() WHERE id = $1",
       paying ? [r.id, full ? BONUS_MONTHS : 0, full ? 0 : days] : [r.id, BONUS_MONTHS]
     );
-  }
-  await client.query(
-    "INSERT INTO referral_rewards (referrer_id, agency_id, amount_egp, status, days, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
-    [r.id, invitedId, Math.round(amount), over ? "over_limit" : paying ? "applied" : "credit", days, now.toISOString()]
-  );
-  const count = past[0].n + 1;
-  return {
-    referrer: over ? null : { id: r.id, name: r.name, credited: !paying, ...(paying && !full ? { days } : {}) },
-    // Several rewards in a year may be fine; the owner takes a look.
-    flag: count > 1 ? { name: r.name, count, over } : null
-  };
+    await client.query("UPDATE referral_rewards SET status = $2, days = $3 WHERE id = $1", [id, paying ? "applied" : "credit", days]);
+    const { rows: invited } = await client.query("SELECT name FROM agencies WHERE id = $1", [w.agency_id]);
+    return { ok: true, agencyId: w.agency_id, agencyName: invited[0]?.name || "", referrer: { id: r.id, name: r.name, credited: !paying, ...(paying && !full ? { days } : {}) } };
+  });
+  if (out.ok) require("../lib/planGuard").forget(out.referrer.id);
+  return out;
+}
+
+async function declineReward(db, id) {
+  const { rowCount } = await db.query("UPDATE referral_rewards SET status = 'declined' WHERE id = $1 AND status = 'waiting'", [id]);
+  return rowCount ? { ok: true } : { error: "not_waiting" };
 }
 
 /**
@@ -194,7 +217,11 @@ async function overview(db) {
         AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift)
       ORDER BY a.name LIMIT 200`
   );
-  return { referrals, linkable };
+  const { rows: waiting } = await db.query(
+    `SELECT w.id, r.name AS referrer_name, a.name, w.amount_egp FROM referral_rewards w JOIN agencies r ON r.id = w.referrer_id LEFT JOIN agencies a ON a.id = w.agency_id
+      WHERE w.status = 'waiting' ORDER BY w.created_at LIMIT 100`
+  );
+  return { referrals, linkable, waiting };
 }
 
-module.exports = { BONUS_MONTHS, YEAR_LIMIT, normalize, newCode, linkOf, codeOf, agencyByCode, link, rewardDays, onPlanPayment, flagRepeat, summary, overview };
+module.exports = { BONUS_MONTHS, YEAR_LIMIT, normalize, newCode, linkOf, codeOf, agencyByCode, link, rewardDays, onPlanPayment, flagRepeat, summary, overview, approveReward, declineReward };

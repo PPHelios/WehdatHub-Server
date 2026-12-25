@@ -2177,6 +2177,7 @@
       "REMINDER_DAYS": "Object"
     },
     "services/billingNotices.js": {
+      "referralApproved": ["pool", "params", "params"],
       "paymentReported": ["payment", "agency", "pool"],
       "paymentRejected": ["pool", "payment", "params"],
       "paymentKeyboard": ["payment"],
@@ -3035,7 +3036,9 @@
       "onPlanPayment": ["client", "agencyId", "params"],
       "flagRepeat": ["pool", "flag"],
       "summary": ["db", "agencyId"],
-      "overview": ["db"]
+      "overview": ["db"],
+      "approveReward": ["pool", "id", "params"],
+      "declineReward": ["db", "id"]
     },
     "services/waIntake.js": {
       "receive": ["pool", "body", "params"],
@@ -3199,6 +3202,8 @@
       "waNumber": ["config"]
     },
     "services/signup.js": {
+      "releaseRemoved": ["db", "digits"],
+      "REMOVED": "String",
       "trialSettings": ["db"],
       "saveTrialSettings": ["db", "body"],
       "isOpen": ["db"],

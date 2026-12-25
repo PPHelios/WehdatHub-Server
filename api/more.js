@@ -154,7 +154,7 @@ function register(api, { pool }) {
     const Plans = require("../domain/plans");
     const canPay = isOwner || Boolean(agency?.manager_can_renew_plan);
     const canBuyCredits = isOwner || Boolean(agency?.manager_can_buy_credits);
-    const running = allowance.source === "paid";
+    const running = allowance.source === "paid" && !allowance.agency?.guided_pilot;
     const { id: activePlanId } = allowance.plan || {};
     const currentTier = Plans.tierOf(activePlanId);
     const upgrades = Billing.upgradeQuotes(agency);

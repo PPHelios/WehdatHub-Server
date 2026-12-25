@@ -57,22 +57,22 @@ function paymentRejected(pool, payment, { now = new Date() } = {}) {
   });
 }
 
+/** The inviting agency hears that its free month landed (on its paid period, or held for its next payment). */
+function referralApproved(pool, { agencyId, agencyName, referrer: r }, { now = new Date() } = {}) {
+  const gift = r.days === undefined ? ["شهر مجاني", "a free month"] : [`${r.days} يوم مجاني`, `${r.days} free day(s)`];
+  return toManagers(pool, r.id, {
+    dedupeKey: `referral_ok:${agencyId}`,
+    title: (m) =>
+      r.credited
+        ? L(m, `🎁 ${agencyName} اشتركت بدعوتك: لحد شهر مجاني هيتضاف لأول دفعة جاية ليك`, `🎁 ${agencyName} joined on your invite: up to a free month will be added to your next payment`)
+        : L(m, `🎁 ${agencyName} اشتركت بدعوتك: اتضافلك ${gift[0]}`, `🎁 ${agencyName} joined on your invite: ${gift[1]} was added to your plan`),
+    now
+  });
+}
+
 async function paymentConfirmed(pool, { payment, agency, referral = null, restored: back = null }, { now = new Date() } = {}) {
   const until = agency.paid_until ? day(agency.paid_until) : null;
   const bonus = referral ? referral.bonus : 0;
-  // The inviting agency hears that its free month landed (on its paid period, or held for its next payment).
-  if (referral && referral.referrer) {
-    const r = referral.referrer;
-    const gift = r.days === undefined ? ["شهر مجاني", "a free month"] : [`${r.days} يوم مجاني`, `${r.days} free day(s)`];
-    await toManagers(pool, r.id, {
-      dedupeKey: `referral_ok:${payment.agency_id}`,
-      title: (m) =>
-        r.credited
-          ? L(m, `🎁 ${agency.name} اشتركت بدعوتك: لحد شهر مجاني هيتضاف لأول دفعة جاية ليك`, `🎁 ${agency.name} joined on your invite: up to a free month will be added to your next payment`)
-          : L(m, `🎁 ${agency.name} اشتركت بدعوتك: اتضافلك ${gift[0]}`, `🎁 ${agency.name} joined on your invite: ${gift[1]} was added to your plan`),
-      now
-    });
-  }
   if (back) await restored(pool, { payment, agency }, { now }).catch((e) => console.warn("Restore notice failed:", e.message));
   return toManagers(pool, payment.agency_id, {
     dedupeKey: `payment_ok:${payment.id}`,
@@ -226,4 +226,4 @@ const reminderJob = () => ({
   run: async ({ pool, now }) => ({ counts: { upgrades_expired: await Billing.expireUpgrades(pool, { now }), ...(await remindEnding(pool, { now })), lapsed: (await remindLapsed(pool, { now })).sent, units: (await warnUnits(pool, { now })).sent } })
 });
 
-module.exports = { paymentReported, paymentRejected, paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };
+module.exports = { referralApproved, paymentReported, paymentRejected, paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };

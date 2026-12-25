@@ -129,7 +129,7 @@ const INVITED = {
   pending: ["مستنية موافقتنا", "Waiting for our approval"],
   approved: ["مستنية أول دفعة", "Waiting for its first payment"],
   rejected: ["اترفضت", "Rejected"],
-  rewarded: ["دفعت: الشهر المجاني اتحسب", "Paid: free month earned"]
+  rewarded: ["دفعت أول اشتراك", "Paid first subscription"]
 };
 
 function referralSection(r, lang) {
@@ -153,7 +153,7 @@ function referralSection(r, lang) {
 function planSections({ a, requests = [], limits = {}, payments, payTo, lang, manager, canRenew = manager, canBuyCredits = manager, referral = null, notice = null, created = null, quotes = {}, from = "", now = new Date() }) {
   const p = a.plan;
   // While a paid period runs: the same plan for the same length (renewal) or a higher plan (upgrade, pro-rated); nothing else.
-  const running = a.source === "paid";
+  const running = a.source === "paid" && !a.agency?.guided_pilot;
   const curTier = Plans.tierOf(p.id);
   const lastMonths = Number(a.agency?.last_months) || 0;
   const priceTag = (x, m) => Billing.renewalPrice(a.agency, x.id, m, now) || { amount: Plans.priceFor(x, m), locked: false };

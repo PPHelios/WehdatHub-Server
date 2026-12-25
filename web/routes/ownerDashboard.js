@@ -534,6 +534,15 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     return ownerView(req, res, ok(L(lang, `سماح ${r.agency.name} اتمدّد لحد ${until}.`, `${r.agency.name}'s grace now runs to ${until}.`)));
   }));
 
+  web.post("/owner/referrals/:id/:decision", ownerOnly(async (req, res, lang) => {
+    const id = uuidParam(req);
+    const approve = req.params.decision === "approve";
+    const r = id ? approve ? await Referrals.approveReward(pool, id) : await Referrals.declineReward(pool, id) : { error: "not_waiting" };
+    if (r.error) return ownerView(req, res, bad(L(lang, "المكافأة دي مش مستنية.", "That reward isn't waiting.")), 400);
+    if (approve) await BillingNotices.referralApproved(pool, r).catch((e) => console.warn("Referral notice failed:", e.message));
+    return ownerView(req, res, ok(approve ? L(lang, "المكافأة اتضافت.", "Reward given.") : L(lang, "المكافأة اترفضت.", "Reward declined.")));
+  }));
+
   web.post("/owner/referrals", ownerOnly(async (req, res, lang) => {
     const id = /^[0-9a-f-]{36}$/i.test(String(req.body.agency || "")) ? req.body.agency : null;
     const r = id ? await Referrals.link(pool, id, req.body.code) : { error: "referral" };

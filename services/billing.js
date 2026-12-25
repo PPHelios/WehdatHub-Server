@@ -141,6 +141,7 @@ async function agencyRows(db, agencyIds) {
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.grace_extra_until, a.signed_up_at, a.created_at,
             a.extra_seats, a.locked_prices, a.lock_until, a.founding_partner, a.price_lock_manual, a.next_plan, a.next_plan_from,
+            (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot,
             (SELECT jsonb_agg(jsonb_build_object('from', COALESCE(p.period_start, p.confirmed_at), 'terms', p.terms) ORDER BY p.confirmed_at)
                FROM payments p WHERE p.agency_id = a.id AND p.status = 'confirmed' AND p.terms IS NOT NULL) AS terms,
             a.manager_can_renew_plan, a.manager_can_buy_credits, a.trial_ai_credits,
@@ -476,7 +477,7 @@ const priceSnapshot = (agency) => Object.fromEntries(plansFor(agency).map((p) =>
  *   period_switch: the same plan for another length (6 to 12 months and so on).
  */
 function planChangeError(agency, eff, planId, months) {
-  if (eff.source !== "paid") return null;
+  if (eff.source !== "paid" || agency.guided_pilot) return null;
   const cur = Plans.tierOf(agency.next_plan || agency.plan);
   const next = Plans.tierOf(planId);
   if (cur < 0 || next < 0) return null;
@@ -499,7 +500,7 @@ function planChangeError(agency, eff, planId, months) {
 function quoteUpgrade(agency, planId, now = new Date()) {
   const eff = effectivePlan(agency, now);
   if (LAPSED.includes(eff.source)) return { error: "lapsed" };
-  if (eff.source !== "paid") return { error: "not_paid" };
+  if (eff.source !== "paid" || agency.guided_pilot) return { error: "not_paid" };
   if (agency.next_plan && planIdOf(agency, now) !== agency.next_plan) return { error: "downgrade_queued" };
   const target = Plans.PLANS.find((x) => x.id === planId);
   const cur = Plans.planById(planIdOf(agency, now));

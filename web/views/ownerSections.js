@@ -269,9 +269,12 @@ function referralsSection(r, lang) {
   const day = (x) => new Date(x).toISOString().slice(0, 10);
   return html`<section class="ui-card" id="referrals">
   <h2>${L(lang, "الدعوات بين الشركات", "Agency referrals")}</h2>
+  ${(r.waiting || []).length ? html`<ul class="rows">${r.waiting.map((w) => html`<li class="listrow" data-reward="${w.id}"><span>${L(lang, `مكافأة لـ ${w.referrer_name} عن ${w.name || ""}`, `Reward for ${w.referrer_name} (invited ${w.name || ""})`)}</span>
+    <span class="row"><form method="post" action="/app/owner/referrals/${w.id}/approve" data-confirm="${L(lang, "تضيف المكافأة؟", "Give this reward?")}">${Kit.button({ type: "submit", icon: "check", size: "sm", label: L(lang, "وافق", "Approve") })}</form>
+    <form method="post" action="/app/owner/referrals/${w.id}/decline" data-confirm="${L(lang, "ترفض المكافأة؟", "Decline this reward?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "ارفض", "Decline") })}</form></span></li>`)}</ul>` : ""}
   ${r.referrals.length
     ? html`<div class="ui-table-wrap"><table class="ui-table"><tbody>${r.referrals.map(
-        (x) => html`<tr data-referral-row="${x.id}"><td class="primary">${x.name}</td><td data-label="${L(lang, "دعتها", "Invited by")}">${L(lang, "←", "→")} ${x.referrer_name}${x.referrer_year > 1 ? html` <span class="ui-chip" data-referral-repeat>${L(lang, `${x.referrer_year} في سنة`, `${x.referrer_year} in a year`)}</span>` : ""}</td><td data-label="${L(lang, "الحالة", "Status")}">${x.referral_rewarded_at ? html`${L(lang, "الشهرين اتحسبوا", "Both months given")} <span dir="ltr">${day(x.referral_rewarded_at)}</span>` : L(lang, "مستنية أول دفعة", "Waiting for its first payment")}</td></tr>`
+        (x) => html`<tr data-referral-row="${x.id}"><td class="primary">${x.name}</td><td data-label="${L(lang, "دعتها", "Invited by")}">${L(lang, "←", "→")} ${x.referrer_name}${x.referrer_year > 1 ? html` <span class="ui-chip" data-referral-repeat>${L(lang, `${x.referrer_year} في سنة`, `${x.referrer_year} in a year`)}</span>` : ""}</td><td data-label="${L(lang, "الحالة", "Status")}">${x.referral_rewarded_at ? html`${L(lang, "أول دفعة وصلت", "First payment received")} <span dir="ltr">${day(x.referral_rewarded_at)}</span>` : L(lang, "مستنية أول دفعة", "Waiting for its first payment")}</td></tr>`
       )}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "مفيش دعوات لسه.", "No referrals yet.")}</p>`}
   ${r.linkable.length
