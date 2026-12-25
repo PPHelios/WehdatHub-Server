@@ -140,7 +140,7 @@ function mountApi(app, { pool, config }) {
   priv.use(require("../lib/usageLog").countActions(pool, "app"));
   priv.use((req, _res, next) => Vis.run(req.session.broker, next));
   // Data entry works on units, owners and the leases assigned to them: leads, deals, viewings, Ask and the rest are refused to that role.
-  const NOT_FOR_DATA_ENTRY = /^\/(leads|client-requests|deals|commissions|links|opened-links|viewings|ask|compare)(\/|$)/i;
+  const NOT_FOR_DATA_ENTRY = /^\/(leads|client-requests|deals|commissions|links|opened-links|viewings|ask|compare|payment)(\/|$)/i;
   priv.use((req, res, next) => (NOT_FOR_DATA_ENTRY.test(req.path) && require("../lib/authz").isDataEntry(req.session.broker) ? res.status(403).json({ error: "forbidden" }) : next()));
   require("./chatDecisions").register(priv, { pool });
   require("./ownerConfirm").register(priv, { pool });
@@ -180,6 +180,7 @@ function mountApi(app, { pool, config }) {
   require("./clientError").register(priv, { pool });
   require("./notificationSettings").register(priv, { pool });
   require("./notifications").register(priv, { pool });
+  require("./paymentOffers").register(priv, { pool });
   api.use(priv);
 
   api.use((_req, res) => res.status(404).json({ error: "not_found" }));

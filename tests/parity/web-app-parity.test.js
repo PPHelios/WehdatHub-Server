@@ -15,7 +15,8 @@ const read = (dir, re) => {
   return out;
 };
 const webPages = read("web/routes", /(?:web\.get|sendSheet)\("([^"]*)"/g);
-const apiRoutes = read("api", /api\.(?:get|post|put|patch|delete)\("([^"]*)"/g);
+// Some API files register through a small route(method, path) helper.
+const apiRoutes = read("api", /(?:api\.(?:get|post|put|patch|delete)\(|route\("(?:get|post|put|patch|delete)", )"([^"]*)"/g);
 
 test("every website page is in the parity map", () => {
   const missing = [...webPages].filter((p) => !(p in map));

@@ -3,30 +3,32 @@
 "use strict";
 
 const ClientPlans = require("./clientPlans");
+const F = require("../lib/financials");
 
-const STEP = { monthly: 1, quarterly: 3, semi_annual: 6, annual: 12 };
+const STEP = F.STEP_MONTHS;
 const MISSING = {
   down_payment: ["المقدم", "down payment"],
   installments: ["الأقساط", "installments"],
-  maintenance: ["الصيانة", "maintenance"]
+  maintenance: ["الصيانة", "maintenance"],
+  delivery: ["دفعة الاستلام", "the payment at delivery"],
+  fees: ["المصاريف", "fees"]
 };
 const amount = (v) => (Number(v) > 0 ? Math.round(Number(v)) : 0);
-const inOneYear = (from) => new Date(Date.UTC(from.getUTCFullYear() + 1, from.getUTCMonth(), from.getUTCDate()));
 
-/** A developer unit: the first plan's dated schedule, plus its extra fees. */
+/** A developer unit: the first plan's numbers (domain/paymentMath.js). Undated parts are named, never counted. */
 function fromPlan(listing, plan, now) {
-  const out = ClientPlans.schedule(listing, plan.index, { lang: "en", start: now });
-  if (!out) return null;
-  const until = inOneYear(now);
-  // The schedule dates read DD/MM/YYYY.
-  const due = out.rows.filter((r) => new Date(r.date.split("/").reverse().join("-")) < until);
-  const fees = plan.fees.filter((f) => f.currency === "EGP").reduce((sum, f) => sum + f.amount, 0);
-  const installment = amount(plan.summary.installment);
+  const raw = (listing.payment_terms?.plans || []).filter((p) => ClientPlans.usable(p))[plan.index];
+  const terms = ClientPlans.withTerms(raw, listing, now);
+  const fees = plan.fees.map((f) => ({ label: f.label, amount: f.amount, currency: f.currency }));
+  const r = F.computePlan(ClientPlans.basePrice(listing), terms, { start: now, delivery: terms.delivery_after_months, fees });
+  if (!r.ok) return null;
+  const byMonth = new Map();
+  for (const row of r.rows) if (row.month !== null && row.month <= 12) byMonth.set(row.month, (byMonth.get(row.month) || 0) + row.amount);
   return {
-    total: due.reduce((sum, r) => sum + r.total, 0) + fees,
-    monthly: installment ? Math.round(installment / (STEP[plan.frequency] || 3)) : null,
-    largest: Math.max(...due.map((r) => r.total), 0),
-    missing: plan.summary.maintenance_pct ? [] : ["maintenance"]
+    total: r.first12.total,
+    monthly: r.installment ? r.monthly : null,
+    largest: Math.max(...byMonth.values(), 0),
+    missing: r.first12.missing
   };
 }
 

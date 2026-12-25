@@ -56,6 +56,11 @@
   });
   // Cross-page fade (ui.css P28): a quick second navigation aborts the first transition; swallow that rejection so it is not an uncaught page error.
   window.addEventListener("pagereveal", function (e) { var vt = e.viewTransition; if (vt) { vt.ready.catch(function () {}); vt.finished.catch(function () {}); vt.updateCallbackDone.catch(function () {}); } });
+  // A row of page tabs that scrolls on a phone opens with the current tab in view.
+  document.querySelectorAll('.ui-tabbar.hub-tabs [aria-current="page"]').forEach(function (a) {
+    var bar = a.parentNode, i = a.getBoundingClientRect(), b = bar.getBoundingClientRect();
+    if (i.left < b.left || i.right > b.right) bar.scrollLeft += i.left + i.width / 2 - b.left - b.width / 2; // same sum in RTL and LTR
+  });
   // Radio tabs show a panel with no htmx swap: arm the charts that were hidden until now (a #hash link opens a tab too).
   document.addEventListener("change", function (e) { if (e.target.classList && e.target.classList.contains("tab-radio")) arm(document, true); });
   window.addEventListener("hashchange", function () { arm(document, true); });

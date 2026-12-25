@@ -57,6 +57,7 @@ async function exportLead(pool, actor, key, { now = new Date() } = {}) {
   );
   const deals = await pool.query("SELECT ref, unit_code, deal_type, price, status, closed_at FROM deals WHERE lead_id = $1 AND agency_id = $2 ORDER BY ref", [lead.id, actor.agency_id]);
   const offers = await pool.query("SELECT unit_code, offered_by, amount, currency, status, created_at FROM lead_offers WHERE lead_id = $1 AND agency_id = $2 ORDER BY created_at", [lead.id, actor.agency_id]);
+  const plans = await pool.query("SELECT snapshot->>'title' AS title, status, client_name, recipient_phone, sent_at, open_count, created_at FROM payment_offers WHERE lead_id = $1 AND agency_id = $2 ORDER BY created_at", [lead.id, actor.agency_id]);
   const agency = (await pool.query("SELECT name FROM agencies WHERE id = $1", [actor.agency_id])).rows[0];
   const data = {
     exported_at: iso(now),
@@ -81,6 +82,7 @@ async function exportLead(pool, actor, key, { now = new Date() } = {}) {
     units_sent: sent.rows.map((r) => ({ unit: r.code, sent_at: iso(r.created_at), opens: Number(r.open_count || 0) })),
     deals: deals.rows.map((d) => ({ reference: `D-${String(d.ref).padStart(4, "0")}`, unit: d.unit_code, type: d.deal_type, price: Number(d.price), status: d.status, closed_at: iso(d.closed_at) })),
     offers: offers.rows.map((o) => ({ unit: o.unit_code, by: o.offered_by, amount: Number(o.amount), currency: o.currency, status: o.status, at: iso(o.created_at) })),
+    payment_offers: plans.rows.map((o) => ({ title: o.title, client_name: o.client_name, phone: o.recipient_phone, status: o.status, at: iso(o.created_at), sent_at: iso(o.sent_at), opens: Number(o.open_count || 0) })),
     history: events.rows.filter((e) => !e.undone_at && e.kind !== "undo").map((e) => ({ at: iso(e.created_at), what: e.kind, ...eventData(e) }))
   };
   const txt = [
@@ -100,6 +102,9 @@ async function exportLead(pool, actor, key, { now = new Date() } = {}) {
     "",
     "Offers:",
     ...(data.offers.length ? data.offers.map((o) => `- ${o.unit || ""} ${o.amount} ${o.currency} by the ${o.by}, ${o.status}, ${o.at}`) : ["- none"]),
+    "",
+    "Payment offers:",
+    ...(data.payment_offers.length ? data.payment_offers.map((o) => `- ${o.title || ""} ${o.status}, made ${o.at}${o.sent_at ? `, sent ${o.sent_at}` : ""}, opened ${o.opens} time(s)`) : ["- none"]),
     "",
     "Deals:",
     ...(data.deals.length ? data.deals.map((d) => `- ${d.reference} ${d.unit || ""} ${d.type} ${d.price} EGP, ${d.status}, ${d.closed_at}`) : ["- none"]),
@@ -138,6 +143,8 @@ async function eraseInTx(client, agencyId, lead, { byBrokerId = null, now = new 
   // A shortlist sent to this client: the link stays, the client's answers and the tie to them go.
   await client.query("DELETE FROM shortlist_answers WHERE token_hash IN (SELECT token_hash FROM compare_links WHERE agency_id = $1 AND lead_id = $2)", [agencyId, lead.id]);
   await client.query("UPDATE compare_links SET lead_id = NULL WHERE agency_id = $1 AND lead_id = $2", [agencyId, lead.id]);
+  // Payment offers made for this client: the offer and its link stay, the client's name, number and tie go.
+  await client.query("UPDATE payment_offers SET lead_id = NULL, client_name = NULL, recipient_phone = NULL, last_visitor = NULL WHERE agency_id = $1 AND lead_id = $2", [agencyId, lead.id]);
   // Notifications about the client: their own rows go; grouped ones that carry the client's reference lose their text.
   await client.query("DELETE FROM notifications WHERE agency_id = $1 AND lead_id = $2", [agencyId, lead.id]);
   const label = Card.refLabel(lead.ref);

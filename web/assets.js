@@ -54,6 +54,8 @@ const FILES = {
   "landing/site.css": path.join(STATIC_DIR, "landing", "site.css"),
   "landing/site.js": path.join(STATIC_DIR, "landing", "site.js"),
   "landing/theme-init.js": path.join(STATIC_DIR, "landing", "theme-init.js"),
+  // The payment calculator's live update (web/routes/payment.js).
+  "calculator.js": path.join(STATIC_DIR, "calculator.js"),
   "app.css": path.join(STATIC_DIR, "app.css"),
   "theme.js": path.join(STATIC_DIR, "theme.js"),
   // Written as parts in static/app/ and joined here (web/appScript.js).

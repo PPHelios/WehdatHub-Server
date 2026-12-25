@@ -373,16 +373,33 @@ async function getProject(db, actor, id) {
 }
 
 /**
+ * A unit with what it inherits for delivery, [phase, project], for lib/financials.planDeliveryMonths when the unit has
+ * no date of its own.
+ */
+async function withDelivery(db, listing) {
+  if (!listing?.project_id) return listing;
+  const { rows } = await db.query(
+    `SELECT p.delivery_year, p.delivery_quarter, h.delivery_year AS phase_year, h.delivery_quarter AS phase_quarter
+     FROM projects p LEFT JOIN project_phases h ON h.id = $3 AND h.project_id = p.id WHERE p.id = $1 AND p.agency_id = $2`,
+    [listing.project_id, listing.agency_id, listing.phase_id || null]
+  );
+  const r = rows[0];
+  if (!r) return listing;
+  return { ...listing, delivery_fallback: [{ delivery_year: r.phase_year, delivery_quarter: r.phase_quarter }, { delivery_year: r.delivery_year, delivery_quarter: r.delivery_quarter }] };
+}
+
+/**
  * The project's units a client may be shown: active, in EGP (an EGP price page never mixes a USD/EUR unit in), no row cap
  * (getProject stops at 200 for the project page). Sold and archived units are left out.
  */
-async function availableUnits(db, actor, projectId) {
+async function availableUnits(db, actor, projectId, { anyCurrency = false } = {}) {
   if (!isId(projectId)) return [];
   const { rows } = await db.query(
-    `SELECT id, code, property_type, area_value, bedrooms, price_value, status, phase_id, developer_unit_code, inventory_type, details, feature_keys
-     FROM listings WHERE ${Vis.units("listings")} AND project_id = $1 AND agency_id = $2 AND status = 'active' AND coalesce(details->>'currency', 'EGP') = 'EGP'
+    `SELECT id, code, title, property_type, listing_type, area_value, bedrooms, price_value, status, phase_id, developer_unit_code, inventory_type, details, feature_keys,
+            delivery_year, delivery_quarter, delivery_month, is_ready
+     FROM listings WHERE ${Vis.units("listings")} AND project_id = $1 AND agency_id = $2 AND status = 'active' AND ($3 OR coalesce(details->>'currency', 'EGP') = 'EGP')
      ORDER BY code LIMIT 5000`,
-    [projectId, actor.agency_id]
+    [projectId, actor.agency_id, anyCurrency]
   );
   return rows;
 }
@@ -894,6 +911,7 @@ module.exports = {
   archiveProject,
   getProject,
   availableUnits,
+  withDelivery,
   savePhase,
   deletePhase,
   planFields,

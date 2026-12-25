@@ -157,7 +157,9 @@ describe("client pages", () => {
     expect(present.text).toContain("1 ");
     expect(present.text).not.toContain("4,000,000");
     expect(present.text).not.toContain("٤٬٠٠٠٬٠٠٠");
-    const calc = await agent.get(`/app/catalogue/projects/${project.id}/calculator`);
+    const old = await agent.get(`/app/catalogue/projects/${project.id}/calculator`);
+    expect(old.status).toBe(303);
+    const calc = await agent.get(old.headers.location);
     expect(calc.text).toContain("P-A");
     expect(calc.text).not.toContain("P-B");
     expect(calc.text).not.toContain("P-C");

@@ -42,8 +42,11 @@ test("developer plan: what the schedule asks within the year", () => {
   const r = firstYear({ listing_type: "sale", price_value: 8e6, details: {}, payment_terms: { plans: [{ down_payment_pct: 10, years: 8, frequency: "annual", maintenance_pct: 8 }] } }, { now });
   expect(r.total).toBeGreaterThanOrEqual(800000);
   expect(r.total).toBeLessThan(8e6);
+  // The installment due in month 12 belongs to the first year.
+  expect(r.total).toBe(800000 + 900000);
   expect(r.monthly).toBeGreaterThan(0);
-  expect(r.missing).toEqual([]);
+  // Maintenance is due at delivery and this unit has no delivery date: it is named, not counted.
+  expect(r.missing).toEqual(["maintenance"]);
 });
 
 test("rent, foreign currency and empty units have no total", () => {
