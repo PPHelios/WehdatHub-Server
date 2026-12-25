@@ -1,9 +1,9 @@
 # Two levels of tests, all offline (fake data, fake AI, no live DB, WhatsApp or Gemini; no credits are spent):
-# - fast (every push, about 3 minutes): the guard tests, the API and units, unit add/edit and search on the website, and the
-#   main paths in a real browser (add a unit, a look-alike unit, a lost answer, no connection, edit, search).
-# - full (about 8 minutes): the whole offline suite with the load tests, plus the browser pass when the web app or the code it
-#   uses changed. It runs on every push to main, on a pull request that is not a draft, and by hand (Run workflow).
-#   A pull request is merged only after the full run is green on its last commit: mark the draft "Ready for review" to start it.
+# - quick (about 6 minutes): the guard tests, the API and units, unit add/edit and search on the website, and the main
+#   paths in a real browser. It runs for staging (pull requests into it and pushes to it) and on draft pull requests.
+# - full (about 12 minutes): the whole offline suite with the load tests, plus the browser pass when the web app or the
+#   code it uses changed. It runs on every push to main, on a pull request into main that is not a draft, and by hand
+#   (Run workflow, on any branch). Main takes a pull request only after the full run is green on its last commit.
 # No automatic retries: a failure is fixed, never re-run until green.
 # Logs are errors-only: failing tests and the last lines are printed; passing output is kept out of the log.
 # A change that touches only docs or plan files runs nothing.
@@ -60,9 +60,16 @@ jobs:
             echo "browser=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # The quick set, in three parts side by side.
   fast:
-    # Quick feedback on draft pull requests only; every other run goes straight to the full job.
-    if: github.event_name == 'pull_request' && github.event.pull_request.draft == true
+    name: quick (${{ matrix.part }})
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.draft == true) ||
+      (github.event_name != 'workflow_dispatch' && (github.base_ref == 'staging' || github.ref == 'refs/heads/staging') && (github.event_name != 'pull_request' || github.event.pull_request.draft == false))
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [tests-1, tests-2, main-paths]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -72,14 +79,16 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run audit:schema
-      - name: Check for code mistakes
-        run: npm run lint
+      - name: Check the schema and look for code mistakes
+        if: matrix.part == 'main-paths'
+        run: npm run audit:schema && npm run lint
       - name: Run fast tests (errors only)
+        if: matrix.part != 'main-paths'
         env:
           NODE_OPTIONS: --max-old-space-size=3072
+          SHARD: ${{ matrix.part == 'tests-1' && '1/2' || '2/2' }}
         run: |
-          npm run test:fast > fast.log 2>&1 || {
+          npm run test:fast -- --shard="$SHARD" > fast.log 2>&1 || {
             grep -E '^(FAIL|not ok)|  ●|Error:|✕' fast.log | head -300
             echo '--- last 120 lines ---'
             tail -n 120 fast.log
@@ -87,11 +96,14 @@ jobs:
           }
           tail -n 5 fast.log
       - uses: actions/cache@v4
+        if: matrix.part == 'main-paths'
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+      - if: matrix.part == 'main-paths'
+        run: npx playwright install --with-deps chromium
       - name: Run main paths in the browser (errors only)
+        if: matrix.part == 'main-paths'
         run: |
           npm run test:main-paths > main-paths.log 2>&1 || {
             grep -E '^(FAIL|not ok)|  ●|Error:|✕|Page says' main-paths.log | head -300
@@ -101,11 +113,15 @@ jobs:
           }
           tail -n 5 main-paths.log
 
-  test:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+  test-part:
+    name: test part ${{ matrix.shard }}
+    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.base_ref != 'staging' && github.event.pull_request.draft == false))
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
-    # The suite takes 20 to 27 minutes on main and staging; 30 left no room.
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -114,13 +130,15 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Check for code mistakes
+        if: matrix.shard == 1
         run: npm run lint
       - name: Run offline tests (errors only)
         env:
           # Four test workers; each gets its own heap and is restarted when it grows past 1.5 GB.
           NODE_OPTIONS: --max-old-space-size=3072
+          SHARD: ${{ matrix.shard }}
         run: |
-          npm run test:ci > test.log 2>&1 || {
+          { if [ "$SHARD" = 1 ]; then npm run test:unit && npm run test:heavy; fi && npm run test:jest -- --shard="$SHARD/3"; } > test.log 2>&1 || {
             grep -E '^(FAIL|not ok)|  ●|Error:|✕' test.log | head -300
             echo '--- last 120 lines ---'
             tail -n 120 test.log
@@ -128,11 +146,28 @@ jobs:
           }
           tail -n 5 test.log
 
-  browser:
-    needs: changes
-    if: needs.changes.outputs.browser == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+  # One result under the name main's branch protection asks for. On a staging run it is skipped and carries another
+  # name, so it can never stand in for the full result on a pull request into main.
+  test:
+    name: ${{ (github.event_name != 'workflow_dispatch' && (github.base_ref == 'staging' || github.ref == 'refs/heads/staging')) && 'test (main only)' || 'test' }}
+    needs: test-part
+    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.base_ref != 'staging' && github.event.pull_request.draft == false))
     runs-on: ubuntu-latest
-    # The suite takes about 15 minutes on main and grows with each page; 20 left no room.
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.test-part.result }}
+        run: test "$RESULT" = success
+
+  browser-part:
+    name: browser part ${{ matrix.shard }}
+    needs: changes
+    if: needs.changes.outputs.browser == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.base_ref != 'staging' && github.event.pull_request.draft == false))
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -147,8 +182,10 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - name: Run browser tests (errors only)
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
-          npm run test:browser > browser.log 2>&1 || {
+          npm run test:browser -- --shard="$SHARD/2" > browser.log 2>&1 || {
             grep -E '^(FAIL|not ok)|  ●|Error:|✕' browser.log | head -300
             echo '--- last 120 lines ---'
             tail -n 120 browser.log
@@ -159,10 +196,21 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.shard }}
           path: screenshots/
           if-no-files-found: ignore
           retention-days: 7
+
+  browser:
+    name: ${{ (github.event_name != 'workflow_dispatch' && (github.base_ref == 'staging' || github.ref == 'refs/heads/staging')) && 'browser (main only)' || 'browser' }}
+    needs: [changes, browser-part]
+    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.base_ref != 'staging' && github.event.pull_request.draft == false)) && (needs.changes.result != 'success' || needs.changes.outputs.browser == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.browser-part.result }}
+        run: test "$RESULT" = success
 
   # Production deploy, only after the tests passed on main. Needs the secrets COOLIFY_DEPLOY_URL (the resource's deploy
   # webhook) and COOLIFY_TOKEN, and Coolify's own auto deploy switched off (docs/runbook.md). Without them it does nothing.
@@ -190,11 +238,11 @@ jobs:
           fi
           curl --fail --silent --show-error -X POST -H "Authorization: Bearer $TOKEN" "$DEPLOY_URL"
 
-  # The staging site (docs/staging.md), after the tests passed on the staging branch. Needs COOLIFY_STAGING_DEPLOY_URL (the
+  # The staging site (docs/staging.md), after the quick set passed on the staging branch (or the full run, by hand). Needs COOLIFY_STAGING_DEPLOY_URL (the
   # staging app's deploy webhook) and COOLIFY_TOKEN. Without them it does nothing.
   deploy-staging:
-    needs: [test, browser]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/staging' && needs.test.result == 'success' && (needs.browser.result == 'success' || needs.browser.result == 'skipped') }}
+    needs: [fast, test, browser]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/staging' && (needs.fast.result == 'success' || (needs.test.result == 'success' && (needs.browser.result == 'success' || needs.browser.result == 'skipped'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
