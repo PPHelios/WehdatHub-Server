@@ -79,14 +79,16 @@ const NAMED = {
   web_login_code: ["سجّل دخول للموقع بكود", "Signed in to the website with a code"],
   api_login_code: ["سجّل دخول للتطبيق بكود", "Signed in to the app with a code"],
   api_login_code_request: ["طلب كود دخول للتطبيق", "Asked for an app sign-in code"],
-  test_role_switch: ["غيّر دور الاختبار", "Switched the test role"]
+  test_role_switch: ["غيّر دور الاختبار", "Switched the test role"],
+  link_revoked: ["قفل لينك عام", "Switched off a public link"],
+  team_member_delete: ["مسح عضو من الفريق", "Deleted a team member"]
 };
 const WEB_POSTS = [
   [/^\/settings\b/, "غيّر الإعدادات", "Changed settings"],
   [/^\/usage\/ai-limits/, "غيّر حدود الذكاء", "Changed the AI limits"],
   [/^\/usage\/ai\b/, "غيّر ميزات الذكاء", "Changed the AI features"],
   [/^\/usage\/(fx|agency)/, "غيّر إعدادات الشركة", "Changed the agency settings"],
-  [/^\/team\/invite/, "ضاف عضو للفريق", "Added a team member"],
+  [/^\/team\/invite/, "طلب إضافة عضو للفريق", "Asked to add a team member"],
   [/^\/team\/[^/]+\/(deactivate|delete)/, "أوقف أو مسح عضو من الفريق", "Deactivated or deleted a team member"],
   [/^\/team\//, "غيّر في الفريق", "Changed something in the team"],
   [/^\/owner\/map/, "غيّر في قايمة الأماكن", "Changed the places list"],
@@ -95,6 +97,7 @@ const WEB_POSTS = [
   [/^\/deals\//, "غيّر صفقة", "Changed a deal"],
   [/^\/leads\//, "غيّر ليد", "Changed a lead"],
   [/^\/units\//, "غيّر وحدة", "Changed a unit"],
+  [/^\/cold-calls\/import/, "رفع شيت مكالمات", "Imported a cold-call sheet"],
   [/^\/import/, "حمّل بيانات", "Imported data"]
 ];
 function readableAction(action, lang) {

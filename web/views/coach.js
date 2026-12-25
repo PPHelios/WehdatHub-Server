@@ -10,7 +10,6 @@ const { L } = require("../../lib/copy");
 
 const TIPS = {
   hubTabs: ["اتنقّل بين الأقسام من هنا.", "Switch between sections from here."],
-  shortMenu: ["القايمة بقت أقصر: العمولات والعقود جوه «الصفقات»، والبحث المحفوظ جوه «طلبات الليدز»، والدليل والاستهلاك جوه «الإعدادات».", "The menu is shorter now: Commissions and leases are inside Deals, saved searches inside Client requests, and the guide and usage inside Settings."],
   leadSwipe: ["دوس على زرار الاتصال عشان تتصل، أو على ✓ عشان تسجّل مكالمة.", "Tap the call button to call, or ✓ to log a call."],
   mic: ["دوس على المايك، قول طلبك، ودوس تاني لما تخلص.", "Tap the mic, say what you need, then tap again to stop."]
 };

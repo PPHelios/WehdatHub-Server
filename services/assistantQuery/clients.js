@@ -49,10 +49,19 @@ async function runClientMatches(pool, actor, routeInfo, text, en) {
     // A range the request leaves empty is no constraint; the asked range and the request's range must overlap.
     const overlap = (rMin, rMax, wMin, wMax) => (rMax ?? Infinity) >= (wMin ?? 0) && (rMin ?? 0) <= (wMax ?? Infinity);
     const all = (need, have) => !need.length || need.some((k) => have.includes(k));
+    // Budgets are compared in EGP, as in search: a dollar or euro amount is converted at the agency's rate, and one with no rate fits no price.
+    const fx = await require("../fx").loadRates(pool, actor.agency_id);
+    const { toEgp } = require("../../domain/fx");
+    const inEgp = (f) => {
+      if (!f.currency || f.currency === "EGP" || (!f.price_min && !f.price_max)) return f;
+      const min = f.price_min ? toEgp(f.price_min, f.currency, fx) : null;
+      const max = f.price_max ? toEgp(f.price_max, f.currency, fx) : null;
+      return (f.price_min && min === null) || (f.price_max && max === null) ? { ...f, price_min: NaN, price_max: NaN } : { ...f, price_min: min, price_max: max };
+    };
     fits = (r) =>
       all(want.property_types || [], r.filters.property_types || []) && all(keys(want), keys(r.filters)) && (!want.listing_type || r.filters.listing_type === want.listing_type)
       && (!(want.property_types || []).length || (r.filters.property_types || []).length) && (!keys(want).length || keys(r.filters).length)
-      && overlap(r.filters.bedrooms_min, r.filters.bedrooms_max, want.bedrooms_min, want.bedrooms_max) && overlap(r.filters.price_min, r.filters.price_max, want.price_min, want.price_max);
+      && overlap(r.filters.bedrooms_min, r.filters.bedrooms_max, want.bedrooms_min, want.bedrooms_max) && overlap(inEgp(r.filters).price_min, inEgp(r.filters).price_max, inEgp(want).price_min, inEgp(want).price_max);
     label = Card.requestSummary(SearchLink.sanitizeFilters(want), lang);
   }
   const byLead = new Map();

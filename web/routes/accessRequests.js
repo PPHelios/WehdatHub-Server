@@ -16,7 +16,7 @@ const STATUS_LABEL = { pending: ["مستني", "Pending"], approved: ["اتوا�
 const when = (d) => (d ? new Date(d).toISOString().replace("T", " ").slice(0, 16) : "—");
 
 function register(web, { pool, page }) {
-  const guard = (req, res, next) => (Authz.isManager(req.session.broker) ? next() : res.status(404).send("Not found"));
+  const guard = (req, res, next) => (Authz.isManager(req.session.broker) ? next() : next("route"));
   const back = (v) => (typeof v === "string" && v.startsWith(PATH) && !v.startsWith("//") ? v : PATH);
 
   web.get("/access-requests", guard, async (req, res) => {

@@ -1567,10 +1567,10 @@
     },
     "lib/readCaps.js": {
       "takeOwnerPhones": ["pool", "broker", "n", "meta"],
-      "takeListRows": ["pool", "broker", "kind", "n"],
+      "takeListRows": ["pool", "broker", "kind", "n", "once"],
       "maxOffset": ["broker", "hard"],
       "answerTooDeep": ["res", "broker", "offset", "hard", "lang"],
-      "allowListRows": ["res", "pool", "broker", "kind", "n", "lang"],
+      "allowListRows": ["res", "pool", "broker", "kind", "n", "lang", "once"],
       "apiReadLimiter": ["pool"],
       "PHONE_CAP": "Object",
       "LIST_CAP": "Object",
@@ -2522,6 +2522,7 @@
       "quietJob": []
     },
     "services/leadMerge.js": {
+      "keptFor": ["pool", "viewer", "ref"],
       "MAX_PHONES": "Number",
       "mergedFields": ["keep", "drop", "params"],
       "previewFields": ["keep", "drop"],
@@ -3215,6 +3216,7 @@
       "MAX": "Number"
     },
     "services/today.js": {
+      "quietBrokerNames": ["pool", "viewer", "now"],
       "homeTiles": ["pool", "viewer", "now", "asked", "pre"],
       "reminderFor": ["pool", "viewer", "now"],
       "summarizeIntake": ["channels"],

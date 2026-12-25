@@ -250,6 +250,8 @@ function register(web, { pool, page, assets }) {
       traceRefusal(pool, req, { reason: "edit_unit_not_found", listingCode: req.params.code });
       return next();
     }
+    // A deleted unit is restored first, never edited.
+    if (found.status === "deleted") return res.redirect(303, `/app/units/${encodeURIComponent(found.code)}`);
     if (!Authz.canEdit(broker, found)) {
       // Same answer as a unit that does not exist, so a VIP unit's existence is not revealed; the reason is in the log.
       traceRefusal(pool, req, { reason: found.is_private ? "edit_vip_owner_only" : "edit_role_not_allowed", listingCode: found.code });
@@ -526,7 +528,7 @@ function register(web, { pool, page, assets }) {
 
     const out = await Edits.withCodeLock(pool, broker.agency_id, req.params.code, async (client) => {
       const listing = await Store.findByCode(client, broker.agency_id, req.params.code, { forUpdate: true });
-      if (!listing) return { rollback: true, missing: true };
+      if (!listing || listing.status === "deleted") return { rollback: true, missing: true };
       const key = await SaveKeys.claim(client, broker.agency_id, saveKey, "edit");
       if (!key.first) return { rollback: true, repeat: key.code || listing.code };
       if (!Authz.canEdit(broker, listing)) return { rollback: true, forbidden: true };
