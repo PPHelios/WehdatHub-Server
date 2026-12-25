@@ -6,12 +6,13 @@
 
 const Plans = require("../domain/plans");
 const Billing = require("./billing");
+const Stages = require("../domain/leadStages");
 const Notifications = require("../lib/notifications");
 const { withTransaction, logOperation } = require("../lib/db");
 const Vis = require("../lib/visibility");
 
 const DAY = 86400000;
-const ACTIONS = ["owner_plan", "owner_extend", "owner_deletion", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_price_lock", "owner_extra_seats", "owner_analytics", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
+const ACTIONS = ["owner_plan", "owner_extend", "owner_deletion", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_price_lock", "owner_prices", "owner_bundles", "owner_extra_seats", "owner_analytics", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
 // The first agencies on the Founding Partner list (flag set here; the extras are operational: no setup fee, migration help).
 const FOUNDING_MAX = 20;
 
@@ -71,7 +72,7 @@ async function setPlan(db, owner, agencyId, { plan, months = null, until = null,
   if (sameDay && !typedMonths) {
     paidUntil = current;
   } else if (until && !sameDay) {
-    const d = new Date(`${until}T23:59:59+02:00`);
+    const d = new Date(Stages.cairoDayAt(new Date(`${until}T12:00:00Z`), 1, 0).getTime() - 1000);
     if (Number.isNaN(d.getTime())) return { error: "invalid", field: "until" };
     paidUntil = d;
   } else if (typedMonths) {
@@ -202,14 +203,27 @@ async function announce(pool, owner, { title, body = "", now = new Date() } = {}
   const { rows: agencies } = await pool.query("SELECT id FROM agencies WHERE approval = 'approved'");
   const key = `announce:${now.getTime()}`;
   let sent = 0;
+  let failed = 0;
   for (const a of agencies) {
     for (const m of await Notifications.managersOf(pool, a.id)) {
-      await Notifications.notifyBroker(pool, m, { kind: "manager_alert", dedupeKey: key, title: `📢 ${t}`, body: b, url: "/app/notifications", now }).catch(() => {});
-      sent += 1;
+      await Notifications.notifyBroker(pool, m, { kind: "manager_alert", dedupeKey: key, title: `📢 ${t}`, body: b, url: "/app/notifications", now }).then(() => { sent += 1; }, (e) => { failed += 1; console.warn("Announcement failed:", e.message); });
     }
   }
-  logOperation(pool, { agency_id: null, broker_id: owner.id, operation_type: "owner_announcement", status: "success", metadata: { title: t, sent } });
-  return { ok: true, sent };
+  logOperation(pool, { agency_id: null, broker_id: owner.id, operation_type: "owner_announcement", status: "success", metadata: { title: t, sent, failed } });
+  return { ok: true, sent, failed };
+}
+
+const LOGGED_FIELDS = ["price_egp", "prices", "seats", "units", "credits", "active"];
+
+/** One log entry per plan or bundle that changed, each field as "old → new". */
+async function logChanges(pool, owner, type, before, after) {
+  const old = new Map(before.map((x) => [x.id, x]));
+  for (const x of after) {
+    const was = old.get(x.id);
+    const changes = LOGGED_FIELDS.filter((f) => f in x && JSON.stringify(was?.[f]) !== JSON.stringify(x[f]))
+      .map((f) => `${f}: ${was ? JSON.stringify(was[f]) : "—"} → ${JSON.stringify(x[f])}`);
+    if (changes.length) await logOperation(pool, { agency_id: null, broker_id: owner.id, operation_type: type, status: "success", metadata: { id: x.id, changes } });
+  }
 }
 
 /** The owner's own actions, newest first. */
@@ -222,4 +236,4 @@ async function auditLog(db, { limit = 50 } = {}) {
   return rows;
 }
 
-module.exports = { setPriceLock, ACTIONS, setTest, setSource, FOUNDING_MAX, foundingCount, setFounding, addExtraSeats, list, get, setPlan, extend, suspend, resume, announce, auditLog };
+module.exports = { logChanges, setPriceLock, ACTIONS, setTest, setSource, FOUNDING_MAX, foundingCount, setFounding, addExtraSeats, list, get, setPlan, extend, suspend, resume, announce, auditLog };

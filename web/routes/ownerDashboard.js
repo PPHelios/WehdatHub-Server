@@ -167,7 +167,8 @@ function register(web, { pool, page }) {
         OwnerBar.subRow(lang, "money", "now"),
         part("payments", async () => Pages.pendingCard((await data).pending, lang)),
         part("credit-requests", async () => { const list = await Credits.pendingRequests(pool); return list.length ? Sections.creditRequestsSection(list, lang) : ""; }),
-        part("money", async () => Pages.money(await data, lang))
+        part("money", async () => Pages.money(await data, lang)),
+        part("renewals", async () => Pages.renewalsCard(await Billing.renewalsDue(pool), lang))
       ];
     },
     problems: ({ part, lang, req }) => [part("problems", async () => {
@@ -364,9 +365,17 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
     if (r.error === "not_found") return notFound(req, res, page);
     return agencyView(req, res, lang, r.ok ? ok(L(lang, `رجعت (${r.brokers} بروكر).`, `Resumed (${r.brokers} brokers).`)) : bad(L(lang, "مش موقوفة.", "Not suspended.")));
   }));
+  web.get("/owner/renewals.csv", ownerOnly(async (req, res) => {
+    // A cell starting with =, +, - or @ is read as a formula by spreadsheets.
+    const cell = (v) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const rows = (await Billing.renewalsDue(pool)).map((r) => [r.name, r.plan, r.months, new Date(r.until).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }), r.egp].map(cell).join(","));
+    res.set({ "Content-Disposition": 'attachment; filename="renewals.csv"', "Cache-Control": "private, no-store" }).type("text/csv; charset=utf-8");
+    return res.send(`\ufeffagency,plan,months,ends,egp\n${rows.join("\n")}\n`);
+  }));
+
   web.post("/owner/announce", ownerOnly(async (req, res, lang) => {
     const r = await OwnerAgencies.announce(pool, req.session.broker, { title: req.body.title, body: req.body.body });
-    return ownerView(req, res, r.ok ? ok(L(lang, `الإعلان اتبعت لـ ${r.sent} مدير.`, `Sent to ${r.sent} managers.`)) : bad(L(lang, "اكتب عنوان.", "Type a title.")), r.ok ? 200 : 422);
+    return ownerView(req, res, r.ok ? ok(L(lang, `الإعلان اتبعت لـ ${r.sent} مدير.`, `Sent to ${r.sent} managers.`) + (r.failed ? L(lang, ` ${r.failed} ما وصلتلهمش.`, ` ${r.failed} did not get it.`) : "")) : bad(L(lang, "اكتب عنوان.", "Type a title.")), r.ok ? 200 : 422);
   }));
 
   web.post("/owner/signup", ownerOnly(async (req, res, lang) => {
@@ -550,8 +559,16 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     return ownerView(req, res, ok(done));
   };
 
+  /** Saves a price form and keeps what changed, old and new, in the owner's log. */
+  const logged = async (req, list, save, type) => {
+    const before = await list(pool);
+    const r = await save(pool, req.body);
+    if (!r.error) await OwnerAgencies.logChanges(pool, req.session.broker, type, before, await list(pool));
+    return r;
+  };
+
   web.post("/owner/credit-plans", ownerOnly(async (req, res, lang) =>
-    creditsDone(req, res, lang, await Credits.savePlans(pool, req.body), L(lang, "الباقات اتحفظت.", "Plans saved."), L(lang, "راجع أرقام الباقات: الاسم والسعر والمقاعد والوحدات والرصيد (ID الجديد حروف إنجليزي صغيرة وأرقام ومش مكرر).", "Check the plan numbers: names, price, seats, units, credits (a new ID is lowercase letters and digits and not already used)."))
+    creditsDone(req, res, lang, await logged(req, Credits.plans, Credits.savePlans, "owner_prices"), L(lang, "الباقات اتحفظت.", "Plans saved."), L(lang, "راجع أرقام الباقات: الاسم والسعر والمقاعد والوحدات والرصيد (ID الجديد حروف إنجليزي صغيرة وأرقام ومش مكرر).", "Check the plan numbers: names, price, seats, units, credits (a new ID is lowercase letters and digits and not already used)."))
   ));
 
   web.post("/owner/grace-ai", ownerOnly(async (req, res, lang) => {
@@ -562,7 +579,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
   }));
 
   web.post("/owner/credit-bundles", ownerOnly(async (req, res, lang) =>
-    creditsDone(req, res, lang, await Credits.saveBundles(pool, req.body), L(lang, "الحزم اتحفظت.", "Bundles saved."), L(lang, "راجع أرقام الحزم: الاسم والسعر والرصيد.", "Check the bundle numbers: name, price, credits."))
+    creditsDone(req, res, lang, await logged(req, Credits.bundles, Credits.saveBundles, "owner_bundles"), L(lang, "الحزم اتحفظت.", "Bundles saved."), L(lang, "راجع أرقام الحزم: الاسم والسعر والرصيد.", "Check the bundle numbers: name, price, credits."))
   ));
 
   web.post("/owner/credit-actions", ownerOnly(async (req, res, lang) => {

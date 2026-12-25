@@ -736,6 +736,21 @@ async function setPriceLock(db, owner, agencyId, on, { now = new Date() } = {}) 
   return { ok: true, until: rows[0].lock_until };
 }
 
+/** Paid agencies whose period ends within `days`, soonest first, with what their renewal would cost (same plan and length). */
+async function renewalsDue(db, { now = new Date(), days = 60 } = {}) {
+  const { rows } = await db.query(
+    `SELECT id FROM agencies WHERE NOT pilot AND NOT is_test AND approval = 'approved' AND paid_until > $1 AND paid_until <= $2 ORDER BY paid_until`,
+    [now.toISOString(), new Date(now.getTime() + days * DAY).toISOString()]
+  );
+  const byId = new Map((await agencyRows(db, rows.map((r) => r.id))).map((a) => [a.id, a]));
+  return rows.map(({ id }) => {
+    const a = byId.get(id);
+    const plan = a.next_plan || a.plan;
+    const months = a.last_months && Plans.priceFor(Plans.planById(plan), a.last_months) !== null ? a.last_months : Plans.periodsOf(Plans.planById(plan))[0];
+    return { id, name: a.name, plan, months: months || null, until: a.paid_until, egp: months ? renewalPrice(a, plan, months, now)?.amount ?? null : null };
+  });
+}
+
 /** The price of the next renewal when it differs from what the running period cost: { from, to, months } or null. */
 async function priceChange(db, agencyId, { now = new Date() } = {}) {
   const agency = await agencyRow(db, agencyId);
@@ -1181,6 +1196,7 @@ module.exports = {
   applyPlanChanges,
   setPriceLock,
   priceChange,
+  renewalsDue,
   planIdOf,
   expirePayments,
   submitProof,

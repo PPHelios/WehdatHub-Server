@@ -40,7 +40,7 @@ const NEED_TARGETS = {
   payments: { screen: "money" },
   creditRequests: web("/app/owner?tab=money"),
   endingSoon: { screen: "agencies", filter: "trial" },
-  lapsed: { screen: "agencies", filter: "lost" },
+  lapsed: { screen: "agencies", filter: "lapsed" },
   aiHigh: { screen: "money" },
   signups: web("/app/owner?tab=more&section=signups"),
   deletions: web("/app/owner?tab=more&section=deletions"),

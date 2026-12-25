@@ -374,8 +374,8 @@ const costOf = (action) => costs[action] ?? 0;
 function refresh(db) {
   // A post-save refresh must read again after any older refresh finishes.
   const pending = (refreshPromise?.catch(() => {}) ?? Promise.resolve()).then(async () => {
-    const [nextCosts, p, b] = await Promise.all([actionMap(db), plans(db), bundles(db)]);
-    Plans.hydrate({ plans: p, bundles: b });
+    const [nextCosts, p, b, fx] = await Promise.all([actionMap(db), plans(db), bundles(db), planningRate(db)]);
+    Plans.hydrate({ plans: p, bundles: b, fx });
     costs = { ...costs, ...nextCosts };
     loadedAt = Date.now();
   }).finally(() => {

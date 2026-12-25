@@ -1,6 +1,6 @@
 // services/adminBoard.js — The owner's board: seven tabs of numbers, computed nightly and on a manual refresh (one per
 // tab, at most every 10 minutes), then read from stored rows. Numbers only: no client names or phones. Money figures are
-// estimates: AI cost is the logged estimate converted at ADMIN_USD_EGP (default 60) and fixed costs are what the owner
+// estimates: AI cost is the logged estimate converted at the planning dollar rate (ADMIN_USD_EGP overrides) and fixed costs are what the owner
 // enters. Owner only (services/dashboards.js isOwner); the page and the refresh are checked in the route.
 "use strict";
 
@@ -24,7 +24,8 @@ const VIEWS = { today: ["overview", "operations"], agencies: ["agencies", "ai"],
 const PERIODS = [1, 7, 30];
 const REFRESH_COOLDOWN_MS = 10 * 60 * 1000;
 
-const usdToEgp = () => Number(process.env.ADMIN_USD_EGP) > 0 ? Number(process.env.ADMIN_USD_EGP) : 60;
+// The owner's planning rate (Plans page); ADMIN_USD_EGP still overrides it where set.
+const usdToEgp = () => Number(process.env.ADMIN_USD_EGP) > 0 ? Number(process.env.ADMIN_USD_EGP) : require("../domain/plans").FX.egpPerUsd;
 const round = (n, d = 2) => Math.round((Number(n) || 0) * 10 ** d) / 10 ** d;
 const pct = (part, whole) => (whole > 0 ? round((100 * part) / whole, 1) : 0);
 
@@ -138,7 +139,8 @@ async function computeOverview(pool, since, now) {
 async function computeMoney(pool, since, now) {
   const paid = await paidIn(pool, since);
   const ai = await aiTotals(pool, since);
-  const [fixed] = await rows(pool, "SELECT coalesce(sum(amount_egp), 0)::float AS egp FROM fixed_costs WHERE month >= date_trunc('month', $1::timestamptz)::date AND month <= $2::date", [since, now.toISOString().slice(0, 10)]);
+  // A month counts when it starts inside the period, and the running month always does: a 30 day view no longer adds two months.
+  const [fixed] = await rows(pool, "SELECT coalesce(sum(amount_egp), 0)::float AS egp FROM fixed_costs WHERE month <= $2::date AND (month >= $1::timestamptz::date OR month = date_trunc('month', $2::date)::date)", [since, now.toISOString().slice(0, 10)]);
   const [pending] = await rows(pool, "SELECT count(*)::int AS n FROM payments WHERE status = 'pending' AND " + notTest("payments.agency_id"));
   const fixedEgp = round(fixed.egp);
   return {
@@ -147,7 +149,7 @@ async function computeMoney(pool, since, now) {
     fixedEgp,
     netEgp: round(paid - ai.egp - fixedEgp),
     pendingPayments: pending.n,
-    note: "AI cost is an estimate at ADMIN_USD_EGP; fixed costs are the ones entered in the Money tab."
+    note: "AI cost is an estimate at the planning dollar rate; fixed costs are the ones entered in the Money tab."
   };
 }
 

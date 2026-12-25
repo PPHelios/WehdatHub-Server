@@ -696,6 +696,7 @@
       "formInput": ["p"]
     },
     "domain/plans.js": {
+      "FX": "Object",
       "isTrialPlan": ["id"],
       "TRIAL_TEAM_SEATS": "Number",
       "TRIAL_PHOTO_CAP": "Number",
@@ -2150,6 +2151,7 @@
       "applyPlanChanges": ["db", "params"],
       "setPriceLock": ["db", "owner", "agencyId", "on", "params"],
       "priceChange": ["db", "agencyId", "params"],
+      "renewalsDue": ["db", "params"],
       "planIdOf": ["agency", "now"],
       "expirePayments": ["db", "params"],
       "submitProof": ["pool", "manager", "id", "params"],
@@ -2808,6 +2810,7 @@
       "summary": ["pool", "viewer", "params"]
     },
     "services/ownerAgencies.js": {
+      "logChanges": ["pool", "owner", "type", "before", "after"],
       "setPriceLock": ["pool", "owner", "agencyId", "on"],
       "ACTIONS": "Array",
       "setTest": ["pool", "owner", "agencyId", "on"],
@@ -3751,6 +3754,7 @@
       "register": ["web", "params"]
     },
     "web/views/ownerPages.js": {
+      "renewalsCard": ["list", "lang", "now"],
       "hrefOf": ["target"],
       "agencyTags": ["a", "lang"],
       "kpiTiles": ["kpis", "lang"],
