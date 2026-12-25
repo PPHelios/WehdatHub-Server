@@ -203,7 +203,7 @@ function register(api, { pool }) {
       const criteria = Object.fromEntries(keys.map((key) => [key, filters[key] ?? null]));
       const elig = LeadRequests.alertEligibility(filters);
       const nowMs = Date.now();
-      return { id: request.id, summary: Card.requestSummary(filters, lang), criteria, total: matches.total,
+      return { id: request.id, summary: Card.requestSummary(filters, lang), criteria, edit: LeadRequests.editableCriteria(request.filters, lang), total: matches.total,
         alertsEnabled: Boolean(request.alerts_enabled), alertsBlocked: elig.missing,
         items: matches.rows.map((unit) => {
           const isPrimary = unit.inventory_type === "developer_model" || Boolean(unit.is_primary_developer);
@@ -386,6 +386,16 @@ function register(api, { pool }) {
       return res.status(status[result.error] || 422).json({ error: result.error });
     }
     return res.status(201).json({ id: result.request.id, alertsEnabled: Boolean(result.request.alerts_enabled), ...(result.alertsBlocked ? { alertsBlocked: result.alertsBlocked } : {}) });
+  });
+
+  api.post("/leads/:ref/client-requests/:id", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const lang = req.session.broker.preferred_lang === "en" ? "en" : "ar";
+    const result = await LeadRequests.editRequest(pool, req.session.broker, lead.id, req.params.id, (old, found) => LeadRequests.editFromCriteria(old, { ...req.body?.requestCriteria, lang }, found.kind));
+    if (result.error) return res.status({ forbidden: 403, not_found: 404 }[result.error] || 422).json({ error: result.error });
+    return res.json({ id: result.request.id, alertsEnabled: Boolean(result.request.alerts_enabled) });
   });
 
   api.post("/leads/:ref/claim", async (req, res) => {
@@ -647,6 +657,14 @@ function register(api, { pool }) {
     const version = req.body?.version;
     if (!Number.isSafeInteger(version) || version < 0) return res.status(422).json({ error: "invalid_update" });
     return answer(req, res, lead, await Leads.completeFollowUp(pool, req.session.broker, lead.id, { version, note: req.body.note, showing: req.body.showing === true, came: req.body.came !== false, expected: expectedOf(req.body) }));
+  });
+
+  api.post("/leads/:ref/follow-up/cancel", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const requestId = /^[\w-]{8,64}$/.test(String(req.body?.requestId || "")) ? String(req.body.requestId) : null;
+    return answer(req, res, lead, await Leads.cancelFollowUp(pool, req.session.broker, lead.id, { version: versionOf(req.body || {}), requestId }));
   });
 
   api.post("/leads/:ref/viewing/cancel", async (req, res) => {

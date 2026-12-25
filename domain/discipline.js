@@ -7,6 +7,7 @@ const UPDATE_EVENT_KINDS = Object.freeze([
   "note",
   "follow_up_set",
   "follow_up_done",
+  "follow_up_cancelled",
   "follow_up_postponed"
 ]);
 

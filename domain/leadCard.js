@@ -136,6 +136,8 @@ function timelineLine(ev, lang) {
           if (why) return `${L(lang, "✔️ اتعاين", "✔️ Showing done")}: ${L(lang, ...why)}`;
         }
         return L(lang, "✔️ المتابعة خلصت", "✔️ Follow-up done");
+      case "follow_up_cancelled":
+        return `✖️ ${L(lang, "مكالمة المتابعة اتلغت", "Follow-up call cancelled")}${d.at ? ` (${when(d.at)})` : ""}`;
       case "request_set":
         return L(lang, "🔎 الطلب اتحدث", "🔎 Request updated");
       case "match_sent":

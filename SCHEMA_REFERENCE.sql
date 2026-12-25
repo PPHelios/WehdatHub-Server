@@ -3145,7 +3145,7 @@ ALTER TABLE helper_actions ADD CONSTRAINT helper_actions_kind_check CHECK ((kind
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_kind_check CHECK ((kind = ANY (ARRAY['new'::text, 'changed'::text, 'unchanged'::text, 'invalid'::text, 'forbidden'::text, 'duplicate_code'::text, 'duplicate_unit'::text, 'photos_only'::text])));
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_source_check CHECK ((source = ANY (ARRAY['excel'::text, 'post'::text, 'chat'::text])));
 ALTER TABLE import_rows ADD CONSTRAINT import_rows_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'done'::text, 'failed'::text, 'conflict'::text])));
-ALTER TABLE lead_events ADD CONSTRAINT lead_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'inquiry'::text, 'assigned'::text, 'stage'::text, 'note'::text, 'contacted'::text, 'follow_up_set'::text, 'follow_up_done'::text, 'request_set'::text, 'match_sent'::text, 'share_opened'::text, 'deal'::text, 'exported'::text, 'merged'::text, 'undo'::text, 'flag'::text, 'flag_handled'::text, 'offer'::text])));
+ALTER TABLE lead_events ADD CONSTRAINT lead_events_kind_check CHECK ((kind = ANY (ARRAY['created'::text, 'inquiry'::text, 'assigned'::text, 'stage'::text, 'note'::text, 'contacted'::text, 'follow_up_set'::text, 'follow_up_done'::text, 'follow_up_cancelled'::text, 'request_set'::text, 'match_sent'::text, 'share_opened'::text, 'deal'::text, 'exported'::text, 'merged'::text, 'undo'::text, 'flag'::text, 'flag_handled'::text, 'offer'::text])));
 ALTER TABLE lead_intake_log ADD CONSTRAINT lead_intake_log_outcome_check CHECK ((outcome = ANY (ARRAY['created'::text, 'merged'::text, 'colleague'::text, 'repeat'::text, 'erased_before'::text, 'invalid'::text, 'test'::text, 'error'::text])));
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_name_check CHECK (((length(name) >= 1) AND (length(name) <= 60)));
 ALTER TABLE lead_intakes ADD CONSTRAINT lead_intakes_quiet_days_check CHECK (((quiet_days >= 1) AND (quiet_days <= 60)));
@@ -3156,7 +3156,7 @@ ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_amount_check CHECK ((amount >
 ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_deposit_check CHECK ((deposit > (0)::numeric));
 ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_offered_by_check CHECK ((offered_by = ANY (ARRAY['client'::text, 'owner'::text])));
 ALTER TABLE lead_offers ADD CONSTRAINT lead_offers_status_check CHECK ((status = ANY (ARRAY['open'::text, 'countered'::text, 'accepted'::text, 'declined'::text])));
-ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_to_role_check CHECK ((to_role = ANY (ARRAY['manager'::text, 'owner'::text])));
+ALTER TABLE lead_requests ADD CONSTRAINT lead_requests_to_role_check CHECK ((to_role = ANY (ARRAY['manager'::text, 'owner'::text, 'team_lead'::text])));
 ALTER TABLE leads ADD CONSTRAINT leads_check CHECK (((stage <> 'lost'::text) OR (lost_reason IS NOT NULL)));
 ALTER TABLE leads ADD CONSTRAINT leads_check1 CHECK ((phone_e164 = phones[1]));
 ALTER TABLE leads ADD CONSTRAINT leads_follow_up_kind_check CHECK ((follow_up_kind = ANY (ARRAY['call'::text, 'viewing'::text])));

@@ -397,6 +397,35 @@ async function listForBroker(pool, broker, { from, to, limit = 200, offset = 0 }
   return result;
 }
 
+/**
+ * The calendar: showings (as listForBroker) together with open follow-up calls, one time order. A call shows to whoever
+ * the lead is assigned to (and their team lead). A viewing follow-up is not listed again: its showing already is.
+ */
+async function calendarFor(pool, broker, { from, to, limit = 200, offset = 0 } = {}) {
+  const pageSize = Math.min(Math.max(parseInt(limit, 10) || 200, 1), 200);
+  const skip = Math.max(parseInt(offset, 10) || 0, 0);
+  const { rows } = await pool.query(
+    `SELECT v.id::text AS id, 'showing' AS kind, v.starts_at, v.place, v.status, v.client_proposed_at, v.client_note, ld.ref, ld.name, l.code
+       FROM viewings v JOIN leads ld ON ld.id = v.lead_id AND ld.agency_id = v.agency_id
+       LEFT JOIN listings l ON l.id = v.listing_id AND l.agency_id = v.agency_id
+       LEFT JOIN brokers assignee ON assignee.id = ld.assigned_broker_id AND assignee.agency_id = ld.agency_id
+      WHERE ${Vis.units("l")} AND ${Vis.leads("ld")}
+        AND v.agency_id = $1 AND v.status = ANY($3) AND v.starts_at >= $4 AND v.starts_at < $5
+        AND (ld.assigned_broker_id = $2 OR (ld.assigned_broker_id IS NULL AND v.broker_id = $2) OR ($6::boolean AND assignee.team_lead_id = $2))
+     UNION ALL
+     SELECT 'call:' || ld.ref, 'call', ld.next_follow_up_at, NULL, NULL, NULL, NULL, ld.ref, ld.name, NULL
+       FROM leads ld LEFT JOIN brokers assignee ON assignee.id = ld.assigned_broker_id AND assignee.agency_id = ld.agency_id
+      WHERE ${Vis.leads("ld")} AND ld.agency_id = $1 AND ld.follow_up_status = 'open' AND COALESCE(ld.follow_up_kind, 'call') = 'call'
+        AND ld.stage NOT IN ${require("../domain/leadStages").CLOSED_SQL} AND ld.next_follow_up_at >= $4 AND ld.next_follow_up_at < $5
+        AND (ld.assigned_broker_id = $2 OR ($6::boolean AND assignee.team_lead_id = $2))
+      ORDER BY starts_at, id LIMIT $7 OFFSET $8`,
+    [broker.agency_id, broker.id, OPEN, from.toISOString(), to.toISOString(), Authz.isTeamLead(broker), pageSize + 1, skip]
+  );
+  const result = rows.slice(0, pageSize);
+  result.hasMore = rows.length > pageSize;
+  return result;
+}
+
 /** The actor's own booked times for the day-and-slot picker: their showings and their call follow-ups, with the client. */
 async function slots(pool, actor, { from, to }) {
   const { rows } = await pool.query(
@@ -451,4 +480,4 @@ async function scheduled(pool, actor, range, { brokerId = null } = {}) {
   return rows;
 }
 
-module.exports = { slots, scheduled, viewingScope, OPEN, listForBroker, whenLabel, unitLabel, clientMessage, latestFor, schedule, cancel, recordOutcome, movedNotice, byToken, isLive, respond, calendarEntry, ics, googleCalendarUrl };
+module.exports = { slots, scheduled, viewingScope, OPEN, listForBroker, calendarFor, whenLabel, unitLabel, clientMessage, latestFor, schedule, cancel, recordOutcome, movedNotice, byToken, isLive, respond, calendarEntry, ics, googleCalendarUrl };
