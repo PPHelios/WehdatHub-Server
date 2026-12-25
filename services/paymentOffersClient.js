@@ -8,15 +8,23 @@ const Share = require("../lib/shareLinks");
 const Storage = require("../lib/supabase");
 const Notifications = require("../lib/notifications");
 const PublicUnit = require("../domain/publicUnit");
+const { hidesAvatar } = require("../domain/avatars");
 const Stages = require("../domain/leadStages");
 
 const sha256 = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 const day = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
 const REPEAT_MS = 10 * 1000;
 
+/** The contact the client sees; `photo` only for an active broker whose role shows an avatar. */
+function contactWithPhoto(broker, agency) {
+  const contact = PublicUnit.contactOf(broker, agency);
+  if (!contact) return null;
+  return { ...contact, photo: broker?.avatar_path && !hidesAvatar(broker.role) ? Storage.photoUrl(broker.avatar_path) : null };
+}
+
 /**
  * What the client page may show, or null (unknown link, never approved, or older than 180 days as share links are). A withdrawn offer carries only the contact.
- * @returns {{ offer, snapshot|null, photos, agency, contact, revoked, expired, unavailable, row } | null} `row` is for the
+ * @returns {{ offer, snapshot|null, photos, agency, contact, revoked, unavailable, row } | null} `row` is for the
  *   record functions and renderPdf, never for the page.
  */
 async function resolveByToken(pool, slug, token, { now = new Date() } = {}) {
@@ -33,7 +41,7 @@ async function resolveByToken(pool, slug, token, { now = new Date() } = {}) {
   const agency = { id: offer.agency_id, name: agency_name, logo_url: agency_logo_url ? Storage.photoUrl(agency_logo_url) : null, phone: agency_phone, slug: agency_slug };
   let broker = null;
   if (offer.broker_id) {
-    const b = await pool.query("SELECT id, agency_id, name, role, phone_number, phone_normalized, contact_phone, preferred_lang, is_active, notify_prefs FROM brokers WHERE id = $1 AND agency_id = $2", [offer.broker_id, offer.agency_id]);
+    const b = await pool.query("SELECT id, agency_id, name, role, phone_number, phone_normalized, contact_phone, preferred_lang, is_active, notify_prefs, avatar_path FROM brokers WHERE id = $1 AND agency_id = $2", [offer.broker_id, offer.agency_id]);
     broker = b.rows[0] || null;
   }
   // Checked on every open, as share links are: a sold, private or held back unit says so.
@@ -46,13 +54,12 @@ async function resolveByToken(pool, slug, token, { now = new Date() } = {}) {
   const revoked = offer.status === "revoked";
   const { photo_keys = [], listed_price: _listed, ...snapshot } = offer.snapshot;
   return {
-    offer: { id: offer.id, kind: offer.kind, lang: offer.lang, client_name: offer.client_name, valid_until: day(offer.valid_until) },
+    offer: { id: offer.id, kind: offer.kind, lang: offer.lang, client_name: offer.client_name },
     snapshot: revoked ? null : snapshot,
     photos: revoked ? [] : photo_keys.map((k) => Storage.photoUrl(k)),
     agency,
-    contact: PublicUnit.contactOf(broker?.is_active ? broker : null, agency),
+    contact: contactWithPhoto(broker?.is_active ? broker : null, agency),
     revoked,
-    expired: day(offer.valid_until) < Stages.toCairoLocal(now).slice(0, 10),
     unavailable,
     row: { ...offer, broker }
   };
@@ -108,39 +115,58 @@ async function count(pool, resolved, column, visit) {
 const recordPdf = (pool, resolved, visit = {}) => count(pool, resolved, "pdf_count", visit);
 const recordShowing = (pool, resolved, visit = {}) => count(pool, resolved, "showing_count", visit);
 
-/** The agency logo as a data URI for the PDF, or null. */
-async function logoData(url) {
+/** A stored picture as a data URI, shrunk by `shape` for the PDF; null on any failure or after a few seconds. */
+async function pictureData(value, shape, format = "png") {
+  const url = value ? Storage.photoUrl(value) : null;
   if (!url) return null;
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
     if (!res.ok) return null;
-    const png = await require("../lib/images").openImage(Buffer.from(await res.arrayBuffer()), { failOn: "none" }).resize(240, 240, { fit: "inside" }).png().toBuffer();
-    return `data:image/png;base64,${png.toString("base64")}`;
+    const image = shape(require("../lib/images").openImage(Buffer.from(await res.arrayBuffer()), { failOn: "none" }).rotate());
+    const buffer = await (format === "jpeg" ? image.jpeg({ quality: 90 }) : image.png()).toBuffer();
+    return `data:image/${format};base64,${buffer.toString("base64")}`;
   } catch {
     return null;
   }
+}
+
+/** Up to four short facts for the PDF's cover: the unit's area, rooms and delivery, then floor and finishing. */
+function coverFacts(s) {
+  const lines = [...(s.specs || [])].filter((x) => /^(📐|🏢)/u.test(x)).sort((a, b) => Number(b.startsWith("📐")) - Number(a.startsWith("📐")));
+  const facts = lines.flatMap((x) => x.replace(/^\S+\s*/u, "").split(" · ")).filter((x) => x && !x.includes("❔"));
+  return (facts.length ? facts : [s.place, s.delivery, s.project?.developer].filter(Boolean)).slice(0, 4);
 }
 
 /** The PDF of an offer row (the client page's resolved.row, or the broker's): { filename, pdf }. */
 async function renderPdf(pool, r) {
   const { rows } = await pool.query("SELECT name, logo_url, phone FROM agencies WHERE id = $1", [r.agency_id]);
   const agency = rows[0] || {};
-  const b = r.broker_id ? (await pool.query("SELECT name, contact_phone, phone_normalized, phone_number, is_active FROM brokers WHERE id = $1 AND agency_id = $2", [r.broker_id, r.agency_id])).rows[0] : null;
+  const b = r.broker_id ? (await pool.query("SELECT name, role, avatar_path, contact_phone, phone_normalized, phone_number, is_active FROM brokers WHERE id = $1 AND agency_id = $2", [r.broker_id, r.agency_id])).rows[0] : null;
   const s = r.snapshot;
-  const pdf = await require("../lib/schedulePdf").renderSchedulePdf({
+  const Pdf = require("../lib/schedulePdf");
+  const broker = b?.is_active ? b : null;
+  // A role that shows no photo (domain/avatars) gets no initials circle either.
+  const hideAvatar = Boolean(broker && hidesAvatar(broker.role));
+  const [logo, photo, face] = await Promise.all([
+    pictureData(agency.logo_url, (i) => i.resize(240, 240, { fit: "inside" })),
+    pictureData(s.photo_keys?.[0], (i) => i.resize(Pdf.COVER.width, Pdf.COVER.height, { fit: "cover", position: "attention" }), "jpeg"),
+    pictureData(hideAvatar ? null : broker?.avatar_path, (i) => i.resize(184, 184, { fit: "cover", position: "attention" }))
+  ]);
+  const pdf = await Pdf.renderSchedulePdf({
     lang: r.lang,
-    agency: { name: agency.name, logo: await logoData(agency.logo_url ? Storage.photoUrl(agency.logo_url) : null) },
+    agency: { name: agency.name, logo },
+    photo,
+    facts: coverFacts(s),
     unit: s.code ? { code: s.code, headline: s.title } : null,
     title: s.title,
     price: s.price,
     currency: s.currency,
     price_date: s.price_date,
-    valid_until: day(r.valid_until),
     options: s.options.map((o) => ({ title: o.title, result: o.result })),
-    contact: PublicUnit.contactOf(b?.is_active ? b : null, agency),
+    contact: { ...PublicUnit.contactOf(broker, agency), photo: face, hideAvatar },
     today: Stages.toCairoLocal(new Date()).slice(0, 10)
   });
   return { filename: `payment-offer-${String(s.code || r.id.slice(0, 8)).replace(/[^A-Za-z0-9_-]/g, "")}.pdf`, pdf };
 }
 
-module.exports = { resolveByToken, recordOpen, recordPdf, recordShowing, renderPdf };
+module.exports = { pictureData, coverFacts, resolveByToken, recordOpen, recordPdf, recordShowing, renderPdf };

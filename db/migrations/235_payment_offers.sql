@@ -18,7 +18,6 @@ CREATE TABLE IF NOT EXISTS payment_offers (
   decided_by uuid REFERENCES brokers(id) ON DELETE SET NULL,
   decided_at timestamptz,
   decline_note text,
-  valid_until date NOT NULL,
   token_hash text UNIQUE,
   sent_at timestamptz,
   open_count integer NOT NULL DEFAULT 0,

@@ -206,7 +206,7 @@ function mountWeb(app, { pool, config }) {
     return res.status(403).type("text/plain").send(req.lang === "en" ? "Not available for data entry" : "مش متاح لمدخل البيانات");
   });
   // Every change under these areas is written to the audit log first; if that fails the change is refused.
-  priv.use(Audit.auditWrites(pool, /^\/(catalogue|settings|team|owner|owners|usage|units\/[^/]+\/project)(\/|$)/));
+  priv.use(Audit.auditWrites(pool, /^\/(catalogue|settings|team|owner|owners|usage|payment|units\/[^/]+\/project)(\/|$)/));
   // Saving an import (units or a cold-call sheet) is logged too; previews and photo uploads are not.
   priv.use(Audit.auditWrites(pool, /^\/(import\/[^/]+\/apply|cold-calls\/import\/[^/]+\/apply)$/));
   // The bell count in the top bar (pages only; htmx partials don't render the bar).
@@ -254,6 +254,8 @@ function mountWeb(app, { pool, config }) {
   require("./routes/landing").mountLanding(app, { pool, assets });
   require("./routes/legal").mountLegal(app, { assets });
   require("./routes/accountDeletion").mountPublic(app, { assets });
+  // A client's payment offer: /<agency-slug>/offer/<token>.
+  require("./routes/publicOffer").mountPublic(app, { pool, assets });
   // Public unit pages last: /<agency-slug>/<unit-code>?s=<token> (reserved slugs never reach them).
   require("./routes/publicUnit").mountPublic(app, { pool, assets });
   return { assets };

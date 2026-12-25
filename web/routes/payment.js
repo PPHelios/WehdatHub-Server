@@ -33,10 +33,9 @@ const ERRORS = {
   needs_approval: ["العرض لسه مستني موافقة المدير.", "The offer is still waiting for approval."],
   declined: ["العرض ده اترفض.", "This offer was declined."],
   revoked: ["العرض ده اتسحب.", "This offer was withdrawn."],
-  expired: ["مدة العرض خلصت. اعمل عرض جديد.", "This offer has expired. Make a new one."],
   not_waiting: ["العرض مش مستني موافقة.", "The offer is not waiting for approval."],
-  to: ["اكتب رقم موبايل صحيح.", "Enter a valid mobile number."],
-  valid_days: ["مدة العرض من يوم لحد 30 يوم.", "Validity is 1 to 30 days."]
+  link_expired: ["اللينك بقى قديم ومبيفتحش. اعمل عرض جديد.", "This link is too old to open. Make a new offer."],
+  to: ["اكتب رقم موبايل صحيح.", "Enter a valid mobile number."]
 };
 
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -190,17 +189,20 @@ function bar(view) {
   if (quote.error) return Kit.notice({ tone: "warn", text: errorLine(quote, lang), data: { "pay-error": quote.field || quote.error } });
   const reasons = [...new Set(quote.exceptions.flat())];
   const currency = view.source.currency;
+  // Side by side the currency is said once above the table, so the figures fit a phone.
+  const several = quote.results.length > 1;
+  const money = (n, r) => (several ? V.number(n) : V.money(n, lang, r.currency || currency));
   const rows = [
-    ["down", s.down, (r) => V.money(r.down, lang, r.currency || currency)],
-    ["installment", s.installment, (r) => (r.installments ? V.installments(r, lang, r.currency || currency) : "—")],
-    ["first12", s.first12, (r) => V.first12(r, lang)],
-    ["total", s.total, (r) => V.money(r.grand_total, lang, r.currency || currency)]
+    ["down", s.down, (r) => money(r.down, r)],
+    ["installment", s.installment, (r) => (!r.installments ? "—" : several ? html`<bdi dir="ltr">${r.installments} × ${V.number(r.installment)}</bdi>` : V.installments(r, lang, r.currency || currency))],
+    ["first12", s.first12, (r) => (!several ? V.first12(r, lang) : r.first12.missing.length ? V.fill(s.atLeast, { v: V.number(r.first12.total) }) : V.number(r.first12.total))],
+    ["total", s.total, (r) => money(r.grand_total, r)]
   ];
   const failed = quote.results.map((r, i) => (r.ok ? "" : Kit.notice({ tone: "bad", text: `${quote.results.length > 1 ? `${titleOf(view, i)}: ` : ""}${V.errorText(r.error, lang)}`, data: { "pay-error": r.error } })));
   const good = quote.results.filter((r) => r.ok);
   const figures = quote.results.length === 1
     ? good.length ? V.pairs(rows.map(([key, label, of]) => [label, of(good[0]), key]), "pay-figs") : ""
-    : html`<table class="pay-compare"><thead><tr><th><span class="sr-only">${s.item}</span></th>${quote.results.map((_, i) => html`<th scope="col" dir="auto">${titleOf(view, i)}</th>`)}</tr></thead>
+    : html`<table class="pay-compare"><thead><tr><th><span class="muted">${V.currencyName(currency, lang)}</span></th>${quote.results.map((_, i) => html`<th scope="col">${V.fill(s.option, { n: i + 1 })}</th>`)}</tr></thead>
       <tbody>${rows.map(([key, label, of]) => html`<tr data-fig="${key}"><th scope="row">${label}</th>${quote.results.map((r) => html`<td>${r.ok ? of(r) : "—"}</td>`)}</tr>`)}</tbody></table>`;
   return html`${reasons.length ? Kit.notice({ tone: "warn", text: V.fill(s.outside, { s: V.reasonsText(reasons, lang) }), data: { "pay-outside": reasons.join(" ") } }) : ""}${failed}${figures}`;
 }
@@ -215,7 +217,7 @@ function resultPart(view) {
   ${ready ? Kit.button({ href: "#pay-send", label: approval ? s.sendApproval : s.send, icon: "send", size: "sm", cls: "pay-go" }) : ""}
 </section>
 <div class="stack pay-more">
-  ${quote.error ? "" : quote.results.map((r, i) => (r.ok ? Kit.card({ title: quote.results.length > 1 ? titleOf(view, i) : "", data: { "pay-detail": i }, body: V.resultDetails(r, lang, { name: `pay${i}` }) }) : ""))}
+  ${quote.error ? "" : quote.results.map((r, i) => (r.ok ? Kit.card({ title: quote.results.length > 1 ? html`${V.fill(s.option, { n: i + 1 })} · <bdi>${titleOf(view, i)}</bdi>` : "", data: { "pay-detail": i }, body: V.resultDetails(r, lang, { name: `pay${i}` }) }) : ""))}
   ${ready ? html`<p>${Kit.button({ href: `/app/payment/schedule.xlsx?${query}`, label: s.excel, variant: "quiet", size: "sm", icon: "spreadsheet", data: { "excel-link": true } })}</p>` : ""}
   ${V.disclaimerText(lang)}
 </div>`;
@@ -229,7 +231,7 @@ function optionFields(view, o, i) {
   const s = V.t(lang);
   const resale = source.unit?.resale;
   const frequencies = V.FREQUENCIES.map((f) => [f, s[f]]);
-  const chip = (key, label) => Kit.chip({ text: label, type: "submit", name: "pick", value: `${i}:${key}`, pressed: o.k === key });
+  const chip = (key, label) => Kit.chip({ text: html`<bdi>${label}</bdi>`, type: "submit", name: "pick", value: `${i}:${key}`, pressed: o.k === key });
   const milestones = parsed(o.ms);
   const fees = source.fees.length
     ? html`<fieldset class="pay-fees"><legend>${s.fees}</legend>${source.fees.map((f) => Kit.checkbox({ name: `fee${i}`, value: f.key, checked: o.fee.includes(f.key), label: `${f.label}: ${V.money(f.amount, lang, f.currency)}` }))}</fieldset>`
@@ -256,7 +258,7 @@ function calcForm(view) {
   ${Kit.button({ label: s.calculate, cls: "sr-only", attrs: { tabindex: "-1" } })}
   ${target.unit ? hidden("unit", target.unit) : hidden("project", target.project)}${source.lead ? hidden("lead", source.lead.ref) : ""}${hidden("n", state.options.length)}
   ${source.kind === "project" && priceable(source).length
-    ? html`${Kit.select({ name: "pu", label: s.pickUnit, value: state.picked, width: "full", options: [["", s.anyUnit], ...priceable(source).map((u) => [u.code, `${u.code} · ${V.money(u.price, lang, u.currency)}`])] })}${hidden("pu_was", state.picked)}`
+    ? html`${Kit.select({ name: "pu", label: s.pickUnit, value: state.picked, width: "full", options: [["", s.anyUnit], ...priceable(source).map((u) => [u.code, `\u2068${u.code}\u2069 · \u2068${V.money(u.price, lang, u.currency)}\u2069`])] })}${hidden("pu_was", state.picked)}`
     : ""}
   ${input("price", `${s.price} (${V.currencyName(source.currency, lang)})`, state.price)}
   ${state.options.map((o, i) => optionFields(view, o, i))}
@@ -281,7 +283,6 @@ function sendForm(req, view, values = {}) {
       ${Kit.textInput({ name: "client_name", label: s.clientName, value: values.client_name || "", width: "full", maxlength: 80 })}
       ${Kit.phoneField(lang, { name: "to", label: s.clientPhone, value: values.to })}`}
   ${Kit.select({ name: "lang", label: s.messageLang, value: values.lang || view.clientLang, options: [["ar", "العربية"], ["en", "English"]] })}
-  ${Kit.select({ name: "valid_days", label: s.validFor, value: values.valid_days || "7", options: [7, 14, 30].map((n) => [String(n), V.fill(s.days, { n })]) })}
   ${Kit.button({ label: approval ? s.sendApproval : s.create, icon: "send", disabled: !ready, data: { "pay-create": true }, attrs: { "data-send": s.create, "data-approval": s.sendApproval } })}
 </form>`;
 }
@@ -335,7 +336,7 @@ function register(web, { pool, page, assets }) {
     const name = source.unit ? source.unit.title : source.project.name;
     const price = source.unit?.price ? V.money(source.unit.price, lang, source.currency) : "";
     const back = target.unit ? { href: `/app/units/${encodeURIComponent(source.unit.code)}`, label: source.unit.code } : { href: `/app/catalogue/projects/${source.project.id}`, label: source.project.name };
-    const body = html`${Kit.pageHeading({ title: s.calculator, glyph: "calculator", description: [name, price].filter(Boolean).join(" · "), back })}
+    const body = html`${Kit.pageHeading({ title: s.calculator, glyph: "calculator", description: html`<bdi>${name}</bdi>${price ? html` · <bdi>${price}</bdi>` : ""}`, back })}
     ${error ? Kit.notice({ tone: "bad", text: error, data: { "pay-failed": true } }) : ""}
     <div class="pay-layout" data-pay>
       ${calcForm(view)}
@@ -403,7 +404,7 @@ function register(web, { pool, page, assets }) {
     const params = new URLSearchParams(String(req.body.state || ""));
     const view = await load(req, params);
     if (view.error) return fail(req, res, view);
-    const values = Object.fromEntries(["lead", "client_name", "to", "lang", "valid_days"].map((k) => [k, String(req.body[k] || "").trim().slice(0, 80)]));
+    const values = Object.fromEntries(["lead", "client_name", "to", "lang"].map((k) => [k, String(req.body[k] || "").trim().slice(0, 80)]));
     const out = await Offers.create(pool, me(req), { ...view.body, ...values });
     if (out.error) return calculator(req, res, params, { error: errorLine(out, view.lang), values, status: 422 });
     return res.redirect(303, `/app/payment/offers/${out.offer.id}?done=${out.offer.status === "needs_approval" ? "waiting" : "created"}`);
@@ -447,11 +448,10 @@ function register(web, { pool, page, assets }) {
     ${error ? Kit.notice({ tone: "bad", text: error, data: { "offer-error": true } }) : ""}
     <section class="ui-card stack" data-offer="${o.id}">
       <h2 dir="auto">${o.title}</h2>
-      <p>${[o.code, V.money(o.price, lang, o.currency)].filter(Boolean).join(" · ")}${who ? html` · ${who}` : ""}</p>
-      <p class="muted ui-small">${V.fill(s.priceAt, { d: V.day(o.price_date) })} · ${V.fill(s.validUntil, { d: V.day(o.valid_until) })}${o.by && !o.mine ? ` · ${V.fill(s.by, { n: o.by })}` : ""}</p>
+      <p>${o.code ? html`<bdi dir="ltr">${o.code}</bdi> · ` : ""}<bdi>${V.money(o.price, lang, o.currency)}</bdi>${who ? html` · <bdi>${who}</bdi>` : ""}</p>
+      <p class="muted ui-small">${V.fill(s.priceAt, { d: V.day(o.price_date) })}${o.by && !o.mine ? ` · ${V.fill(s.by, { n: o.by })}` : ""}</p>
       ${V.statusPills(o, lang)}
     </section>
-    ${o.expired ? Kit.notice({ tone: "warn", text: s.expiredNote }) : ""}
     ${o.price_changed ? Kit.notice({ tone: "warn", text: V.fill(s.priceChanged, { v: V.money(o.price_changed.now, lang, o.currency) }), data: { "price-changed": true } }) : ""}
     ${reasons ? Kit.notice({ tone: "warn", text: reasons, data: { "pay-outside": o.reasons.join(" ") } }) : ""}
     ${o.status === "needs_approval" && !o.can_decide ? Kit.notice({ tone: "info", text: s.waitingApproval }) : ""}
@@ -474,7 +474,7 @@ function register(web, { pool, page, assets }) {
     ${o.sent_at
       ? Kit.card({ data: { "offer-opens": o.opens }, body: V.pairs([[s.opens, o.opens], [s.pdfs, o.pdfs], [s.showings, o.showings], [s.lastOpened, o.last_opened_at ? V.date(o.last_opened_at) : s.notOpened]]) })
       : ""}
-    ${o.options.map((opt, i) => Kit.card({ title: opt.title || (o.options.length > 1 ? V.fill(s.option, { n: i + 1 }) : ""), body: V.resultDetails(opt.result, lang, { name: `offer${i}` }) }))}
+    ${o.options.map((opt, i) => Kit.card({ title: html`<bdi>${opt.title || (o.options.length > 1 ? V.fill(s.option, { n: i + 1 }) : "")}</bdi>`, body: V.resultDetails(opt.result, lang, { name: `offer${i}` }) }))}
     ${V.disclaimerText(lang)}
     ${mayWithdraw ? html`<form method="post" action="${action("revoke")}" data-confirm="${s.withdrawAsk}">${csrf}${Kit.button({ label: s.withdraw, variant: "quiet", danger: true, size: "sm", icon: "stop", data: { "offer-withdraw": true } })}</form>` : ""}`;
     return page(req, res, { title: `${s.offer} · ${o.code || o.title}`, nav: "payoffers", body }, status);
@@ -569,12 +569,9 @@ async function leadSection(pool, broker, lead, { canWork, lang }) {
   const out = await Offers.list(pool, broker, { lead: ref });
   const items = out.items || [];
   if (!items.length && !canWork) return "";
-  return Kit.card({
-    id: "payment-offers",
-    title: s.offers,
-    body: html`${items.length ? html`<div class="stack">${items.slice(0, 3).map((o) => V.offerRow(o, lang))}</div>` : html`<p class="muted">${s.noOffers}</p>`}
-    <p class="row wrap">${canWork ? Kit.button({ href: `/app/payment/fit?lead=${ref}`, label: s.budgetFit, variant: "quiet", size: "sm", icon: "money" }) : ""} ${out.total > 3 ? Kit.button({ href: `/app/payment/offers?lead=${ref}`, label: s.allOffers, variant: "quiet", size: "sm" }) : ""}</p>`
-  });
+  return html`<section class="ui-card stack" id="payment-offers"><h2>${icon("card", 18)} ${s.offers}</h2>
+    ${items.length ? html`<div class="stack">${items.slice(0, 3).map((o) => V.offerRow(o, lang))}</div>` : html`<p class="muted">${s.noOffers}</p>`}
+    <p class="row wrap">${canWork ? Kit.button({ href: `/app/payment/fit?lead=${ref}`, label: s.budgetFit, variant: "quiet", size: "sm", icon: "money" }) : ""} ${out.total > 3 ? Kit.button({ href: `/app/payment/offers?lead=${ref}`, label: s.allOffers, variant: "quiet", size: "sm" }) : ""}</p></section>`;
 }
 
 module.exports = { register, leadSection };

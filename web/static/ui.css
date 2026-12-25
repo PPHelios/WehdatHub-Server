@@ -2344,3 +2344,50 @@ body:has(> .tour-card) main { padding-block-end: 280px; }
 body:has(.searchbox.float) > .tour-card { inset-block-end: calc(var(--tabbar-h) + var(--bottom-safe) + 80px); }
 @media (min-width: 720px) { .tour-card { inset-inline: auto 16px; inline-size: 360px; } }
 @media (prefers-reduced-motion: no-preference) { .tour-card { animation: home-reveal .28s ease-out backwards; } }
+
+/* Payment calculator, payment offers and the budget search (web/views/payment.js). */
+.pay-layout { display: flex; flex-direction: column; gap: 12px; }
+.pay-layout > * { min-width: 0; margin-block: 0; }
+/* On a phone the result figures stay at the bottom of the screen while the fields above them change. */
+.pay-result { display: contents; }
+.pay-bar { position: sticky; inset-block-end: calc(var(--tabbar-h) + var(--bottom-safe) + 8px); z-index: 4; padding: 10px 12px; margin: 0; box-shadow: var(--shadow-lg); }
+.pay-bar .ui-notice { margin: 0 0 6px; padding-block: 6px; font-size: var(--t-sm); }
+.pay-bar .pay-go { margin-block-start: 6px; }
+html:has([data-calc]) { scroll-padding-block-end: 260px; }
+.pay-result.is-stale .pay-bar, .pay-result.is-stale .pay-more { opacity: 0.55; }
+.pay-option { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pay-fees { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pay-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 0; }
+.pay-figs dt { font-size: var(--t-micro); color: var(--muted); }
+.pay-figs dd { margin: 0; font-weight: 800; }
+.pay-kv { margin: 0; }
+.pay-kv > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 4px; border-block-end: 1px solid var(--line); }
+.pay-kv dt { color: var(--muted); font-size: var(--t-body-sm); min-width: 0; }
+.pay-kv dd { margin: 0; font-weight: 700; text-align: end; }
+.pay-compare, .pay-rows { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+.pay-compare { table-layout: fixed; }
+.pay-compare thead th:first-child { width: 22%; }
+.pay-compare th, .pay-compare td { font-size: var(--t-micro); }
+.pay-compare th, .pay-compare td, .pay-rows th, .pay-rows td { padding: 5px 3px; border-block-end: 1px solid var(--line); text-align: start; vertical-align: top; }
+.pay-compare td { font-weight: 700; overflow-wrap: normal; padding-inline: 2px; }
+.pay-compare bdi { white-space: nowrap; }
+.pay-rows { min-width: 0; }
+.pay-rows td:first-child, .pay-rows td:last-child { white-space: nowrap; }
+.pay-rows td:last-child, .pay-rows thead th:last-child { text-align: end; }
+.pay-rows tfoot th, .pay-rows tfoot td { font-weight: 800; }
+.pay-missing { color: var(--warn); margin: 0; }
+.pay-disclaimer { font-size: var(--t-body-sm); color: var(--muted); }
+.pay-offer { display: flex; flex-direction: column; gap: 2px; margin: 0; color: var(--ink); text-decoration: none; }
+.pay-offer p { margin: 0; }
+.pay-send textarea, [data-sent] textarea { min-width: 0; }
+@media (min-width: 900px) {
+  .pay-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .pay-form { grid-column: 1; grid-row: 1; }
+  .pay-send { grid-column: 1; grid-row: 2; }
+  .pay-result { display: flex; flex-direction: column; gap: 12px; grid-column: 2; grid-row: 1 / span 2; align-self: stretch; }
+  .pay-bar { inset-block-start: 70px; inset-block-end: auto; }
+  html:has([data-calc]) { scroll-padding-block-end: 0; }
+}
+/* The unit page's schedule: tighter than the page's other tables, so date, item and amount fit a phone. */
+article[data-public-unit] #plans table.pay-rows th, article[data-public-unit] #plans table.pay-rows td { padding: 7px 4px; font-size: var(--t-sm); }
+@media (max-width: 420px) { article[data-public-unit] #plans table.pay-rows th, article[data-public-unit] #plans table.pay-rows td { font-size: var(--t-micro); padding-inline: 3px; } }

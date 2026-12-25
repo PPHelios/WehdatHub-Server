@@ -102,14 +102,16 @@ const from = () => `FROM payment_offers o
   LEFT JOIN listings u ON u.id = o.listing_id AND u.agency_id = o.agency_id AND ${Vis.units("u")}`;
 const COLS = "o.*, b.name AS by_name, ld.ref AS lead_ref, ld.name AS lead_name, ld.assigned_broker_id, la.team_lead_id AS assignee_team_lead_id, u.price_value AS unit_price, u.status AS unit_status";
 
+// As resolveByToken: an older link is dead, so it is not sent again.
+const LINK_DAYS = 180;
+
 /** An offer as the website and the app read it. */
 function view(r, actor, { now = new Date() } = {}) {
   const s = r.snapshot;
   const manager = Authz.isManager(actor);
   const mine = r.broker_id === actor.id;
   const holds = r.assigned_broker_id === actor.id || (Authz.isTeamLead(actor) && r.assignee_team_lead_id === actor.id);
-  const validUntil = day(r.valid_until);
-  const expired = validUntil < Source.today(now);
+  const linkDead = now - new Date(r.created_at) >= LINK_DAYS * 86400000;
   const current = Math.round(Number(r.unit_price)) || null;
   return {
     id: r.id,
@@ -125,8 +127,6 @@ function view(r, actor, { now = new Date() } = {}) {
     price: s.price,
     currency: s.currency,
     price_date: s.price_date,
-    valid_until: validUntil,
-    expired,
     options: s.options,
     opens: r.open_count,
     pdfs: r.pdf_count,
@@ -138,7 +138,7 @@ function view(r, actor, { now = new Date() } = {}) {
     by: r.by_name || null,
     mine,
     can_decide: manager && r.status === "needs_approval",
-    can_send: r.status === "ready" && !expired && (mine || manager || holds),
+    can_send: r.status === "ready" && !linkDead && (mine || manager || holds),
     price_changed: s.listed_price && current && current !== s.listed_price ? { now: current } : null,
     decline_note: r.decline_note || null,
     disclaimer: Text.disclaimer(actor.preferred_lang === "en" ? "en" : "ar")
@@ -213,7 +213,7 @@ async function planRefusal(pool, actor, opts) {
 }
 
 /**
- * Makes an offer. input: { unit|project, price?, options[1..3], lead?, to?, client_name?, valid_days (1..30, 7), lang }.
+ * Makes an offer. input: { unit|project, price?, options[1..3], lead?, to?, client_name?, lang }.
  * The numbers are worked again here. → { offer } or { error, field? }.
  */
 async function create(pool, actor, input = {}, { now = new Date(), planState = null } = {}) {
@@ -225,8 +225,6 @@ async function create(pool, actor, input = {}, { now = new Date(), planState = n
   if (q.error) return q;
   const failed = q.results.find((r) => !r.ok);
   if (failed) return { error: "invalid", field: failed.error };
-  const days = input.valid_days === undefined || input.valid_days === null || input.valid_days === "" ? 7 : Source.number(input.valid_days, 30);
-  if (!Number.isInteger(days) || days < 1) return { error: "invalid", field: "valid_days" };
   let lead = null;
   if (input.lead) {
     lead = await Source.leadFor(pool, actor, input.lead);
@@ -245,12 +243,11 @@ async function create(pool, actor, input = {}, { now = new Date(), planState = n
   const status = reasons.length && !Authz.isManager(actor) ? "needs_approval" : "ready";
   const snapshot = await snapshotOf(pool, actor, s, q, lang);
   const id = crypto.randomUUID();
-  const validUntil = new Date(Date.parse(`${Source.today(now)}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
   await pool.query(
-    `INSERT INTO payment_offers (id, agency_id, broker_id, lead_id, kind, listing_id, project_id, lang, client_name, recipient_phone, snapshot, status, reasons, valid_until, token_hash, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, $16, $16)`,
+    `INSERT INTO payment_offers (id, agency_id, broker_id, lead_id, kind, listing_id, project_id, lang, client_name, recipient_phone, snapshot, status, reasons, token_hash, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, $15)`,
     [id, actor.agency_id, actor.id, lead?.id || null, s.kind, s.listing?.id || null, s.project?.id || null, lang,
-      String(input.client_name || lead?.name || "").trim().slice(0, 80) || null, phone, JSON.stringify(snapshot), status, reasons, validUntil, sha256(tokenOf(id)), now.toISOString()]
+      String(input.client_name || lead?.name || "").trim().slice(0, 80) || null, phone, JSON.stringify(snapshot), status, reasons, sha256(tokenOf(id)), now.toISOString()]
   );
   if (status === "needs_approval") await alertManagers(pool, actor, id, snapshot.code || snapshot.title, lead?.id || null);
   return get(pool, actor, id, { now });
@@ -306,7 +303,7 @@ async function send(pool, actor, id, { now = new Date(), planState = null } = {}
   if (!r) return { error: "not_found" };
   const offer = view(r, actor, { now });
   if (r.status !== "ready") return { error: r.status };
-  if (offer.expired) return { error: "expired" };
+  if (now - new Date(r.created_at) >= LINK_DAYS * 86400000) return { error: "link_expired" };
   if (!offer.can_send) return { error: "forbidden" };
   if (r.listing_id && r.unit_status !== "active") return { error: "not_active" };
   const refused = await planRefusal(pool, actor, { now, planState });

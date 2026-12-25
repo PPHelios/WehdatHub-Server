@@ -2816,7 +2816,6 @@ CREATE TABLE IF NOT EXISTS public.payment_offers (
   decided_by uuid,
   decided_at timestamp with time zone,
   decline_note text,
-  valid_until date NOT NULL,
   token_hash text,
   sent_at timestamp with time zone,
   open_count integer DEFAULT 0 NOT NULL,

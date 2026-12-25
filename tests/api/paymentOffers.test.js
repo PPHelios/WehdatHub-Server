@@ -138,7 +138,15 @@ test("the client link counts the client's opens only, and a withdrawn offer show
   await h.query("UPDATE payment_offers SET created_at = now() - interval '1 minute' WHERE id = $1", [made.id]);
   const token = Offers.tokenOf(made.id);
   const resolved = await Offers.resolveByToken(h.pool, "agency-alpha", token);
-  expect(resolved).toMatchObject({ revoked: false, expired: false, unavailable: false });
+  expect(resolved).toMatchObject({ revoked: false, unavailable: false });
+  expect(resolved.contact).toMatchObject({ photo: null });
+  await h.query("UPDATE brokers SET avatar_path = 'avatars/b.jpg' WHERE id = $1", [h.BROKERS.broker.id]);
+  expect((await Offers.resolveByToken(h.pool, "agency-alpha", token)).contact.photo).toContain("avatars/b.jpg");
+  // The link stops after 180 days, and so does sending it.
+  const later = new Date(Date.now() + 181 * 86400000);
+  expect(await Offers.resolveByToken(h.pool, "agency-alpha", token, { now: later })).toBeNull();
+  expect(await Offers.send(h.pool, await actor("broker"), made.id, { now: later })).toMatchObject({ error: "link_expired" });
+  expect(JSON.stringify([resolved.offer, made])).not.toMatch(/valid_until|expired/);
   expect(JSON.stringify(resolved.snapshot)).not.toMatch(/SENTINEL|01099998888|project:secret|photo_keys/);
   expect(await Offers.resolveByToken(h.pool, "agency-beta", token)).toBeNull();
   const ua = "Mozilla/5.0 (iPhone)";

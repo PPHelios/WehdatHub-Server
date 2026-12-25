@@ -23,10 +23,10 @@ const SchedulePdf = require("../../lib/schedulePdf");
 const Compare = require("../../lib/compareLinks");
 const OwnerConfirm = require("../../services/ownerConfirm");
 const FirstYear = require("../../domain/firstYear");
-const { fetchBuf } = require("../../lib/flyerAssets");
+const { pictureData, coverFacts } = require("../../services/paymentOffersClient");
+const { hidesAvatar } = require("../../domain/avatars");
 const { photoUrl } = require("../../lib/supabase");
 const { carousel } = require("../views/carousel");
-const { openImage } = require("../../lib/images");
 const { RESERVED_SLUGS } = require("../../domain/slug");
 const Session = require("../session");
 const { securityHeaders, sameOrigin } = require("../security");
@@ -37,6 +37,7 @@ const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
 const CODE = /^[A-Za-z0-9][A-Za-z0-9_\-.]{1,29}$/;
 const { L } = require("../../lib/copy");
 const { phoneField } = require("../views/phoneHelp");
+const { disclaimerText } = require("../views/payment");
 const INTEREST_IP = { limit: 5, windowSec: 3600 };
 const INTEREST_LINK = { limit: 20, windowSec: 24 * 3600 };
 const PDF_IP = { limit: 20, windowSec: 3600 };
@@ -86,24 +87,24 @@ function formatFactItem(f, lang) {
   return html`<li><div class="fact-head">${iconName ? html`<span class="fact-ico">${icon(iconName, 14)}</span>` : ""}<span class="fact-lbl">${label}</span></div><strong class="fact-val">${value}</strong></li>`;
 }
 
-function interestForm(u, { action, error, values = {}, sent }) {
+function interestForm(u, { action, error, values = {}, sent, words = {} }) {
   const lang = u.lang;
   if (sent) {
     return Kit.notice({
       tone: "ok",
       title: L(lang, "وصلنا طلبك", "We got your request"),
-      text: L(lang, "هنكلمك قريب بخصوص الوحدة دي.", "We'll call you soon about this unit."),
+      text: words.sent || L(lang, "هنكلمك قريب بخصوص الوحدة دي.", "We'll call you soon about this unit."),
       attrs: { id: "interest" }
     });
   }
   return html`<form method="post" action="${action}" class="ui-card stack" id="interest">
-  <h2>${icon("leads", 18)} ${L(lang, "مهتم بالوحدة دي؟", "Interested in this unit?")}</h2>
+  <h2>${icon("leads", 18)} ${words.title || L(lang, "مهتم بالوحدة دي؟", "Interested in this unit?")}</h2>
   ${error ? Kit.notice({ tone: "bad", text: INTEREST_ERRORS[error][lang === "en" ? 1 : 0] }) : ""}
   <label>${L(lang, "الاسم", "Name")} <input name="name" required maxlength="60" autocomplete="name" value="${values.name || ""}"></label>
   ${phoneField(lang, { name: "phone", label: L(lang, "الموبايل", "Mobile"), value: values.phone, required: true })}
   <label>${L(lang, "رسالة (اختياري)", "Message (optional)")} <textarea name="message" maxlength="500" rows="2">${values.message || ""}</textarea></label>
   <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
-  ${Kit.button({ label: L(lang, "ابعت", "Send") })}
+  ${Kit.button({ label: words.button || L(lang, "ابعت", "Send") })}
   <p class="muted ui-small">${L(lang, "لما تبعت، بتوافق إن الشركة تتواصل معاك بخصوص الوحدة دي وتحفظ اسمك ورقمك عشان المتابعة.", "By sending, you agree the agency may contact you about this unit and keep your name and number for that.")}</p>
 </form>`;
 }
@@ -119,6 +120,21 @@ ${u.agency.name ? html`<meta property="og:site_name" content="${u.agency.name}">
 <meta name="twitter:card" content="${u.og.image ? "summary_large_image" : "summary"}">`;
 }
 
+/** One plan's dated table: date, item, amount (maintenance on its own lines) and the total, narrow enough for a phone. */
+function scheduleTable(schedule, plan, lang) {
+  const currency = schedule.plan.currency;
+  const maintenance = L(lang, "الصيانة", "Maintenance");
+  const rows = schedule.rows.flatMap((r) => [
+    ...(r.amount > 0 ? [{ date: r.date, label: r.label, amount: r.amount }] : []),
+    ...(r.maintenance > 0 ? [{ date: r.date, label: maintenance, amount: r.maintenance }] : [])
+  ]);
+  if (schedule.plan.summary.maintenance && !schedule.totals.maintenance_scheduled) rows.push({ date: null, label: maintenance, amount: schedule.plan.summary.maintenance });
+  const total = rows.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+  return html`<table class="pay-rows" data-schedule="${plan}"><thead><tr><th scope="col">${L(lang, "الميعاد", "Due")}</th><th scope="col">${L(lang, "البند", "Item")}</th><th scope="col">${L(lang, "المبلغ", "Amount")}</th></tr></thead>
+    <tbody>${rows.map((r) => html`<tr><td>${r.date ? html`<bdi dir="ltr">${r.date}</bdi>` : L(lang, "الميعاد مش محدد", "Date not set")}</td><td>${r.label}</td><td>${money(r.amount, lang, currency)}</td></tr>`)}</tbody>
+    <tfoot><tr><th scope="row" colspan="2">${schedule.plan.fees.length ? L(lang, "الإجمالي من غير المصاريف", "Total without fees") : L(lang, "الإجمالي", "Total")}</th><td>${money(total, lang, currency)}</td></tr></tfoot></table>`;
+}
+
 /** C7: the plans with their numbers; one plan's dated schedule when chosen (?plan=), and its PDF. */
 function plansSection(u, { base, plan = null, schedule = null }) {
   const lang = u.lang;
@@ -131,15 +147,15 @@ function plansSection(u, { base, plan = null, schedule = null }) {
       <li>${L(lang, "المقدم", "Down payment")} ${p.down_payment_pct}%: <strong>${money(p.summary.down_payment, lang, p.currency)}</strong></li>
       ${p.summary.installments ? html`<li>${p.summary.installments} ${L(lang, "قسط", "installments")} ${p.frequency_label}: <strong>${money(p.summary.installment, lang, p.currency)}</strong></li>` : ""}
       ${p.summary.milestones.map((m) => html`<li>${L(lang, "دفعة", "Milestone")} ${m.pct}% ${L(lang, `بعد ${m.months} شهر`, `after ${m.months} months`)}: ${money(m.amount, lang, p.currency)}</li>`)}
+      ${p.summary.at_delivery ? html`<li>${L(lang, "دفعة الاستلام", "Payment at delivery")}: ${money(p.summary.at_delivery, lang, p.currency)}</li>` : ""}
       ${p.discount_pct ? html`<li>${L(lang, "خصم", "Discount")} ${p.discount_pct}%</li>` : ""}
       ${p.summary.maintenance ? html`<li>${L(lang, "الصيانة", "Maintenance")} ${p.summary.maintenance_pct}%: ${money(p.summary.maintenance, lang, p.currency)}</li>` : ""}
       ${p.fees.map((f) => html`<li>${f.label}: ${money(f.amount, lang, f.currency)} · ${L(lang, "الميعاد غير محدد", "Due date unspecified")}</li>`)}
     </ul>
     <p class="row wrap">${Kit.button({ href: `${base}&plan=${p.index}#plans`, label: L(lang, "جدول الأقساط", "Payment schedule"), variant: "quiet" })} ${Kit.button({ href: `${base.replace("?", "/schedule.pdf?")}&plan=${p.index}`, label: "PDF", icon: "book", variant: "quiet", data: { "schedule-pdf": p.index } })}</p>
   </div>`)}
-  ${schedule ? html`<div class="scroll" data-schedule="${plan}"><table><thead><tr><th>#</th><th>${L(lang, "الميعاد", "Due")}</th><th>${L(lang, "البند", "Item")}</th><th>${L(lang, "المبلغ", "Amount")}</th>${schedule.totals.maintenance_scheduled ? html`<th>${L(lang, "الصيانة", "Maintenance")}</th>` : ""}</tr></thead>
-    <tbody>${schedule.rows.map((r) => html`<tr><td>${r.n}</td><td dir="ltr">${r.date}</td><td>${r.label}</td><td>${money(r.amount, lang, schedule.plan.currency)}</td>${schedule.totals.maintenance_scheduled ? html`<td>${r.maintenance ? money(r.maintenance, lang, schedule.plan.currency) : "—"}</td>` : ""}</tr>`)}</tbody></table></div>
-    <p class="muted">${L(lang, "جدول تقريبي (للتوضيح) محسوب من النهارده، مش عقد. الأسعار والخطط ممكن تتغير.", "An indicative schedule counted from today, not a contract. Prices and plans may change.")}</p>` : ""}
+  ${schedule ? scheduleTable(schedule, plan, lang) : ""}
+  ${disclaimerText(lang)}
 </section>`;
 }
 
@@ -276,19 +292,6 @@ function compareBody(units, { agency, contact, lang, otherLangUrl, answers = {},
 /** Cairo's today at midnight (UTC date), the first row of a schedule. */
 const cairoToday = () => new Date(`${Stages.toCairoLocal(new Date()).slice(0, 10)}T00:00:00Z`);
 
-/** The agency logo as a small PNG data URI for the PDF (the flyer's safe fetch), or null. */
-async function logoData(url) {
-  if (!url) return null;
-  try {
-    const buf = await fetchBuf(photoUrl(url));
-    if (!buf) return null;
-    const png = await openImage(buf, { failOn: "none" }).resize(240, 240, { fit: "inside" }).png().toBuffer();
-    return `data:image/png;base64,${png.toString("base64")}`;
-  } catch {
-    return null;
-  }
-}
-
 /** Mounts the public pages on the app (after /app, /webhook and /health). */
 function mountPublic(app, { pool, assets }) {
   const notFound = (res) =>
@@ -327,7 +330,9 @@ function mountPublic(app, { pool, assets }) {
   }
 
   async function render(req, res, { resolved, token, lang }, interest = {}, status = null, { team = false } = {}) {
-    const { listing, agency, broker } = resolved;
+    const { agency, broker } = resolved;
+    // Delivery from the phase or project, for the facts and the plans' dates.
+    const listing = await Catalogue.withDelivery(pool, resolved.listing);
     const pageUrl = Links.unitPageUrl(agency.slug, listing.code, token);
     const base = `/${agency.slug}/${encodeURIComponent(listing.code)}?s=${encodeURIComponent(token)}`;
     const otherLangUrl = `${base}&lang=${lang === "en" ? "ar" : "en"}`;
@@ -375,7 +380,7 @@ function mountPublic(app, { pool, assets }) {
   }
 
   function plansView(unit, listing, base, planParam, lang) {
-    const plan = /^\d$/.test(String(planParam ?? "")) ? Number(planParam) : null;
+    const plan = /^\d{1,2}$/.test(String(planParam ?? "")) ? Number(planParam) : null;
     const schedule = plan !== null && unit.plans[plan] ? ClientPlans.schedule(listing, plan, { lang, start: cairoToday() }) : null;
     return { base, plan: schedule ? plan : null, schedule };
   }
@@ -434,7 +439,8 @@ function mountPublic(app, { pool, assets }) {
     await Compare.recordOpen(pool, resolved, { userAgent: req.get("user-agent"), viewerAgencyId: req.session?.agency?.id || null }).catch((e) => console.warn("Compare open record failed:", e.message));
     const broker = resolved.broker?.is_active ? resolved.broker : null;
     const units = [];
-    for (const listing of resolved.listings) {
+    for (let listing of resolved.listings) {
+      listing = await Catalogue.withDelivery(pool, listing);
       if (listing.status !== "active") {
         units.push({ ...PublicUnit.unavailable(listing, { agency: resolved.agency, lang }), per_m2: null });
         continue;
@@ -467,20 +473,33 @@ function mountPublic(app, { pool, assets }) {
     if (skip(req)) return next();
     const ctx = await load(req, res);
     if (!ctx) return undefined;
-    const { listing, agency, broker } = ctx.resolved;
-    if (listing.status !== "active") return notFound(res);
+    const { agency, broker } = ctx.resolved;
+    if (ctx.resolved.listing.status !== "active") return notFound(res);
+    const listing = await Catalogue.withDelivery(pool, ctx.resolved.listing);
     const byIp = await RateLimit.hit(pool, `pdf:ip:${req.ip}`, PDF_IP);
     if (!byIp.allowed) return res.status(429).set("Retry-After", String(byIp.retryAfterSec)).send("Too many requests");
-    const plan = /^\d$/.test(String(req.query.plan ?? "")) ? Number(req.query.plan) : 0;
+    const plan = /^\d{1,2}$/.test(String(req.query.plan ?? "")) ? Number(req.query.plan) : 0;
     const schedule = ClientPlans.schedule(listing, plan, { lang: ctx.lang, start: cairoToday() });
     if (!schedule) return notFound(res);
     const unit = PublicUnit.toPublicUnit(listing, { agency, broker: broker?.is_active ? broker : null, lang: ctx.lang });
+    const sender = broker?.is_active ? broker : null;
+    // A role that shows no photo (domain/avatars) gets none here either.
+    const hideAvatar = Boolean(sender && hidesAvatar(sender.role));
+    const first = (await pool.query("SELECT url FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated', 'layout')) ORDER BY position LIMIT 1", [listing.id, listing.agency_id])).rows[0]?.url
+      || (await Gallery.sharedFor(pool, listing, { limit: 1 }))[0]?.url;
+    const [logo, cover, face] = await Promise.all([
+      pictureData(unit.agency.logo_url, (i) => i.resize(240, 240, { fit: "inside" })),
+      pictureData(first, (i) => i.resize(SchedulePdf.COVER.width, SchedulePdf.COVER.height, { fit: "cover", position: "attention" }), "jpeg"),
+      pictureData(hideAvatar ? null : sender?.avatar_path, (i) => i.resize(184, 184, { fit: "cover" }))
+    ]);
     const pdf = await SchedulePdf.renderSchedulePdf({
       lang: ctx.lang,
-      agency: { name: unit.agency.name, logo: await logoData(unit.agency.logo_url) },
+      agency: { name: unit.agency.name, logo },
+      photo: cover,
+      facts: coverFacts({ specs: unit.facts }),
       unit: { code: unit.code, headline: unit.headline },
       schedule,
-      contact: unit.contact,
+      contact: { ...unit.contact, photo: face, hideAvatar },
       today: Stages.toCairoLocal(new Date()).slice(0, 10)
     });
     return res
@@ -561,4 +580,4 @@ function mountPublic(app, { pool, assets }) {
   });
 }
 
-module.exports = { mountPublic };
+module.exports = { formatFactItem, interestForm, INTEREST_IP, INTEREST_LINK, PDF_IP, mountPublic };

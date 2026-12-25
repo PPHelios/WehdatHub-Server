@@ -7,6 +7,7 @@ const ClientPlans = require("../../domain/clientPlans");
 const { rowLabel } = require("../../domain/paymentRows");
 const { disclaimer, disclaimerShort } = require("../../domain/paymentOfferText");
 const Pdf = require("../../lib/schedulePdf");
+const Client = require("../../services/paymentOffersClient");
 const { compute } = require("../../domain/paymentMath");
 
 jest.setTimeout(180000);
@@ -38,20 +39,32 @@ const result = (n) => ({
   ]
 });
 const offerData = (lang, name = NAME) => ({
-  ...base(lang, name), unit: { code: "PH-2041" }, title: name, price: 12500000, currency: "EGP", price_date: "2026-12-20", valid_until: "2027-01-01",
+  ...base(lang, name), unit: { code: "PH-2041" }, title: name, price: 12500000, currency: "EGP", price_date: "2026-12-20",
   options: [{ title: name, result: result(40) }, { title: "Palm Hills 8 years", result: result(32) }, { result: result(4) }]
 });
 
-/** Dark pixels in the page's padding (a little short of it, for the edges of glyphs). */
+/**
+ * Pixels drawn in the page's padding (a little short of it, for the edges of glyphs). The brand band at the top runs to
+ * the paper's edges: beside it only the band's own colour may be, and below it the padding is white.
+ */
 async function inPadding(svg) {
   const { W, H, PAD } = Pdf.PAGE;
   const { data, info } = await sharp(Buffer.from(svg)).flatten({ background: "#ffffff" }).raw().toBuffer({ resolveWithObject: true });
+  const at = (x, y) => data.subarray((y * W + x) * info.channels, (y * W + x) * info.channels + 3);
+  const band = at(0, 0);
+  const isBand = (p) => p[0] === band[0] && p[1] === band[1] && p[2] === band[2];
+  let bandEnd = 0;
+  while (bandEnd < H && isBand(at(0, bandEnd))) bandEnd++;
+  expect(bandEnd).toBeGreaterThan(60);
+  expect(bandEnd).toBeLessThan(320);
   const edge = PAD - 2;
   let found = 0;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
-      if (x >= edge && x < W - edge && y >= edge && y < H - edge) continue;
-      if (data[(y * W + x) * info.channels] < 250) found++;
+      const side = x < edge || x >= W - edge;
+      // The row where the band ends is blended.
+      if (y < bandEnd - 1) found += side && !isBand(at(x, y)) ? 1 : 0;
+      else if (y > bandEnd && (side || y >= H - edge)) found += at(x, y)[0] < 250 ? 1 : 0;
     }
   return found;
 }
@@ -79,6 +92,58 @@ test("an offer drawn from the shared math's own results stays inside the page", 
   for (const svg of await Pdf.renderPages({ ...offerData("ar"), options })) expect(await inPadding(svg)).toBe(0);
 });
 
+const picture = async (width, height, background) => `data:image/png;base64,${(await sharp({ create: { width, height, channels: 3, background } }).png().toBuffer()).toString("base64")}`;
+const long20 = (options) => ({
+  ...offerData("ar"),
+  options: Array.from({ length: options }, () => ({ result: { ...result(80), by_year: Array.from({ length: 20 }, (_, i) => ({ year: i + 1, total: 1187500 })) } }))
+});
+
+test.each([1, 3])("%i option(s), 20 years, logo, cover and contact photo: inside the padding and under 1.5 MB", async (count) => {
+  const data = long20(count);
+  data.agency.logo = await picture(240, 120, "#cc3333");
+  data.photo = await picture(Pdf.COVER.width, Pdf.COVER.height, "#3355aa");
+  data.contact.photo = await picture(160, 160, "#888888");
+  data.facts = ["📐 185م", "3 غرف", "تشطيب كامل", "استلام 2028", "a fifth that is left out"];
+  for (const svg of await Pdf.renderPages(data)) expect(await inPadding(svg)).toBe(0);
+  expect((await Pdf.renderSchedulePdf(data)).length).toBeLessThan(1.5 * 1024 * 1024);
+});
+
+test("no logo and no photo: nothing is drawn for them, and a hidden avatar shows no initial", () => {
+  const images = (node) => (node?.type === "img" ? 1 : [].concat(node?.props?.children || []).reduce((a, c) => a + (typeof c === "object" ? images(c) : 0), 0));
+  const data = offerData("en", "Palm Hills");
+  expect(Pdf.pages(data).reduce((a, p) => a + images(p), 0)).toBe(0);
+  const words = (node) => (typeof node === "string" ? node : [].concat(node?.props?.children || []).map(words).join("|"));
+  const shown = words(Pdf.pages({ ...data, contact: { name: "Mona", phone: "+201001234567" } })[0]);
+  const hidden = words(Pdf.pages({ ...data, contact: { name: "Mona", phone: "+201001234567", hideAvatar: true } })[0]);
+  expect(shown).toContain("|M|");
+  expect(hidden).not.toContain("|M|");
+});
+
+test("the offer's pictures: fetched for the PDF, left out when they fail or the role shows no photo", async () => {
+  const bytes = await sharp({ create: { width: 600, height: 400, channels: 3, background: "#884422" } }).png().toBuffer();
+  const asked = [];
+  const original = global.fetch;
+  global.fetch = async (url) => {
+    asked.push(String(url));
+    return /logos/.test(url) ? Promise.reject(new Error("down")) : { ok: true, arrayBuffer: async () => bytes };
+  };
+  try {
+    const make = (role) => {
+      const broker = { name: "Mona", role, avatar_path: "avatars/a.jpg", phone_number: "201001234567", is_active: true };
+      const pool = { query: async (q) => ({ rows: [/agencies/.test(q) ? { name: "A", logo_url: "logos/l.png" } : broker] }) };
+      const run = compute({ price: 1000000, start: "2026-12-25", plan: { down_payment_pct: 10, years: 2 } });
+      return Client.renderPdf(pool, { id: "12345678", agency_id: "a", broker_id: "b", lang: "ar", snapshot: { title: "T", code: "X-1", price: 1000000, currency: "EGP", photo_keys: ["listings/x.jpg"], options: [{ result: run }] } });
+    };
+    expect((await make("broker")).pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(asked.filter((u) => /avatars/.test(u))).toHaveLength(1);
+    await make("owner");
+    expect(asked.filter((u) => /avatars/.test(u))).toHaveLength(1);
+  } finally {
+    global.fetch = original;
+  }
+  expect(Client.coverFacts({ specs: ["🏢 الدور 2 · تشطيب كامل", "📐 185م · 3 غرف · 2 حمام", "✨ x"] })).toEqual(["185م", "3 غرف", "2 حمام", "الدور 2"]);
+});
+
 test("mixed text keeps its reading order", () => {
   const read = (s, rtl = true) => Pdf.segments(s, rtl).map((x) => x.lead.join("") + (x.words ?? x.core) + x.trail.join(""));
   expect(read(NAME)).toEqual(["كمبوند", "Palm Hills New Cairo", "المرحلة", "2"]);
@@ -100,7 +165,8 @@ test("discount, milestones, fees, totals, repeated unit and plan, and the discla
     expect(later).toContain("PH-2041 · Plan: Ten years");
   }
   const offer = Pdf.pages(offerData("en", "Palm Hills")).map(words).join(" ");
-  for (const s of ["Cost by year", "Payment at delivery", "Total to pay: 13,125,000 EGP", "Valid until 01/01/2027", "Price as of 20/12/2026"]) expect(offer).toContain(s);
+  for (const s of ["Cost by year", "Payment at delivery", "Total to pay: 13,125,000 EGP", "Price as of 20/12/2026"]) expect(offer).toContain(s);
+  expect(offer).not.toMatch(/valid until/i);
 });
 
 test("row names in both languages", () => {

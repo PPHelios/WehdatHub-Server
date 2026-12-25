@@ -1617,6 +1617,7 @@
       "imagePdf": ["images"],
       "pages": ["data"],
       "segments": ["str", "rtl"],
+      "COVER": "Object",
       "PAGE": "Object"
     },
     "lib/scheduler.js": {
@@ -3606,6 +3607,11 @@
       "pricesNotice": ["query", "lang"]
     },
     "web/routes/publicUnit.js": {
+      "formatFactItem": ["f", "lang"],
+      "interestForm": ["u", "params"],
+      "INTEREST_IP": "Object",
+      "INTEREST_LINK": "Object",
+      "PDF_IP": "Object",
       "mountPublic": ["app", "params"]
     },
     "web/routes/report.js": {
@@ -4520,6 +4526,8 @@
       "fit": ["db", "actor", "q", "params"]
     },
     "services/paymentOffersClient.js": {
+      "pictureData": ["value", "shape", "format"],
+      "coverFacts": ["s"],
       "resolveByToken": ["pool", "slug", "token", "params"],
       "recordOpen": ["pool", "resolved", "visit", "params"],
       "recordPdf": ["pool", "resolved", "visit"],
@@ -4537,6 +4545,37 @@
       "number": ["v", "max"],
       "today": ["now"],
       "priceOf": ["l"]
+    },
+    "web/routes/payment.js": {
+      "register": ["web", "params"],
+      "leadSection": ["pool", "broker", "lead", "params"]
+    },
+    "web/routes/publicOffer.js": {
+      "mountPublic": ["app", "params"]
+    },
+    "web/views/payment.js": {
+      "TEXT": "Object",
+      "FREQUENCIES": "Array",
+      "t": ["lang"],
+      "fill": ["s", "values"],
+      "number": ["n"],
+      "money": ["n", "lang", "currency"],
+      "currencyName": ["currency", "lang"],
+      "installments": ["r", "lang", "currency"],
+      "day": ["iso"],
+      "date": ["iso"],
+      "list": ["lang", "items"],
+      "reasonsText": ["reasons", "lang"],
+      "missingText": ["missing", "lang"],
+      "first12": ["r", "lang"],
+      "errorText": ["error", "lang"],
+      "isCash": ["r"],
+      "pairs": ["rows", "cls"],
+      "datesTable": ["r", "lang"],
+      "resultDetails": ["r", "lang", "params"],
+      "disclaimerText": ["lang"],
+      "statusPills": ["o", "lang"],
+      "offerRow": ["o", "lang"]
     }
   },
   "invariant_variable_names": {
