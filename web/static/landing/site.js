@@ -243,12 +243,12 @@ const FALLBACK={
 const MONTHLY=['solo','team'],mo=ps=>ps.map(p=>MONTHLY.includes(p.id)&&p.prices[1]!=null?{...p,prices:{1:p.prices[1]}}:p);
 const WH=()=>{const w=DATA.plans?DATA:window.WH_PLANS;return w&&Array.isArray(w.plans||w)?{plans:mo(w.plans||w),bundles:w.bundles||FALLBACK.bundles,trial:w.trial||FALLBACK.trial}:FALLBACK};
 const PX=()=>[L('صفحة الفريق والوحدات الخاصة','Team page + private units'),L('تسليم الليدز ورؤية الكل','Assign leads, see all'),L('التوزيع بالدور وقواعد الليدز','Round robin + lead rules'),L('المصادر وتكلفة الإعلان','Sources & ad cost'),L('تحليل الصفقات اللي اتقفلت وما تمتش','Win / loss')];
-const PXI={team:[0,1],office:[2,3,4],agency:[2,3,4]};
+const PXI=p=>p.seats>=15?[2,3,4]:p.seats>1?[0,1]:[];
 const PNM=p=>L(p.name[0],p.name[1]);
 const MLAB=m=>m===1?L('شهري','Monthly'):m===6?L('٦ شهور','6 months'):L('سنة','Yearly');
 const PER=m=>m===1?L('في الشهر','per month'):m===6?L('لـ ٦ شهور','for 6 months'):L('في السنة','per year');
 const strike=(p,m)=>{const q=p.prices;if(m===1)return null;if(q[1])return q[1]*m;return m===12&&q[6]?q[6]*2:null};
-const visPlans=()=>{const ag=document.documentElement.dataset.view==='agency',ids=ag?['team','office','agency']:['solo'];return ids.map(id=>WH().plans.find(p=>p.id===id)).filter(Boolean)};
+const visPlans=()=>{const ag=document.documentElement.dataset.view==='agency',ids=WH().plans.filter(p=>ag?p.seats>1:p.seats===1);return ids};
 const offered=ps=>[1,6,12].filter(m=>ps.some(p=>p.prices[m]!=null));
 const USR=n=>n===1?L('مستخدم واحد','1 user'):`${N(n)} ${L(n<=10?'مستخدمين':'مستخدم','users')}`;
 function renderBill(){
@@ -276,7 +276,7 @@ function renderPlans(){
   const tierOpen=p.id==='solo'?(!t.solo||t.solo.enabled!==false):p.id==='team'?(!t.team||t.team.enabled!==false):false;
   const cta=!DATA.signupOpen||ag||!tierOpen?`<a class="btn btn-o" href="#book">${L('احجز عرض','Book a demo')}</a>`:`<a class="btn btn-p" href="/app/signup?lang=${lang}">${L('جرّب ببلاش','Start free trial')}</a>`;
   const li=(i,x)=>`<li><span class="ci">${ic(i)}</span>${x}</li>`;
-  return `<div class="pl"><h3>${PNM(p)}</h3><div class="pp">${price}</div><ul>${li('users',USR(p.seats))}${li('home',p.units==='unlimited'?L('وحدات بلا حدود','Unlimited units'):N(p.units)+' '+L('وحدة','units'))}${li('spark',N(p.credits)+' '+L('رصيد الذكاء الاصطناعي في الشهر','AI credits a month'))}${(PXI[p.id]||[]).map(k=>li('check',X[k])).join('')}</ul>${cta}</div>`}).join('');
+  return `<div class="pl"><h3>${PNM(p)}</h3><div class="pp">${price}</div><ul>${li('users',USR(p.seats))}${li('home',p.units==='unlimited'?L('وحدات بلا حدود','Unlimited units'):N(p.units)+' '+L('وحدة','units'))}${li('spark',N(p.credits)+' '+L('رصيد الذكاء الاصطناعي في الشهر','AI credits a month'))}${PXI(p).map(k=>li('check',X[k])).join('')}</ul>${cta}</div>`}).join('');
  $('#aiUse').innerHTML=[[L('أوامر صوتية','Voice commands'),3],[L('طلب مكتوب','A typed request'),1]].map(u=>`<li><span>${u[0]}</span><b>${N(u[1])} ${L('رصيد',u[1]===1?'credit':'credits')}</b></li>`).join('');
  $('#bundles').innerHTML=D.bundles.map(b=>`<div class="bn"><span class="bn-c">${N(b.credits)} ${L('رصيد','credits')}</span><b class="bn-p">${N(b.price)} ${EGP()}</b></div>`).join('');
  renderCmp();
@@ -284,10 +284,10 @@ function renderPlans(){
 let cmpSel=-1;
 function renderCmp(){
  const ps=visPlans(),U=L('بلا حدود','Unlimited'),Y=true,X=false;
- const fl=ids=>ps.map(p=>ids.includes(p.id));
+ const fl=min=>ps.map(p=>p.seats>=min);
  const G=[[L('الأساسي','Essentials'),[[L('الوحدات','Units'),ps.map(p=>p.units==='unlimited'?U:N(p.units))],[L('المستخدمين','Users'),ps.map(p=>N(p.seats))],[L('رصيد الذكاء الاصطناعي في الشهر','AI credits a month'),ps.map(p=>N(p.credits))]]],
-  [L('الفريق','Team'),[[L('صفحة الفريق والوحدات الخاصة','Team page + private units'),fl(['team','office','agency'])],[L('تسليم الليدز ورؤية الكل','Assign leads, see all'),fl(['team','office','agency'])]]],
-  [L('الإدارة','Management'),[[L('التوزيع بالدور وقواعد الليدز','Round robin + lead rules'),fl(['office','agency'])],[L('المصادر وتكلفة الإعلان','Sources & ad cost'),fl(['office','agency'])],[L('دور قائد الفريق','Team lead role'),fl(['office','agency'])],[L('دور مدخل البيانات','Data entry role'),fl(['office','agency'])],[L('تحليل الصفقات اللي اتقفلت وما تمتش','Win / loss'),fl(['office','agency'])]]]];
+  [L('الفريق','Team'),[[L('صفحة الفريق والوحدات الخاصة','Team page + private units'),fl(2)],[L('تسليم الليدز ورؤية الكل','Assign leads, see all'),fl(2)]]],
+  [L('الإدارة','Management'),[[L('التوزيع بالدور وقواعد الليدز','Round robin + lead rules'),fl(15)],[L('المصادر وتكلفة الإعلان','Sources & ad cost'),fl(15)],[L('دور قائد الفريق','Team lead role'),fl(15)],[L('دور مدخل البيانات','Data entry role'),fl(15)],[L('تحليل الصفقات اللي اتقفلت وما تمتش','Win / loss'),fl(15)]]]];
  if(cmpSel<0||cmpSel>=ps.length)cmpSel=0;
  const price=p=>{const v=p.prices[period];return v!=null?N(v)+' '+EGP():p.prices[1]!=null?N(p.prices[1])+' '+EGP()+' '+L('شهري','monthly'):L('مش متاحة','Not offered')};
  const mk=v=>v===true?'<span class="mk y" role="img" aria-label="'+L('أيوه','Yes')+'">'+ic('check')+'</span>':v===false?'<span class="mk n" role="img" aria-label="'+L('لأ','No')+'">—</span>':'<b class="nv">'+v+'</b>';

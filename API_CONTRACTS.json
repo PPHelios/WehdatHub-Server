@@ -696,6 +696,7 @@
       "formInput": ["p"]
     },
     "domain/plans.js": {
+      "FX": "Object",
       "isTrialPlan": ["id"],
       "TRIAL_TEAM_SEATS": "Number",
       "TRIAL_PHOTO_CAP": "Number",
@@ -2106,6 +2107,7 @@
       "parseBankSms": ["text"]
     },
     "services/billing.js": {
+      "CLOSED_SQL": "String",
       "GRACE_EXTEND_DAYS": "Array",
       "LADDER": "Object",
       "LAPSED": "Array",
@@ -2147,10 +2149,22 @@
       "cancelPending": ["db", "agencyId"],
       "extendPaid": ["pool", "owner", "agencyId", "params", "params"],
       "planChangeError": ["agency", "eff", "planId", "months"],
+      "applyPlanChanges": ["db", "params"],
+      "setPriceLock": ["db", "owner", "agencyId", "on", "params"],
+      "priceChange": ["db", "agencyId", "params"],
+      "renewalsDue": ["db", "params"],
+      "planIdOf": ["agency", "now"],
+      "expirePayments": ["db", "params"],
+      "submitProof": ["pool", "manager", "id", "params"],
+      "cancelOwn": ["db", "manager", "id"],
+      "rejectPayment": ["db", "id", "reason"],
+      "reopenPayment": ["db", "id", "params"],
+      "proofOf": ["db", "id"],
+      "expiredPayments": ["db", "params"],
       "quoteUpgrade": ["agency", "planId", "now"],
       "upgradeQuotes": ["agency", "now"],
       "addExtraSeats": ["pool", "owner", "agencyId", "seats", "params"],
-      "requestPayment": ["db", "manager", "input", "params"],
+      "requestPayment": ["pool", "manager", "input", "opts"],
       "expireUpgrades": ["db", "params"],
       "updateBillingPermissions": ["db", "owner", "agencyId", "params"],
       "paymentsOf": ["db", "agencyId", "params"],
@@ -2164,6 +2178,9 @@
       "REMINDER_DAYS": "Object"
     },
     "services/billingNotices.js": {
+      "referralApproved": ["pool", "params", "params"],
+      "paymentReported": ["payment", "agency", "pool"],
+      "paymentRejected": ["pool", "payment", "params"],
       "paymentKeyboard": ["payment"],
       "paymentRequested": ["payment", "agency", "manager", "pool"],
       "signupRequested": ["agency", "broker", "referrer", "pool"],
@@ -2795,6 +2812,8 @@
       "summary": ["pool", "viewer", "params"]
     },
     "services/ownerAgencies.js": {
+      "logChanges": ["pool", "owner", "type", "before", "after"],
+      "setPriceLock": ["pool", "owner", "agencyId", "on"],
       "ACTIONS": "Array",
       "setTest": ["pool", "owner", "agencyId", "on"],
       "setSource": ["pool", "owner", "agencyId", "source"],
@@ -3018,7 +3037,9 @@
       "onPlanPayment": ["client", "agencyId", "params"],
       "flagRepeat": ["pool", "flag"],
       "summary": ["db", "agencyId"],
-      "overview": ["db"]
+      "overview": ["db"],
+      "approveReward": ["pool", "id", "params"],
+      "declineReward": ["db", "id"]
     },
     "services/waIntake.js": {
       "receive": ["pool", "body", "params"],
@@ -3182,6 +3203,8 @@
       "waNumber": ["config"]
     },
     "services/signup.js": {
+      "releaseRemoved": ["db", "digits", "telegramUserId"],
+      "REMOVED": "String",
       "trialSettings": ["db"],
       "saveTrialSettings": ["db", "body"],
       "isOpen": ["db"],
@@ -3737,6 +3760,8 @@
       "register": ["web", "params"]
     },
     "web/views/ownerPages.js": {
+      "renewalsCard": ["list", "lang", "now"],
+      "expiredCard": ["list", "lang"],
       "hrefOf": ["target"],
       "agencyTags": ["a", "lang"],
       "kpiTiles": ["kpis", "lang"],

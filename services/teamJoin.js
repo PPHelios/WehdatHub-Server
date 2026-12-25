@@ -117,6 +117,10 @@ async function accept(pool, token, broker, { choice = "keep", now = new Date() }
     const from = s.me.agency_id;
     await client.query("SELECT 1 FROM agencies WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE", [[from, to]]);
     if (!(await Billing.seatAvailable(client, to, { now }))) return { error: "seats" };
+    if (choice === "move" && s.units) {
+      const { units } = await Billing.allowance(client, to, { now });
+      if (units.used + s.units > units.limit) return { error: "units", used: units.used, limit: units.limit, moving: s.units };
+    }
     let credits = 0;
     if (s.paid) {
       const { plan: current } = Billing.effectivePlan(s.agency, now);

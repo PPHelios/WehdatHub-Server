@@ -17,6 +17,7 @@ const PROBLEMS = {
   has_members: ["اشتراكك فيه أعضاء تانيين. كلّم الدعم عشان ننقلك.", "Your paid plan has other members. Contact support to move."],
   contact_support: ["كلّم الدعم عشان ننقلك.", "Contact support to move."],
   seats: ["مفيش مكان فاضي في الفريق دلوقتي.", "The team has no free seat right now."],
+  units: ["وحداتك هتعدي حد الوحدات في باقة الفريق. ادخل من غير ما تنقلها، أو الفريق يرقّي باقته.", "Your units would pass the team plan's unit limit. Join without moving them, or ask the team to upgrade."],
   owner: ["مالك الشركة مينفعش يسيبها.", "The agency owner can't leave the agency."],
   not_found: ["الحساب مش موجود.", "Account not found."]
 };

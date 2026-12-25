@@ -70,6 +70,7 @@ async function submit(pool, input = {}, { now = new Date() } = {}) {
   const referrer = input.referral ? await Referrals.agencyByCode(pool, input.referral) : null;
   if (input.referral && !referrer) return { error: "referral" };
   return withTransaction(pool, async (client) => {
+    await releaseRemoved(client, digits);
     const { rows: taken } = await client.query("SELECT 1 FROM brokers WHERE phone_normalized = $1", [digits]);
     if (taken.length) return { error: "phone_taken" };
     const { rows: a } = await client.query(
@@ -84,6 +85,16 @@ async function submit(pool, input = {}, { now = new Date() } = {}) {
     return { ok: true, agency: a[0], broker: b[0], referrer };
   });
 }
+
+// Removed from an approved, running agency (not a sign-up still waiting, not a suspended agency).
+const REMOVED = `NOT b.is_active AND b.deactivated_at IS NOT NULL AND EXISTS (SELECT 1 FROM agencies a WHERE a.id = b.agency_id AND a.approval = 'approved' AND a.crm_settings->>'suspended_at' IS NULL)`;
+
+/** The removed record keeps its name and history; its number moves to former_phone so the person can start again. */
+const releaseRemoved = async (db, digits, telegramUserId = null) => {
+  await db.query(`UPDATE brokers b SET former_phone = b.phone_number, phone_number = NULL, telegram_user_id = NULL, telegram_chat_id = NULL, telegram_linked_at = NULL
+             WHERE b.phone_normalized = $1 AND ${REMOVED}`, [digits]);
+  if (telegramUserId !== null) await db.query(`UPDATE brokers b SET telegram_user_id = NULL, telegram_chat_id = NULL, telegram_linked_at = NULL WHERE b.telegram_user_id = $1 AND ${REMOVED}`, [telegramUserId]);
+};
 
 /** Sign-ups waiting for the owner, oldest first, with their admin. */
 async function pending(db) {
@@ -126,4 +137,4 @@ async function reject(db, agencyId) {
   return rows[0] ? { ok: true, agency: rows[0] } : { error: "not_pending" };
 }
 
-module.exports = { trialSettings, saveTrialSettings, isOpen, setOpen, submit, pending, approve, reject };
+module.exports = { releaseRemoved, REMOVED, trialSettings, saveTrialSettings, isOpen, setOpen, submit, pending, approve, reject };

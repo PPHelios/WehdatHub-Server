@@ -166,7 +166,13 @@ async function checkDue(pool, { now = new Date(), fetchImpl = fetch } = {}) {
     [new Date(now.getTime() - S.CHECK_EVERY_MS).toISOString(), BATCH]
   );
   const counts = { checked: 0, changed: 0, errors: 0 };
+  const Billing = require("./billing");
   for (const p of rows) {
+    const { source } = Billing.effectivePlan(await Billing.agencyRow(pool, p.agency_id), now);
+    if (source === "readonly" || source === "blocked") {
+      await pool.query("UPDATE projects SET sheet_sync = sheet_sync || jsonb_build_object('checked_at', $2::text) WHERE id = $1", [p.id, now.toISOString()]);
+      continue;
+    }
     const r = await checkProject(pool, p, { now, fetchImpl }).catch((err) => ({ status: "error", error: err.message }));
     counts.checked++;
     if (["preview", "applied"].includes(r.status)) counts.changed++;

@@ -251,7 +251,10 @@ test("trial: owner and managers hear 3 days (day 11) and 1 day (day 13) before i
   }
   await setEnd("trial_ends_at", 0.9);
   await BillingNotices.remindEnding(h.pool);
-  expect(new Set(await reminderKeys())).toEqual(new Set(["3", "1"]));
+  // 0.9 days ahead is still today in Cairo late in the evening: then the notice says "today".
+  const cairo = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const last = cairo(Date.now() + 0.9 * 86400000) === cairo(Date.now()) ? "0" : "1";
+  expect(new Set(await reminderKeys())).toEqual(new Set(["3", last]));
   expect((await reminderKeys()).length).toBe(rows.length * 2);
 });
 

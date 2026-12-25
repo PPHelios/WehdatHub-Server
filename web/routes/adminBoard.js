@@ -118,7 +118,7 @@ ${table([L(lang, "المميزة", "Feature"), L(lang, "بروكرز", "Brokers"
   }
   if (tab === "money") {
     return html`${kv([[L(lang, "المدفوع (ج.م)", "Paid in (EGP)"), data.paidInEgp], [L(lang, "تكلفة الذكاء (ج.م)", "AI cost (EGP)"), data.aiEgp], [L(lang, "تكاليف ثابتة (ج.م)", "Fixed costs (EGP)"), data.fixedEgp], [L(lang, "الصافي (ج.م)", "Net (EGP)"), data.netEgp], [L(lang, "مدفوعات مستنية", "Payments waiting"), data.pendingPayments]], lang)}
-<p class="muted ui-small">${L(lang, "تكلفة الذكاء تقديرية بسعر الدولار المحدد في الإعدادات (ADMIN_USD_EGP). التكاليف الثابتة هي اللي بتضيفها في تبويب التكاليف.", "AI cost is an estimate at ADMIN_USD_EGP; fixed costs are the ones you add in the Costs tab.")}</p>`;
+<p class="muted ui-small">${L(lang, "تكلفة الذكاء تقديرية بسعر الدولار المحدد في صفحة الباقات. التكاليف الثابتة هي اللي بتضيفها في تبويب التكاليف.", "AI cost is an estimate at ADMIN_USD_EGP; fixed costs are the ones you add in the Costs tab.")}</p>`;
   }
   if (tab === "ai") {
     const list = data.agencies.filter((a) => !agency || a.id === agency);

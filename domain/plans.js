@@ -38,6 +38,8 @@ const TRIAL = Object.freeze({ plan: "trial", days: 14, seats: 1, units: 50, cred
 
 // Plans switched off on the owner page: not for sale, but the agencies already on one keep its limits and can renew it.
 const RETIRED = [];
+// EGP per USD for every cost figure: the owner's planning rate, filled from the database with the plans.
+const FX = { egpPerUsd: 60 };
 // Every paid plan, on sale or not, cheapest tier first (the sort column of credit_plans, edited on the owner page).
 const TIERS = [...PLANS];
 
@@ -67,7 +69,8 @@ const plansFor = (ownId = null) => TIERS.filter((p) => PLANS.includes(p) || (p.i
 const EXTRA_SEAT = Object.freeze({ priceEgp: 180, credits: 400, max: 4 });
 
 /** Fills the plans and bundles in place from database rows (credit_plans, credit_bundles). */
-function hydrate({ plans = [], bundles = [] } = {}) {
+function hydrate({ plans = [], bundles = [], fx = 0 } = {}) {
+  if (fx > 0) FX.egpPerUsd = fx;
   const prices = (v) => {
     const o = typeof v === "string" ? JSON.parse(v) : v || {};
     return Object.fromEntries(Object.entries(o).map(([m, n]) => [Number(m), Number(n)]));
@@ -99,4 +102,4 @@ function unitLimitText(limit, lang = "ar") {
     : `⛔ وصلت للحد الأقصى لباقة ${name}: ${n} وحدة (المتاحة والمؤرشفة والمباعة). امسح الوحدات اللي مش محتاجها عشان تضيف تاني.`;
 }
 
-module.exports = { isTrialPlan, TRIAL_TEAM_SEATS, TRIAL_PHOTO_CAP, UNLIMITED, unitLimitText, hydrate, periodsOf, priceFor, perMonth, tierOf, plansFor, EXTRA_SEAT, ALL, PLANS, FREE, TRIAL_PLAN, BUNDLES, TRIAL, planById, planName, bundleById };
+module.exports = { FX, isTrialPlan, TRIAL_TEAM_SEATS, TRIAL_PHOTO_CAP, UNLIMITED, unitLimitText, hydrate, periodsOf, priceFor, perMonth, tierOf, plansFor, EXTRA_SEAT, ALL, PLANS, FREE, TRIAL_PLAN, BUNDLES, TRIAL, planById, planName, bundleById };

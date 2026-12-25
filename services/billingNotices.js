@@ -10,7 +10,8 @@ const Plans = require("../domain/plans");
 const { MANAGER_ROLES } = require("../lib/authz");
 
 const L = (b, ar, en) => (b.preferred_lang === "en" ? en : ar);
-const day = (d) => new Date(d).toISOString().slice(0, 10);
+// The date as people in Egypt see it.
+const day = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 
 async function toManagers(pool, agencyId, { dedupeKey, title, body, url = "/app/usage#plan", now = new Date() }) {
   let n = 0;
@@ -42,22 +43,36 @@ function signupRequested(agency, broker, referrer = null, pool = null) {
   return ErrorReports.alertOwner(lines.join("\n"), { category: "new_trial", pool }).catch(() => {});
 }
 
+/** The payer says the money left their account: tell the owner to look. */
+function paymentReported(payment, agency, pool = null) {
+  return ErrorReports.alertOwner([`💸 Transfer reported ${payment.reference}`, `${agency.name} · ${payment.amount_egp} EGP${payment.proof_ref ? ` · ref ${payment.proof_ref}` : ""}`, "Check the account, then confirm or reject on /app/owner."].join("\n"), { category: "payments", pool }).catch(() => {});
+}
+
+function paymentRejected(pool, payment, { now = new Date() } = {}) {
+  return toManagers(pool, payment.agency_id, {
+    dedupeKey: `payment_rejected:${payment.id}`,
+    title: (m) => L(m, `❌ الدفع ${payment.reference} ما اتأكدش.`, `❌ Payment ${payment.reference} was not confirmed.`),
+    body: () => payment.reject_reason,
+    now
+  });
+}
+
+/** The inviting agency hears that its free month landed (on its paid period, or held for its next payment). */
+function referralApproved(pool, { agencyId, agencyName, referrer: r }, { now = new Date() } = {}) {
+  const gift = r.days === undefined ? ["شهر مجاني", "a free month"] : [`${r.days} يوم مجاني`, `${r.days} free day(s)`];
+  return toManagers(pool, r.id, {
+    dedupeKey: `referral_ok:${agencyId}`,
+    title: (m) =>
+      r.credited
+        ? L(m, `🎁 ${agencyName} اشتركت بدعوتك: لحد شهر مجاني هيتضاف لأول دفعة جاية ليك`, `🎁 ${agencyName} joined on your invite: up to a free month will be added to your next payment`)
+        : L(m, `🎁 ${agencyName} اشتركت بدعوتك: اتضافلك ${gift[0]}`, `🎁 ${agencyName} joined on your invite: ${gift[1]} was added to your plan`),
+    now
+  });
+}
+
 async function paymentConfirmed(pool, { payment, agency, referral = null, restored: back = null }, { now = new Date() } = {}) {
   const until = agency.paid_until ? day(agency.paid_until) : null;
   const bonus = referral ? referral.bonus : 0;
-  // The inviting agency hears that its free month landed (on its paid period, or held for its next payment).
-  if (referral && referral.referrer) {
-    const r = referral.referrer;
-    const gift = r.days === undefined ? ["شهر مجاني", "a free month"] : [`${r.days} يوم مجاني`, `${r.days} free day(s)`];
-    await toManagers(pool, r.id, {
-      dedupeKey: `referral_ok:${payment.agency_id}`,
-      title: (m) =>
-        r.credited
-          ? L(m, `🎁 ${agency.name} اشتركت بدعوتك: لحد شهر مجاني هيتضاف لأول دفعة جاية ليك`, `🎁 ${agency.name} joined on your invite: up to a free month will be added to your next payment`)
-          : L(m, `🎁 ${agency.name} اشتركت بدعوتك: اتضافلك ${gift[0]}`, `🎁 ${agency.name} joined on your invite: ${gift[1]} was added to your plan`),
-      now
-    });
-  }
   if (back) await restored(pool, { payment, agency }, { now }).catch((e) => console.warn("Restore notice failed:", e.message));
   return toManagers(pool, payment.agency_id, {
     dedupeKey: `payment_ok:${payment.id}`,
@@ -79,13 +94,39 @@ async function paymentConfirmed(pool, { payment, agency, referral = null, restor
  */
 async function remindEnding(pool, { now = new Date() } = {}) {
   let sent = 0;
+  await Billing.applyPlanChanges(pool, { now });
+  await Billing.expirePayments(pool, { now });
+  const { rows: ran } = await pool.query("SELECT id, agency_id, reference FROM payments WHERE status = 'cancelled' AND cancel_reason = 'expired' AND created_at > $1", [new Date(now.getTime() - 14 * 86400000).toISOString()]);
+  for (const p of ran) {
+    sent += await toManagers(pool, p.agency_id, {
+      url: null,
+      dedupeKey: `payment_expired:${p.id}`,
+      title: (m) => L(m, `طلب الدفع ${p.reference} انتهت مدته.`, `Payment request ${p.reference} expired.`),
+      body: (m) => L(m, "لو حوّلت فعلاً، كلّمنا.", "If you already transferred, contact us."),
+      now
+    });
+  }
   for (const a of await Billing.endingSoon(pool, { now, days: Math.max(...Billing.REMINDER_DAYS.long) })) {
     const paid = a.paid_until && new Date(a.paid_until) > now;
     const end = paid ? a.paid_until : a.trial_ends_at;
     const kind = paid ? (Number(a.last_months) >= 6 ? "long" : "monthly") : "trial";
-    const due = Billing.reminderDue(kind, new Date(end) - now);
+    // A new price is told as soon as the renewal is 30 days away (or at once for a shorter period), once per period.
+    const change = paid ? await Billing.priceChange(pool, a.id, { now }) : null;
+    if (change) {
+      sent += await toManagers(pool, a.id, {
+        url: "/app/usage#plan",
+        dedupeKey: `price_change:${a.id}:${day(end)}`,
+        title: (m) => L(m, `💳 سعر تجديد باقتك بيتغير من ${change.from} لـ ${change.to} ج.م.`, `💳 Your renewal price changes from ${change.from} to ${change.to} EGP.`),
+        body: (m) => L(m, `الباقة الحالية بتخلص ${day(end)}.`, `Your current period ends on ${day(end)}.`),
+        now
+      });
+    }
+    const trialToday = kind === "trial" && day(end) === day(now);
+    const due = trialToday ? { days: 0 } : Billing.reminderDue(kind, new Date(end) - now);
     if (!due) continue;
-    const left = (m) => (due.days === 1 ? L(m, "فاضل يوم", "1 day left") : L(m, `فاضل ${due.days} أيام`, `${due.days} days left`));
+    const agency = await Billing.agencyRow(pool, a.id);
+    if (agency.pending_plan_at) continue; // a payment is waiting: no reminders while we check it
+    const left = (m) => (due.days === 0 ? L(m, "النهارده", "today") : due.days === 1 ? L(m, "فاضل يوم", "1 day left") : L(m, `فاضل ${due.days} أيام`, `${due.days} days left`));
     sent += await toManagers(pool, a.id, {
       url: null,
       dedupeKey: `plan_end:${a.id}:${day(end)}:${due.days}`,
@@ -195,4 +236,4 @@ const reminderJob = () => ({
   run: async ({ pool, now }) => ({ counts: { upgrades_expired: await Billing.expireUpgrades(pool, { now }), ...(await remindEnding(pool, { now })), lapsed: (await remindLapsed(pool, { now })).sent, units: (await warnUnits(pool, { now })).sent } })
 });
 
-module.exports = { paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };
+module.exports = { referralApproved, paymentReported, paymentRejected, paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };

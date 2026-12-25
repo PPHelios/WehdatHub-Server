@@ -167,7 +167,9 @@ function register(web, { pool, page }) {
         OwnerBar.subRow(lang, "money", "now"),
         part("payments", async () => Pages.pendingCard((await data).pending, lang)),
         part("credit-requests", async () => { const list = await Credits.pendingRequests(pool); return list.length ? Sections.creditRequestsSection(list, lang) : ""; }),
-        part("money", async () => Pages.money(await data, lang))
+        part("money", async () => Pages.money(await data, lang)),
+        part("renewals", async () => Pages.renewalsCard(await Billing.renewalsDue(pool), lang)),
+        part("expired", async () => Pages.expiredCard(await Billing.expiredPayments(pool), lang))
       ];
     },
     problems: ({ part, lang, req }) => [part("problems", async () => {
@@ -315,6 +317,13 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
     const r = id ? await AccountDeletion.markHandled(pool, req.session.broker, id) : { error: "not_found" };
     return r.error ? ownerView(req, res, bad(L(lang, "الطلب مش موجود أو اتقفل قبل كده.", "That request is not there, or was closed before.")), 404) : ownerView(req, res, ok(L(lang, "الطلب اتقفل.", "The request is closed.")));
   }));
+  web.post("/owner/agencies/:id/price-lock", ownerOnly(async (req, res, lang) => {
+    if (!uuidParam(req)) return notFound(req, res, page);
+    const r = await OwnerAgencies.setPriceLock(pool, req.session.broker, req.params.id, req.body.lock === "1");
+    if (r.error === "not_found") return notFound(req, res, page);
+    if (r.error) return agencyView(req, res, lang, bad(errorText(r.error, lang)), 403);
+    return agencyView(req, res, lang, ok(r.until ? L(lang, "السعر اتثبّت ١٢ شهر.", "The price is locked for 12 months.") : L(lang, "تثبيت السعر اتشال.", "The price lock is off.")));
+  }));
   web.post("/owner/agencies/:id/founding", ownerOnly(async (req, res, lang) => {
     if (!uuidParam(req)) return notFound(req, res, page);
     const r = await OwnerAgencies.setFounding(pool, req.session.broker, req.params.id, req.body.founding === "1");
@@ -357,9 +366,17 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
     if (r.error === "not_found") return notFound(req, res, page);
     return agencyView(req, res, lang, r.ok ? ok(L(lang, `رجعت (${r.brokers} بروكر).`, `Resumed (${r.brokers} brokers).`)) : bad(L(lang, "مش موقوفة.", "Not suspended.")));
   }));
+  web.get("/owner/renewals.csv", ownerOnly(async (req, res) => {
+    // A cell starting with =, +, - or @ is read as a formula by spreadsheets.
+    const cell = (v) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const rows = (await Billing.renewalsDue(pool)).map((r) => [r.name, r.plan, r.months, new Date(r.until).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }), r.egp].map(cell).join(","));
+    res.set({ "Content-Disposition": 'attachment; filename="renewals.csv"', "Cache-Control": "private, no-store" }).type("text/csv; charset=utf-8");
+    return res.send(`\ufeffagency,plan,months,ends,egp\n${rows.join("\n")}\n`);
+  }));
+
   web.post("/owner/announce", ownerOnly(async (req, res, lang) => {
     const r = await OwnerAgencies.announce(pool, req.session.broker, { title: req.body.title, body: req.body.body });
-    return ownerView(req, res, r.ok ? ok(L(lang, `الإعلان اتبعت لـ ${r.sent} مدير.`, `Sent to ${r.sent} managers.`)) : bad(L(lang, "اكتب عنوان.", "Type a title.")), r.ok ? 200 : 422);
+    return ownerView(req, res, r.ok ? ok(L(lang, `الإعلان اتبعت لـ ${r.sent} مدير.`, `Sent to ${r.sent} managers.`) + (r.failed ? L(lang, ` ${r.failed} ما وصلتلهمش.`, ` ${r.failed} did not get it.`) : "")) : bad(L(lang, "اكتب عنوان.", "Type a title.")), r.ok ? 200 : 422);
   }));
 
   web.post("/owner/signup", ownerOnly(async (req, res, lang) => {
@@ -458,13 +475,18 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
 
   web.post("/owner/payments/:id/confirm", ownerOnly(async (req, res, lang) => {
     const id = idParam(req);
-    const r = id ? await Billing.confirmPayment(pool, id) : { error: "not_found" };
-    if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة أو الفترة أو السعر اتغيروا). الغيه أو كلّم الشركة.", "This payment can no longer be confirmed (the plan, period or price changed). Cancel it or contact the agency.")), 409);
+    const r = id ? await Billing.confirmPayment(pool, id, { received: req.body.received, allowShort: req.body.short === "1" }) : { error: "not_found" };
+    if (r.error === "upgrade_first") return ownerView(req, res, bad(L(lang, "فيه ترقية مستنية للشركة دي. أكّدها أو الغيها الأول.", "An upgrade is waiting for this agency. Confirm or cancel it first.")), 409);
+    if (r.error === "short_amount") return ownerView(req, res, bad(L(lang, "المبلغ أقل من المطلوب. علّم «اقبل أقل» وأكّد تاني لو عايز تفعّل.", "The amount is less than asked. Tick \"Accept less\" and confirm again to activate.")), 422);
+    if (r.error === "invalid_amount") return ownerView(req, res, bad(L(lang, "اكتب المبلغ اللي وصل أرقام بس.", "Enter the amount received as a number.")), 422);
+    if (r.error === "lock_gone") return ownerView(req, res, bad(errorText("lock_gone", lang)), 409);
+    if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة أو الفترة أو السعر اتغيروا). لو الفلوس وصلت: ارفض الطلب وسجّل المبلغ من «مدّد الاشتراك».", "This payment can no longer be confirmed (the plan, period or price changed). If the money arrived, reject it and record the amount with Extend.")), 409);
     if (r.error === "seats_over") return ownerView(req, res, bad(L(lang, `الفريق فيه ${r.used} مستخدمين شغالين والباقة بتاخد ${r.limit}. مالك الشركة لازم يوقف ${r.remove} الأول، وبعدين أكّد الدفع.`, `The team has ${r.used} active people and the plan holds ${r.limit}. The agency owner must remove ${r.remove} first, then confirm the payment.`)), 409);
     if (r.error === "account_closed") return ownerView(req, res, bad(L(lang, "الحساب ده مقفول أو طلب حذفه اتأكد. الغي الدفع.", "This account is closed or its deletion was confirmed. Cancel the payment.")), 409);
     if (r.error) return ownerView(req, res, bad(L(lang, "الدفع ده مش مستني.", "That payment isn't waiting.")), 400);
     await BillingNotices.paymentConfirmed(pool, r).catch((e) => console.warn("Payment notice failed:", e.message));
-    return ownerView(req, res, ok(L(lang, `${r.payment.reference} اتأكد.`, `${r.payment.reference} confirmed.`)));
+    const off = r.payment.received_egp != null && r.payment.received_egp !== r.payment.amount_egp ? r.payment.received_egp - r.payment.amount_egp : 0;
+    return ownerView(req, res, ok(L(lang, `${r.payment.reference} اتأكد.`, `${r.payment.reference} confirmed.`) + (off ? L(lang, off > 0 ? ` وصل ${off} ج.م زيادة.` : ` وصل ${-off} ج.م أقل.`, off > 0 ? ` ${off} EGP more than asked.` : ` ${-off} EGP less than asked.`) : "")));
   }));
 
   web.post("/owner/payment-channels", ownerOnly(async (req, res) => {
@@ -476,6 +498,27 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const id = idParam(req);
     const r = id ? await Billing.cancelPayment(pool, id) : { error: "not_pending" };
     return r.error ? ownerView(req, res, bad(L(lang, "الدفع ده مش مستني.", "That payment isn't waiting.")), 400) : ownerView(req, res, ok(L(lang, `${r.payment.reference} اتلغى.`, `${r.payment.reference} cancelled.`)));
+  }));
+
+  web.post("/owner/payments/:id/reject", ownerOnly(async (req, res, lang) => {
+    const id = idParam(req);
+    const r = id ? await Billing.rejectPayment(pool, id, req.body.reason) : { error: "not_pending" };
+    if (r.error) return ownerView(req, res, bad(r.error === "reason_missing" ? L(lang, "اكتب سبب الرفض.", "Write the reason.") : L(lang, "الدفع ده مش مستني.", "That payment isn't waiting.")), 400);
+    await BillingNotices.paymentRejected(pool, r.payment).catch((e) => console.warn("Payment notice failed:", e.message));
+    return ownerView(req, res, ok(L(lang, `${r.payment.reference} اترفض.`, `${r.payment.reference} rejected.`)));
+  }));
+
+  web.post("/owner/payments/:id/reopen", ownerOnly(async (req, res, lang) => {
+    const id = idParam(req);
+    const r = id ? await Billing.reopenPayment(pool, id) : { error: "not_expired" };
+    return r.error ? ownerView(req, res, bad(r.error === "lock_gone" ? errorText("lock_gone", lang) : L(lang, "الطلب ده مش منتهي.", "That request hasn't expired.")), 400) : ownerView(req, res, ok(L(lang, `${r.payment.reference} رجع للانتظار.`, `${r.payment.reference} is waiting again.`)));
+  }));
+
+  web.get("/owner/payments/:id/proof", ownerOnly(async (req, res) => {
+    const id = idParam(req);
+    const proof = id ? await Billing.proofOf(pool, id) : null;
+    if (!proof) return res.status(404).type("text/plain").send("Not found");
+    return res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).type(proof.mime).send(proof.bytes);
   }));
 
   web.post("/owner/trials/:id/extend", ownerOnly(async (req, res, lang) => {
@@ -492,6 +535,15 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     if (r.error) return ownerView(req, res, bad(L(lang, "مينفعش تمدّد السماح دي (لازم باقة مدفوعة انتهت).", "That grace can't be extended (it needs a paid plan that ended).")), 400);
     const until = new Date(r.agency.grace_extra_until).toISOString().slice(0, 10);
     return ownerView(req, res, ok(L(lang, `سماح ${r.agency.name} اتمدّد لحد ${until}.`, `${r.agency.name}'s grace now runs to ${until}.`)));
+  }));
+
+  web.post("/owner/referrals/:id/:decision", ownerOnly(async (req, res, lang) => {
+    const id = uuidParam(req);
+    const approve = req.params.decision === "approve";
+    const r = id ? approve ? await Referrals.approveReward(pool, id) : await Referrals.declineReward(pool, id) : { error: "not_waiting" };
+    if (r.error) return ownerView(req, res, bad(r.error === "upgrade_first" ? errorText("upgrade_first", lang) : L(lang, "المكافأة دي مش مستنية.", "That reward isn't waiting.")), 400);
+    if (approve) await BillingNotices.referralApproved(pool, r).catch((e) => console.warn("Referral notice failed:", e.message));
+    return ownerView(req, res, ok(approve ? L(lang, "المكافأة اتضافت.", "Reward given.") : L(lang, "المكافأة اترفضت.", "Reward declined.")));
   }));
 
   web.post("/owner/referrals", ownerOnly(async (req, res, lang) => {
@@ -519,8 +571,16 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     return ownerView(req, res, ok(done));
   };
 
+  /** Saves a price form and keeps what changed, old and new, in the owner's log. */
+  const logged = async (req, list, save, type) => {
+    const before = await list(pool);
+    const r = await save(pool, req.body);
+    if (!r.error) await OwnerAgencies.logChanges(pool, req.session.broker, type, before, await list(pool));
+    return r;
+  };
+
   web.post("/owner/credit-plans", ownerOnly(async (req, res, lang) =>
-    creditsDone(req, res, lang, await Credits.savePlans(pool, req.body), L(lang, "الباقات اتحفظت.", "Plans saved."), L(lang, "راجع أرقام الباقات: الاسم والسعر والمقاعد والوحدات والرصيد (ID الجديد حروف إنجليزي صغيرة وأرقام ومش مكرر).", "Check the plan numbers: names, price, seats, units, credits (a new ID is lowercase letters and digits and not already used)."))
+    creditsDone(req, res, lang, await logged(req, Credits.plans, Credits.savePlans, "owner_prices"), L(lang, "الباقات اتحفظت.", "Plans saved."), L(lang, "راجع أرقام الباقات: الاسم والسعر والمقاعد والوحدات والرصيد (ID الجديد حروف إنجليزي صغيرة وأرقام ومش مكرر).", "Check the plan numbers: names, price, seats, units, credits (a new ID is lowercase letters and digits and not already used)."))
   ));
 
   web.post("/owner/grace-ai", ownerOnly(async (req, res, lang) => {
@@ -531,7 +591,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
   }));
 
   web.post("/owner/credit-bundles", ownerOnly(async (req, res, lang) =>
-    creditsDone(req, res, lang, await Credits.saveBundles(pool, req.body), L(lang, "الحزم اتحفظت.", "Bundles saved."), L(lang, "راجع أرقام الحزم: الاسم والسعر والرصيد.", "Check the bundle numbers: name, price, credits."))
+    creditsDone(req, res, lang, await logged(req, Credits.bundles, Credits.saveBundles, "owner_bundles"), L(lang, "الحزم اتحفظت.", "Bundles saved."), L(lang, "راجع أرقام الحزم: الاسم والسعر والرصيد.", "Check the bundle numbers: name, price, credits."))
   ));
 
   web.post("/owner/credit-actions", ownerOnly(async (req, res, lang) => {

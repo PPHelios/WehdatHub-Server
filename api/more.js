@@ -154,7 +154,7 @@ function register(api, { pool }) {
     const Plans = require("../domain/plans");
     const canPay = isOwner || Boolean(agency?.manager_can_renew_plan);
     const canBuyCredits = isOwner || Boolean(agency?.manager_can_buy_credits);
-    const running = allowance.source === "paid";
+    const running = allowance.source === "paid" && !allowance.agency?.guided_pilot;
     const { id: activePlanId } = allowance.plan || {};
     const currentTier = Plans.tierOf(activePlanId);
     const upgrades = Billing.upgradeQuotes(agency);
@@ -162,7 +162,7 @@ function register(api, { pool }) {
     if (canPay) for (const p of Billing.plansFor(agency)) {
       const pid = p.id;
       const tier = Plans.tierOf(pid);
-      if (running && currentTier >= 0 && tier !== currentTier) {
+      if (running && currentTier >= 0 && tier > currentTier) {
         if (upgrades[pid]) paymentChoices.push({ kind: "upgrade", plan: pid, name: p.name, amount: upgrades[pid].amount });
         continue;
       }
@@ -205,6 +205,27 @@ function register(api, { pool }) {
     const BillingNotices = require("../services/billingNotices");
     BillingNotices.paymentRequested(r.payment, r.agency, b, pool);
     return res.json({ ok: true, payment: Billing.publicPayment(r.payment) });
+  });
+
+  const proofUpload = uploads([{ name: "proof", maxCount: 1, accept: /^image\/(png|jpeg|webp)$/ }], { maxMb: 3 });
+  api.post("/plan/payments/:id/proof", proofUpload, async (req, res) => {
+    const r = await Billing.submitProof(pool, req.session.broker, req.params.id, { reference: req.body?.reference, file: req.files?.proof?.[0] });
+    if (r.error) return fail(res, r, r.error === "forbidden" || r.error === "owner_only" ? 403 : 400);
+    require("../services/billingNotices").paymentReported(r.payment, r.agency, pool);
+    return res.json({ ok: true, payment: Billing.publicPayment(r.payment) });
+  });
+
+  api.post("/plan/payments/:id/cancel", async (req, res) => {
+    const r = await Billing.cancelOwn(pool, req.session.broker, req.params.id);
+    if (r.error) return fail(res, r, r.error === "forbidden" || r.error === "owner_only" ? 403 : 400);
+    return res.json({ ok: true });
+  });
+
+  api.post("/platform/payments/:id/reject", platform, async (req, res) => {
+    const r = await Billing.rejectPayment(pool, req.params.id, req.body?.reason);
+    if (r.error) return fail(res, r, 400);
+    await require("../services/billingNotices").paymentRejected(pool, r.payment).catch(() => {});
+    return res.json({ ok: true });
   });
 
   api.post("/agency/billing-permissions", agencyOwner, async (req, res) => {
@@ -287,7 +308,7 @@ function register(api, { pool }) {
   });
 
   api.post("/platform/payments/:id/confirm", platform, async (req, res) => {
-    const r = await Billing.confirmPayment(pool, req.params.id);
+    const r = await Billing.confirmPayment(pool, req.params.id, { received: req.body?.received, allowShort: req.body?.allowShort === true });
     if (r.error) return fail(res, r, ["upgrade_stale", "not_allowed", "seats_over", "account_closed"].includes(r.error) ? 409 : 400);
     const BillingNotices = require("../services/billingNotices");
     await BillingNotices.paymentConfirmed(pool, r).catch((e) => console.warn("Payment notice failed:", e.message));

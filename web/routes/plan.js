@@ -9,6 +9,8 @@ const Kit = require("../views/kit");
 const Billing = require("../../services/billing");
 const Referrals = require("../../services/referrals");
 const BillingNotices = require("../../services/billingNotices");
+const { uploads } = require("../uploads");
+const Session = require("../session");
 const Plans = require("../../domain/plans");
 const { MANAGER_ROLES, isAgencyOwner } = require("../../lib/authz");
 const { html } = require("../html");
@@ -19,7 +21,7 @@ const { field } = require("../views/ui");
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const isManager = (b) => MANAGER_ROLES.includes(String(b.role || "").toLowerCase());
-const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "—");
+const day = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
 const num = (n) => Number(n).toLocaleString("en-US");
 
 const SOURCE = {
@@ -53,6 +55,10 @@ const ERRORS = {
   upgrade_required: ["الباقة الأعلى بتتشترى كترقية بسعر متناسب مع المدة اللي فاضلة. استخدم زرار الترقية.", "A higher plan is bought as an upgrade, priced for the time left. Use the upgrade button."],
   same_plan: ["دي باقتك الحالية بالفعل. للتجديد اختار نفس الباقة والمدة.", "That is already your plan. To renew pick the same plan and length."],
   not_paid: ["الترقية لباقة مدفوعة شغالة بس. اختار باقة واشتريها عادي.", "An upgrade needs a running paid plan. Pick a plan and buy it as usual."],
+  lock_pending: ["عندك طلب دفع بالسعر المثبّت مستني التأكيد. استنى تأكيده أو الغيه الأول.", "A payment at your locked price is already waiting. Wait for it to be confirmed, or cancel it first."],
+  proof_missing: ["اكتب رقم العملية أو ارفع صورة التحويل.", "Enter the reference number or add a screenshot."],
+  not_pending: ["الطلب ده مبقاش مستني.", "That request isn't waiting any more."],
+  downgrade_queued: ["عندك باقة أقل مدفوعة وهتبدأ بعد الفترة الحالية، فالترقية مش متاحة دلوقتي.", "A smaller plan is paid and starts after this period, so an upgrade isn't available now."],
   upgrade_pending: ["عندك ترقية مستنية التأكيد. استنى تأكيدها أو كلّمنا.", "You already have an upgrade waiting for confirmation. Wait for it or contact us."],
   amount: ["مفيش فرق سعر يتحسب للترقية دي.", "There is no price difference to charge for this upgrade."]
 };
@@ -95,6 +101,13 @@ function paymentCard(p, payTo, lang) {
   ${payTo.bank ? html`<p>${L(lang, "تحويل بنكي", "Bank transfer")}: <span dir="auto">${payTo.bank}</span></p>` : ""}
   ${!payTo.instapay && !payTo.bank ? html`<p class="muted">${L(lang, "تفاصيل الدفع هتوصلك مننا قريب.", "We'll send you the payment details shortly.")}</p>` : ""}
   <p class="muted">${L(lang, "الحالة: مستني التأكيد — أول ما الفلوس توصل بنأكد الدفع وتتبلغ.", "Status: Waiting for confirmation — as soon as the money arrives we confirm it and notify you.")}</p>
+  ${p.proof_at ? html`<p data-proof-sent>${L(lang, "بلّغتنا بالتحويل، وبنراجعه.", "You told us about the transfer. We're checking it.")}${p.proof_ref ? html` <span dir="ltr">${p.proof_ref}</span>` : ""}</p>` : ""}
+  <form method="post" action="/app/plan/payments/${p.id}/proof" enctype="multipart/form-data" class="stack" data-proof-form>
+    <label>${L(lang, "رقم العملية من البنك أو InstaPay", "Bank or InstaPay reference number")} <input name="reference" maxlength="60" dir="ltr"></label>
+    <label>${L(lang, "أو صورة التحويل", "Or a screenshot of the transfer")} <input type="file" name="proof" accept="image/png,image/jpeg,image/webp"></label>
+    ${Kit.button({ type: "submit", label: L(lang, "حوّلت المبلغ", "I've transferred") })}
+  </form>
+  <form method="post" action="/app/plan/payments/${p.id}/cancel" data-confirm="${L(lang, "تلغي طلب الدفع ده؟", "Cancel this payment request?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "إلغاء الطلب", "Cancel request") })}</form>
 </section>`;
 }
 
@@ -116,7 +129,7 @@ const INVITED = {
   pending: ["مستنية موافقتنا", "Waiting for our approval"],
   approved: ["مستنية أول دفعة", "Waiting for its first payment"],
   rejected: ["اترفضت", "Rejected"],
-  rewarded: ["دفعت: الشهر المجاني اتحسب", "Paid: free month earned"]
+  rewarded: ["دفعت أول اشتراك", "Paid first subscription"]
 };
 
 function referralSection(r, lang) {
@@ -140,7 +153,7 @@ function referralSection(r, lang) {
 function planSections({ a, requests = [], limits = {}, payments, payTo, lang, manager, canRenew = manager, canBuyCredits = manager, referral = null, notice = null, created = null, quotes = {}, from = "", now = new Date() }) {
   const p = a.plan;
   // While a paid period runs: the same plan for the same length (renewal) or a higher plan (upgrade, pro-rated); nothing else.
-  const running = a.source === "paid";
+  const running = a.source === "paid" && !a.agency?.guided_pilot;
   const curTier = Plans.tierOf(p.id);
   const lastMonths = Number(a.agency?.last_months) || 0;
   const priceTag = (x, m) => Billing.renewalPrice(a.agency, x.id, m, now) || { amount: Plans.priceFor(x, m), locked: false };
@@ -195,11 +208,12 @@ ${(canRenew || canBuyCredits) && !created && !pendingOpen.length ? payMethodsCar
 ${canRenew
   ? html`<form method="post" action="/app/plan/pay" class="ui-card stack plan-picker" id="plan-picker">
   <h2>${running ? L(lang, "الاشتراك والتجديد", "Subscription & renewal") : L(lang, "اختار باقة", "Choose a plan")}</h2>
-  ${running ? html`<p class="muted" data-plan-rules>${L(lang, "طول ما باقتك شغالة تقدر تجدد نفس الباقة بنفس المدة (بتبدأ بعد ما الحالية تخلص)، أو ترقّي لباقة أعلى بسعر متناسب مع الأيام اللي فاضلة. النزول لباقة أقل أو تغيير المدة بيكون بعد ما الفترة تخلص، ومفيش استرداد جزئي.", "While your plan runs you can renew the same plan for the same length (it starts after the current one ends) or upgrade to a higher plan, priced for the days left. A lower plan or another length can be chosen after the period ends; there are no partial refunds.")}</p>` : ""}
+  ${running && a.agency?.next_plan && new Date(a.agency.next_plan_from) > now ? Kit.notice({ tone: "info", text: L(lang, `باقة ${Plans.planName(Plans.planById(a.agency.next_plan), lang)} مدفوعة وهتبدأ يوم ${day(a.agency.next_plan_from)}.`, `${Plans.planName(Plans.planById(a.agency.next_plan), lang)} is paid and starts on ${day(a.agency.next_plan_from)}.`) }) : ""}
+  ${running ? html`<p class="muted" data-plan-rules>${L(lang, "طول ما باقتك شغالة تقدر تجدد نفس الباقة بنفس المدة (بتبدأ بعد ما الحالية تخلص)، أو ترقّي لباقة أعلى بسعر متناسب مع الأيام اللي فاضلة. ولو دفعت باقة أقل بتبدأ بعد ما الفترة الحالية تخلص. تغيير المدة بيكون بعد ما الفترة تخلص، ومفيش استرداد جزئي.", "While your plan runs you can renew the same plan for the same length (it starts after the current one ends) or upgrade to a higher plan, priced for the days left. A lower plan can be paid now and starts when the period ends. Another length can be chosen after it; there are no partial refunds.")}</p>` : ""}
   <div class="plancards">${Billing.plansFor(a.agency).filter((x) => Plans.periodsOf(x).length).map((x) => {
     const tier = Plans.tierOf(x.id);
-    if (running && curTier >= 0 && tier < curTier) return ""; // a lower plan: not offered mid-cycle
-    const facts = html`<ul><li>${x.seats} ${L(lang, "مستخدم", "users")}</li><li>${num(x.credits)} ${L(lang, "رصيد ذكاء اصطناعي في الشهر", "AI credits a month")}</li><li>${(limits[x.id] ?? x.units) >= Plans.UNLIMITED ? L(lang, "وحدات بلا حد", "Unlimited units") : `${num(limits[x.id] ?? x.units)} ${L(lang, "وحدة", "units")}`}</li></ul>`;
+    const smaller = running && curTier >= 0 && tier < curTier; // a lower plan starts when this period ends
+    const facts = html`${smaller ? html`<p class="muted" data-next-period>${L(lang, "بتبدأ بعد ما الفترة الحالية تخلص.", "Starts when your current period ends.")}</p>` : ""}<ul><li>${x.seats} ${L(lang, "مستخدم", "users")}</li><li>${num(x.credits)} ${L(lang, "رصيد ذكاء اصطناعي في الشهر", "AI credits a month")}</li><li>${(limits[x.id] ?? x.units) >= Plans.UNLIMITED ? L(lang, "وحدات بلا حد", "Unlimited units") : `${num(limits[x.id] ?? x.units)} ${L(lang, "وحدة", "units")}`}</li></ul>`;
     if (running && curTier >= 0 && tier > curTier) {
       const q = quotes[x.id];
       return html`<fieldset class="plancard" data-plan-card="${x.id}" data-upgrade-card><legend><strong>${Plans.planName(x, lang)}</strong></legend>
@@ -207,8 +221,9 @@ ${canRenew
       ${q ? html`<p data-upgrade-quote="${q.amount}">${L(lang, "الترقية دلوقتي", "Upgrade now")}: <span class="price">${num(q.amount)} <small>${L(lang, "ج.م", "EGP")}</small></span> <small class="muted">${L(lang, `لـ ${q.detail.remainingDays} يوم فاضلين. تاريخ نهاية الباقة مش بيتغير.`, `for the ${q.detail.remainingDays} days left. Your end date does not change.`)}</small></p>
       ${Kit.button({ type: "submit", variant: "quiet", name: "choice", value: `upgrade:${x.id}`, label: L(lang, "رقّي", "Upgrade"), attrs: { "data-upgrade-to": x.id } })}` : ""}</fieldset>`;
     }
-    const periods = running && curTier >= 0 && lastMonths && Plans.priceFor(x, lastMonths) ? [lastMonths] : Plans.periodsOf(x);
-    const first = x.id === (a.source === "paid" ? p.id : "office");
+    const periods = Plans.periodsOf(x).filter((m) => !(running && a.agency && Billing.planChangeError(a.agency, a, x.id, m)));
+    if (!periods.length) return "";
+    const first = x.id === (a.source === "paid" ? a.agency?.next_plan || p.id : "office");
     return html`<fieldset class="plancard" data-plan-card="${x.id}"><legend><strong>${Plans.planName(x, lang)}</strong></legend>
       ${facts}
       ${periods.map((m, i) => {
@@ -274,7 +289,7 @@ ${payments.length
   ? html`<section class="ui-card stack plan-payments"><h2>${L(lang, "المدفوعات", "Payments")}</h2><div class="ui-table-wrap"><table class="ui-table"><thead><tr>
   ${[L(lang, "المرجع", "Reference"), L(lang, "النوع", "Type"), L(lang, "المبلغ", "Amount"), L(lang, "الحالة", "Status"), L(lang, "التاريخ", "Date")].map((label) => html`<th scope="col">${label}</th>`)}
 </tr></thead><tbody>${payments.map(
-      (x) => html`<tr data-ref="${x.reference}"><td dir="ltr">${x.reference}</td><td>${x.kind === "credit_bundle" ? L(lang, `رصيد زيادة ${num(Plans.bundleById(x.bundle_id)?.credits ?? 0)}`, `Extra credits ${num(Plans.bundleById(x.bundle_id)?.credits ?? 0)}`) : x.kind === "voice_pack" ? L(lang, "باقة فويس", "Voice pack") : x.kind === "upgrade" ? L(lang, `ترقية لـ ${Plans.planName(Plans.planById(x.plan), lang)}`, `Upgrade to ${Plans.planName(Plans.planById(x.plan), lang)}`) : `${Plans.planName(Plans.planById(x.plan), lang)} × ${x.months}`}</td><td>${num(x.amount_egp)} ${L(lang, "ج.م", "EGP")}</td><td>${STATUS[x.status][lang === "en" ? 1 : 0]}</td><td dir="ltr">${day(x.created_at)}</td></tr>`
+      (x) => html`<tr data-ref="${x.reference}"><td dir="ltr">${x.reference}</td><td>${x.kind === "credit_bundle" ? L(lang, `رصيد زيادة ${num(x.detail?.credits ?? Plans.bundleById(x.bundle_id)?.credits ?? 0)}`, `Extra credits ${num(x.detail?.credits ?? Plans.bundleById(x.bundle_id)?.credits ?? 0)}`) : x.kind === "voice_pack" ? L(lang, "باقة فويس", "Voice pack") : x.kind === "upgrade" ? L(lang, `ترقية لـ ${Plans.planName(Plans.planById(x.plan), lang)}`, `Upgrade to ${Plans.planName(Plans.planById(x.plan), lang)}`) : `${Plans.planName(Plans.planById(x.plan), lang)} × ${x.months}`}</td><td>${num(x.amount_egp)} ${L(lang, "ج.م", "EGP")}</td><td>${STATUS[x.status][lang === "en" ? 1 : 0]}${x.cancel_reason === "rejected" ? html`<div class="ui-small muted" data-reject-reason>${x.reject_reason}</div>` : x.cancel_reason === "expired" ? html`<div class="ui-small muted">${L(lang, "انتهت المدة. لو حوّلت، كلّمنا.", "Expired. If you transferred, contact us.")}</div>` : ""}</td><td dir="ltr">${day(x.created_at)}</td></tr>`
     )}</tbody></table></div></section>`
   : ""}
 </div>`;
@@ -328,6 +343,25 @@ ${planHtml}`
     const r = await Credits.requestMore(pool, broker, { credits, note: req.body.note });
     if (r.error) return render(req, res, { notice: Kit.notice({ tone: "bad", text: (CREDIT_ERRORS[r.error] || CREDIT_ERRORS.credits)[lang === "en" ? 1 : 0] }) }, r.error === "forbidden" ? 403 : 400);
     return render(req, res, { notice: Kit.notice({ tone: "ok", text: L(lang, "الطلب وصل لصاحب التطبيق.", "Your request reached the app owner."), data: { "credit-request-sent": "" } }) });
+  });
+
+  Session.allowMultipart(/^\/plan\/payments\/\d+\/proof$/);
+  const uploadProof = uploads([{ name: "proof", maxCount: 1, accept: /^image\/(png|jpeg|webp)$/ }], { maxMb: 3 });
+  const answer = (req, res, r, okText) => {
+    const lang = langOf(req);
+    if (r.error) return render(req, res, { notice: Kit.notice({ tone: "bad", text: (ERRORS[r.error] || ERRORS.plan)[lang === "en" ? 1 : 0], data: { "plan-error": r.error } }) }, r.error === "forbidden" || r.error === "owner_only" ? 403 : 400);
+    return render(req, res, { notice: Kit.notice({ tone: "ok", text: okText }) });
+  };
+  web.post("/plan/payments/:id/proof", uploadProof, async (req, res) => {
+    const lang = langOf(req);
+    const r = await Billing.submitProof(pool, req.session.broker, req.params.id, { reference: req.body.reference, file: req.files?.proof?.[0] });
+    if (r.ok) BillingNotices.paymentReported(r.payment, r.agency, pool);
+    return answer(req, res, r, L(lang, "وصلنا. هنراجع التحويل ونبلغك.", "Got it. We'll check the transfer and tell you."));
+  });
+  web.post("/plan/payments/:id/cancel", async (req, res) => {
+    const lang = langOf(req);
+    const r = await Billing.cancelOwn(pool, req.session.broker, req.params.id);
+    return answer(req, res, r, L(lang, "الطلب اتلغى.", "The request is cancelled."));
   });
 
   web.post("/plan/pay", async (req, res) => {

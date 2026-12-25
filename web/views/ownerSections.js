@@ -17,7 +17,7 @@ const WaUsage = require("../../services/waUsage");
 const Plans = require("../../domain/plans");
 const { L } = require("../../lib/copy");
 
-const day10 = (x) => new Date(x).toISOString().slice(0, 10);
+const day10 = (x) => (x ? new Date(x).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
 
 /** CRM owner only: add an agency by hand (name, logo URL, owner's mobile, plan). The owner's start link is shown once. */
 function newAgencySection(lang) {
@@ -137,7 +137,7 @@ function signupSections(b, lang) {
   ${b.signups.length
     ? html`<div class="ui-table-wrap"><table class="ui-table"><tbody>${b.signups.map(
         (s) => html`<tr data-signup="${s.id}"><td class="primary">${s.name}</td><td data-label="${L(lang, "البروكر", "Broker")}">${s.broker_name || "—"}</td><td dir="ltr" data-label="${L(lang, "التليفون", "Phone")}">${s.phone_number ? `+${s.phone_number}` : "—"}</td><td dir="ltr" data-label="${L(lang, "التاريخ", "Date")}">${day(s.signed_up_at)}</td>
-  <td class="row acts"><form method="post" action="/app/owner/signups/${s.id}/approve">${Kit.button({ type: "submit", icon: "check", label: L(lang, "وافق", "Approve") })}</form>
+  <td class="row acts"><form method="post" action="/app/owner/signups/${s.id}/approve" data-confirm="${L(lang, "توافق على الشركة دي؟", "Approve this agency?")}">${Kit.button({ type: "submit", icon: "check", label: L(lang, "وافق", "Approve") })}</form>
   <form method="post" action="/app/owner/signups/${s.id}/reject" data-confirm="${L(lang, "ترفض الطلب ده؟", "Reject this request?")}">${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "ارفض", "Reject") })}</form></td></tr>`
       )}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "مفيش طلبات مستنية.", "No requests waiting.")}</p>`}
@@ -147,7 +147,7 @@ function signupSections(b, lang) {
   ${b.trials.length
     ? html`<div class="ui-table-wrap"><table class="ui-table"><tbody>${b.trials.map(
         (t) => html`<tr data-trial-agency="${t.id}"><td class="primary">${t.name}</td><td data-label="${L(lang, "التجربة", "Trial")}">${new Date(t.trial_ends_at) > new Date() ? L(lang, "تنتهي", "Ends") : L(lang, "انتهت", "Ended")} <span dir="ltr">${day(t.trial_ends_at)}</span></td>
-  <td class="row acts">${Billing.EXTEND_DAYS.map((n) => html`<form method="post" action="/app/owner/trials/${t.id}/extend"><input type="hidden" name="days" value="${n}">${Kit.button({ type: "submit", variant: "quiet", label: `+${n} ${L(lang, "يوم", "days")}` })}</form>`)}</td></tr>`
+  <td class="row acts">${Billing.EXTEND_DAYS.map((n) => html`<form method="post" action="/app/owner/trials/${t.id}/extend" data-confirm="${L(lang, "تمدّد التجربة؟", "Extend this trial?")}"><input type="hidden" name="days" value="${n}">${Kit.button({ type: "submit", variant: "quiet", label: `+${n} ${L(lang, "يوم", "days")}` })}</form>`)}</td></tr>`
       )}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "مفيش.", "None.")}</p>`}
 </section>
@@ -156,7 +156,7 @@ function signupSections(b, lang) {
   ${(b.lapsed || []).length
     ? html`<div class="ui-table-wrap"><table class="ui-table"><tbody>${b.lapsed.map(
         (t) => html`<tr data-grace-agency="${t.id}" data-phase="${t.phase}"><td class="primary">${t.name}</td><td data-label="${L(lang, "الحالة", "Status")}"><span class="ui-dot ${t.phase === "grace" ? "warn" : "bad"}">${{ grace: L(lang, "سماح", "Grace"), readonly: L(lang, "قراءة فقط", "Read-only"), blocked: L(lang, "متوقفة", "Stopped") }[t.phase]}</span> <span dir="ltr" class="muted">${day(t.end)} → ${day(t.graceEnd)} → ${day(t.readonlyEnd)}</span></td>
-  <td class="row acts">${Billing.GRACE_EXTEND_DAYS.map((n) => html`<form method="post" action="/app/owner/grace/${t.id}/extend"><input type="hidden" name="days" value="${n}">${Kit.button({ type: "submit", variant: "quiet", label: `+${n} ${L(lang, "يوم سماح", "grace days")}` })}</form>`)}</td></tr>`
+  <td class="row acts">${Billing.GRACE_EXTEND_DAYS.map((n) => html`<form method="post" action="/app/owner/grace/${t.id}/extend" data-confirm="${L(lang, "تمدّد فترة السماح؟", "Extend the grace days?")}"><input type="hidden" name="days" value="${n}">${Kit.button({ type: "submit", variant: "quiet", label: `+${n} ${L(lang, "يوم سماح", "grace days")}` })}</form>`)}</td></tr>`
       )}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "مفيش.", "None.")}</p>`}
 </section>`;
@@ -206,7 +206,7 @@ function intakeBanner(rows, lang) {
 
 /** L1/L2: the owner's Facebook leads tab: totals, one row per connected Page (health, counts, Test and Update token), the newest log rows and the connect form. */
 function intakeSection(t, lang, { baseUrl = "" } = {}) {
-  const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "—");
+  const day = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
   const time = (d) => (d ? new Date(d).toISOString().slice(0, 16).replace("T", " ") : "—");
   const { rows, summary, agencies, log } = t;
   const why = (r) => (Intake.REASONS[r] || Intake.REASONS.token_invalid)[lang === "en" ? 1 : 0];
@@ -266,12 +266,15 @@ function intakeSection(t, lang, { baseUrl = "" } = {}) {
 
 /** Owner: agency referrals (Release B N9) — who invited whom and whether the free months were given; link an agency. */
 function referralsSection(r, lang) {
-  const day = (x) => new Date(x).toISOString().slice(0, 10);
+  const day = (x) => (x ? new Date(x).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
   return html`<section class="ui-card" id="referrals">
   <h2>${L(lang, "الدعوات بين الشركات", "Agency referrals")}</h2>
+  ${(r.waiting || []).length ? html`<ul class="rows">${r.waiting.map((w) => html`<li class="listrow" data-reward="${w.id}"><span>${L(lang, `مكافأة لـ ${w.referrer_name} عن ${w.name || ""}`, `Reward for ${w.referrer_name} (invited ${w.name || ""})`)}</span>
+    <span class="row"><form method="post" action="/app/owner/referrals/${w.id}/approve" data-confirm="${L(lang, "تضيف المكافأة؟", "Give this reward?")}">${Kit.button({ type: "submit", icon: "check", size: "sm", label: L(lang, "وافق", "Approve") })}</form>
+    <form method="post" action="/app/owner/referrals/${w.id}/decline" data-confirm="${L(lang, "ترفض المكافأة؟", "Decline this reward?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "ارفض", "Decline") })}</form></span></li>`)}</ul>` : ""}
   ${r.referrals.length
     ? html`<div class="ui-table-wrap"><table class="ui-table"><tbody>${r.referrals.map(
-        (x) => html`<tr data-referral-row="${x.id}"><td class="primary">${x.name}</td><td data-label="${L(lang, "دعتها", "Invited by")}">${L(lang, "←", "→")} ${x.referrer_name}${x.referrer_year > 1 ? html` <span class="ui-chip" data-referral-repeat>${L(lang, `${x.referrer_year} في سنة`, `${x.referrer_year} in a year`)}</span>` : ""}</td><td data-label="${L(lang, "الحالة", "Status")}">${x.referral_rewarded_at ? html`${L(lang, "الشهرين اتحسبوا", "Both months given")} <span dir="ltr">${day(x.referral_rewarded_at)}</span>` : L(lang, "مستنية أول دفعة", "Waiting for its first payment")}</td></tr>`
+        (x) => html`<tr data-referral-row="${x.id}"><td class="primary">${x.name}</td><td data-label="${L(lang, "دعتها", "Invited by")}">${L(lang, "←", "→")} ${x.referrer_name}${x.referrer_year > 1 ? html` <span class="ui-chip" data-referral-repeat>${L(lang, `${x.referrer_year} في سنة`, `${x.referrer_year} in a year`)}</span>` : ""}</td><td data-label="${L(lang, "الحالة", "Status")}">${x.referral_rewarded_at ? html`${L(lang, "أول دفعة وصلت", "First payment received")} <span dir="ltr">${day(x.referral_rewarded_at)}</span>` : L(lang, "مستنية أول دفعة", "Waiting for its first payment")}</td></tr>`
       )}</tbody></table></div>`
     : html`<p class="muted">${L(lang, "مفيش دعوات لسه.", "No referrals yet.")}</p>`}
   ${r.linkable.length
@@ -293,7 +296,7 @@ const STUCK = {
 
 /** Onboarding: brokers who joined 2+ days ago and are stuck, with a WhatsApp link to reach them. */
 function stuckSection(pg, lang) {
-  const day = (t) => (t ? new Date(t).toISOString().slice(0, 10) : "—");
+  const day = (t) => (t ? new Date(t).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
   return html`<section class="ui-card" id="stuck">
   <h2>${L(lang, `بروكرز محتاجين مساعدة (${pg.total})`, `Brokers who need a hand (${pg.total})`)}</h2>
   ${pg.rows.length
@@ -311,14 +314,14 @@ function stuckSection(pg, lang) {
 
 /** Agencies asking for more credits: the owner gives them (or another number) or declines. */
 function creditRequestsSection(requests, lang) {
-  const day = (d) => new Date(d).toISOString().slice(0, 10);
+  const day = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
   return html`<section class="ui-card stack" id="credit-requests" data-credit-requests>
   <h2>${L(lang, "طلبات زيادة الرصيد", "Credit requests")}</h2>
   ${requests.length
     ? html`<div class="ui-table-wrap"><table class="ui-table"><thead><tr><th scope="col">${L(lang, "الشركة", "Agency")}</th><th scope="col">${L(lang, "المدير", "Manager")}</th><th scope="col">${L(lang, "الطلب", "Asked")}</th><th scope="col"></th></tr></thead>
   <tbody>${requests.map(
     (r) => html`<tr data-credit-request="${r.id}"><td class="primary">${r.agency_name}</td><td data-label="${L(lang, "المدير", "Manager")}">${r.broker_name || "—"}</td><td data-label="${L(lang, "الطلب", "Asked")}">${r.credits}${r.note ? html` <span class="muted">${r.note}</span>` : ""} <span class="muted" dir="ltr">${day(r.created_at)}</span></td>
-    <td class="acts"><form method="post" action="/app/owner/credit-requests/${r.id}" class="row"><input name="credits" type="number" min="1" value="${r.credits}" size="6" aria-label="${L(lang, "الرصيد", "Credits")}">
+    <td class="acts"><form method="post" action="/app/owner/credit-requests/${r.id}" data-confirm="${L(lang, "تنفّذ القرار على طلب الرصيد؟", "Apply this credit decision?")}" class="row"><input name="credits" type="number" min="1" value="${r.credits}" size="6" aria-label="${L(lang, "الرصيد", "Credits")}">
       ${Kit.button({ type: "submit", name: "decision", value: "approve", label: L(lang, "وافق", "Approve") })}
       ${Kit.button({ type: "submit", variant: "quiet", name: "decision", value: "decline", label: L(lang, "ارفض", "Decline") })}</form></td></tr>`
   )}</tbody></table></div>`
@@ -332,14 +335,14 @@ function creditsSection(o, lang) {
   const num = (name, v, extra = "") => html`<input name="${name}" type="number" min="0" value="${v}" size="6"${extra ? html` ${extra}` : ""}>`;
   return html`<section class="ui-card stack" id="credit-grant">
   <h2>${L(lang, "ادّي شركة رصيد", "Give an agency credits")}</h2>
-  <form method="post" action="/app/owner/credit-grant" class="row" data-credit-grant>
+  <form method="post" action="/app/owner/credit-grant" data-confirm="${L(lang, "تضيف الرصيد للشركة؟", "Add these credits to the agency?")}" class="row" data-credit-grant>
     <label>${L(lang, "الشركة", "Agency")} <select name="agency" required>${o.agencies.map((a) => html`<option value="${a.id}">${a.name}</option>`)}</select></label>
     <label>${L(lang, "رصيد إضافي (للشهر الحالي)", "Extra credits (this month)")} <input name="credits" type="number" min="1" required size="6"></label>
     <label>${L(lang, "ملاحظة", "Note")} <input name="note" maxlength="100"></label>
     ${Kit.button({ type: "submit", label: L(lang, "ادّي رصيد", "Give credits") })}
   </form>
 </section>
-<form method="post" action="/app/owner/credit-plans" class="ui-card stack" id="credit-plans" data-credit-plans>
+<form method="post" action="/app/owner/credit-plans" data-confirm="${L(lang, "تحفظ أسعار وحدود الباقات؟", "Save the plan prices and limits?")}" class="ui-card stack" id="credit-plans" data-credit-plans>
   <h2>${L(lang, "الباقات والرصيد", "Plans and credits")}</h2>
   <p class="muted">${L(lang, "كل الأرقام هنا من قاعدة البيانات وبتتطبق على الموقع والبوت فورًا. الهامش = السعر مقابل تكلفة الرصيد كله لو اتستخدم بالكامل.", "Every number here is stored in the database and applies to the site and the bot at once. Margin = price against the cost of the whole pool if fully used.")}</p>
   <div class="ui-table-wrap ui-edit"><table class="ui-table">
@@ -347,7 +350,7 @@ function creditsSection(o, lang) {
   <tbody>${o.plans.map(
     (p) => html`<tr data-credit-plan="${p.id}"><td dir="ltr" class="primary">${p.id}</td>
     <td data-label="${L(lang, "الاسم (ع)", "Name (ar)")}"><input name="p_${p.id}_name_ar" value="${p.name_ar}" maxlength="40" required></td><td data-label="${L(lang, "الاسم (إنجليزي)", "Name (en)")}"><input name="p_${p.id}_name_en" value="${p.name_en}" maxlength="40" required></td>
-    <td data-label="${L(lang, "السعر (ج.م/شهر)", "Price (EGP/month)")}">${num(`p_${p.id}_price`, p.price_egp)}</td><td data-label="${L(lang, "مقاعد", "Seats")}">${num(`p_${p.id}_seats`, p.seats)}</td><td data-label="${L(lang, "وحدات", "Units")}">${num(`p_${p.id}_units`, p.units)}</td><td data-label="${L(lang, "رصيد/شهر", "Credits/month")}">${num(`p_${p.id}_credits`, p.credits)}</td>
+    <td data-label="${L(lang, "مقاعد", "Seats")}">${num(`p_${p.id}_seats`, p.seats)}</td><td data-label="${L(lang, "وحدات", "Units")}">${num(`p_${p.id}_units`, p.units)}</td><td data-label="${L(lang, "رصيد/شهر", "Credits/month")}">${num(`p_${p.id}_credits`, p.credits)}</td>
     <td data-label="${L(lang, "الترتيب", "Order")}">${p.id === "free" || Plans.isTrialPlan(p.id) ? "—" : num(`p_${p.id}_sort`, p.sort)}</td>
     <td class="wide" data-label="${L(lang, "الأسعار حسب المدة (شهور:سعر)", "Prices by period (months:EGP)")}">${p.id === "free" || Plans.isTrialPlan(p.id) ? "—" : html`<input name="p_${p.id}_prices" value="${Credits.pricesText(p.prices)}" size="22" dir="ltr" placeholder="1:199, 6:1075, 12:1990" data-plan-prices="${p.id}">`}</td>
     <td data-label="${L(lang, "التكلفة", "Cost")}">${p.cost_egp}</td><td data-label="${L(lang, "الهامش", "Margin")}">${p.price_egp ? pct(p.margin) : "—"}</td>
@@ -368,13 +371,13 @@ function creditsSection(o, lang) {
   <p class="muted">${L(lang, "الترتيب: الرقم الأكبر باقة أعلى، والترقية بتبقى لباقة أعلى بس. الباقة الجديدة من غير ترتيب بتتحط حسب سعرها. الباقة المقفولة مش بتتباع، بس الشركات اللي عليها بتفضل عليها وتقدر تجددها.", "Order: a bigger number is a higher plan, and upgrades only go up. A new plan with no order is placed by its price. A plan that is off is not sold, but the agencies on it keep it and can renew it.")}</p>
   ${Kit.button({ type: "submit", label: L(lang, "احفظ الباقات", "Save plans") })}
 </form>
-<form method="post" action="/app/owner/grace-ai" class="ui-card stack" id="grace-ai" data-grace-ai>
+<form method="post" action="/app/owner/grace-ai" data-confirm="${L(lang, "تغيّر رصيد فترة السماح؟", "Change the grace credits?")}" class="ui-card stack" id="grace-ai" data-grace-ai>
   <h2>${L(lang, "رصيد الذكاء الاصطناعي في فترة السماح (باقات 6 و12 شهر)", "AI credits in the grace period (6 and 12 month plans)")}</h2>
   <p class="muted">${L(lang, "من غير تجديد شهري. الرصيد = الأكبر بين المتبقي من آخر شهر مدفوع ونسبة من رصيد شهر واحد (مش الاتنين مع بعض). الباقات الشهرية: المتبقي بس.", "No monthly refill. Credits = the greater of what is left of the last paid month and this share of one month's pool (not both). Monthly plans get only what is left.")}</p>
   <label>${L(lang, "النسبة %", "Share %")} <input name="grace_ai_pct" type="number" min="0" max="100" value="${o.graceAiPct}" size="4" required></label>
   ${Kit.button({ type: "submit", label: L(lang, "احفظ", "Save") })}
 </form>
-<form method="post" action="/app/owner/credit-bundles" class="ui-card stack" id="credit-bundles" data-credit-bundles>
+<form method="post" action="/app/owner/credit-bundles" data-confirm="${L(lang, "تحفظ أسعار الحزم؟", "Save the bundle prices?")}" class="ui-card stack" id="credit-bundles" data-credit-bundles>
   <h2>${L(lang, "حزم الرصيد الإضافي", "Extra credit bundles")}</h2>
   <p class="muted">${L(lang, "الحزمة صالحة ٣٠ يوم من تاريخ التأكيد، وبتتحول للشهر اللي بعده.", "A bundle is valid for 30 days from confirmation and carries into the next month.")}</p>
   <div class="ui-table-wrap ui-edit"><table class="ui-table">
@@ -394,7 +397,7 @@ function creditsSection(o, lang) {
   </div></details>
   ${Kit.button({ type: "submit", label: L(lang, "احفظ الحزم", "Save bundles") })}
 </form>
-<form method="post" action="/app/owner/credit-actions" class="ui-card stack" id="credit-actions" data-credit-actions>
+<form method="post" action="/app/owner/credit-actions" data-confirm="${L(lang, "تغيّر تكلفة الإجراءات وسعر الدولار؟", "Change credit costs and the dollar rate?")}" class="ui-card stack" id="credit-actions" data-credit-actions>
   <h2>${L(lang, "الرصيد لكل إجراء", "Credits per action")}</h2>
   <div class="row">${o.actions.map((a) => html`<label>${a[lang === "en" ? "label_en" : "label_ar"] || a.action} ${num(`a_${a.action}`, a.credits, `data-action="${a.action}"`)}</label>`)}</div>
   <div class="row">
@@ -407,7 +410,7 @@ function creditsSection(o, lang) {
 
 /** Owner: the account deletions still to erase (services/accountDeletion.js openRequests), each with its due date and a done button. */
 function deletionsSection(list, lang, now = new Date()) {
-  const date = (d) => new Date(d).toISOString().slice(0, 10);
+  const date = (d) => (d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }) : "—");
   const line = (r) => [r.person, r.agency, r.scope === "agency" ? L(lang, "الشركة كلها", "The whole agency") : L(lang, "حساب شخص واحد", "One person's account")].filter(Boolean).join(" · ");
   const due = (r) => !r.dueAt ? Kit.tag({ text: L(lang, "مستني كود التأكيد: ماتمسحش حاجة", "Waiting for its code: erase nothing") })
     : Kit.tag({ text: L(lang, `آخر ميعاد ${date(r.dueAt)}`, `Due ${date(r.dueAt)}`), tone: new Date(r.dueAt) <= now ? "bad" : "warn" });
@@ -420,7 +423,7 @@ function deletionsSection(list, lang, now = new Date()) {
 
 /** Owner: an announcement to every manager, and the owner's own action log. */
 function announceSection(pg, lang) {
-  const label = { owner_plan: L(lang, "تغيير باقة", "Plan change"), owner_extend: L(lang, "تمديد اشتراك", "Subscription extended"), owner_deletion: L(lang, "طلب حذف اتقفل", "Deletion request closed"), owner_suspend: L(lang, "إيقاف", "Suspend"), owner_resume: L(lang, "رجوع", "Resume"), owner_announcement: L(lang, "إعلان", "Announcement"), owner_founding: L(lang, "شريك مؤسس", "Founding Partner"), owner_extra_seats: L(lang, "مستخدمين إضافيين", "Extra seats"), owner_analytics: L(lang, "تحليلات السوق", "Market analytics"), owner_test_mark: L(lang, "علامة تجربة", "Test mark"), owner_signup_source: L(lang, "عرفنا منين", "Sign-up source"), owner_problem: L(lang, "حالة مشكلة", "Problem status"), owner_targets: L(lang, "الأهداف", "Targets") };
+  const label = { owner_plan: L(lang, "تغيير باقة", "Plan change"), owner_extend: L(lang, "تمديد اشتراك", "Subscription extended"), owner_deletion: L(lang, "طلب حذف اتقفل", "Deletion request closed"), owner_suspend: L(lang, "إيقاف", "Suspend"), owner_resume: L(lang, "رجوع", "Resume"), owner_announcement: L(lang, "إعلان", "Announcement"), owner_founding: L(lang, "شريك مؤسس", "Founding Partner"), owner_price_lock: L(lang, "تثبيت سعر", "Price lock"), owner_prices: L(lang, "تغيير الباقات", "Plans changed"), owner_bundles: L(lang, "تغيير الحزم", "Bundles changed"), owner_extra_seats: L(lang, "مستخدمين إضافيين", "Extra seats"), owner_analytics: L(lang, "تحليلات السوق", "Market analytics"), owner_test_mark: L(lang, "علامة تجربة", "Test mark"), owner_signup_source: L(lang, "عرفنا منين", "Sign-up source"), owner_problem: L(lang, "حالة مشكلة", "Problem status"), owner_targets: L(lang, "الأهداف", "Targets") };
   return html`<section class="ui-card stack" id="announce"><h2>${L(lang, "إعلان لكل المديرين", "Announcement to every manager")}</h2>
   <form method="post" action="/app/owner/announce" class="stack" data-confirm="${L(lang, "تبعت الإعلان لكل المديرين؟", "Send this to every manager?")}">
     <label>${L(lang, "العنوان", "Title")}<input name="title" required maxlength="120"></label>
@@ -428,7 +431,7 @@ function announceSection(pg, lang) {
     ${Kit.button({ type: "submit", label: L(lang, "ابعت", "Send") })}
   </form></section>
 <section class="ui-card list" id="owner-log"><h2>${L(lang, "سجل تصرفاتك", "Your actions log")}</h2>
-  ${pg.rows.length ? html`<ul class="rows">${pg.rows.map((r) => html`<li class="listrow"><span>${label[r.operation_type] || r.operation_type}${r.agency ? ` · ${r.agency}` : ""}${r.metadata?.plan ? ` · ${r.metadata.plan}` : ""}${r.metadata?.title ? ` · ${r.metadata.title}` : ""}</span><b class="muted ui-small" dir="ltr">${new Date(r.created_at).toISOString().slice(0, 16).replace("T", " ")}</b></li>`)}</ul>${pg.foot}` : html`<p class="muted">${L(lang, "مفيش لسه.", "Nothing yet.")}</p>`}
+  ${pg.rows.length ? html`<ul class="rows">${pg.rows.map((r) => html`<li class="listrow"><span>${label[r.operation_type] || r.operation_type}${r.agency ? ` · ${r.agency}` : ""}${r.metadata?.plan ? ` · ${r.metadata.plan}` : ""}${r.metadata?.title ? ` · ${r.metadata.title}` : ""}${r.metadata?.id ? ` · ${r.metadata.id}` : ""}${r.metadata?.changes ? html` <small class="muted" dir="ltr">${r.metadata.changes.join("; ")}</small>` : ""}</span><b class="muted ui-small" dir="ltr">${new Date(r.created_at).toISOString().slice(0, 16).replace("T", " ")}</b></li>`)}</ul>${pg.foot}` : html`<p class="muted">${L(lang, "مفيش لسه.", "Nothing yet.")}</p>`}
 </section>`;
 }
 

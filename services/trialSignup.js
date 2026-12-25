@@ -91,7 +91,7 @@ async function start(pool, input = {}, { now = new Date(), username = getConfig(
   if (channel === "telegram" && !TgLink.startLink(username, "x")) return { error: "telegram_off" };
   if (channel === "whatsapp" && !(waDigits && (await WaUsage.authAvailable(pool, { now })))) return { error: "whatsapp_off" };
   if (await claimed(pool, { phone: digits })) return { error: "trial_used" };
-  const { rows: taken } = await pool.query("SELECT 1 FROM brokers WHERE phone_normalized = $1", [digits]);
+  const { rows: taken } = await pool.query(`SELECT 1 FROM brokers b WHERE b.phone_normalized = $1 AND NOT (${Signup.REMOVED})`, [digits]);
   if (taken.length) return { error: "phone_taken" };
   const token = TOKEN_PREFIX + crypto.randomBytes(24).toString("base64url");
   const pollToken = channel === "whatsapp" ? crypto.randomBytes(24).toString("base64url") : undefined;
@@ -151,8 +151,8 @@ async function activateSignup(pool, s, { telegramUserId = null, telegramChatId =
       const trialEnds = new Date(now.getTime() + tier.days * DAY).toISOString();
       if (await claimed(client, { phone: digits, telegramId: telegramUserId })) return { error: "trial_used" };
       const takenSql = telegramUserId !== null
-        ? "SELECT 1 FROM brokers WHERE phone_normalized = $1 OR telegram_user_id = $2"
-        : "SELECT 1 FROM brokers WHERE phone_normalized = $1";
+        ? `SELECT 1 FROM brokers b WHERE (b.phone_normalized = $1 AND NOT (${Signup.REMOVED})) OR (b.telegram_user_id = $2 AND NOT (${Signup.REMOVED}))`
+        : `SELECT 1 FROM brokers b WHERE b.phone_normalized = $1 AND NOT (${Signup.REMOVED})`;
       const takenArgs = telegramUserId !== null ? [digits, telegramUserId] : [digits];
       const { rows: taken } = await client.query(takenSql, takenArgs);
       if (taken.length) return { error: "phone_taken" };
@@ -161,6 +161,7 @@ async function activateSignup(pool, s, { telegramUserId = null, telegramChatId =
          RETURNING id, name, slug, trial_ends_at`,
         [s.agency_name, s.tier === "team" ? "trial_team" : Plans.TRIAL.plan, trialEnds, now.toISOString(), s.referred_by, tier.credits, s.source]
       );
+      await Signup.releaseRemoved(client, digits, telegramUserId);
       const { rows: b } = await client.query(
         `INSERT INTO brokers (agency_id, phone_number, name, role, preferred_lang, is_active, telegram_user_id, telegram_chat_id, telegram_linked_at)
          VALUES ($1, $2, $3, 'owner', $4, true, $5, $6, ${telegramUserId !== null ? "NOW()" : "NULL"})

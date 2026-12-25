@@ -56,7 +56,7 @@ const trendCard = (trend, lang) => UI.card({ title: T(lang, "trend"), id: "owner
 
 // Agencies
 
-const FILTERS = ["all", "risk", "paying", "trial", "quiet", "new", "lost", "active", "people_errors", "suspended", "test"];
+const FILTERS = ["all", "risk", "paying", "trial", "quiet", "new", "lapsed", "lost", "active", "people_errors", "suspended", "test"];
 
 function agencies({ items, counts, mix, pager, total, founding }, { filter, q }, lang) {
   const link = (f) => `/app/owner?${new URLSearchParams({ tab: "agencies", ...(f === "all" ? {} : { filter: f }), ...(q ? { q } : {}) })}`;
@@ -87,8 +87,26 @@ function pendingCard(items, lang, { name = "" } = {}) {
   return UI.card({ title: T(lang, "pending"), id: "payments", body: items.length ? UI.table({ head: [...(name ? heads.slice(1) : heads), ""], body: items.map((p) => html`<tr data-payment="${p.reference || p.id}">
     ${name ? "" : html`<td class="primary"><a href="${agencyHref(p.agencyId)}">${p.agencyName}</a></td>`}<td${name ? html` class="primary"` : html` data-label="${heads[1]}"`}>${paymentWhat(p, lang)}${p.reference ? html` <span class="muted ui-small" dir="ltr">${p.reference}</span>` : ""}</td>
     <td class="num" data-label="${heads[2]}">${egp(lang, p.amountEgp)}</td><td data-label="${heads[3]}">${dayText(lang, p.at)}</td>
-    <td class="row acts"><form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${ask(p, "confirmPayAsk", "confirmPayBody")}">${Kit.button({ icon: "check", size: "sm", label: T(lang, "confirmPay") })}</form>
+    <td class="row acts">${p.reported ? html`${p.hasImage ? html`<a href="/app/owner/payments/${p.id}/proof" target="_blank" rel="noopener" data-proof-link>${L(lang, "صورة التحويل", "Screenshot")}</a>` : L(lang, "اتبلّغ التحويل", "Transfer reported")}${p.proofRef ? html` <span class="muted" dir="ltr">${p.proofRef}</span>` : ""}` : ""}
+    <form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${ask(p, "confirmPayAsk", "confirmPayBody")}" class="row"><input name="received" type="number" min="0" value="${p.amountEgp}" aria-label="${L(lang, "المبلغ اللي وصل", "Amount received")}" dir="ltr" size="6"><label class="ui-small"><input type="checkbox" name="short" value="1"> ${L(lang, "اقبل أقل", "Accept less")}</label>${Kit.button({ icon: "check", size: "sm", label: T(lang, "confirmPay") })}</form>
+    <form method="post" action="/app/owner/payments/${p.id}/reject" class="row"><input name="reason" maxlength="200" required aria-label="${L(lang, "سبب الرفض", "Reason")}" placeholder="${L(lang, "سبب الرفض", "Reason")}">${Kit.button({ variant: "quiet", size: "sm", label: L(lang, "ارفض", "Reject") })}</form>
     <form method="post" action="/app/owner/payments/${p.id}/cancel" data-confirm="${ask(p, "cancelPayAsk", "cancelPayBody")}">${Kit.button({ variant: "quiet", size: "sm", label: T(lang, "cancelPay") })}</form></td></tr>`) }) : muted(T(lang, "noPending")) });
+}
+
+/** Renewals coming in 30 and 60 days, with the money they would bring and a sheet to keep. */
+function renewalsCard(list, lang, now = new Date()) {
+  const within = (d) => list.filter((r) => new Date(r.until) - now <= d * 86400000);
+  const total = (l) => egp(lang, l.reduce((n, r) => n + (r.egp || 0), 0));
+  return UI.card({ title: L(lang, "تجديدات جاية", "Renewals coming"), id: "renewals", body: html`${UI.kv([30, 60].map((d) => [L(lang, `خلال ${d} يوم`, `In ${d} days`), `${num(within(d).length)} · ${total(within(d))}`]))}
+    ${list.length ? html`${UI.table({ head: [T(lang, "agency"), T(lang, "plan"), L(lang, "ينتهي", "Ends"), T(lang, "amount")], body: list.map((r) => html`<tr data-renewal="${r.id}"><td class="primary"><a href="${agencyHref(r.id)}">${r.name}</a></td><td data-label="${T(lang, "plan")}">${planName(lang, r.plan)}</td><td data-label="${L(lang, "ينتهي", "Ends")}">${dayText(lang, r.until)}</td><td class="num" data-label="${T(lang, "amount")}">${r.egp === null ? "—" : egp(lang, r.egp)}</td></tr>`) })}
+    ${Kit.button({ href: "/app/owner/renewals.csv", variant: "quiet", size: "sm", label: L(lang, "نزّل الملف", "Download sheet") })}` : ""}` });
+}
+
+/** Transfer requests that ran out after 7 days with no proof; the owner can open one again. */
+function expiredCard(list, lang) {
+  if (!list.length) return "";
+  return UI.card({ title: L(lang, "طلبات دفع انتهت", "Expired payment requests"), id: "expired", body: html`<ul class="rows">${list.map((p) => html`<li class="listrow" data-expired="${p.id}"><span><a href="${agencyHref(p.agency_id)}">${p.agency_name}</a> · <span dir="ltr">${p.reference}</span> · ${egp(lang, p.amount_egp)}</span>
+    <form method="post" action="/app/owner/payments/${p.id}/reopen">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "افتحه تاني", "Reopen") })}</form></li>`)}</ul>` });
 }
 
 function money(d, lang) {
@@ -230,6 +248,6 @@ function targetsCard(targets, lang, { typed = null, field = "" } = {}) {
 }
 
 module.exports = {
-  hrefOf, agencyTags, kpiTiles, needsCard, trendCard, FILTERS, agencies, pendingCard, paymentWhat, money, problemCard, problemsHref, problems, growth, quality,
+  renewalsCard, expiredCard, hrefOf, agencyTags, kpiTiles, needsCard, trendCard, FILTERS, agencies, pendingCard, paymentWhat, money, problemCard, problemsHref, problems, growth, quality,
   moreList, moreTitle, targetsCard
 };

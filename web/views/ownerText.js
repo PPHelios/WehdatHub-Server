@@ -59,6 +59,7 @@ const WORDS = {
   f_trial: ["تجربة", "Trial"],
   f_quiet: ["هادية", "Quiet"],
   f_new: ["جديدة", "New"],
+  f_lapsed: ["مدتهم خلصت", "Lapsed"],
   f_lost: ["مشيت", "Lost"],
   f_active: ["نشطة", "Active"],
   f_people_errors: ["قابلها أعطال", "Hit errors"],

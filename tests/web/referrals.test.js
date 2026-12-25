@@ -85,16 +85,22 @@ test("sign-up with an invite code; the first payment gives both agencies a free 
   const first = await pay(mona, 1);
   expect((await a.agent.post(`/app/owner/payments/${first.id}/confirm`).type("form").send({ _csrf: a.csrf })).status).toBe(200);
   expect(await daysLeft(nile.id)).toBeGreaterThanOrEqual(59);
+  // The inviter's reward waits for the owner's approval.
+  expect((await h.query("SELECT referral_credit_months FROM agencies WHERE id = $1", [h.AGENCY_A]))[0].referral_credit_months).toBe(0);
+  const [waiting] = await h.query("SELECT id FROM referral_rewards WHERE agency_id = $1 AND status = 'waiting'", [nile.id]);
+  const approve = () => a.agent.post(`/app/owner/referrals/${waiting.id}/approve`).type("form").send({ _csrf: a.csrf });
+  expect((await approve()).status).toBe(200);
+  expect((await approve()).status).toBe(400);
   expect((await h.query("SELECT referral_credit_months FROM agencies WHERE id = $1", [h.AGENCY_A]))[0].referral_credit_months).toBe(1);
   expect(await h.query("SELECT 1 FROM notifications WHERE dedupe_key = $1", [`referral_ok:${nile.id}`])).not.toEqual([]);
   expect(await h.query("SELECT 1 FROM notifications WHERE title LIKE '%free month%' AND title LIKE $1", [`%${first.reference}%`])).not.toEqual([]);
   const plan = await a.agent.get("/app/usage?lang=en");
   expect(plan.text).toContain("1 free month(s) that will be added");
   expect(plan.text).toContain("Nile Homes");
-  expect(plan.text).toContain("free month earned");
+  expect(plan.text).toContain("Paid first subscription");
   const owner = await a.agent.get("/app/owner?tab=more&section=referrals&lang=en");
   expect(owner.text).toContain(`data-referral-row="${nile.id}"`);
-  expect(owner.text).toContain("Both months given");
+  expect(owner.text).toContain("First payment received");
 
   // A second payment by the invited agency earns nothing more.
   const before = await daysLeft(nile.id);
@@ -129,11 +135,14 @@ test("an inviter that is paying gets its month on its paid period; the owner lin
   expect(await Referrals.link(h.pool, h.AGENCY_B, code)).toEqual({ error: "already" });
 
   const p = await pay({ ...h.BROKERS.rival, role: "admin" }, 1);
-  const r = await Billing.confirmPayment(h.pool, p.id);
+  await Billing.confirmPayment(h.pool, p.id);
+  const [waiting] = await h.query("SELECT id FROM referral_rewards WHERE agency_id = $1 AND status = 'waiting'", [h.AGENCY_B]);
+  expect(await daysLeft(h.AGENCY_A)).toBe(10);
+  const r = await Referrals.approveReward(h.pool, waiting.id);
   // The inviter is on Office: its reward is worth what the invited agency paid (199 EGP), not a whole Office month.
   const days = Referrals.rewardDays(p.amount_egp, 1790);
   expect(days).toBe(3);
-  expect(r.referral).toMatchObject({ bonus: 1, referrer: { id: h.AGENCY_A, credited: false, days } });
+  expect(r).toMatchObject({ ok: true, referrer: { id: h.AGENCY_A, credited: false, days } });
   expect(await daysLeft(h.AGENCY_A)).toBe(10 + days);
   expect((await h.query("SELECT referral_credit_months FROM agencies WHERE id = $1", [h.AGENCY_A]))[0].referral_credit_months).toBe(0);
   // An agency that has already paid can't be linked any more.

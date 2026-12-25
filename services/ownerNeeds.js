@@ -55,7 +55,7 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
               (SELECT count(*)::int FROM error_events WHERE kind = 'report' AND resolved_at IS NULL AND ${notTest("error_events.agency_id")}) AS reports`,
       [since1]
     ),
-    pool.query(`SELECT agency_id, sum(amount_egp)::float AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND ${notTest("payments.agency_id")} GROUP BY agency_id`, [since30]).then((r) => r.rows),
+    pool.query(`SELECT agency_id, sum(COALESCE(received_egp, amount_egp))::float AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND ${notTest("payments.agency_id")} GROUP BY agency_id`, [since30]).then((r) => r.rows),
     one(`SELECT count(DISTINCT agency_id)::int AS n FROM payments WHERE kind = 'plan' AND status = 'confirmed' AND NOT gift AND confirmed_at >= $1 AND confirmed_at < $2 AND ${notTest("payments.agency_id")}`, [period.from, period.to]),
     Review.openCounts(pool),
     PlaceReview.counts(pool, since1),

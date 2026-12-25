@@ -155,12 +155,12 @@ describe("5. upgrade payment (request and confirm)", () => {
     expect(await request({ kind: "upgrade", plan: "office" })).toEqual({ error: "upgrade_pending" });
   });
 
-  test("a renewal waits for a pending upgrade while the period runs, and is open again once it ended", async () => {
+  test("a renewal may wait beside a pending upgrade, which is confirmed first", async () => {
     await setPaid("solo", 6, 90);
     const up = await request({ kind: "upgrade", plan: "team" });
-    expect(await request({ kind: "plan", plan: "solo", months: 6 })).toEqual({ error: "upgrade_pending" });
-    await h.query("UPDATE agencies SET paid_until = $2 WHERE id = $1", [h.AGENCY_A, days(-1).toISOString()]);
-    expect(await request({ kind: "plan", plan: "solo", months: 6 })).toMatchObject({ ok: true });
+    const renew = await request({ kind: "plan", plan: "solo", months: 6 });
+    expect(renew).toMatchObject({ ok: true });
+    expect(await Billing.confirmPayment(h.pool, renew.payment.id, { now: NOW })).toMatchObject({ error: "upgrade_first" });
     expect((await h.query("SELECT status FROM payments WHERE id = $1", [up.payment.id]))[0].status).toBe("pending");
   });
 
@@ -168,7 +168,9 @@ describe("5. upgrade payment (request and confirm)", () => {
     await setPaid("solo", 6, 90);
     const renew = await request({ kind: "plan", plan: "solo", months: 6 });
     const up = await request({ kind: "upgrade", plan: "team" });
-    expect((await Billing.confirmPayment(h.pool, renew.payment.id, { now: NOW })).ok).toBe(true);
+    // The period grows meanwhile (the owner extends it), so the upgrade's price no longer covers it.
+    await h.query("UPDATE agencies SET paid_until = paid_until + interval '6 months' WHERE id = $1", [h.AGENCY_A]);
+    await Billing.cancelPayment(h.pool, renew.payment.id);
     expect(await Billing.confirmPayment(h.pool, up.payment.id, { now: NOW })).toMatchObject({ error: "upgrade_stale" });
     expect((await agencyRow()).plan).toBe("solo");
     await Billing.cancelPayment(h.pool, up.payment.id);
@@ -199,8 +201,7 @@ describe("5. upgrade payment (request and confirm)", () => {
 describe("6. no downgrade, no length switch, no refund logic (requestPayment)", () => {
   test("while paid: only the same plan for the same length, or an upgrade", async () => {
     await setPaid("team", 6, 90);
-    expect(await request({ kind: "plan", plan: "solo", months: 6 })).toEqual({ error: "downgrade" });
-    expect(await request({ kind: "plan", plan: "solo", months: 1 })).toEqual({ error: "downgrade" });
+    // A lower plan can be paid too (it starts at the next period, tests/web/plan-terms.test.js).
     expect(await request({ kind: "plan", plan: "team", months: 12 })).toEqual({ error: "period_switch" });
     expect(await request({ kind: "plan", plan: "team", months: 1 })).toEqual({ error: "period_switch" });
     expect(await request({ kind: "plan", plan: "office", months: 6 })).toEqual({ error: "upgrade_required" });
@@ -245,9 +246,9 @@ describe("6. no downgrade, no length switch, no refund logic (requestPayment)", 
     await h.query("DELETE FROM payments");
     await setPaid("team", 6, 90);
     const { payment } = await request({ kind: "plan", plan: "team", months: 6 });
-    await h.query("UPDATE agencies SET plan = 'office' WHERE id = $1", [h.AGENCY_A]);
+    await h.query("UPDATE agencies SET plan = 'solo' WHERE id = $1", [h.AGENCY_A]); // the payment is now for a higher plan
     expect(await Billing.confirmPayment(h.pool, payment.id, { now: NOW })).toMatchObject({ error: "not_allowed" });
-    expect((await agencyRow()).plan).toBe("office");
+    expect((await agencyRow()).plan).toBe("solo");
   });
 
   test("Agency and Enterprise cannot be bought monthly; only 6 and 12 months are offered; Enterprise is not sold", async () => {
@@ -594,14 +595,15 @@ describe("the Plan page (bilingual)", () => {
   const live = () => new Date();
   const pay = async (o, body) => o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, ...body });
 
-  test("paid plan: lower plans are not offered, same plan only for its own length, higher plans show the quoted amount", async () => {
+  test("paid plan: a lower plan starts next period, same plan only for its own length, higher plans show the quoted amount", async () => {
     await setPaid("team", 6, 90, live());
     await h.query("UPDATE brokers SET preferred_lang = 'en' WHERE id = $1", [h.BROKERS.owner.id]);
     const o = await signIn(h, "owner");
     const page = await o.agent.get("/app/usage?lang=en");
     expect(page.status).toBe(200);
     expect(page.text).toContain("data-plan-rules");
-    expect(page.text).not.toContain('data-plan-card="solo"');
+    const solo = page.text.slice(page.text.indexOf('data-plan-card="solo"'));
+    expect(solo.slice(0, solo.indexOf("</fieldset>"))).toContain("data-next-period");
     const team = page.text.slice(page.text.indexOf('data-plan-card="team"'));
     expect(team.slice(0, team.indexOf("</fieldset>"))).toContain('data-period="6"');
     expect(team.slice(0, team.indexOf("</fieldset>"))).not.toContain('data-period="12"');
@@ -623,22 +625,16 @@ describe("the Plan page (bilingual)", () => {
     expect(res.text).toContain(String(p.amount_egp).replace(/\B(?=(\d{3})+(?!\d))/g, ","));
   });
 
-  test("clear errors in Arabic and English for downgrade and length switch, and for an upgrade after expiry", async () => {
+  test("clear errors in Arabic and English for a length switch, and for an upgrade after expiry", async () => {
     await setPaid("team", 6, 90, live());
     const o = await signIn(h, "owner"); // owner prefers Arabic
-    let res = await pay(o, { kind: "plan", choice: "solo:6" });
-    expect(res.status).toBe(400);
-    expect(res.text).toContain('data-plan-error="downgrade"');
-    expect(res.text).toContain("لباقة أقل");
-    res = await pay(o, { kind: "plan", choice: "team:12" });
+    let res = await pay(o, { kind: "plan", choice: "team:12" });
     expect(res.text).toContain('data-plan-error="period_switch"');
     expect(res.text).toContain("مدة الباقة");
     res = await pay(o, { kind: "plan", choice: "office:6" });
     expect(res.text).toContain('data-plan-error="upgrade_required"');
     await h.query("UPDATE brokers SET preferred_lang = 'en' WHERE id = $1", [h.BROKERS.owner.id]);
     const e = await signIn(h, "owner");
-    res = await pay(e, { kind: "plan", choice: "solo:6" });
-    expect(res.text).toContain("You can&#39;t move to a lower plan");
     res = await pay(e, { kind: "plan", choice: "team:12" });
     expect(res.text).toContain("another length after the period ends");
     // Same plan, same length works.
