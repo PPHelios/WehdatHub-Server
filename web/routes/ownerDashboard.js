@@ -31,6 +31,7 @@ const BillingNotices = require("../../services/billingNotices");
 const Credits = require("../../services/credits");
 const Intake = require("../../services/leadIntake");
 const Onboarding = require("../../services/onboarding");
+const PhotoSort = require("../../services/photoSort");
 const PlaceReview = require("../../services/placeReview");
 const PriceReading = require("../../services/priceReading");
 const Referrals = require("../../services/referrals");
@@ -91,7 +92,7 @@ const shared = (promise) => { promise.catch(() => {}); return promise; };
 function placeOfForm(path) {
   if (/\/(payments|credit-requests)\//.test(path)) return { tab: "money" };
   if (/\/problems$/.test(path)) return { tab: "problems" };
-  const section = /\/(places|areas)\//.test(path) ? "places" : /\/announce$/.test(path) ? "announce" : /\/(signup|signup\/whatsapp|pay-to|targets|whatsapp-forwarding|app-fixes)$/.test(path) ? "settings"
+  const section = /\/(places|areas)\//.test(path) ? "places" : /\/announce$/.test(path) ? "announce" : /\/(signup|signup\/whatsapp|pay-to|targets|whatsapp-forwarding|app-fixes|photo-sort)$/.test(path) ? "settings"
     : /\/(credit-\w+|grace-ai|price-reading\/.*)$/.test(path) ? "plans" : /\/agencies$/.test(path) ? "new" : /\/referrals$/.test(path) ? "referrals" : /\/intake(\/|$)/.test(path) ? "leads" : "signups";
   return { tab: "more", section };
 }
@@ -125,7 +126,8 @@ function register(web, { pool, page }) {
       part("targets", async () => Pages.targetsCard(await OwnerToday.targets(pool), lang, targets)),
       part("whatsapp", async () => Sections.whatsappAuthSection({ ...(await WaUsage.usage(pool)), enabled: await WaUsage.switchOn(pool) }, lang)),
       part("forwarding", async () => Sections.forwardingSection({ ...(await WaIntake.switchState(pool)), enabled: getConfig().whatsapp.enabled, number: process.env.WHATSAPP_BUSINESS_PHONE || "" }, lang)),
-      part("app-fixes", async () => Sections.appFixesSection(await AppFixes.switchState(pool), lang))
+      part("app-fixes", async () => Sections.appFixesSection(await AppFixes.switchState(pool), lang)),
+      part("photo-sort", async () => Sections.photoSortSection(await PhotoSort.platformOn(pool), lang))
     ],
     plans: ({ part, lang }) => [
       part("credits", async () => Sections.creditsSection(await Credits.ownerOverview(pool), lang)),
@@ -215,6 +217,14 @@ function register(web, { pool, page }) {
     await Audit.recordStrict(pool, { agencyId: agency_id, brokerId: id, action: "whatsapp_auth_switch", payload: { enabled } });
     await WaUsage.setSwitch(pool, enabled, id);
     return ownerView(req, res, ok(enabled ? L(lang, "الدخول والتسجيل بواتساب اتفتحوا.", "WhatsApp sign-in and sign-up are on.") : L(lang, "الدخول والتسجيل بواتساب اتقفلوا.", "WhatsApp sign-in and sign-up are off.")));
+  }));
+
+  web.post("/owner/photo-sort", ownerOnly(async (req, res, lang) => {
+    const { id, agency_id } = req.session.broker;
+    const enabled = req.body.enabled === "1";
+    await Audit.recordStrict(pool, { agencyId: agency_id, brokerId: id, action: "photo_sort_switch", payload: { enabled } });
+    await PhotoSort.setPlatform(pool, enabled, id);
+    return ownerView(req, res, ok(enabled ? L(lang, "ترتيب الصور بالذكاء الاصطناعي اتفتح.", "AI photo sorting is on.") : L(lang, "ترتيب الصور بالذكاء الاصطناعي اتقفل.", "AI photo sorting is off.")));
   }));
 
   // Saves a three-way switch and says what it means now.

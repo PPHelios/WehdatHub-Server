@@ -101,6 +101,15 @@ function whatsappAuthSection(w, lang) {
   return Kit.card({ id: "whatsapp-auth", title: L(lang, "الدخول بواتساب", "WhatsApp sign-in"), body });
 }
 
+/** The platform-wide switch for the AI sort of photos (services/photoSort.js): off until the owner turns it on. */
+function photoSortSection(on, lang) {
+  const body = html`<form method="post" action="/app/owner/photo-sort" class="stack">
+    ${switchField({ name: "enabled", value: "1", on, lang, id: "photo-sort-switch", label: L(lang, "ترتيب الصور بالذكاء الاصطناعي", "Sort photos with AI"), sentence: L(lang, "لكل الشركات. وهو مقفول مفيش شركة تقدر ترتب صور المشاريع (أو ترفع PDF لمعرض المشروع) بالذكاء الاصطناعي.", "For every agency. While it is off, no agency can sort project photos (or upload a PDF to a project gallery) with AI.") })}
+    ${Kit.button({ variant: "quiet", label: L(lang, "احفظ", "Save") })}
+  </form>`;
+  return Kit.card({ id: "photo-sort", title: L(lang, "ترتيب الصور بالذكاء الاصطناعي", "AI photo sorting"), body });
+}
+
 /** The sign-up switch and the two trials' length and credits. */
 function signupSettingsSection(signup, lang) {
   return html`<section class="ui-card" id="signup-settings">
@@ -475,7 +484,7 @@ function deliverySection(dv, lang) {
 }
 
 module.exports = {
-  newAgencySection, forwardingSection, appFixesSection, whatsappAuthSection, signupSettingsSection, signupSections, paymentSettingsSection,
+  newAgencySection, forwardingSection, appFixesSection, photoSortSection, whatsappAuthSection, signupSettingsSection, signupSections, paymentSettingsSection,
   readingSection, intakeBanner, intakeSection, referralsSection, stuckSection, creditRequestsSection, creditsSection, announceSection, demosSection,
   legacyTrialsSection, jobsSection, deliverySection
 };

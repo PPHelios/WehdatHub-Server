@@ -67,7 +67,7 @@
   | `045_lead_intake.sql` | Lead intake (L1, L7): `lead_intakes` (per-agency intake; source, quiet days, last lead) and `lead_intake_log` (outcome, sender lead id, phone last 4 only) |
   | `046_lease_tenant_lead.sql` | Lease tenant as a lead (F10): `leases.tenant_lead_id` (the lease shows on that lead) |
   | `047_material_files.sql` | Uploaded project files (F20): `project_materials.storage_path`, `file_bytes` (PDF/photo/sheet in storage; not link-checked); payment plans file preview (F21): `projects.plans_draft` |
-  | `048_project_images.sql` | Project photo gallery (F23): `project_images` (shared / layout / hidden, AI layout fields, `listing_ids` matched units, unsure ones for managers) |
+  | `048_project_images.sql` | Project photo gallery (F23): `project_images` (shared / layout / hidden, AI layout fields, `listing_ids` matched units, unsure ones for managers). The AI sort runs only when the platform owner's switch (`app_settings.photo_ai_sort`, off by default) and the agency owner's `photo_sort` AI switch (on by default) are both on (`services/photoSort.js`) |
   | `049_lead_routing.sql` | Lead routing (P2): `agencies.lead_routing` (round-robin switch, broker order, who got the last lead) |
   | `050_onboarding.sql` | Onboarding: `brokers.onboarding` (welcome card closed, one-time bot hints, day 1/3/7 nudges sent); existing brokers marked as done |
   | `051_assistant_resolved.sql` | `assistant_questions.resolved_at`: an unanswered question leaves the list once a manager adds the info |

@@ -16,6 +16,7 @@ const Period = require("../lib/period");
 const { isManager, isAgencyOwner } = require("../lib/authz");
 const Gallery = require("../services/projectGallery");
 const G = require("../domain/gallery");
+const PhotoSort = require("../services/photoSort");
 const Storage = require("../lib/supabase");
 const RateLimit = require("../lib/rateLimit");
 const { uploads } = require("../web/uploads");
@@ -68,7 +69,7 @@ function register(api, { pool }) {
       .map((i) => ({ id: i.id, url: Storage.photoUrl(i.url), role: i.role, kind: i.kind, mime: i.mime, match_status: i.match_status || null, listing_ids: i.listing_ids || [] }));
     const cover = images.find((i) => i.role === "shared" && String(i.mime).startsWith("image/"));
     const materials = data.materials.map((m) => ({ ...m, url: Storage.photoUrl(m.url) }));
-    return res.json({ ...data, materials, images, cover_url: cover ? cover.url : null, canEdit: isManager(actor) });
+    return res.json({ ...data, materials, images, cover_url: cover ? cover.url : null, canEdit: isManager(actor), photo_sort: isManager(actor) && (await PhotoSort.available(pool, actor.agency_id)) });
   });
 
   // Photos of a new or existing project (the website's upload twin): images only, up to 10, no AI: every photo is shared with all units.

@@ -7,6 +7,7 @@ const Credits = require("../../lib/credits");
 const UnitCode = require("../../domain/unitCode");
 const { MANAGER_ROLES, isAgencyOwner } = require("../../lib/authz");
 const Switches = require("../../services/aiSwitches");
+const PhotoSort = require("../../services/photoSort");
 const Billing = require("../../services/billing");
 const AiCredits = require("../../services/credits");
 const { creditTable } = require("../views/credits");
@@ -211,12 +212,14 @@ function register(web, { pool, page }) {
     if (!isAgencyOwner(broker)) return res.status(403).send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
     const lang = langOf(req);
     const sw = await Switches.forAgency(pool, broker.agency_id);
+    // The photo sorting switch is not offered while the platform owner has it off.
+    const photoSort = await PhotoSort.platformOn(pool);
     return page(req, res, { title: L(lang, "ميزات الذكاء الاصطناعي", "AI features"), nav: "settings", body: html`${Kit.pageHeading({ title: L(lang, "ميزات الذكاء الاصطناعي", "AI features") })}
 <p class="muted">${L(lang, "أي ميزة مقفولة بيختفي زرها ومبتصرفش رصيد. مفتاح التبويب بيقفل كل اللي تحته.", "A feature that is off hides its button and spends no credits. A tab's master switch turns off everything under it.")}</p>
 ${req.query.saved === "1" ? html`<p class="ok">${L(lang, "اتحفظ.", "Saved.")}</p>` : ""}
 <form method="post" action="/app/usage/ai" class="stack" data-ai-switches><input type="hidden" name="_csrf" value="${req.session.csrf}">
 ${sw.tabs.map((t) => html`<fieldset class="ui-card stack" data-tab="${t.id}"><legend>${L(lang, t.ar, t.en)}</legend>${switchField({ name: `tab_${t.id}`, on: t.on, lang, label: L(lang, "الكل في التبويب ده", "This whole tab") })}
-${t.features.map((f) => switchField({ name: `f_${f.key}`, on: f.on, lang, label: L(lang, f.ar, f.en) }))}</fieldset>`)}
+${t.features.filter((f) => f.key !== "photo_sort" || photoSort).map((f) => switchField({ name: `f_${f.key}`, on: f.on, lang, label: L(lang, f.ar, f.en) }))}</fieldset>`)}
 ${Kit.button({ type: "submit", label: L(lang, "حفظ", "Save") })}</form>
 ` });
   });
@@ -224,7 +227,10 @@ ${Kit.button({ type: "submit", label: L(lang, "حفظ", "Save") })}</form>
   web.post("/usage/ai", async (req, res) => {
     const { broker } = req.session;
     if (!isAgencyOwner(broker)) return res.status(403).send(L(langOf(req), "لمالك الشركة بس", "Agency owner only"));
-    await Switches.save(pool, broker, req.body);
+    const body = { ...req.body };
+    // Hidden while the platform has it off: keep the owner's saved choice.
+    if (!(await PhotoSort.platformOn(pool))) body.f_photo_sort = (await Switches.forAgency(pool, broker.agency_id)).settings.ai_switches?.features?.photo_sort === false ? "" : "on";
+    await Switches.save(pool, broker, body);
     return res.redirect(303, "/app/usage/ai?saved=1");
   });
 
