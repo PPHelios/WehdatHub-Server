@@ -18,7 +18,7 @@ const TG_COPY = {
   shareButton: "📱 ابعت رقمي / Share my number",
   invalid: "⚠️ الرابط ده مش صالح أو اتستخدم قبل كده. اطلب رابط جديد من مديرك، أو دوس «📱 ابعت رقمي».\n⚠️ This link is invalid or already used. Ask your manager for a new one, or tap \"📱 Share my number\".",
   notOwn: "⚠️ ابعت رقمك إنت من زرار «📱 ابعت رقمي».\n⚠️ Please share your own number with the \"📱 Share my number\" button.",
-  unknown: "⚠️ الرقم ده مش متسجل كبروكر في WehdatHub. كلم مدير شركتك.\n⚠️ This number isn't registered as a WehdatHub broker. Ask your agency admin.",
+  unknown: "⚠️ الرقم ده مش متسجل كبروكر في وحدات هب. كلم مدير شركتك.\n⚠️ This number isn't registered as a Wehdat Hub broker. Ask your agency admin.",
   trialShare: (phone) =>
     `📱 عشان نتأكد إن الرقم رقمك، دوس «📱 ابعت رقمي» تحت (لازم يكون ${phone}).
 📱 To verify it is your number, tap "📱 Share my number" below (it must be ${phone}).`,
@@ -29,7 +29,7 @@ const TG_COPY = {
   trialUsed:
     "⚠️ الرقم ده أو حساب تيليجرام ده استخدم التجربة المجانية قبل كده (تجربة واحدة بس). شوف الباقات أو كلمنا من الموقع: ",
   trialUsedEn: "⚠️ This number or Telegram account has already used its free trial (one trial only). See the plans or contact us on the website: ",
-  trialHasAccount: "⚠️ حساب تيليجرام ده مربوط بحساب في WehdatHub بالفعل. ابعت «دخول».\n⚠️ This Telegram account is already linked to a WehdatHub account. Send \"login\".",
+  trialHasAccount: "⚠️ حساب تيليجرام ده مربوط بحساب في وحدات هب بالفعل. ابعت «دخول».\n⚠️ This Telegram account is already linked to a Wehdat Hub account. Send \"login\".",
   trialDone: (b, url, minutes, days, code, codeMinutes, openUrl) =>
     b.preferred_lang === "en"
       ? `✅ Your account is ready: ${days}-day free trial.

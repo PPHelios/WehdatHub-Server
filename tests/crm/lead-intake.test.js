@@ -327,7 +327,7 @@ describe("Graph errors", () => {
     expect(managers.length).toBeGreaterThan(0);
     expect(n).toHaveLength(managers.length);
     expect(n[0].url).toBe("/app/sources");
-    expect(n.map((x) => x.title + x.body).join(" ")).toMatch(/WehdatHub/);
+    expect(n.map((x) => x.title + x.body).join(" ")).toMatch(/وحدات هب|Wehdat Hub/);
     // a second failing lead: no Graph call, no new alert
     calls = [];
     await hookNow("2");
@@ -451,7 +451,7 @@ describe("owner tab", () => {
     expect(page).not.toContain(TOKEN);
     const sources = (await agent.get("/app/sources")).text;
     expect(sources).toMatch(/data-intake-banner/);
-    expect(sources).toContain("Ask WehdatHub support to reconnect the Page");
+    expect(sources).toContain("Ask Wehdat Hub support to reconnect the Page");
     const [intake] = await h.query("SELECT id FROM lead_intakes");
     expect(sources).toContain(`id="intake-${intake.id}"`);
     expect(sources).toContain("Contact support to reconnect");

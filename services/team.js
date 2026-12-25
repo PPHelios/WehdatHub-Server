@@ -285,8 +285,8 @@ function inviteText(broker, url, agencyName, channels = { whatsapp: false, teleg
   const also = appLinks(en);
   const noTelegram = channels.whatsapp ? (en ? "\nNo Telegram? Sign in with WhatsApp instead." : "\nمعندكش تيليجرام؟ ادخل بواتساب.") : "";
   return en
-    ? `Hi ${broker.name}! ${agencyName} added you to WehdatHub, the app for your units and clients.\n1. Get the app or open the website:\n${also}\n2. Tap this link to get your sign-in codes on Telegram (works once, for 7 days): ${url}${noTelegram}\n3. Sign in with your mobile number.`
-    : `أهلاً ${broker.name}! ${agencyName} ضافك على WehdatHub، تطبيق الوحدات والعملاء.\n1. نزّل التطبيق أو افتح الموقع:\n${also}\n2. دوس على اللينك ده عشان كود الدخول يوصلك على تيليجرام (يشتغل مرة واحدة، لمدة 7 أيام): ${url}${noTelegram}\n3. ادخل برقم موبايلك.`;
+    ? `Hi ${broker.name}! ${agencyName} added you to Wehdat Hub, the app for your units and clients.\n1. Get the app or open the website:\n${also}\n2. Tap this link to get your sign-in codes on Telegram (works once, for 7 days): ${url}${noTelegram}\n3. Sign in with your mobile number.`
+    : `أهلاً ${broker.name}! ${agencyName} ضافك على وحدات هب، تطبيق الوحدات والعملاء.\n1. نزّل التطبيق أو افتح الموقع:\n${also}\n2. دوس على اللينك ده عشان كود الدخول يوصلك على تيليجرام (يشتغل مرة واحدة، لمدة 7 أيام): ${url}${noTelegram}\n3. ادخل برقم موبايلك.`;
 }
 
 /** The store links (once both apps are published) and the website, one per line. */
@@ -298,8 +298,8 @@ function appLinks(en) {
 /** The message for someone who already has their own account: they sign in and accept. */
 function joinText(broker, url, agencyName) {
   return broker.preferred_lang === "en"
-    ? `Hi ${broker.name}! ${agencyName} invited you to their team on WehdatHub.\n1. Open this link and sign in with your own number (the link lasts 7 days): ${url}\n2. Read what changes, then accept or decline.`
-    : `أهلاً ${broker.name}! ${agencyName} دعاك لفريقهم على WehdatHub.\n1. افتح اللينك ده وادخل برقمك (شغال 7 أيام): ${url}\n2. اقرأ إيه اللي هيتغير، وبعدين اقبل أو ارفض.`;
+    ? `Hi ${broker.name}! ${agencyName} invited you to their team on Wehdat Hub.\n1. Open this link and sign in with your own number (the link lasts 7 days): ${url}\n2. Read what changes, then accept or decline.`
+    : `أهلاً ${broker.name}! ${agencyName} دعاك لفريقهم على وحدات هب.\n1. افتح اللينك ده وادخل برقمك (شغال 7 أيام): ${url}\n2. اقرأ إيه اللي هيتغير، وبعدين اقبل أو ارفض.`;
 }
 
 /**

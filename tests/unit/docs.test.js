@@ -43,7 +43,7 @@ test("the broker guides and the runbook exist and point at each other", () => {
     expect(read(`docs/pilot/broker-howto-${lang}.md`)).toContain(`crm-howto-${lang}.md`);
     expect(read(`docs/pilot/web-howto-${lang}.md`)).toContain(`crm-howto-${lang}.md`);
     const tg = read(`docs/pilot/telegram-howto-${lang}.md`);
-    for (const s of [`crm-howto-${lang}.md`, `web-howto-${lang}.md`, "@Wehdat_Hub_bot", "WehdatHub"]) expect([lang, s, tg.includes(s)]).toEqual([lang, s, true]);
+    for (const s of [`crm-howto-${lang}.md`, `web-howto-${lang}.md`, "@Wehdat_Hub_bot", lang === "ar" ? "وحدات هب" : "Wehdat Hub"]) expect([lang, s, tg.includes(s)]).toEqual([lang, s, true]);
   }
   const runbook = read("docs/runbook.md");
   for (const s of ["agency_outbound_daily", "operation_logs", "npm run migrate", "npm run onboard", "Rotating secrets", "web-howto-ar.md", "broker-howto-en.md", "start link"]) {

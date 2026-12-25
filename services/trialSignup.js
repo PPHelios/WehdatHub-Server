@@ -201,8 +201,8 @@ async function verifyContact(pool, contact, ids, { now = new Date() } = {}) {
 }
 
 const CODE_TEXT = {
-  ar: (code) => `كود WehdatHub بتاعك: *${code}*\nاكتبه على الجهاز اللي بدأت منه. صالح ${CODE_MINUTES} دقايق.\n⚠️ متبعتوش لأي حد، حتى لو قال إنه من WehdatHub. لو مش انت اللي طلبته، سيب الرسالة.`,
-  en: (code) => `Your WehdatHub code: *${code}*\nType it on the device where you started. It works for ${CODE_MINUTES} minutes.\n⚠️ Don't share it with anyone, even if they say they're from WehdatHub. If you didn't ask for it, ignore this message.`
+  ar: (code) => `كود وحدات هب بتاعك: *${code}*\nاكتبه على الجهاز اللي بدأت منه. صالح ${CODE_MINUTES} دقايق.\n⚠️ متبعتوش لأي حد، حتى لو قال إنه من وحدات هب. لو مش انت اللي طلبته، سيب الرسالة.`,
+  en: (code) => `Your Wehdat Hub code: *${code}*\nType it on the device where you started. It works for ${CODE_MINUTES} minutes.\n⚠️ Don't share it with anyone, even if they say they're from Wehdat Hub. If you didn't ask for it, ignore this message.`
 };
 const codeHash = (row, code) => sha256(`${row.poll_token_hash}:${code}`);
 const setFail = (pool, table, id, reason) => pool.query(`UPDATE ${table} SET fail_reason = $2 WHERE id = $1`, [id, reason]);

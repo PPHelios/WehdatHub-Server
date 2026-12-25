@@ -75,7 +75,7 @@ function loginForm({ pre, next, message = null, lang = "ar", ch }) {
     ${ch.telegram ? html`<details data-more-ways><summary>${L(lang, "طرق دخول تانية", "More ways to sign in")}</summary><div class="stack">
       ${ch.whatsapp ? tgLink("quiet") : ""}
       ${tgCode}
-      ${Kit.button({ href: `https://t.me/${bot}`, variant: "quiet", icon: "send", label: L(lang, "افتح بوت WehdatHub", "Open the WehdatHub bot"), attrs: { rel: "noopener" } })}
+      ${Kit.button({ href: `https://t.me/${bot}`, variant: "quiet", icon: "send", label: L(lang, "افتح بوت وحدات هب", "Open the Wehdat Hub bot"), attrs: { rel: "noopener" } })}
     </div></details>` : ""}
   </form>
   ${message ? noCodeHelp(lang, ch) : ""}
@@ -155,7 +155,7 @@ function codeForm({ pre, next, phone, requestId = "", message = null, lang = "ar
 </div>`;
 }
 
-const expiredPage = (lang) => Kit.notice({ tone: "bad", title: L(lang, "اللينك ده انتهى أو اتستخدم قبل كده", "This link has expired or was already used"), text: html`${lang === "en" ? html`Send <strong>"login"</strong> to the WehdatHub bot for a new link.` : html`ابعت <strong>«دخول»</strong> لبوت WehdatHub عشان يوصلك لينك جديد.`}`, action: Kit.button({ href: "/app/login", label: L(lang, "صفحة الدخول", "Sign-in page"), variant: "quiet", size: "sm" }) });
+const expiredPage = (lang) => Kit.notice({ tone: "bad", title: L(lang, "اللينك ده انتهى أو اتستخدم قبل كده", "This link has expired or was already used"), text: html`${lang === "en" ? html`Send <strong>"login"</strong> to the Wehdat Hub bot for a new link.` : html`ابعت <strong>«دخول»</strong> لبوت وحدات هب عشان يوصلك لينك جديد.`}`, action: Kit.button({ href: "/app/login", label: L(lang, "صفحة الدخول", "Sign-in page"), variant: "quiet", size: "sm" }) });
 
 function register(web, { pool, page }) {
   const channels = () => SigninChannels.channels(pool);
@@ -279,13 +279,13 @@ function register(web, { pool, page }) {
   // fragment, which never reaches us otherwise) to POST /tg/session, which signs the linked broker in.
   web.get("/tg", S.noStore, (req, res) =>
     page(req, res, {
-      title: "WehdatHub",
+      title: L(req.lang, "وحدات هب", "Wehdat Hub"),
       body: html`<div class="ui-card" id="tg-signin" data-next="${S.safeNext(req.query.next)}">
-  ${Kit.pageHeading({ title: L(req.lang, "بنفتح WehdatHub…", "Opening WehdatHub…") })}
+  ${Kit.pageHeading({ title: L(req.lang, "بنفتح وحدات هب…", "Opening Wehdat Hub…") })}
   <p class="muted" data-tg-status hidden>${L(
     req.lang,
-    "افتح الموقع من زرار WehdatHub في بوت تيليجرام، أو ادخل بلينك «دخول».",
-    "Open the website from the WehdatHub button in the Telegram bot, or sign in with a \"login\" link."
+    "افتح الموقع من زرار وحدات هب في بوت تيليجرام، أو ادخل بلينك «دخول».",
+    "Open the website from the Wehdat Hub button in the Telegram bot, or sign in with a \"login\" link."
   )} <a href="/app/login">${L(req.lang, "الدخول", "Sign in")}</a></p>
 </div>`
     })
@@ -371,7 +371,7 @@ function register(web, { pool, page }) {
       lang: en ? "en" : "ar",
       body: html`<div class="ui-card">
   ${Kit.pageHeading({ title: en ? `Hello ${broker.name}` : `أهلاً ${broker.name}` })}
-  <p>${en ? "Tap to sign in to WehdatHub on this device (you stay signed in for 10 days)." : "دوس للدخول على WehdatHub من الجهاز ده (هتفضل مسجل 10 أيام)."}</p>
+  <p>${en ? "Tap to sign in to Wehdat Hub on this device (you stay signed in for 10 days)." : "دوس للدخول على وحدات هب من الجهاز ده (هتفضل مسجل 10 أيام)."}</p>
   <form method="post" action="/app/login/confirm">
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="t" value="${req.query.t}">

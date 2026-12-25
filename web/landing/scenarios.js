@@ -38,7 +38,7 @@ function scenarios(assets) {
     <header class="scenario-heading">
       <p class="eb" data-en="Interactive examples · Sample data">أمثلة تفاعلية · بيانات للتجربة</p>
       <h2 class="gx-t" id="scenario-heading" data-en="Ask the AI assistant. See what needs attention.">اسأل المساعد الذكي وشوف إيه محتاج متابعة</h2>
-      <p class="st-p" data-en="Pick a situation to see how you’d handle it in WehdatHub.">اختار موقف من يوم شغلك وشوف هتتصرف فيه إزاي على وحدات هب.</p>
+      <p class="st-p" data-en="Pick a situation to see how you’d handle it in Wehdat Hub.">اختار موقف من يوم شغلك وشوف هتتصرف فيه إزاي على وحدات هب.</p>
     </header>
     <div class="scenario-layout">
       <div class="scenario-options" role="group" aria-labelledby="scenario-heading">

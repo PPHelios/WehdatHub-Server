@@ -34,7 +34,7 @@ function applyLang(){
  buildMarquee();
  numberStories();
  $('#lang span').textContent=lang==='en'?'عربي':'EN';
- document.title=L('وحدات هب | برنامج العقارات للبروكر والشركات في مصر','WehdatHub | Real estate CRM for brokers and agencies in Egypt');
+ document.title=L('وحدات هب | برنامج العقارات للبروكر والشركات في مصر','Wehdat Hub | Real estate CRM for brokers and agencies in Egypt');
  $('.voice-query').setAttribute('aria-label',L('شوف مثال للبحث بالصوت','See voice search in action'));
  $('#menuB').setAttribute('aria-label',L('القائمة','Menu'));
  $$('[data-n]').forEach(e=>e.textContent=N(+e.dataset.n));

@@ -67,7 +67,7 @@ function register(api, { pool }) {
     const gate = await RateLimit.hit(pool, `push_test:${broker.id}`, { limit: 5, windowSec: 600 });
     if (!gate.allowed) return res.status(429).json({ error: "rate_limited" });
     const en = broker.preferred_lang === "en";
-    const r = await AppPush.send(broker, { title: en ? "🔔 WehdatHub test" : "🔔 تجربة WehdatHub", url: "/app/notifications", push: { body: en ? "Notifications work on this phone." : "الإشعارات شغالة على التليفون ده." } }, { pool });
+    const r = await AppPush.send(broker, { title: en ? "🔔 Wehdat Hub test" : "🔔 تجربة وحدات هب", url: "/app/notifications", push: { body: en ? "Notifications work on this phone." : "الإشعارات شغالة على التليفون ده." } }, { pool });
     const reason = r.ok ? null : ["no_device", "not_configured"].includes(r.error) ? r.error : "failed";
     return res.json({ ok: Boolean(r.ok), ...(reason ? { reason } : {}) });
   });

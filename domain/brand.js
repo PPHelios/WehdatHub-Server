@@ -6,7 +6,7 @@
 const Tokens = require("./designTokens");
 
 const BRAND = Object.freeze({
-  name: "WehdatHub",
+  name: "Wehdat Hub",
   colors: Object.freeze({ brand: Tokens.COLORS.light.brand, accent: Tokens.COLORS.light.accent, ink: Tokens.COLORS.light.ink, bg: Tokens.COLORS.light.bg }),
   // Under web/static/ (served at /app/static/).
   logo: "icons/icon.svg"

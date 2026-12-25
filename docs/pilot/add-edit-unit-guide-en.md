@@ -1,6 +1,6 @@
 # Step-by-Step Beginner's Guide: Adding & Editing Units (Clear Steps with Examples)
 
-Welcome to the **WehdatHub** user guide. This guide is crafted specifically for first-time and beginner users who want straightforward, clear instructions without technical jargon, walking through a complete real-world example from start to finish.
+Welcome to the **Wehdat Hub** user guide. This guide is crafted specifically for first-time and beginner users who want straightforward, clear instructions without technical jargon, walking through a complete real-world example from start to finish.
 
 ---
 
