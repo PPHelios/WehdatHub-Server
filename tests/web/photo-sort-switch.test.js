@@ -9,6 +9,7 @@ jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
 const { createHarness, closeHarness } = require("../harness/app");
 const { signIn } = require("../harness/web");
 const FakeAI = require("../harness/fake-ai");
+const { PDFDocument } = require("pdf-lib");
 const Catalogue = require("../../services/catalogue");
 const PriceReading = require("../../services/priceReading");
 const Gallery = require("../../services/projectGallery");
@@ -27,7 +28,12 @@ afterAll(closeHarness);
 
 const row = async (who) => (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS[who].id]))[0];
 const img = (name) => ({ buffer: Buffer.from(`\x89PNG ${name}`), mimetype: "image/png", originalname: `${name}.png` });
-const pdf = { buffer: Buffer.from("%PDF-1.4"), mimetype: "application/pdf", originalname: "b.pdf" };
+let pdf;
+beforeAll(async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  pdf = { buffer: Buffer.from(await doc.save()), mimetype: "application/pdf", originalname: "b.pdf" };
+});
 
 test("no AI call unless both switches are on", async () => {
   const admin = await row("admin");
@@ -39,12 +45,14 @@ test("no AI call unless both switches are on", async () => {
   const sort = () => Gallery.upload(h.pool, admin, project.id, { files: [img("a")], sort: true });
 
   expect(await sort()).toEqual({ error: "OFF" }); // platform off by default
-  expect(await Gallery.upload(h.pool, admin, project.id, { files: [pdf] })).toEqual({ error: "OFF" });
+  // A PDF is still added, unsorted, even from a form or app that asks to sort it.
+  for (const s of [false, true]) expect(await Gallery.upload(h.pool, admin, project.id, { files: [pdf], pages: "1", sort: s })).toMatchObject({ ok: true, added: 1, shared: 1, ai: false });
   expect(await Gallery.upload(h.pool, admin, project.id, { files: [img("b")] })).toMatchObject({ ok: true, ai: false });
 
   await PhotoSort.setPlatform(h.pool, true);
   await Switches.save(h.pool, owner, { tab_documents: "on", f_doc_reads: "on" }); // agency switch off
   expect(await sort()).toEqual({ error: "OFF" });
+  expect(await Gallery.upload(h.pool, admin, project.id, { files: [pdf], pages: "1" })).toMatchObject({ ok: true, ai: false });
   expect(calls).toBe(0);
 
   await Switches.save(h.pool, owner, { tab_documents: "on", f_doc_reads: "on", f_photo_sort: "on" });

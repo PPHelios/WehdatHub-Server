@@ -21,7 +21,7 @@ const uploadDoc = uploads([DOC], { maxMb: 25 });
 Session.allowMultipart(/^\/catalogue\/projects\/[^/]+\/gallery$/);
 
 const ERRORS = {
-  OFF: ["الترتيب بالذكاء الاصطناعي مقفول، وملف PDF محتاجه. حمل صور.", "AI photo sorting is off, and a PDF needs it. Upload photos instead."],
+  OFF: ["ملف PDF محتاج قراءة الملفات تكون مفعّلة. حمل صور.", "A PDF needs document reading switched on. Upload photos instead."],
   NO_FILE: ["اختار صور أو ملف PDF.", "Choose photos or a PDF."],
   ONE_PDF: ["ملف PDF واحد بس في المرة.", "One PDF at a time."],
   NOT_PDF: ["الملف ده مش PDF مقروء.", "That file isn't a readable PDF."],
@@ -81,12 +81,14 @@ function gallerySection(lang, manager, data, { reading = null, photoSort = false
     : html`<p class="muted">${L(lang, "لسه مفيش صور.", "No photos yet.")}</p>`}
   ${manager
     ? html`<form method="post" action="${base}" enctype="multipart/form-data" class="stack" data-gallery-upload>
-    <label>${photoSort ? L(lang, `حمل صور (لحد ${G.MAX_FILES}) أو PDF`, `Upload photos (up to ${G.MAX_FILES}) or a PDF`) : L(lang, `حمل صور (لحد ${G.MAX_FILES})`, `Upload photos (up to ${G.MAX_FILES})`)} <input type="file" name="doc" accept="image/jpeg,image/png,image/webp${photoSort ? ",application/pdf" : ""}" multiple required></label>
-    ${photoSort ? html`<label>${L(lang, "الصفحات (للـ PDF)", "Pages (for a PDF)")} <input name="pages" dir="ltr" placeholder="1-6" maxlength="40"></label>` : ""}
+    <label>${L(lang, `حمل صور (لحد ${G.MAX_FILES}) أو PDF`, `Upload photos (up to ${G.MAX_FILES}) or a PDF`)} <input type="file" name="doc" accept="image/jpeg,image/png,image/webp,application/pdf" multiple required></label>
+    <label>${L(lang, "الصفحات (للـ PDF)", "Pages (for a PDF)")} <input name="pages" dir="ltr" placeholder="1-6" maxlength="40"></label>
     ${reading?.enabled && photoSort
       ? html`<label class="check"><input type="checkbox" name="sort" value="1" data-gallery-sort> ${L(lang, "افرز بالذكاء الاصطناعي", "Sort with AI")}</label>
     <p class="muted">${L(lang, `بيبص على كل صورة أو صفحة ويحدد هي منظور أو خدمات أو مخطط عام أو مخطط وحدة. المخطط بيتقرا (النوع والمساحة والغرف) ويتربط بالوحدات المناسبة تلقائي، والصور المش مهمة بتتخفي. بيفيد لو رفعت بروشور PDF أو صور كتير مخلوطة. بيخصم من صفحات الشهر (فاضل ${reading.left}). من غيره كل الصور بتتضاف «لكل الوحدات» وتقدر تغيّر دور كل صورة بإيدك.`, `Looks at each photo or page and decides: render, amenity, master plan or unit layout. A layout is read (type, area, bedrooms) and attached to the matching units by itself, and unhelpful pages are hidden. Useful for a PDF brochure or many mixed images. It uses this month's pages (${reading.left} left). Without it every photo is added for all units and you can change each one's role by hand.`)}</p>`
-      : html`<p class="muted" data-gallery-sort-off>${L(lang, "الترتيب بالذكاء الاصطناعي مقفول: الصور بتتضاف «لكل الوحدات» بالترتيب اللي اخترتها بيه، وتقدر تغيّر دور كل صورة بإيدك.", "AI photo sorting is off: photos are added for all units in the order you pick them, and you can change each one's role by hand.")}</p>`}
+      : reading?.enabled
+      ? html`<p class="muted" data-gallery-sort-off>${L(lang, "الترتيب بالذكاء الاصطناعي مقفول: الصور بتتضاف «لكل الوحدات» بالترتيب اللي اخترتها بيه، وتقدر تغيّر دور كل صورة بإيدك.", "AI photo sorting is off: photos are added for all units in the order you pick them, and you can change each one's role by hand.")}</p>`
+      : html`<p class="muted">${L(lang, "قراءة الملفات مقفولة: الصور بتتضاف «لكل الوحدات» وتقدر تغيّر دور كل صورة.", "Document reading is off: photos are added for all units and you can change each one's role.")}</p>`}
     <p class="muted">${L(lang, "لمخطط الوحدة من غير ذكاء اصطناعي: سمّي الصورة بكود الوحدة أو بالمساحة (مثلاً «layout 120m 3BR») فتتربط لوحدها.", "For a unit layout without AI: name the photo with the unit code or the size (for example “layout 120m 3BR”) and it attaches by itself.")}</p>
     ${Kit.button({ label: L(lang, "رفع", "Upload"), variant: "quiet" })}
   </form>`

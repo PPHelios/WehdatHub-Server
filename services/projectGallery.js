@@ -44,9 +44,10 @@ async function upload(pool, actor, projectId, { files = [], pages = "", sort = f
   const enabled = (await PriceReading.settingOf(pool, actor.agency_id)).enabled;
   const hasPdf = files.some((f) => f.mimetype === "application/pdf");
   // The platform owner's and the agency owner's photo sorting switches (services/photoSort.js): off means no AI call here.
+  // A PDF is still added then, unsorted (every page shared with all units), whether or not sorting was asked for.
   const sortOn = enabled && (await PhotoSort.available(pool, actor.agency_id));
-  if (!sortOn && hasPdf) return { error: "OFF" }; // a PDF needs AI to know what each page is
-  if (enabled && sort && !sortOn) return { error: "OFF" };
+  if (!enabled && hasPdf) return { error: "OFF" }; // a PDF needs AI to know what each page is
+  if (enabled && sort && !sortOn && !hasPdf) return { error: "OFF" };
   if (sortOn && hasPdf && !sort) return { error: "SORT_PDF" };
   const ai = sortOn && Boolean(sort);
   const got = await PriceReading.pagesOf(files, pages, { version: G.VERSION, maxPages: G.MAX_FILES });

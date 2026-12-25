@@ -104,7 +104,7 @@ function whatsappAuthSection(w, lang) {
 /** The platform-wide switch for the AI sort of photos (services/photoSort.js): off until the owner turns it on. */
 function photoSortSection(on, lang) {
   const body = html`<form method="post" action="/app/owner/photo-sort" class="stack">
-    ${switchField({ name: "enabled", value: "1", on, lang, id: "photo-sort-switch", label: L(lang, "ترتيب الصور بالذكاء الاصطناعي", "Sort photos with AI"), sentence: L(lang, "لكل الشركات. وهو مقفول مفيش شركة تقدر ترتب صور المشاريع (أو ترفع PDF لمعرض المشروع) بالذكاء الاصطناعي.", "For every agency. While it is off, no agency can sort project photos (or upload a PDF to a project gallery) with AI.") })}
+    ${switchField({ name: "enabled", value: "1", on, lang, id: "photo-sort-switch", label: L(lang, "ترتيب الصور بالذكاء الاصطناعي", "Sort photos with AI"), sentence: L(lang, "لكل الشركات. وهو مقفول مفيش شركة تقدر ترتب صور المشاريع بالذكاء الاصطناعي، والصور وملفات PDF بتتضاف من غير ترتيب.", "For every agency. While it is off, no agency can sort project photos with AI; photos and PDFs are added unsorted.") })}
     ${Kit.button({ variant: "quiet", label: L(lang, "احفظ", "Save") })}
   </form>`;
   return Kit.card({ id: "photo-sort", title: L(lang, "ترتيب الصور بالذكاء الاصطناعي", "AI photo sorting"), body });

@@ -85,7 +85,7 @@ function register(api, { pool }) {
     if (!(await uploadGate(req, res))) return;
     return galleryAnswer(res, await Gallery.upload(pool, req.session.broker, req.params.id, { files: (req.files && req.files.doc) || [], sort: false }));
   });
-  // "Sort with AI" (explicit, uses pages from the month's allowance; sort=1 is required for a PDF). Answers carry { error: ALLOWANCE, left, needed } like the website.
+  // "Sort with AI" (explicit, uses pages from the month's allowance; sort=1 is required for a PDF while photo sorting is on). Answers carry { error: ALLOWANCE, left, needed } like the website.
   api.post("/catalogue/projects/:id/gallery", managers, uploadGallery, async (req, res) => {
     if (!(await uploadGate(req, res))) return;
     const body = req.body || {};
