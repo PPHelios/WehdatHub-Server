@@ -81,7 +81,7 @@ async function rewardReferrer(client, referrerId, invitedId, amount, now) {
   const r = rows[0];
   if (!r) return { referrer: null, flag: null };
   const { rows: past } = await client.query(
-    "SELECT count(*)::int AS n FROM referral_rewards WHERE referrer_id = $1 AND status <> 'over_limit' AND created_at > $2::timestamptz - interval '1 year'",
+    "SELECT count(*)::int AS n FROM referral_rewards WHERE referrer_id = $1 AND status NOT IN ('over_limit', 'declined') AND created_at > $2::timestamptz - interval '1 year'",
     [r.id, now.toISOString()]
   );
   const over = past[0].n >= YEAR_LIMIT;

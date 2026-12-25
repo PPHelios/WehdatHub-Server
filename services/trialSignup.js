@@ -151,7 +151,7 @@ async function activateSignup(pool, s, { telegramUserId = null, telegramChatId =
       const trialEnds = new Date(now.getTime() + tier.days * DAY).toISOString();
       if (await claimed(client, { phone: digits, telegramId: telegramUserId })) return { error: "trial_used" };
       const takenSql = telegramUserId !== null
-        ? `SELECT 1 FROM brokers b WHERE (b.phone_normalized = $1 AND NOT (${Signup.REMOVED})) OR b.telegram_user_id = $2`
+        ? `SELECT 1 FROM brokers b WHERE (b.phone_normalized = $1 AND NOT (${Signup.REMOVED})) OR (b.telegram_user_id = $2 AND NOT (${Signup.REMOVED}))`
         : `SELECT 1 FROM brokers b WHERE b.phone_normalized = $1 AND NOT (${Signup.REMOVED})`;
       const takenArgs = telegramUserId !== null ? [digits, telegramUserId] : [digits];
       const { rows: taken } = await client.query(takenSql, takenArgs);
@@ -161,7 +161,7 @@ async function activateSignup(pool, s, { telegramUserId = null, telegramChatId =
          RETURNING id, name, slug, trial_ends_at`,
         [s.agency_name, s.tier === "team" ? "trial_team" : Plans.TRIAL.plan, trialEnds, now.toISOString(), s.referred_by, tier.credits, s.source]
       );
-      await Signup.releaseRemoved(client, digits);
+      await Signup.releaseRemoved(client, digits, telegramUserId);
       const { rows: b } = await client.query(
         `INSERT INTO brokers (agency_id, phone_number, name, role, preferred_lang, is_active, telegram_user_id, telegram_chat_id, telegram_linked_at)
          VALUES ($1, $2, $3, 'owner', $4, true, $5, $6, ${telegramUserId !== null ? "NOW()" : "NULL"})

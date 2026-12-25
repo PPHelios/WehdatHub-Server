@@ -481,7 +481,7 @@ function planChangeError(agency, eff, planId, months) {
   const cur = Plans.tierOf(agency.next_plan || agency.plan);
   const next = Plans.tierOf(planId);
   if (cur < 0 || next < 0) return null;
-  if (next < cur) return null;
+  if (next < cur) return agency.next_plan ? "downgrade_queued" : null;
   if (next > cur) return "upgrade_required";
   // A length its plan is not sold for any more (or was never: a monthly customer upgraded to Agency) can't be renewed: any sold one may be.
   const last = Number(agency.last_months);
@@ -554,8 +554,9 @@ async function expireUpgrades(db, { agencyId = null, now = new Date() } = {}) {
 
 /** Whether an announced upgrade still fits the agency as it stands now: not expired, still an upgrade, and not worth more than was paid. */
 function upgradeStillGood(agency, payment, now) {
-  if (now - new Date(payment.created_at) > UPGRADE_VALID_MS) return false;
-  const q = quoteUpgrade(agency, payment.plan, now);
+  const asOf = payment.proof_at ? new Date(payment.proof_at) : now;
+  if (asOf - new Date(payment.created_at) > UPGRADE_VALID_MS || !(new Date(agency.paid_until) > now)) return false;
+  const q = quoteUpgrade(agency, payment.plan, asOf);
   // "amount": nothing left to charge for the days remaining, so what was paid covers it.
   return q.ok ? q.amount <= Number(payment.amount_egp) + UPGRADE_ROUNDING_EGP : q.error === "amount";
 }
@@ -728,10 +729,17 @@ async function setPriceLock(db, owner, agencyId, on, { now = new Date() } = {}) 
   if (!require("./dashboards").isOwner(owner)) return { error: "forbidden" };
   const agency = await agencyRow(db, agencyId);
   if (!agency) return { error: "not_found" };
+  if (!on && !agency.price_lock_manual) return { ok: true, until: agency.lock_until };
+  const prices = on ? priceSnapshot(agency) : null;
+  if (on && agency.lock_until && new Date(agency.lock_until) > now) {
+    for (const [plan, periods] of Object.entries(agency.locked_prices || {})) {
+      for (const [months, price] of Object.entries(periods)) prices[plan] = { ...prices[plan], [months]: Math.min(price, prices[plan]?.[months] ?? price) };
+    }
+  }
   const { rows } = await db.query(
-    `UPDATE agencies SET locked_prices = $2::jsonb, lock_until = CASE WHEN $3::boolean THEN $4::timestamptz + interval '12 months' END,
+    `UPDATE agencies SET locked_prices = $2::jsonb, lock_until = CASE WHEN $3::boolean THEN GREATEST(lock_until, $4::timestamptz + interval '12 months') END,
             price_lock_manual = $3::boolean, updated_at = NOW() WHERE id = $1 RETURNING lock_until`,
-    [agencyId, on ? JSON.stringify(priceSnapshot(agency)) : null, Boolean(on), now.toISOString()]
+    [agencyId, prices ? JSON.stringify(prices) : null, Boolean(on), now.toISOString()]
   );
   forgetPlanState(agencyId);
   return { ok: true, until: rows[0].lock_until };
@@ -877,20 +885,21 @@ async function confirmPayment(pool, id, { now = new Date(), received = null } = 
       const start = was.source === "grace" && oldEnd ? new Date(Math.max(oldEnd.getTime(), now.getTime() - LADDER[was.kind].grace * DAY)) : new Date(Math.max(oldEnd ? oldEnd.getTime() : 0, trialLeft, now.getTime()));
       // A smaller plan paid while the current one runs starts with its period, not now.
       const later = was.source === "paid" && Plans.tierOf(p.plan) < Plans.tierOf(planIdOf(before, now));
+      const queuedFrom = later && before.next_plan === p.plan && new Date(before.next_plan_from) > now ? new Date(before.next_plan_from) : null;
       // The price lock: a payment that was priced from the lock uses it up; a fresh 12-month payment locks today's prices for 12
       // months (24 for a Founding Partner's first 12-month payment: its first renewal cycle is covered too).
       let lock = { sql: "", args: [] };
       if (before.price_lock_manual && before.lock_until && new Date(before.lock_until) > now) {
         // The owner's 12 month lock stays for every payment until it runs out.
       } else if (p.detail?.locked) {
-        lock = { sql: ", locked_prices = NULL, lock_until = NULL", args: [] };
+        lock = { sql: ", locked_prices = NULL, lock_until = NULL, price_lock_manual = false", args: [] };
       } else if (p.months === 12) {
         const { rows: prior } = await client.query("SELECT count(*)::int AS n FROM payments WHERE agency_id = $1 AND kind = 'plan' AND status = 'confirmed' AND NOT gift AND months = 12 AND id <> $2", [p.agency_id, p.id]);
         const lockMonths = before.founding_partner && prior[0].n === 0 ? 24 : 12;
-        lock = { sql: ", locked_prices = $6::jsonb, lock_until = $3::timestamptz + make_interval(months => $7)", args: [JSON.stringify(priceSnapshot(before)), lockMonths] };
+        lock = { sql: ", price_lock_manual = false, locked_prices = $6::jsonb, lock_until = $3::timestamptz + make_interval(months => $7)", args: [JSON.stringify(priceSnapshot(before)), lockMonths] };
       }
       const { rows: a } = await client.query(
-        `UPDATE agencies SET plan = ${later ? "plan" : "$2"}, next_plan = ${later ? "$2" : "NULL"}, next_plan_from = ${later ? "$3::timestamptz" : "NULL"}, pilot = false, grace_extra_until = NULL,
+        `UPDATE agencies SET plan = ${later ? "plan" : "$2"}, next_plan = ${later ? "$2" : "NULL"}, next_plan_from = ${queuedFrom ? "next_plan_from" : later ? "$3::timestamptz" : "NULL"}, pilot = false, grace_extra_until = NULL,
                 paid_until = $3::timestamptz + make_interval(months => $4, days => ${Math.max(0, Math.trunc(referral.days || 0))}),
                 extra_seats = CASE WHEN $5::boolean THEN ${paidSeats} ELSE extra_seats END${lock.sql},
                 updated_at = NOW()
