@@ -7,6 +7,7 @@
 
 const crypto = require("crypto");
 const G = require("../domain/gallery");
+const PhotoSort = require("./photoSort");
 const PriceReading = require("./priceReading");
 const Storage = require("../lib/supabase");
 const { isManager } = require("../lib/authz");
@@ -42,9 +43,13 @@ async function upload(pool, actor, projectId, { files = [], pages = "", sort = f
   // AI sorting is a choice made at upload (it spends pages from the month's allowance): without it every photo is shared with all units.
   const enabled = (await PriceReading.settingOf(pool, actor.agency_id)).enabled;
   const hasPdf = files.some((f) => f.mimetype === "application/pdf");
+  // The platform owner's and the agency owner's photo sorting switches (services/photoSort.js): off means no AI call here.
+  // Files are still added then, unsorted, even when sorting was asked for (old apps, stale pages). Unsorted PDF pages are
+  // hidden (managers only) until a manager sets their role: nobody has checked what is on them.
+  const sortOn = enabled && (await PhotoSort.available(pool, actor.agency_id));
   if (!enabled && hasPdf) return { error: "OFF" }; // a PDF needs AI to know what each page is
-  if (enabled && hasPdf && !sort) return { error: "SORT_PDF" };
-  const ai = enabled && Boolean(sort);
+  if (sortOn && hasPdf && !sort) return { error: "SORT_PDF" };
+  const ai = sortOn && Boolean(sort);
   const got = await PriceReading.pagesOf(files, pages, { version: G.VERSION, maxPages: G.MAX_FILES });
   if (got.error) return got;
   let results = new Map();
@@ -62,7 +67,7 @@ async function upload(pool, actor, projectId, { files = [], pages = "", sort = f
   for (const p of got.list) {
     const named = ai ? null : G.fromFileName(p.name, units);
     const c = results.get(p.fingerprint) || (named ? { kind: "layout", layout: named.layout } : { kind: ai ? "other" : "render", layout: {} });
-    const role = ai && failed.includes(p.label) ? "shared" : G.roleOf(c.kind);
+    const role = !ai && p.mime === "application/pdf" ? "hidden" : ai && failed.includes(p.label) ? "shared" : G.roleOf(c.kind);
     const saved = await store(actor, project, p.data, p.mime);
     if (!saved) continue;
     const match = role === "layout" ? named?.match || G.matchUnits(c.layout, units) : null;

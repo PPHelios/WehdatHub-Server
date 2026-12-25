@@ -3736,6 +3736,7 @@
       "newAgencySection": ["lang"],
       "forwardingSection": ["f", "lang"],
       "appFixesSection": ["state", "lang"],
+      "photoSortSection": ["on", "lang"],
       "whatsappAuthSection": ["w", "lang"],
       "signupSettingsSection": ["signup", "lang"],
       "signupSections": ["b", "lang"],
@@ -4364,6 +4365,11 @@
       "read": ["db", "key"],
       "save": ["db", "key", "params", "by"],
       "covers": ["state", "phone"]
+    },
+    "services/photoSort.js": {
+      "platformOn": ["db"],
+      "setPlatform": ["db", "enabled", "by"],
+      "available": ["db", "agencyId"]
     },
     "lib/dailyAt.js": {
       "dueDay": ["now", "watermark", "hour"]

@@ -17,6 +17,7 @@ const { pricesSection, pricesNotice } = require("./priceSheets");
 const PriceReading = require("../../services/priceReading");
 const { highlightsSection } = require("./brochure");
 const { gallerySection } = require("./gallery");
+const PhotoSort = require("../../services/photoSort");
 const Gallery = require("../../services/projectGallery");
 const PlanReading = require("../../services/planReading");
 const PR = require("../../domain/planReading");
@@ -502,7 +503,8 @@ function register(web, { pool, page, assets }) {
     const plansRead = manager ? plansReadSection(lang, data.project, reading, req.query) : null;
     // F23: the project's photo gallery.
     const galleryData = await Gallery.list(pool, actor, data.project.id);
-    const gallery = gallerySection(lang, manager, galleryData, { reading, query: req.query });
+    const photoSort = manager && (await PhotoSort.available(pool, actor.agency_id));
+    const gallery = gallerySection(lang, manager, galleryData, { reading, photoSort, query: req.query });
     const photos = (galleryData?.images || []).filter((i) => i.role === "shared" && String(i.mime || "").startsWith("image/")).map((i) => Storage.photoUrl(i.url));
     // What Ask reads about this project (the stored context: details, offers, facts, notes), shown as it is.
     const askContext = await require("../../services/projectContext").contextFor(pool, actor.agency_id, data.project.id).catch(() => null);
