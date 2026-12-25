@@ -3,6 +3,7 @@
 // (project_offers, source 'paste') and per other fact (project_facts) read from the pasted launch message; and search_text,
 // everything above as one normalized string. services/catalogue.js saveProject calls apply(); the list page calls filters().
 "use strict";
+const { roomsSql } = require("../domain/fieldRules");
 
 const Paste = require("../domain/projectPaste");
 const Graph = require("../domain/placeGraph");
@@ -231,7 +232,7 @@ function filters({ q = "", place = null, features = [], developer = null, bedroo
     const bAt = at();
     params.push(mp);
     const pAt = at();
-    where.push(`(EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id AND (o.bedrooms = ${bAt}::smallint OR (o.bedrooms IS NULL AND ${bAt}::smallint = ANY(p.bedroom_options))) AND o.price <= ${pAt}) OR (NOT EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id) AND ${bAt}::smallint = ANY(p.bedroom_options) AND p.price_from <= ${pAt}))`);
+    where.push(`(EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id AND (${roomsSql("o")} = ${bAt}::smallint OR (o.bedrooms IS NULL AND ${bAt}::smallint = ANY(p.bedroom_options))) AND o.price <= ${pAt}) OR (NOT EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id) AND ${bAt}::smallint = ANY(p.bedroom_options) AND p.price_from <= ${pAt}))`);
   } else if (mp != null) {
     params.push(mp);
     const pAt = at();
@@ -239,7 +240,7 @@ function filters({ q = "", place = null, features = [], developer = null, bedroo
   } else if (validBed != null) {
     params.push(validBed);
     const bAt = at();
-    where.push(`(${bAt}::smallint = ANY(p.bedroom_options) OR EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id AND o.bedrooms = ${bAt}::smallint))`);
+    where.push(`(${bAt}::smallint = ANY(p.bedroom_options) OR EXISTS (SELECT 1 FROM project_offers o WHERE o.project_id = p.id AND o.agency_id = p.agency_id AND ${roomsSql("o")} = ${bAt}::smallint))`);
   }
   return { where, params };
 }

@@ -5,6 +5,7 @@
 //   missed units    units the AI's reading finds that the answer did not include.
 // The findings are kept on the search row (search_log.audit) and a short summary goes to the CRM owner on Telegram.
 "use strict";
+const { roomsOf, roomsSql } = require("../domain/fieldRules");
 
 const Search = require("./search");
 const Errors = require("../lib/errorReports");
@@ -29,7 +30,7 @@ function badUnits(filters, units) {
     .filter((u) => {
       if (filters.listing_type && u.listing_type && u.listing_type !== filters.listing_type) return true;
       const bmin = num(filters.bedrooms_min);
-      if (bmin !== null && u.bedrooms !== null && Number(u.bedrooms) < bmin) return true;
+      if (bmin !== null && roomsOf(u) !== null && Number(roomsOf(u)) < bmin) return true;
       const amin = num(filters.area_min);
       if (amin !== null && u.area_value !== null && Number(u.area_value) < amin) return true;
       const amax = num(filters.area_max);
@@ -97,8 +98,8 @@ async function coreMissed(pool, row) {
   if (isSet(f.area_max)) w.push(`(l.area_value IS NULL OR l.area_value <= ${add(f.area_max)})`);
   const bmin = f.bedrooms_min ?? null;
   const bmax = f.bedrooms_max ?? null;
-  if (bmin !== null && bmin === bmax && bmin !== 0) w.push(`(l.bedrooms IS NULL OR l.bedrooms = ${add(bmin)})`);
-  else if (bmin !== null && bmin !== bmax && bmin > 0) w.push(`(l.bedrooms IS NULL OR l.bedrooms >= ${add(bmin)})`);
+  if (bmin !== null && bmin === bmax && bmin !== 0) w.push(`(${roomsSql("l")} IS NULL OR ${roomsSql("l")} = ${add(bmin)})`);
+  else if (bmin !== null && bmin !== bmax && bmin > 0) w.push(`(${roomsSql("l")} IS NULL OR ${roomsSql("l")} >= ${add(bmin)})`);
   else if (bmin === 0 || bmax !== null) return [];
   const { rows } = await pool.query(`SELECT l.id FROM listings l WHERE ${Vis.units("l")} AND ${w.join(" AND ")} LIMIT 60`, p);
   const have = new Set(row.result_ids || []);

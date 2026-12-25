@@ -157,11 +157,11 @@ function canonical(f) {
   out.feature_terms = uniq(out.feature_terms.map(normalizeSearch).filter(Boolean)).sort();
   out.finishing = uniq(out.finishing.filter((k) => FINISHING_KEYS.includes(k))).sort();
   out.sort = SORTS.includes(out.sort) ? out.sort : null;
-  if (out.property_types.includes("studio") && out.bedrooms_min === null && out.bedrooms_max === null) {
-    out.bedrooms_min = 0;
-    out.bedrooms_max = 0;
-  } else if (out.bedrooms_min === 0 && out.bedrooms_max === 0 && !out.property_types.length) {
-    out.property_types = ["studio"];
+  // A studio is one room, so a studio search asks by type, not by a room count; "0 rooms" is the old way to ask for studios.
+  if (out.bedrooms_min === 0 && out.bedrooms_max === 0) {
+    if (!out.property_types.length) out.property_types = ["studio"];
+    out.bedrooms_min = null;
+    out.bedrooms_max = null;
   }
   // No unit costs more than this: a longer number is held here, never echoed back as trillions.
   for (const k of ["price_min", "price_max"]) if (out[k] > MAX_PRICE) out[k] = MAX_PRICE;

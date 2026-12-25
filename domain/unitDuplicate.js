@@ -3,6 +3,7 @@
 // compound, or the district/city/location when there's no compound), same listing type and bedrooms, a compatible
 // property type, and area and price within 5%. It only warns: the broker can always save anyway.
 "use strict";
+const { roomsOf } = require("./fieldRules");
 
 const { normalizeSearch } = require("./searchText");
 
@@ -37,7 +38,7 @@ function samePlace(a, b) {
 /** The same physical unit: place, bedrooms, property type and area. Sale or rent and the price may change. */
 function sameProperty(a, b) {
   if (!placeKey(a) || !placeKey(b) || !(Number(a.area_value) > 0) || !(Number(b.area_value) > 0)) return false;
-  if ((a.bedrooms ?? -1) !== (b.bedrooms ?? -1)) return false;
+  if ((roomsOf(a) ?? -1) !== (roomsOf(b) ?? -1)) return false;
   if (a.property_type && b.property_type && a.property_type !== b.property_type) return false;
   return samePlace(a, b) && near(a.area_value, b.area_value);
 }
@@ -64,7 +65,7 @@ function sameCompound(a, b) {
 function catalogueMatch(a, b) {
   if (!comparable(a) || !sameCompound(a, b)) return false;
   if (a.property_type && b.property_type && a.property_type !== b.property_type) return false;
-  if (b.bedrooms !== null && b.bedrooms !== undefined && (a.bedrooms ?? -1) !== b.bedrooms) return false;
+  if (roomsOf(b) !== null && (roomsOf(a) ?? -1) !== roomsOf(b)) return false;
   const area = Number(a.area_value);
   const price = Number(a.price_value);
   const from = Number(b.area_value);

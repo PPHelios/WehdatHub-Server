@@ -42,10 +42,10 @@ describe("the search query uses the minimum and the ceiling", () => {
 
   test("2 bedrooms, 70k budget: bedrooms >= 2 and price <= 70,000, never an exact bedroom match", () => {
     const { sql, params } = build("azad 2 bedroom budget 70k");
-    expect(sql).toMatch(/l\.bedrooms >= \$\d+/);
-    expect(sql).not.toMatch(/l\.bedrooms = \$\d+/);
+    expect(sql).toMatch(/l\.bedrooms END\) >= \$\d+/);
+    expect(sql).not.toMatch(/l\.bedrooms END\) = \$\d+/);
     expect(sql).toMatch(/END\) <= \$\d+/);
-    expect(sql).not.toMatch(/END\) >= \$\d+/);
+    expect(sql).not.toMatch(/(?<!bedrooms END)\) >= \$\d+/);
     expect(params).toContain(70000);
   });
 });

@@ -6,6 +6,7 @@
 // owner switched web search on for the agency (and its monthly web answers are not used up), a second call searches
 // the web; that answer is always labelled unverified with its source links. Every question is logged.
 "use strict";
+const { roomsOf } = require("../domain/fieldRules");
 
 const AI = require("../lib/ai");
 const AiBlock = require("../lib/aiBlock");
@@ -152,7 +153,7 @@ async function unitBlock(pool, broker, projectIds) {
             u.listing_type === "rent" ? "rent" : "sale",
             u.price_value ? `${Math.round(Number(u.price_value))} EGP` : null,
             u.area_value ? `${Number(u.area_value)} m²` : null,
-            u.bedrooms !== null && u.bedrooms !== undefined ? `${u.bedrooms} bd` : null,
+            roomsOf(u) !== null ? `${roomsOf(u)} bd` : null,
             [u.project || u.compound, u.district, u.city].filter(Boolean).join(", ") || null,
             u.finishing || null,
             u.is_ready ? "ready" : u.delivery_year ? `delivery ${u.delivery_year}` : null,

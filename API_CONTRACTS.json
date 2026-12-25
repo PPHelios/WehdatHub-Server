@@ -391,6 +391,8 @@
       "isFeatureKey": ["k"]
     },
     "domain/fieldRules.js": {
+      "roomsOf": ["u"],
+      "roomsSql": ["alias"],
       "PROPERTY_TYPES": "Array",
       "FIELD_TYPES": "Object",
       "APARTMENT_LIKE": "Array",
@@ -1359,7 +1361,7 @@
       "composeFields": ["params"],
       "LISTING_COLUMNS": "Array",
       "isVillaTypology": ["propertyType"],
-      "isStudioTypology": ["propertyType", "bedrooms"]
+      "isStudioTypology": ["propertyType"]
     },
     "lib/listingExtract.js": {
       "buildListingPrompt": ["targetLang", "fenceToken"],
@@ -1390,7 +1392,7 @@
     },
     "lib/listingText.js": {
       "isVillaTypology": ["propertyType"],
-      "isStudioTypology": ["propertyType", "bedrooms"],
+      "isStudioTypology": ["propertyType"],
       "normalizeArabicDigits": ["str"],
       "parseExplicitUnitCode": ["text"],
       "extractExplicitUnitCode": ["text"],
@@ -1756,7 +1758,7 @@
       "priceText": ["listing", "lang"],
       "formatClientListingText": ["listing", "broker", "lang"],
       "isVillaTypology": ["propertyType"],
-      "isStudioTypology": ["propertyType", "bedrooms"],
+      "isStudioTypology": ["propertyType"],
       "COMPOUND_MAP": "Object",
       "FINISHING_MAP": "Object",
       "ORIENTATION_MAP": "Object",

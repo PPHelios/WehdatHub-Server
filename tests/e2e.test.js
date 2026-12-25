@@ -265,17 +265,14 @@ describe("5. lib/search.js - Bilingual Normalization & Negative Status Guards", 
     assert.equal(params.includes(5), true);
   });
 
-  it("should allow studios with bedrooms = 0 via nonNegInt without converting to null", () => {
+  it("asks for studios by type, with no 0-room filter", () => {
     const parsed = S.fallbackParse("استوديو في نول");
-    assert.equal(parsed.filters.bedrooms_min, 0);
-    assert.equal(parsed.filters.bedrooms_max, 0);
+    assert.equal(parsed.filters.bedrooms_min, null);
+    assert.equal(parsed.filters.bedrooms_max, null);
     assert.equal(parsed.filters.property_types.includes("studio"), true);
 
-    const { sql } = S.buildSearchQuery("agency-id", parsed, {
-      limit: 5,
-      offset: 0
-    });
-    assert.match(sql, /\(l\.bedrooms IS NULL OR l\.bedrooms = 0 OR l\.property_type = 'studio'\)/);
+    const { sql } = S.buildSearchQuery("agency-id", parsed, { limit: 5, offset: 0 });
+    assert.doesNotMatch(sql, /l\.bedrooms = 0/);
   });
 });
 

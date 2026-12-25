@@ -50,7 +50,7 @@ function unitFieldsOf(cells = {}) {
   const area = sureNumber(cells.area_value);
   if (area > 0 && area < 100000) out.area_value = area;
   const beds = sureNumber(cells.bedrooms);
-  if (Number.isInteger(beds) && beds >= 0 && beds <= 20) out.bedrooms = beds;
+  if (Number.isInteger(beds) && beds >= 1 && beds <= 20) out.bedrooms = beds;
   const raw = SheetImport.isEmpty(cells.price_value) ? "" : String(cells.price_value);
   const currency = /(\$|usd|dollar|دولار)/i.test(raw) ? "USD" : /(€|\beur\b|euro|يورو)/i.test(raw) ? "EUR" : null;
   const price = SheetImport.money(currency ? raw.replace(/\$|€|usd|eur(o)?|dollars?|دولار|يورو/gi, "").trim() : cells.price_value);

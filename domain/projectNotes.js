@@ -2,6 +2,7 @@
 // and matches them to what a search asked for. Pure: no database, no I/O. Notes are text, so a line counts only when it
 // carries a price and an area; anything else in the notes is ignored.
 "use strict";
+const { roomsOf } = require("./fieldRules");
 
 const { normalizeSearch } = require("./searchText");
 const { normalizeDigits } = require("../lib/text");
@@ -104,8 +105,8 @@ function unitFits(u, f = {}) {
   if (f.area_min != null && f.area_max != null && (u.area < f.area_min || u.area > f.area_max)) return false;
   if (f.area_min == null && f.area_max != null && (u.area == null || u.area > f.area_max)) return false;
   if (f.area_min != null && u.area == null) return false;
-  if (f.bedrooms_min != null && (u.bedrooms == null || u.bedrooms < f.bedrooms_min)) return false;
-  if (f.bedrooms_max != null && f.bedrooms_min != null && f.bedrooms_max !== f.bedrooms_min && u.bedrooms > f.bedrooms_max) return false;
+  if (f.bedrooms_min != null && (roomsOf(u) == null || roomsOf(u) < f.bedrooms_min)) return false;
+  if (f.bedrooms_max != null && f.bedrooms_min != null && f.bedrooms_max !== f.bedrooms_min && roomsOf(u) > f.bedrooms_max) return false;
   if (f.price_max != null && u.price > f.price_max) return false;
   if (f.price_min != null && u.price < f.price_min) return false;
   if (f.max_installment != null && ((u.monthly ?? u.monthly_est) == null || (u.monthly ?? u.monthly_est) > f.max_installment)) return false;

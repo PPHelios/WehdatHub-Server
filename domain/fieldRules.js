@@ -93,8 +93,13 @@ function item(field, lang, extra = {}) {
   return { field, label_ar: ar, label_en: en, label: lang === "en" ? en : ar, ...extra };
 }
 
+/** A unit's room count at read time: a studio is one room, whatever is stored (older rows hold 0 or nothing). */
+const roomsOf = (u) => (String(u?.property_type || u?.unit_type || "").toLowerCase() === "studio" ? 1 : u?.bedrooms ?? null);
+/** The same in SQL for a table with property_type and bedrooms columns. */
+const roomsSql = (alias) => `(CASE WHEN ${alias}.property_type = 'studio' THEN 1 ELSE ${alias}.bedrooms END)`;
+
 /**
- * Applies the automatic rules that need no question (studio → 0 bedrooms; commercial → no bedrooms)
+ * Applies the automatic rules that need no question (studio → 1 room; commercial → no bedrooms)
  * and derives the third resale amount from the other two. Returns a new object.
  */
 function normalizeForRules(input = {}) {
@@ -105,12 +110,10 @@ function normalizeForRules(input = {}) {
     l.down_payment_value = null;
   }
   const kind = unitKind(l.property_type);
-  if (kind === "studio") l.bedrooms = 0;
+  if (kind === "studio") l.bedrooms = 1; // a studio is one room
   if (kind === "commercial" || kind === "land") l.bedrooms = null;
-  // A 0-bedroom flat is a studio (never for villas or commercial units).
-  if (kind === "apartment" && normType(l.property_type) === "apartment" && Number(l.bedrooms) === 0 && present(l.bedrooms)) {
-    l.property_type = "studio";
-  }
+  // 0 rooms is never saved: it is left empty so the person is asked (never turned into a studio).
+  if ((kind === "apartment" || kind === "villa") && present(l.bedrooms) && Number(l.bedrooms) === 0) l.bedrooms = null;
 
   if (paymentCase(l) === "resale_installments") {
     const total = positive(l.price_value) ? Number(l.price_value) : null;
@@ -259,6 +262,8 @@ function blockerLine(b, lang = "ar") {
 }
 
 module.exports = {
+  roomsOf,
+  roomsSql,
   PROPERTY_TYPES,
   FIELD_TYPES,
   APARTMENT_LIKE,

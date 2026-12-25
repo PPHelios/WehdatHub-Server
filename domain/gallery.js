@@ -3,6 +3,7 @@
 // rule that matches a layout to the project's units. A match needs the type and the area (within 3%, or the unit's
 // area range); anything less certain waits for a manager.
 "use strict";
+const { roomsOf } = require("./fieldRules");
 
 const { normalizeDigits } = require("../lib/text");
 
@@ -57,7 +58,7 @@ function matchUnits(layout, units) {
   if (!layout?.area) return { status: "unsure", ids: [] };
   const ids = units
     .filter((u) => !layout.unit_type || !u.property_type || u.property_type === layout.unit_type)
-    .filter((u) => layout.bedrooms === null || layout.bedrooms === undefined || u.bedrooms === null || u.bedrooms === undefined || Number(u.bedrooms) === layout.bedrooms)
+    .filter((u) => roomsOf(layout) === null || roomsOf(u) === null || Number(roomsOf(u)) === roomsOf(layout))
     .filter((u) => {
       const from = Number(u.area_value);
       if (!from) return false;

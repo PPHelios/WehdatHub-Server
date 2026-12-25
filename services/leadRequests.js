@@ -3,6 +3,7 @@
 // alerting by default. Saving one records the units that already fit it (lead_matches, status new, shown and never
 // alerted), so the match sweep (services/matchSweep.js) only alerts on units that newly fit.
 "use strict";
+const { roomsOf, roomsSql } = require("../domain/fieldRules");
 
 const Leads = require("./leads");
 const Search = require("./search");
@@ -88,7 +89,7 @@ function alertEligibility(rawFilters) {
 
 /** Mandatory specification check shared by baseline recording and automatic alert sweep. */
 function hasMandatorySpecs(f, u) {
-  if ((f.bedrooms_min != null || f.bedrooms_max != null) && u.bedrooms == null) return false;
+  if ((f.bedrooms_min != null || f.bedrooms_max != null) && roomsOf(u) == null) return false;
   if (f.bathrooms_min != null && u.bathrooms == null) return false;
   if ((f.area_min != null || f.area_max != null) && u.area_value == null) return false;
   if ((f.floor_min != null || f.floor_max != null) && u.floor_level == null) return false;
@@ -97,7 +98,7 @@ function hasMandatorySpecs(f, u) {
 
 function mandatorySpecSql(f, alias = "m") {
   const parts = [];
-  if (f.bedrooms_min != null || f.bedrooms_max != null) parts.push(`${alias}.bedrooms IS NOT NULL`);
+  if (f.bedrooms_min != null || f.bedrooms_max != null) parts.push(`${roomsSql(alias)} IS NOT NULL`);
   if (f.bathrooms_min != null) parts.push(`${alias}.bathrooms IS NOT NULL`);
   if (f.area_min != null || f.area_max != null) parts.push(`${alias}.area_value IS NOT NULL`);
   if (f.floor_min != null || f.floor_max != null) parts.push(`${alias}.floor_level IS NOT NULL`);

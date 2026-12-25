@@ -69,7 +69,9 @@ function conditions(f, { brokerId, alias = "", compound = "", compoundPart = fal
   if (pmin || pmax) add(`COALESCE(${c("details")}->>'currency', 'EGP') NOT IN ('USD', 'EUR')`);
   if (pmin) add(`${c("price_value")} >= ?`, pmin);
   if (pmax) add(`${c("price_value")} <= ?`, pmax);
-  if (f.bedrooms !== null && f.bedrooms !== undefined) add(`${c("bedrooms")} = ?`, f.bedrooms);
+  // A studio is one room; 0 is an old link asking for studios.
+  if (f.bedrooms === 0) add(`${c("property_type")} = ?`, "studio");
+  else if (f.bedrooms !== null && f.bedrooms !== undefined) add(`(CASE WHEN ${c("property_type")} = 'studio' THEN 1 ELSE ${c("bedrooms")} END) = ?`, f.bedrooms);
   if (f.q) {
     const words = codeWordPatterns(f.q);
     if (words.length) {

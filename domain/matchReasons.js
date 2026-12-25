@@ -2,6 +2,7 @@
 // say) or "no" (search still shows it, only later in the list). Pure. It explains a match that services/search.js already made: it never
 // hides a unit, never guesses a missing detail, and gives no score. Web and app show the same list.
 "use strict";
+const { roomsOf } = require("./fieldRules");
 
 const Describe = require("./describe");
 const Features = require("./features");
@@ -27,8 +28,9 @@ function reasonsFor(filters, unit, lang = "ar") {
   if ((f.places || []).length || (f.place_terms || []).length || f.area_scope) add("place", "yes", place || L(lang, "المكان المطلوب", "The place asked for"));
   if ((f.property_types || []).length && unit.property_type) add("type", "yes", Describe.TYPE_LABELS[unit.property_type]?.[i] || unit.property_type);
   if (f.bedrooms_min != null || f.bedrooms_max != null) {
-    const studio = blank(unit.bedrooms) && unit.property_type === "studio" && f.bedrooms_min === 0;
-    if (!studio) detail("bedrooms", unit.bedrooms, ["الغرف", "Bedrooms"], within(Number(unit.bedrooms), f.bedrooms_min, f.bedrooms_max), L(lang, `${unit.bedrooms} غرف`, `${unit.bedrooms} bedrooms`));
+    const rooms = roomsOf(unit);
+    const askedStudio = unit.property_type === "studio" && f.bedrooms_min === 0;
+    if (!askedStudio) detail("bedrooms", rooms, ["الغرف", "Bedrooms"], within(Number(rooms), f.bedrooms_min, f.bedrooms_max), L(lang, `${rooms} غرف`, `${rooms} bedrooms`));
   }
   if (f.area_min != null || f.area_max != null) detail("area", unit.area_value, ["المساحة", "Area"], within(Number(unit.area_value), f.area_min, f.area_max), `${Number(unit.area_value)} ${L(lang, "م²", "m²")}`);
   if (f.bathrooms_min != null) detail("bathrooms", unit.bathrooms, ["الحمامات", "Bathrooms"], Number(unit.bathrooms) >= f.bathrooms_min, L(lang, `${unit.bathrooms} حمام`, `${unit.bathrooms} bathrooms`));
