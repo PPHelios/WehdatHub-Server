@@ -4533,9 +4533,11 @@
       "recordPdf": ["pool", "resolved", "visit"],
       "recordShowing": ["pool", "resolved", "visit"],
       "renderPdf": ["pool", "r"],
+      "leadOf": ["db", "row"],
       "fit": ["db", "actor", "q", "params"]
     },
     "services/paymentOffersClient.js": {
+      "leadOf": ["db", "row"],
       "pictureData": ["value", "shape", "format"],
       "coverFacts": ["s"],
       "resolveByToken": ["pool", "slug", "token", "params"],
