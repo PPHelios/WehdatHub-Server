@@ -85,6 +85,13 @@ describe("payment offer", () => {
     const sent = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf });
     const link = sent.text.match(/data-share-url dir="ltr">([^<]+)</)[1];
     const path = new URL(link).pathname;
+    const bad = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf, commission: "2" });
+    expect(bad.status).toBe(422);
+    const withFee = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf, commission: "2%" });
+    expect(withFee.text).toContain("العمولة: 2%");
+    const usd = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf, commission: "2000", commission_currency: "USD" });
+    expect(usd.text).toContain("العمولة: 2,000 USD");
+    expect((await request(h.app.app).get(path)).text).toContain("2,000 USD");
 
     await h.query("UPDATE payment_offers SET sent_at = now() - interval '1 minute', created_at = now() - interval '1 minute'");
     const client = request(h.app.app);
@@ -159,4 +166,20 @@ describe("budget, links into the pages and roles", () => {
       expect([res.status, res.headers.location]).toEqual([303, "/app/units"]);
     }
   });
+});
+
+test("a resale unit shows its fixed plan, and numbers in its description are saved in one tap", async () => {
+  await h.insertListing({ code: "RES-1", price_value: 6000000, down_payment_value: 1500000, remaining_amount: 3500000, installment_value: 250000, market: "resale", inventory_type: "resale_unit" });
+  await h.insertListing({ code: "RES-2", price_value: 6000000, market: "resale", inventory_type: "resale_unit" });
+  await h.query("UPDATE listings SET raw_text = $1 WHERE code = 'RES-2'", ["المدفوع 2 مليون\nالمتبقي 3 مليون\nالقسط ربع سنوي 150 ألف"]);
+  const { agent } = await signIn(h, "admin");
+  const page = await agent.get("/app/payment?unit=RES-1");
+  expect(page.text).toContain("data-current-plan");
+  expect(page.text).not.toContain('name="dp0"');
+  const old = await agent.get("/app/payment?unit=RES-2");
+  expect(old.text).toContain("data-found");
+  const csrf = old.text.match(/name="_csrf" value="([^"]+)"/)[1];
+  expect((await agent.post("/app/payment/resale-fill").type("form").send({ _csrf: csrf, unit: "RES-2" })).status).toBe(303);
+  const [row] = await h.query("SELECT down_payment_value, remaining_amount, installment_value FROM listings WHERE code = 'RES-2'");
+  expect([Number(row.down_payment_value), Number(row.remaining_amount), Number(row.installment_value)]).toEqual([2000000, 3000000, 150000]);
 });

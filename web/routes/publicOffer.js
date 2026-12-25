@@ -3,6 +3,7 @@
 // sign-in. Opens, PDFs and showing requests are counted by the service; the agency's own people are not counted.
 "use strict";
 
+const { commissionLines } = require("../../domain/offerCommission");
 const express = require("express");
 const Kit = require("../views/kit");
 const V = require("../views/payment");
@@ -77,6 +78,7 @@ function offerBody(resolved, { lang, base, interest, team }) {
   ${carousel(resolved.photos, lang)}
   <p class="price"><strong>${V.money(o.price, lang, o.currency)}</strong></p>
   <p class="muted ui-small">${V.fill(s.priceAt, { d: V.day(o.price_date) })}</p>
+  ${commissionLines(o, lang).map((line) => html`<p data-commission><strong dir="auto">${line}</strong></p>`)}
   ${interest ? html`<p>${Kit.button({ href: "#interest", label: L(lang, "احجز معاينة", "Book a showing"), icon: "calendar" })}</p>` : ""}
   ${o.specs.length ? html`<ul class="facts">${o.specs.map((f) => formatFactItem(f, lang))}</ul>` : ""}
   ${o.features.length ? html`<ul class="tags">${o.features.map((f) => html`<li>${f}</li>`)}</ul>` : ""}

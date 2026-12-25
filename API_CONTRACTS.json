@@ -4509,6 +4509,14 @@
     "domain/paymentRows.js": {
       "rowLabel": ["row", "lang"]
     },
+    "domain/offerCommission.js": {
+      "CURRENCIES": "Array",
+      "parseCommission": ["raw", "currency"],
+      "commissionLines": ["snapshot", "lang"]
+    },
+    "domain/resaleText.js": {
+      "parseResale": ["text"]
+    },
     "domain/unitTypes.js": {
       "roomsOf": ["u"],
       "unitTypes": ["units"]
@@ -4519,6 +4527,7 @@
     "services/paymentOffers.js": {
       "source": ["db", "actor", "input", "params"],
       "quote": ["db", "actor", "body", "params"],
+      "fillResale": ["db", "actor", "code"],
       "create": ["pool", "actor", "input", "params"],
       "list": ["db", "actor", "f", "params"],
       "get": ["db", "actor", "id", "params"],
@@ -4550,6 +4559,7 @@
       "source": ["db", "actor", "input", "params"],
       "quote": ["db", "actor", "body", "params"],
       "quoteFrom": ["s", "body", "params"],
+      "fillResale": ["db", "actor", "code"],
       "load": ["db", "actor", "params", "params"],
       "leadFor": ["db", "actor", "ref"],
       "headlineOf": ["listing", "lang"],

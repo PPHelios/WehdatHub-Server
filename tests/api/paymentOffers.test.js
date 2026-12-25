@@ -59,6 +59,9 @@ test("a dollar unit keeps its currency, and a resale unit its own numbers", asyn
   expect(rs).toMatchObject({ to_owner: 1500000, transfer_fee: 100000, remaining: 3500000, installment: 250000, frequency: "quarterly" });
   const q = await post("broker", "/payment/quote", { unit: "RS-1", options: [{ resale: rs }] });
   expect(q.body.results[0]).toMatchObject({ ok: true, installments: 14, grand_total: 5100000 });
+  // A resale's plan is fixed: numbers sent from outside change nothing.
+  const changed = await post("broker", "/payment/quote", { unit: "RS-1", price: 1, options: [{ resale: { ...rs, to_owner: 1, remaining: 0 } }] });
+  expect(changed.body.results[0]).toMatchObject({ grand_total: 5100000, current: { remaining: 3500000 } });
 });
 
 test("quote works the numbers itself, names what steps outside, and refuses bad or tampered input", async () => {
