@@ -37,7 +37,8 @@ function columns(input) {
   for (const [k, max] of [["area_acres", 100000], ["price_from", 5e9], ["down_pct_min", 100], ["years_max", 20], ["discount_pct", 100]]) {
     if (input[k] === undefined) continue;
     const n = number(input[k], max);
-    if (Number.isNaN(n)) return bad(k);
+    // A starting price of 0 is a mistake, not a price.
+    if (Number.isNaN(n) || (k === "price_from" && n === 0)) return bad(k);
     f[k] = n;
   }
   if (input.bedrooms !== undefined) {

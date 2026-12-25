@@ -135,7 +135,7 @@ function register(api, { pool }) {
     // A bad dashboard period must say so, not silently show every lead.
     if (filters.created?.error) return res.status(422).json({ error: filters.created.error });
     const { rows, more, total } = await Leads.listLeads(pool, broker, { ...tabFilter(tab), ...filters, limit: PAGE, offset });
-    const cap = await ReadCaps.takeListRows(pool, broker, "leads", rows.length);
+    const cap = await ReadCaps.takeListRows(pool, broker, "leads", rows.length, rows.map((r) => r.id));
     if (!cap.allowed) return res.set("Retry-After", String(cap.retryAfterSec)).status(429).json({ error: "daily_cap" });
     const attempts = await loadLastAttempts(pool, broker.agency_id, rows);
     res.json({ items: rows.map((row) => leadView(row, attempts.get(row.id) || null)), more, total, offset, limit: PAGE });
@@ -267,9 +267,10 @@ function register(api, { pool }) {
       canAssign: (!broker.workspace || require("../domain/segments").allows(broker.workspace, "assignLeads")) && (Authz.isManager(broker) || (Authz.isTeamLead(broker) && Authz.canEditLead(broker, t.lead))),
       timeline: t.rows.filter((e) => !e.undone_at).map((e) => ({
         id: String(e.id), kind: e.kind, at: new Date(e.created_at).toISOString(), by: e.broker_name || null,
-        text: e.data?.text || e.data?.note || e.data?.handover_note || null, stage: e.data?.stage || null,
+        text: e.data?.text || e.data?.note || e.data?.handover_note || null, stage: e.data?.stage || (e.kind === "stage" ? e.data?.to : null) || null,
         ...(e.kind === "assigned" && e.data?.routing_reason ? { explanation: Card.routingExplanation(e.data, broker.preferred_lang) } : {}),
         ...(e.kind === "offer" ? { explanation: Card.offerLine(e.data || {}, broker.preferred_lang === "en" ? "en" : "ar") } : {}),
+        ...(e.kind === "contacted" && e.data?.outcome ? { explanation: Stages.callOutcomeLabel(e.data.outcome, broker.preferred_lang === "en" ? "en" : "ar") } : {}),
         ...(e.kind === "follow_up_done" && e.data?.came === false ? { explanation: broker.preferred_lang === "en" ? "Did not come to the showing" : "العميل مجاش المعاينة" } : {})
       }))
     });
@@ -646,6 +647,16 @@ function register(api, { pool }) {
     const version = req.body?.version;
     if (!Number.isSafeInteger(version) || version < 0) return res.status(422).json({ error: "invalid_update" });
     return answer(req, res, lead, await Leads.completeFollowUp(pool, req.session.broker, lead.id, { version, note: req.body.note, showing: req.body.showing === true, came: req.body.came !== false, expected: expectedOf(req.body) }));
+  });
+
+  api.post("/leads/:ref/viewing/cancel", async (req, res) => {
+    if (!(await writeGate(req, res))) return;
+    const lead = await load(req, res);
+    if (!lead) return;
+    const v = await Viewings.latestFor(pool, req.session.broker.agency_id, lead.id);
+    if (!v) return answer(req, res, lead, { error: "not_open" });
+    const requestId = /^[\w-]{8,64}$/.test(String(req.body?.requestId || "")) ? String(req.body.requestId) : null;
+    return answer(req, res, lead, await Viewings.cancel(pool, req.session.broker, v.id, { version: versionOf(req.body || {}), requestId }));
   });
 
   // "Postpone a day": the same service as the website's button (moves the open follow-up one Cairo day on).

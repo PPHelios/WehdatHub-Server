@@ -33,8 +33,8 @@ test("limit and rights changes are plain sentences, and an unknown action is rea
 
 test("QA round 2 (item 41): raw audit action names read as plain sentences in both languages", () => {
   const d = (a, lang = "en") => ActivityLog.describe({ operation_type: a, metadata: {} }, lang);
-  expect(d("web POST /team/invite")).toBe("Added a team member");
-  expect(d("web POST /team/invite", "ar")).toBe("ضاف عضو للفريق");
+  expect(d("web POST /team/invite")).toBe("Asked to add a team member");
+  expect(d("web POST /team/invite", "ar")).toBe("طلب إضافة عضو للفريق");
   expect(d("web POST /settings")).toBe("Changed settings");
   expect(d("web POST /owner/map/alias")).toBe("Changed the places list");
   expect(d("web_login_telegram")).toBe("Signed in to the website from Telegram");

@@ -352,11 +352,19 @@ function register(web, { pool, page }) {
   const bad = (code, lang) => Kit.notice({ tone: "bad", text: errorText(code, lang) });
 
   // A team lead sees their own team, read only: who is on it and each person's open, overdue and due-today leads.
+  // From Home's "brokers without updates": say who they are.
+  const quietNotice = async (req) => {
+    if (req.query.quiet !== "1") return "";
+    const lang = langOf(req);
+    const names = await require("../../services/today").quietBrokerNames(pool, req.session.broker);
+    return names.length ? Kit.notice({ tone: "warn", data: { "quiet-brokers": true }, title: L(lang, "من غير تحديث من 48 ساعة", "No updates in 48 hours"), text: names.join(L(lang, "، ", ", ")) }) : "";
+  };
   web.get("/team", async (req, res) => {
-    if (!require("../../lib/authz").isTeamLead(req.session.broker)) return render(req, res);
+    const quiet = await quietNotice(req);
+    if (!require("../../lib/authz").isTeamLead(req.session.broker)) return render(req, res, quiet ? { notice: quiet } : {});
     const lang = langOf(req);
     const board = await Team.teamBoard(pool, req.session.broker);
-    return page(req, res, { title: L(lang, "الفريق", "Team"), nav: "settings", body: teamBoardPage(board, lang) });
+    return page(req, res, { title: L(lang, "الفريق", "Team"), nav: "settings", body: html`${quiet}${teamBoardPage(board, lang)}` });
   });
 
   web.post("/team/invite", async (req, res) => {

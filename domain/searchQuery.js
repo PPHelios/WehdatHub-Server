@@ -14,6 +14,7 @@ const { normalizeSearch, foldLetters } = require("./searchText");
 const { mapFurnishing, mapFinishing } = require("./furnishingStatus");
 const { readFurnishing } = require("./read/furnishing");
 const { PROPERTY_TYPES } = require("./fieldRules");
+const { normalizeDigits } = require("../lib/text");
 const MarketText = require("./marketText");
 
 const FINISHING_KEYS = ["core_and_shell", "semi_finished", "fully_finished", "super_lux", "ultra_super_lux"];
@@ -24,9 +25,10 @@ const SMALL_TALK = [
   "مساء الخير", "اهلا", "hi", "hello", "hey", "مرحبا", "تسلم", "ماشي", "حاضر", "👍"
 ].map(normalizeSearch);
 
+const MAX_PRICE = 10_000_000_000;
 const num = (v) => {
   if (v === null || v === undefined || v === "") return null;
-  const n = Number(String(v).replace(/[,\s]/g, ""));
+  const n = Number(normalizeDigits(String(v)).replace(/[,\s٬]/g, ""));
   return Number.isFinite(n) ? n : null;
 };
 const pos = (v) => {
@@ -161,6 +163,8 @@ function canonical(f) {
   } else if (out.bedrooms_min === 0 && out.bedrooms_max === 0 && !out.property_types.length) {
     out.property_types = ["studio"];
   }
+  // No unit costs more than this: a longer number is held here, never echoed back as trillions.
+  for (const k of ["price_min", "price_max"]) if (out[k] > MAX_PRICE) out[k] = MAX_PRICE;
   for (const [lo, hi] of [["price_min", "price_max"], ["area_min", "area_max"], ["bedrooms_min", "bedrooms_max"], ["floor_min", "floor_max"]]) {
     if (out[lo] !== null && out[hi] !== null && out[lo] > out[hi]) [out[lo], out[hi]] = [out[hi], out[lo]];
   }
@@ -276,7 +280,7 @@ const STOP = new Set(
     "ممكن", "تكرمت", "تكرم", "تدورلي", "تدور", "ادورلي", "بلاش", "اللي", "يا", "باشا", "بيه", "ريس", "هندسه", "استاذ", "اخي", "تمام", "طيب",
     "بسعر", "سعر", "ميزانيه", "ميزانيتي", "بميزانيه", "بادجت", "جنيه", "جنية", "جنيها", "الشهر", "شهريا", "شهري", "وصاله", "صاله",
     "مساحتها", "مساحه", "الاقل", "كومباوند", "كومبوند", "كمبوند", "كمبوندات", "كومباوندات", "قريبه", "ابغي", "ابي", "عندكم", "عندكو", "some", "and", "or", "of", "to", "is", "near", "around", "قريب", "جنب",
-    "more", "less", "than", "دولار", "يورو", "دولارات", "dollar", "dollars", "euro", "euros", "usd", "eur", "شقتين", "فيلتين", "وحدتين", "بدور", "دور", "الأول", "اول", "متاح", "متاحه", "كام", "جديد", "جديده", "الجديده", "البادجت", "بدجت", "بودجت", "الميزانيه", "بدوّر", "عاوزه", "عايزين", "محتاجه"
+    "more", "less", "than", "دولار", "يورو", "دولارات", "dollar", "dollars", "euro", "euros", "usd", "eur", "egp", "pound", "pounds", "شقتين", "فيلتين", "وحدتين", "بدور", "دور", "الأول", "اول", "متاح", "متاحه", "كام", "جديد", "جديده", "الجديده", "البادجت", "بدجت", "بودجت", "الميزانيه", "بدوّر", "عاوزه", "عايزين", "محتاجه"
   ].map(normalizeSearch)
 );
 

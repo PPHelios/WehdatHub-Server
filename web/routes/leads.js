@@ -126,7 +126,8 @@ function viewingSection({ lead, viewing: v, unit, path, hidden, lang, slots, pic
       <form method="post" action="${path}/stage" class="inline">${hidden}<input type="hidden" name="stage" value="interested">${Kit.button({ label: L(lang, "عايز بدايل", "Needs alternatives"), variant: "quiet" })}</form>
       ${Kit.button({ href: "#follow-up", label: L(lang, "محتاج وقت", "Needs time"), variant: "quiet" })}
       <form method="post" action="${path}/showing" class="inline">${hidden}<input type="hidden" name="came" value="0">${Kit.button({ label: L(lang, "مجاش المعاينة", "Didn't attend"), variant: "quiet" })}</form>
-    </div>` : ""}
+    </div>
+    <form method="post" action="${path}/viewing/cancel" class="row" data-confirm="${L(lang, "تلغي المعاينة دي؟", "Cancel this showing?")}">${hidden}${Kit.button({ label: L(lang, "الغي المعاينة", "Cancel showing"), variant: "quiet", danger: true })}</form>` : ""}
   </div>`
     : ""}
   <form method="post" action="${path}/viewing" class="grid ui-compact-form">${hidden}
@@ -293,7 +294,7 @@ function register(web, { pool, page, assets = null }) {
     const result = homeQueue ? await Leads.listLeads(pool, broker, {
       ...Today.homeLeadScope(broker, scope), viewingTab: homeQueue, showingRows: true, limit: PAGE, offset: n * PAGE
     }, { now }) : null;
-    if (result && !(await ReadCaps.allowListRows(res, pool, broker, "leads", result.rows.length, lang))) return;
+    if (result && !(await ReadCaps.allowListRows(res, pool, broker, "leads", result.rows.length, lang, result.rows.map((r) => r.id)))) return;
     const rows = result ? result.rows.map(row => ({ ...row, starts_at: row.at })) : await Viewings.listForBroker(pool, broker, { from, to, limit: PAGE, offset: n * PAGE });
     const hasMore = result ? result.more : Boolean(rows.hasMore);
     const queuePath = homeQueue ? `/app/calendar?homeQueue=${homeQueue}&scope=${scope}` : `/app/calendar${tomorrow ? "?tomorrow=1" : ""}`;
@@ -477,7 +478,9 @@ ${rows.length
       source: req.query.source ? String(req.query.source).slice(0, 60) : null,
       createdBy: UUID.test(String(req.query.createdBy || "")) ? String(req.query.createdBy) : null,
       // "mine" (Today's tiles) narrows to the viewer's own leads for a manager and a team lead too.
-      brokerId: req.query.mine === "1" ? broker.id : manager ? (req.query.broker === "me" && isAgencyOwner(broker) ? broker.id : req.query.broker) : null,
+      brokerId: req.query.mine === "1" ? broker.id : manager ? (req.query.broker === "me" && isAgencyOwner(broker) ? broker.id : req.query.broker)
+        // A team lead narrows to one broker of theirs (the list stays inside their scope).
+        : require("../../lib/authz").isTeamLead(broker) ? req.query.broker : null,
       teamLeadId: req.query.team === "members" && require("../../lib/authz").isTeamLead(broker) ? "members" : manager && UUID.test(String(req.query.team || "")) ? String(req.query.team) : null,
       mine: req.query.mine === "1",
       // Today's tiles: the same predicate as their number (uncontacted new leads, today's showings, any kind of follow-up).
@@ -500,7 +503,7 @@ ${rows.length
     // "Nudge all" skips you, so it shows only when someone else holds a late follow-up (on any page).
     const othersLate = tab === "overdue" && mayNudge(broker) && rows.length > 1
       && (await Leads.queueByBroker(pool, broker, { queue: "overdue" })).byBroker.some((b) => b.id !== "none" && b.id !== broker.id);
-    if (!(await ReadCaps.allowListRows(res, pool, broker, "leads", rows.length, lang))) return;
+    if (!(await ReadCaps.allowListRows(res, pool, broker, "leads", rows.length, lang, rows.map((r) => r.id)))) return;
     const portalHtml = tab === "portal" ? await Portal.panel(pool, broker, lang, { notice: Portal.noticeFor(lang, req.query) }) : "";
     const pipe = manager ? await Leads.pipeline(pool, broker) : null;
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
@@ -1054,6 +1057,11 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
   });
 
   web.get("/leads/:ref", async (req, res, next) => {
+    // An old link to a merged record opens the one it was merged into (for whoever may see that one).
+    if (!(await Leads.getLead(pool, req.session.broker, req.params.ref))) {
+      const kept = await LeadMerge.keptFor(pool, req.session.broker, req.params.ref);
+      if (kept) return res.redirect(303, V.leadPath(kept));
+    }
     const lead = await loadOr404(req, next);
     if (!lead) return;
     const lang = langOf(req);
@@ -1082,6 +1090,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       flag: L(lang, "المدير اتبلّغ.", "The manager has been told."),
       lang: L(lang, "لغة الرسائل لليد اتحفظت.", "Client message language saved."),
       flag_handled: L(lang, "اتقفل الطلب.", "Marked as handled."),
+      viewing_cancelled: L(lang, "المعاينة اتلغت. ابعت لليد إنها اتلغت لو كان مستنيها.", "Showing cancelled. Tell the client if they were expecting it."),
       viewing: L(lang, "المعاينة اتحفظت. الرقم ده أرضي، ابعت اللينك بنفسك.", "Showing saved. This number is a landline; send the link yourself.")
     };
     const key = req.query.saved ? "saved" : req.query.known ? "known" : req.query.done;
@@ -1101,7 +1110,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
       const version = req.body.version === undefined || req.body.version === "" ? null : Number(req.body.version);
       const r = await run(req, lead, version);
       // The page again (200), not a redirect: the message holds client info and a one-time token, so it never goes in a URL.
-      if (r.ok && r.draft) return leadPage(req, res, r.lead || lead, { draft: r.draft, notice: L(lang, "المعاينة اتحفظت.", "Showing saved."), noticeTone: "ok" });
+      if (r.ok && r.draft) return leadPage(req, res, (await Leads.getLead(pool, req.session.broker, lead.id)) || r.lead || lead, { draft: r.draft, notice: L(lang, "المعاينة اتحفظت.", "Showing saved."), noticeTone: "ok" });
       if (r.ok && r.redirect) return res.redirect(303, r.redirect);
       // From the lead board: back to the board, on the column the lead moved to.
       if ((r.ok || r.unchanged) && req.body.back === "board") {
@@ -1145,6 +1154,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
         note_empty: L(lang, "الملاحظة فاضية.", "The note is empty."),
         flag_empty: L(lang, "اكتب محتاج إيه من المدير.", "Write what you need from the manager."),
         already_flagged: L(lang, "الليد ده مبلّغ عنه فعلاً.", "This lead is already flagged."),
+        not_open: L(lang, "المعاينة دي مش مفتوحة.", "This showing is no longer open."),
         no_open_follow_up: L(lang, "مفيش متابعة مفتوحة.", "No open follow-up."),
         assignee: L(lang, "البروكر مش موجود.", "Unknown broker."),
         assignee_away: L(lang, "البروكر ده في إجازة ومش بياخد ليدز جديدة.", "This broker is away and takes no new leads."),
@@ -1154,6 +1164,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
         already_undone: L(lang, "اتلغى قبل كده.", "Already undone."),
         not_undoable: L(lang, "ده مينفعش يتلغي.", "This can't be undone."),
         not_found: L(lang, "مش موجود.", "Not found."),
+        request_budget: L(lang, "الميزانية مش مبلغ صحيح.", "The budget is not a valid amount."),
         request_empty: L(lang, "اختار فلتر واحد على الأقل (النوع، المكان أو السعر).", "Choose at least one filter (type, place or price)."),
         too_many_requests: L(lang, `الحد الأقصى ${LeadRequests.MAX_REQUESTS} طلبات لليد؛ امسح واحد الأول.`, `At most ${LeadRequests.MAX_REQUESTS} requests per client; remove one first.`),
         too_many_requests_broker: L(lang, "وصلت للحد الأقصى: 30 طلب مفتوح. امسح طلب قديم الأول.", "You have 30 open requests, the maximum. Remove an old one first.")
@@ -1232,6 +1243,11 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
   });
 
   const expectedOf = (b) => (b?.expected_at || b?.expected_kind || b?.expected_event_id ? { at: b.expected_at || null, kind: b.expected_kind || null, eventId: b.expected_event_id || null } : null);
+  write("viewing/cancel", async (req, lead, version) => {
+    const v = await Viewings.latestFor(pool, req.session.broker.agency_id, lead.id);
+    if (!v) return { error: "not_open" };
+    return Viewings.cancel(pool, actor(req), v.id, { version });
+  }, "viewing_cancelled");
   write("follow-up/done", (req, lead, version) => Leads.completeFollowUp(pool, actor(req), lead.id, { version, expected: expectedOf(req.body) }), "follow_up_done");
   write("showing", async (req, lead, version) => {
     const came = req.body.came !== "0";
@@ -1334,7 +1350,12 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     return leadPage(req, res, lead, { status: 422, notice: `${L(langOf(req), "الوحدة دي مش متاحة.", "This unit isn't available.")}` });
   });
   write("lang", (req, lead, version) => Leads.setLang(pool, actor(req), lead.id, req.body.lang, { version }), "lang");
-  write("requests", (req, lead) => LeadRequests.saveRequest(pool, actor(req), lead.id, SearchLink.filtersFromForm(req.body)), "request");
+  write("requests", (req, lead) => {
+    const filters = SearchLink.filtersFromForm(req.body);
+    // A typed budget that could not be read ("0", "-5", words) is refused, never dropped with "saved".
+    const badBudget = ["price_min", "price_max"].some((k) => String(req.body[k] || "").trim() && !filters[k]);
+    return badBudget ? { error: "request_budget" } : LeadRequests.saveRequest(pool, actor(req), lead.id, filters);
+  }, "request");
   write("offers", (req, lead, version) => LeadOffers.add(pool, actor(req), lead.id, { amount: req.body.amount, by: req.body.by, unit: req.body.unit, validUntil: req.body.valid_until, deposit: req.body.deposit }, { version }), "offer");
   write("offers/answer", (req, lead) => LeadOffers.answer(pool, actor(req), lead.id, req.body.offer, req.body.status), "offer");
   write("requests/delete", (req, lead) => LeadRequests.removeRequest(pool, actor(req), lead.id, req.body.request), "request_removed");

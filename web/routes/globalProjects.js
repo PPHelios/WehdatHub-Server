@@ -54,7 +54,8 @@ function register(web, { pool, page }) {
   const syncOnce = () => (synced ||= Lib.syncFile(pool).catch((e) => { synced = null; console.warn("Library sync failed:", e.message); }));
   const guard = (check, fn) => async (req, res, next) => {
     try {
-      if (!check(req.session.broker)) return res.status(404).send("Not found");
+      // The app's own "page not found" (both languages) answers instead.
+      if (!check(req.session.broker)) return next("route");
       return await fn(req, res, langOf(req));
     } catch (e) {
       return next(e);

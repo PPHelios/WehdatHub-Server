@@ -21,7 +21,7 @@ function tileHref(open, scope) {
   const suffix = scope === "team" ? "&team=members" : scope === "me" ? "&mine=1" : "";
   if (open.leads) return `/app/leads?${new URLSearchParams(open.leads)}${suffix}`;
   if (open.calendar) return `/app/calendar?homeQueue=${open.calendar}&scope=${scope}`;
-  const SCREENS = { sources: "/app/sources", team: "/app/team", "access-requests": "/app/access-requests", owners: "/app/owners", commissions: "/app/commissions" };
+  const SCREENS = { sources: "/app/sources", team: "/app/team?quiet=1", "access-requests": "/app/access-requests", owners: "/app/owners", commissions: "/app/commissions" };
   if (open.screen) return `${SCREENS[open.screen] || "/app/"}${open.anchor ? `#${open.anchor}` : ""}`;
   return "/app/";
 }
@@ -193,7 +193,7 @@ function liveLeadsCard(live, en, csrf = "", scope = "", back = "") {
     <p class="muted ui-small">${[it.source, it.want].filter(Boolean).join(" · ") || (en ? "New lead" : "ليد جديد")}</p>
     ${live.kind === "assign" ? html`<p class="live-lead-time" data-tone="warn">${waited(it.waitingMinutes)}</p>` : timerOf(it)}
     <div class="row actions">
-      ${it.phone ? html`<a class="ui-iconbtn" href="tel:+${it.phone}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}</a><a class="ui-iconbtn" href="https://wa.me/${it.phone}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}</a>` : ""}
+      ${it.phone ? html`<a class="ui-iconbtn" href="tel:+${String(it.phone).replace(/\D/g, "")}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}<span class="live-word">${en ? "Call" : "اتصل"}</span></a><a class="ui-iconbtn" href="https://wa.me/${String(it.phone).replace(/\D/g, "")}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}<span class="live-word">${en ? "WhatsApp" : "واتساب"}</span></a>` : ""}
       ${live.kind === "assign" ? html`
         ${live.suggested ? html`<form method="post" action="${lead(it.ref)}/assign" hx-post="${lead(it.ref)}/assign" hx-swap="none">${hid(it)}<input type="hidden" name="broker" value="${live.suggested.id}">${Kit.button({ label: en ? `Assign to ${live.suggested.name}` : `سلّمه لـ ${live.suggested.name}`, size: "sm" })}</form>` : ""}
         ${Kit.button({ href: `${lead(it.ref)}#assign`, label: en ? "Choose broker" : "اختار بروكر", variant: "quiet", size: "sm" })}
@@ -208,7 +208,7 @@ function liveLeadsCard(live, en, csrf = "", scope = "", back = "") {
   return shell(html`<div class="ui-card-head"><h2 tabindex="-1">${title} · ${live.total}</h2>
     ${live.kind === "assign" && live.total >= 2 ? html`<form method="post" action="/app/leads/distribute-unassigned"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ label: en ? "Distribute equally" : "وزّع بالتساوي", variant: "quiet", size: "sm" })}</form>` : ""}</div>
     <ul class="rows">${live.items.map(row)}</ul>
-    ${live.more ? html`${Kit.button({ href: `/app/leads?queue=${live.kind === "assign" ? "unassigned" : "uncontacted"}`, label: en ? `${live.more} more` : `${live.more} كمان`, variant: "quiet", size: "sm" })}` : ""}`);
+    ${live.more ? html`${Kit.button({ href: `/app/leads?queue=${live.kind === "assign" ? "unassigned" : "uncontacted"}${live.mineOnly ? "&mine=1" : ""}`, label: en ? `${live.more} more` : `${live.more} كمان`, variant: "quiet", size: "sm" })}` : ""}`);
 }
 
 
@@ -218,7 +218,7 @@ function startLinks(it) {
   if (it.kind === "review") return { open: "/app/review", go: "/app/review" };
   if (it.kind === "unit") return { open: url(it.code), go: url(it.code) };
   const lead = `/app/leads/${encodeURIComponent(it.ref)}`;
-  return { open: lead, go: it.action === "call" ? `tel:+${it.phone}` : it.action === "result" ? `${lead}#viewing` : it.action === "matches" ? `${lead}#requests` : lead };
+  return { open: lead, go: it.action === "call" ? `tel:+${String(it.phone).replace(/\D/g, "")}` : it.action === "result" ? `${lead}#viewing` : it.action === "matches" ? `${lead}#requests` : lead };
 }
 
 /** One numbered row: who, why, one button. It opens to show what else is due, and the other steps. */
@@ -230,7 +230,7 @@ function startRow(it, n, { en, csrf, back }) {
   const steps = it.ref ? [
     it.done === "contacted" ? html`${post("contacted", en ? "I reached them" : "كلمته")}${post("contacted", en ? "No answer" : "مردش", html`<input type="hidden" name="outcome" value="no_answer">`)}` : "",
     it.done === "follow_up" ? post("follow-up/done", en ? "Done" : "خلصت") : "",
-    it.phone ? Kit.button({ href: `https://wa.me/${it.phone}`, label: en ? "WhatsApp" : "واتساب", icon: "chat", variant: "quiet", size: "sm", attrs: { target: "_blank", rel: "noopener" } }) : "",
+    it.phone ? Kit.button({ href: `https://wa.me/${String(it.phone).replace(/\D/g, "")}`, label: en ? "WhatsApp" : "واتساب", icon: "chat", variant: "quiet", size: "sm", attrs: { target: "_blank", rel: "noopener" } }) : "",
     it.done ? Kit.button({ href: `${lead}#follow-up`, label: en ? "Set follow-up" : "حدد متابعة", variant: "quiet", size: "sm" }) : "",
     Kit.button({ href: open, label: en ? "Open lead" : "افتح الليد", variant: "quiet", size: "sm" })
   ] : null;
