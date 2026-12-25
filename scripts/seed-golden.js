@@ -267,9 +267,11 @@ async function seedGolden(pool, { now = new Date() } = {}) {
     } else if (viewingAt && viewingKind === "followup") {
       await Leads.setFollowUp(pool, actor, lead.id, { at: viewingAt, kind: "viewing", note: `معاينة ${idKey}`, now });
     } else if (viewingAt && viewingKind === "booking") {
-      const futureAt = viewingAt > now ? viewingAt : new Date(now.getTime() + DAY);
+      // schedule() checks the real clock, which can be past the seed's pinned `now`: book ahead, then move it back.
+      const clock = new Date(Math.max(now.getTime(), Date.now()));
+      const futureAt = viewingAt > clock ? viewingAt : new Date(clock.getTime() + DAY);
       const vr = await Viewings.schedule(pool, actor, lead.id, { at: futureAt, listing: viewingUnit ? units[viewingUnit] : units.R01, place: "البوابة الرئيسية" });
-      if (vr.viewing && viewingAt <= now) {
+      if (vr.viewing && futureAt !== viewingAt) {
         await pool.query("UPDATE viewings SET starts_at = $2 WHERE id = $1", [vr.viewing.id, viewingAt.toISOString()]);
         await pool.query("UPDATE leads SET next_follow_up_at = $2 WHERE id = $1", [lead.id, viewingAt.toISOString()]);
       }
