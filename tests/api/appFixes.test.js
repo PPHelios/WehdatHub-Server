@@ -53,7 +53,7 @@ test("only the platform owner turns it on: chosen phones, then everyone, then of
   expect((await set("list")).status).toBe(422);
   expect((await set("list", `+${h.BROKERS.broker.phone}`)).status).toBe(200);
   expect([await open("broker"), await open("colleague"), await open(null)]).toEqual([true, false, false]);
-  expect((await request(h.app.app).get("/app-fixes/version").expect(200)).body.version).toBe("1.2.11");
+  expect((await request(h.app.app).get("/app-fixes/version").expect(200)).body.version).toBe("1.2.12");
   await set("all");
   expect([await open("colleague"), await open(null)]).toEqual([true, true]);
   await set("off");
