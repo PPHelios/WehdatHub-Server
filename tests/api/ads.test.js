@@ -108,7 +108,7 @@ test("photos: shaped, branded with the agency logo as a JPEG", async () => {
   await h.query("UPDATE agencies SET logo_url = $2, ad_settings = $3 WHERE id = $1", [h.AGENCY_A, LOGO_URL, JSON.stringify({ logo: { position: "tl", size: "l", opacity: 1 } })]);
   const ad = await api().get("/api/v1/units/APIAD-1/ad?platform=instagram&logo=1").set(a);
   expect(ad.body.hasLogo).toBe(true);
-  expect(ad.body.photos[0].url).toBe(`/api/v1/units/APIAD-1/ad/photos/${photoId}?fit=portrait&logo=1`);
+  expect(ad.body.photos[0].url).toContain(`/api/v1/units/APIAD-1/ad/photos/${photoId}?fit=portrait&logo=1&v=`);
   const r = await binary(api().get(`/api/v1/units/APIAD-1/ad/photos/${photoId}?fit=square&logo=1`).set(a));
   expect(r.status).toBe(200);
   expect(r.headers["content-type"]).toMatch(/^image\/jpeg/);

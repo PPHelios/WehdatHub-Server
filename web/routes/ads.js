@@ -57,9 +57,9 @@ function register(web, { pool, page }) {
     const opts = AdText.normalizeOptions({ platform, ...(explicit ? req.query : saved), hooks: req.query.hooks !== undefined ? [].concat(req.query.hooks) : saved.hooks });
     res.cookie(PREFS_COOKIE, JSON.stringify({ ...prefs, last: platform, [platform]: { lang: opts.lang, price: opts.price, contact: opts.contact, logo: opts.logo ? "1" : "0", hooks: opts.hooks } }), { path: "/app", maxAge: 365 * 24 * 3600 * 1000, sameSite: "lax", secure: Boolean(getConfig().isProd), httpOnly: true });
 
-    const { ad, warnings, hooks, images, hasLogo, platform: p, source } = await AdPrepare.prepare(pool, listing, broker, opts);
+    const { ad, warnings, hooks, images, hasLogo, logoVersion, platform: p, source } = await AdPrepare.prepare(pool, listing, broker, opts);
     const code = encodeURIComponent(listing.code);
-    const photoSrc = (id) => `/app/units/${code}/ad/photos/${id}?fit=${p.fit}${opts.logo && hasLogo ? "&logo=1" : ""}`;
+    const photoSrc = (id) => `/app/units/${code}/ad/photos/${id}?fit=${p.fit}${opts.logo && hasLogo ? `&logo=1&v=${logoVersion}` : ""}`;
     const radios = (name, values, names, current) =>
       html`<fieldset class="row"><legend class="muted ui-small">${{ lang: L(lang, "اللغة", "Language"), price: L(lang, "السعر", "Price"), contact: L(lang, "التواصل", "Contact") }[name]}</legend>${values.map((v) => Kit.choice({ name, value: v, checked: v === current, text: pick(names[v], lang) }))}</fieldset>`;
 
@@ -76,11 +76,12 @@ function register(web, { pool, page }) {
   ${radios("price", AdText.PRICE_MODES, PRICE_NAMES, opts.price)}
   ${radios("contact", AdText.CONTACTS, CONTACT_NAMES, opts.contact)}
   <label><input type="hidden" name="logo" value="0"><input type="checkbox" name="logo" value="1"${opts.logo ? raw(" checked") : ""}> ${L(lang, "لوجو الشركة على الصور", "Agency logo on photos")}</label>
+  ${Authz.isManager(broker) ? html`<p class="row">${Kit.button({ href: `/app/ads?tab=logo&back=${encodeURIComponent(`/app/units/${code}/ad`)}`, variant: "quiet", size: "sm", icon: "photos", label: !hasLogo && Authz.isAgencyOwner(broker) ? L(lang, "ضيف لوجو الشركة", "Add the agency logo") : L(lang, "مكان وحجم اللوجو", "Logo place and size"), data: { "logo-settings": "" } })}</p>` : ""}
   ${hooks.length ? html`<fieldset class="row"><legend class="muted ui-small">${L(lang, "جملة جذب (من بيانات الوحدة)", "Hook (from the unit's data)")}</legend>${hooks.map((h) => Kit.choice({ type: "checkbox", name: "hooks", value: h.key, checked: opts.hooks.includes(h.key), text: pick([h.ar, h.en], lang) }))}</fieldset>` : ""}
   ${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "طبّق", "Apply"), data: { "ad-apply": "" } })}
 </form>
-<section class="ui-card stack" id="ad-box" data-ad-platform="${platform}" data-ad-lang="${opts.lang}" data-ad-logo="${opts.logo && hasLogo ? "1" : "0"}" data-ad-price="${opts.price}" data-ad-name="${listing.code}">
-  ${opts.logo && !hasLogo ? html`<p class="muted" data-ad-no-logo>${L(lang, "لسه مفيش لوجو للشركة: الصور هتطلع من غيره. صاحب الشركة يقدر يضيفه من الإعدادات.", "No agency logo yet: photos go without it. The agency owner can add it in Settings.")}</p>` : ""}
+<section class="ui-card stack" id="ad-box" data-ad-platform="${platform}" data-ad-lang="${opts.lang}" data-ad-logo="${opts.logo && hasLogo ? "1" : "0"}" data-ad-price="${opts.price}" data-ad-name="${listing.code}" data-ad-user="${broker.id}">
+  ${opts.logo && !hasLogo ? html`<p class="muted" data-ad-no-logo>${L(lang, "لسه مفيش لوجو للشركة: الصور هتطلع من غيره.", "No agency logo yet: photos go without it.")} ${Authz.isAgencyOwner(broker) ? "" : L(lang, "صاحب الشركة بس يقدر يضيفه.", "Only the agency owner can add it.")}</p>` : ""}
   ${images.length
     ? html`<p class="muted ui-small">${L(lang, `اختار الصور (أول صورة هي الغلاف، الحد ${p.photos})`, `Pick the photos (the first is the cover, up to ${p.photos})`)}</p>
   <div class="photos" data-ad-photos>${images.map((i, n) => html`<label><input type="checkbox" value="${i.id}" data-ad-photo${n < p.photos ? raw(" checked") : ""}><img src="${photoSrc(i.id)}" alt="" loading="lazy" data-src="${photoSrc(i.id)}"></label>`)}</div>`
@@ -120,7 +121,7 @@ ${Authz.isManager(broker) ? Kit.button({ href: listing.place_id ? `/app/ads/comp
   web.get("/units/:code/ad/photos/:id", async (req, res, next) => {
     const out = await AdPrepare.photo(pool, req.session.broker, { code: req.params.code, id: req.params.id, fit: req.query.fit, logo: req.query.logo }, { channel: "web", path: "/app/units/:code/ad/photos/:id" });
     if (!out) return next();
-    return res.set({ "Content-Type": out.type, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" }).send(out.buffer);
+    return res.set({ ...AdPrepare.photoHeaders(out, req.query), "X-Content-Type-Options": "nosniff" }).send(out.buffer);
   });
 
   // Browser-side usage (copy, share, download): allowlisted names and meta, 120 per 10 minutes, nothing else stored.

@@ -54,6 +54,7 @@ test("AI sorts the photos; layouts attach to units; unsure waits; the client pag
   const u1 = await h.insertListing({ code: "BD-1", project_id: project.id, area_value: 150, bedrooms: 3 });
   const u2 = await h.insertListing({ code: "BD-2", project_id: project.id, area_value: 220, bedrooms: 4 });
   await PriceReading.setForAgency(h.pool, admin.agency_id, { enabled: "on", pages_month: "20" });
+  await require("../../services/photoSort").setPlatform(h.pool, true);
   FakeAI.respond((call) => {
     expect(call.operation).toBe("gallery_read");
     const name = Buffer.from(call.contents[0].parts[1].inlineData.data, "base64").toString("latin1");

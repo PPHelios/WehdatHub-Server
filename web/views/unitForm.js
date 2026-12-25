@@ -238,6 +238,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   ${Kit.button({ label: L(lang, "اكتب الوصف من بيانات الوحدة", "Write it from the unit details"), type: "button", variant: "quiet", size: "sm", data: { "draft-again": true } })}</section>
 
   <section class="ui-card uf-card" data-step="4" id="uf-photos"><h3 class="uf-sub">${icon("photos", 18)} ${L(lang, "الصور (حتى 15)", "Photos (up to 15)")}</h3>
+    <p class="ui-notice" data-photo-order-hint>${L(lang, "رتّب الصور بنفسك. أول صورة هي الغلاف، ونفس الترتيب بيظهر في معرض الصور والمشاركة والفلاير.", "Arrange the photos yourself. The first one is the cover, and this order shows in the gallery, sharing and the flyer.")}</p>
     ${images.length
       ? html`<p class="muted">${L(lang, "اسحب الصور (أو استخدم الأسهم) لترتيبها؛ أول صورة هي الغلاف.", "Drag the photos (or use the arrows) to order them; the first is the cover.")}</p>
     <ol data-sortable class="photo-order">${images.map(
@@ -251,7 +252,6 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     <p class="ui-notice warn" data-photo-note hidden></p>
     <ol data-sortable data-photo-preview class="photo-order" hidden></ol>
     <p class="muted" data-photo-preview-hint hidden>${L(lang, "اسحب الصور (أو الأسهم) لترتيبها قبل الحفظ؛ أول صورة هي الغلاف.", "Drag the photos (or arrows) to order them before saving; the first is the cover.")}</p>
-    <label class="check" data-photo-manual-box><input type="checkbox" name="photo_manual" value="on" data-photo-manual> ${L(lang, "رتّبتها بنفسي: من غير ترتيب بالذكاء الاصطناعي (بيوفر رصيد الذكاء الاصطناعي)", "I ordered them myself: no AI ordering (saves AI credits)")}</label>
   </section>
 
   <div id="review" data-step="4" data-auto-review hx-post="/app/units/review" hx-trigger="${stepped ? "review-run" : "review-run, load"}" hx-sync="this:replace" hx-encoding="multipart/form-data" hx-include="#unit-form" hx-target="this" hx-swap="innerHTML">${review || ""}</div>

@@ -143,7 +143,7 @@ test("Send photos to a client offers the logo switch only when the agency has a 
   await h.query("UPDATE agencies SET logo_url = $2 WHERE id = $1", [h.AGENCY_A, LOGO_URL]);
   const r = await b.agent.get("/app/units/AD-1/share-media");
   expect(r.text).toContain("data-photo-logo");
-  expect(r.text).toContain(`data-branded="/app/units/AD-1/ad/photos/${photoId}?logo=1"`);
+  expect(r.text).toContain(`data-branded="/app/units/AD-1/ad/photos/${photoId}?logo=1&v=`);
   await h.query("UPDATE agencies SET logo_url = NULL WHERE id = $1", [h.AGENCY_A]);
 });
 
