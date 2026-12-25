@@ -148,6 +148,7 @@ test("money: what moved since last month, and only confirmed plan money makes th
   await pay(kept, { at: 5 });
   await pay(up, { at: 45 });
   await pay(up, { kind: "upgrade", plan: "team", egp: 210, at: 3 }); // a pro-rated upgrade: 599 a month, not 210
+  await h.query("UPDATE payments SET detail = '{\"fromPerMonth\": 199, \"toPerMonth\": 599}' WHERE agency_id = $1 AND kind = 'upgrade'", [up.id]); // services/billing.js quoteUpgrade keeps the basis
   await pay(down, { at: 4 });
   await pay(gone, { at: 40 });
   await pay(fresh, { plan: "office", months: 6, egp: 9666, at: 2 });
@@ -182,6 +183,7 @@ test("money: what moved since last month, and only confirmed plan money makes th
 
 test("the monthly job keeps who pays now, in Cairo's month, and drops who stopped", async () => {
   const a = await agency("Payer", { plan: "team", paidUntil: "2026-12-20T00:00:00Z" });
+  await pay(a, { plan: "team", egp: 599, at: 2 });
   await month(a, "2026-11", "solo", 1);
   const gone = await agency("Gone", { paidUntil: ago(1) });
   await month(gone, "2026-11", "solo", 199);
@@ -205,15 +207,16 @@ test("migration: past months come from confirmed plan payments, renewals follow 
 });
 
 test("the agency list: filters, counts, order, and a test agency only under all and test", async () => {
-  await agency("Zed Risky", { paidUntil: later(3) });
+  await pay(await agency("Zed Risky", { paidUntil: later(3) }), { at: 27 });
   const ok = await agency("Alpha Fine", { paidUntil: later(20), source: "google" });
+  await pay(ok, { egp: 150, at: 10 }); // what it paid, not today's list price
   await use(ok, 0, { event: "did_search", n: 3 });
   const lost = await agency("Lost Co", { paidUntil: ago(60) });
   await pay(lost, { at: 90 });
   const all = await Insight.list(h.pool, { now: NOW });
   expect(all.items.map((r) => r.name)).toEqual(["Zed Risky", "Agency Alpha", "Agency Beta", "Alpha Fine", "Lost Co"]);
   expect(all.items.find((r) => r.id === ok.id)).toEqual({
-    id: ok.id, name: "Alpha Fine", plan: "solo", source: "paid", until: new Date(later(20)).toISOString(), monthlyEgp: 199, brokers: 1, activeWeek: 1, units: 0, leads30: 0,
+    id: ok.id, name: "Alpha Fine", plan: "solo", source: "paid", until: new Date(later(20)).toISOString(), monthlyEgp: 150, brokers: 1, activeWeek: 1, units: 0, leads30: 0,
     lastSeen: ago(0), health: "good", reasons: [], isTest: false, suspended: false, signupSource: "google"
   });
   expect(all.counts).toEqual({ all: 5, paying: 2, trial: 0, risk: 1, quiet: 1, new: 0, lost: 1, test: 2, suspended: 0, people_errors: 0, active: 1 });
@@ -317,6 +320,7 @@ test("the inbox and the older owner numbers leave the test agency out", async ()
   const real = await agency("Real", { paidUntil: later(20) });
   const fake = await agency("Fake", { isTest: true, paidUntil: later(20) });
   for (const a of [real, fake]) {
+    await pay(a, { at: 5 });
     await pay(a, { at: 1, status: "pending" });
     await fail(a, 0.5, `fp-${a.id}`);
     await h.query("INSERT INTO operation_logs (agency_id, broker_id, operation_type, status, created_at) VALUES ($1, $2, 'web_unit_create', 'success', $3)", [a.id, a.people[0], ago(1)]);
@@ -374,4 +378,19 @@ test("the weekly summary goes out once, on Sunday from 09:00 Cairo, late after a
   await OwnerAlerts.save(h.pool, { off: ["weekly_summary"] });
   expect(await run("2026-12-06T08:00:00Z", { week: "2026-11-29" })).toEqual({ counts: { sent: 0 }, watermark: { week: "2026-12-06" } });
   expect(await sent()).toHaveLength(2);
+});
+
+test("the monthly value reads the payment behind the running period: a gift is not revenue, and a queued one does not count yet", async () => {
+  const a = await agency("Gift later", { paidUntil: later(60) });
+  const b = await agency("Gift now", { paidUntil: later(60) });
+  const off = await agency("Suspended", { paidUntil: later(60) });
+  const period = (x, egp, from, to) => h.query("INSERT INTO payments (agency_id, kind, plan, months, amount_egp, gift, reference, status, confirmed_at, period_start, period_end) VALUES ($1, 'plan', 'solo', 1, $2, $3, md5(random()::text), 'confirmed', $4, $4, $5)", [x.id, egp, egp === 0, from, to]);
+  await period(a, 199, ago(10), later(20));
+  await period(a, 0, later(20), later(60));
+  await period(b, 0, ago(5), later(30));
+  await period(off, 199, ago(10), later(20));
+  await h.query("UPDATE agencies SET crm_settings = crm_settings || '{\"suspended_at\": \"2026-11-01\"}'::jsonb WHERE id = $1", [off.id]);
+  const by = byId(await Insight.rows(h.pool, { now: NOW }));
+  expect([a, b, off].map((x) => by[x.id].monthlyEgp)).toEqual([199, 0, 0]);
+  await expect(h.query("INSERT INTO payments (agency_id, kind, plan, months, amount_egp, reference) VALUES ($1, 'plan', 'solo', 1, 0, 'ZERO')", [a.id])).rejects.toThrow(); // 0 only as a gift
 });

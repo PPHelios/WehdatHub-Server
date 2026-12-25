@@ -167,7 +167,8 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
       await pool.query(
         `SELECT s.broker_id, count(DISTINCT d.id) FILTER (WHERE d.closing_broker_id = s.broker_id)::int AS n, coalesce(sum(s.amount), 0)::bigint AS commission
            FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id
-          WHERE d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1`,
+           LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+          WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1`,
         args
       )
     ).rows,
@@ -178,7 +179,8 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
     (
       await pool.query(
         `SELECT d.closing_broker_id AS broker_id, coalesce(sum(d.price), 0)::bigint AS value
-           FROM deals d WHERE d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1`,
+           FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+          WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1`,
         args
       )
     ).rows,
@@ -190,7 +192,8 @@ async function brokerActivity(pool, agencyId, { since, until = new Date() }) {
       await pool.query(
         `SELECT s.broker_id, coalesce(sum(s.amount), 0)::bigint AS commission
            FROM deals d JOIN deal_splits s ON s.deal_id = d.id AND s.agency_id = d.agency_id
-          WHERE d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1`,
+           LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+          WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND ${DealCounted.countedIn("d", "$2", "$3")} GROUP BY 1`,
         args
       )
     ).rows,

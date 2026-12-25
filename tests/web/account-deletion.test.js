@@ -125,3 +125,40 @@ test("the app's Delete account: POST /api/v1/me/delete needs the confirm word, t
   expect(await requests("colleague")).toEqual([expect.objectContaining({ scope: "account", source: "app" })]);
   expect((await request(h.app.app).get("/api/v1/me").set("Authorization", auth)).status).toBe(401);
 });
+
+const pendingOf = async (agencyId) => (await h.query("SELECT status FROM payments WHERE agency_id = $1", [agencyId])).map((p) => p.status);
+
+test("closing a one-person account cancels its waiting payments, and a closed account takes no money", async () => {
+  const Billing = require("../../services/billing");
+  const AccountDeletion = require("../../services/accountDeletion");
+  const o = await h.seedBroker("owner");
+  await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND id <> $2", [o.agency_id, o.id]);
+  const { payment } = await Billing.requestPayment(h.pool, o, { kind: "plan", plan: "solo", months: 1 });
+  expect(await AccountDeletion.requestDeletion(h.pool, o, { source: "web", confirm: "DELETE" })).toMatchObject({ ok: true, scope: "solo" });
+  expect(await pendingOf(o.agency_id)).toEqual(["cancelled"]);
+  await h.query("UPDATE payments SET status = 'pending' WHERE id = $1", [payment.id]); // one that slipped in
+  expect(await Billing.confirmPayment(h.pool, payment.id)).toMatchObject({ error: "account_closed" });
+});
+
+test("the CRM owner sees each request with its due date and closes it when the data is erased", async () => {
+  const AccountDeletion = require("../../services/accountDeletion");
+  process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
+  require("../../config").resetConfig();
+  try {
+    await AccountDeletion.requestDeletion(h.pool, h.BROKERS.colleague, { source: "app", confirm: "DELETE", now: new Date("2026-12-01T10:00:00Z") });
+    const { agent, csrf } = await signIn(h, "admin");
+    const page = await agent.get("/app/owner?tab=more&section=deletions&lang=en");
+    const id = page.text.match(/data-deletion="([^"]+)"/)[1];
+    expect(page.text).toContain("Broker Two");
+    expect(page.text).toContain("Due 2026-12-31");
+    expect((await agent.get("/app/owner?lang=en")).text).toContain('data-need="deletions"');
+    const b = await signIn(h, "broker");
+    expect((await b.agent.post(`/app/owner/deletions/${id}/done`).type("form").send({ _csrf: b.csrf })).status).toBe(404);
+    expect((await agent.post(`/app/owner/deletions/${id}/done`).type("form").send({ _csrf: csrf })).status).toBe(200);
+    expect((await requests("colleague"))[0].handled_at).not.toBeNull();
+    expect(await AccountDeletion.openRequests(h.pool)).toEqual([]);
+    expect((await agent.post(`/app/owner/deletions/${id}/done`).type("form").send({ _csrf: csrf })).status).toBe(404);
+  } finally {
+    delete process.env.OWNER_BROKER_IDS;
+  }
+});

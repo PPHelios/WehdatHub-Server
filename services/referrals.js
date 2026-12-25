@@ -59,7 +59,7 @@ async function link(db, agencyId, code) {
   const referrer = await agencyByCode(db, code);
   if (!referrer) return { error: "referral" };
   if (referrer.id === agencyId) return { error: "self" };
-  const { rows: paid } = await db.query("SELECT 1 FROM payments WHERE agency_id = $1 AND kind = 'plan' AND status = 'confirmed' LIMIT 1", [agencyId]);
+  const { rows: paid } = await db.query("SELECT 1 FROM payments WHERE agency_id = $1 AND kind = 'plan' AND status = 'confirmed' AND NOT gift LIMIT 1", [agencyId]);
   if (paid.length) return { error: "paid" };
   const { rows } = await db.query(
     `UPDATE agencies SET referred_by = $2, updated_at = NOW()
@@ -191,7 +191,7 @@ async function overview(db) {
   const { rows: linkable } = await db.query(
     `SELECT a.id, a.name FROM agencies a
       WHERE a.referred_by IS NULL AND a.referral_rewarded_at IS NULL AND a.approval <> 'rejected'
-        AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')
+        AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift)
       ORDER BY a.name LIMIT 200`
   );
   return { referrals, linkable };

@@ -23,6 +23,7 @@ const OwnerAgencies = require("../../services/ownerAgencies");
 const OwnerOverview = require("../../services/ownerOverview");
 const Dash = require("../../services/dashboards");
 const Analytics = require("../../services/analytics");
+const AccountDeletion = require("../../services/accountDeletion");
 const AgencyCreate = require("../../services/agencyCreate");
 const AppFixes = require("../../services/appFixes");
 const Audit = require("../../services/audit");
@@ -45,6 +46,7 @@ const Period = require("../../lib/period");
 const Swallow = require("../../lib/swallow");
 const { getConfig } = require("../../config");
 const { L } = require("../../lib/copy");
+const { of: errorText } = require("../../lib/errorText");
 
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const notFound = (req, res, page) =>
@@ -93,7 +95,7 @@ function placeOfForm(path) {
   if (/\/(payments|credit-requests)\//.test(path)) return { tab: "money" };
   if (/\/problems$/.test(path)) return { tab: "problems" };
   const section = /\/(places|areas)\//.test(path) ? "places" : /\/announce$/.test(path) ? "announce" : /\/(signup|signup\/whatsapp|pay-to|targets|whatsapp-forwarding|app-fixes|photo-sort)$/.test(path) ? "settings"
-    : /\/(credit-\w+|grace-ai|price-reading\/.*)$/.test(path) ? "plans" : /\/agencies$/.test(path) ? "new" : /\/referrals$/.test(path) ? "referrals" : /\/intake(\/|$)/.test(path) ? "leads" : "signups";
+    : /\/(credit-\w+|grace-ai|price-reading\/.*)$/.test(path) ? "plans" : /\/agencies$/.test(path) ? "new" : /\/referrals$/.test(path) ? "referrals" : /\/deletions\//.test(path) ? "deletions" : /\/intake(\/|$)/.test(path) ? "leads" : "signups";
   return { tab: "more", section };
 }
 
@@ -118,6 +120,7 @@ function register(web, { pool, page }) {
     ],
     new: ({ lang }) => [Sections.newAgencySection(lang)],
     stuck: ({ part, lang, req }) => [part("stuck", async () => Sections.stuckSection(slice(req, "stuck", await Onboarding.stuckList(pool), "stuck", lang), lang))],
+    deletions: ({ part, lang }) => [part("deletions", async () => Sections.deletionsSection(await AccountDeletion.openRequests(pool), lang))],
     referrals: ({ part, lang }) => [part("referrals", async () => Sections.referralsSection(await Referrals.overview(pool), lang))],
     announce: ({ part, lang, req }) => [part("announce", async () => Sections.announceSection(slice(req, "log", await OwnerAgencies.auditLog(pool), "owner-log", lang), lang))],
     settings: ({ part, lang, targets }) => [
@@ -288,10 +291,29 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
   }));
   web.post("/owner/agencies/:id/plan", ownerOnly(async (req, res, lang) => {
     if (!uuidParam(req)) return notFound(req, res, page);
-    const r = await OwnerAgencies.setPlan(pool, req.session.broker, req.params.id, { plan: req.body.plan, until: req.body.until || null, months: req.body.until ? null : req.body.months ?? null, pilot: req.body.pilot === "1" });
+    const r = await OwnerAgencies.setPlan(pool, req.session.broker, req.params.id, { plan: req.body.plan, until: req.body.until || null, months: req.body.months ?? null, pilot: req.body.pilot === "1", shorten: req.body.shorten === "1" });
     if (r.error === "not_found") return notFound(req, res, page);
-    if (r.error) return agencyView(req, res, lang, bad(L(lang, "راجع الباقة والتاريخ.", "Check the plan and the date.")), 422);
+    if (r.error === "shortens_paid_time") return agencyView(req, res, lang, bad(L(lang, "ده هيقصّر مدة الشركة دفعتها. لو متأكد، فعّل «قصّر المدة» واحفظ تاني.", "This would cut time the agency already has. If you mean it, turn on \"Shorten the time\" and save again.")), 422);
+    if (r.error) return agencyView(req, res, lang, bad(L(lang, "راجع الباقة، واكتب تاريخ النهاية أو عدد الشهور.", "Check the plan, and give an end date or a number of months.")), 422);
     return agencyView(req, res, lang, ok(L(lang, "الباقة اتحفظت.", "Plan saved.")));
+  }));
+  web.post("/owner/agencies/:id/extend", ownerOnly(async (req, res, lang) => {
+    if (!uuidParam(req)) return notFound(req, res, page);
+    const r = await OwnerAgencies.extend(pool, req.session.broker, req.params.id, { months: req.body.months, amount: req.body.amount, gift: req.body.gift === "1" });
+    if (r.error === "not_found") return notFound(req, res, page);
+    if (r.error) {
+      const msg = r.error === "invalid"
+        ? r.field === "months" ? L(lang, "اكتب عدد الشهور: من 1 لـ 36.", "Enter the months: 1 to 36.") : L(lang, "اكتب المبلغ اللي وصلك، أو فعّل «هدية» وسيب المبلغ فاضي.", "Enter the amount you received, or turn on Gift and leave the amount empty.")
+        : r.error === "pilot" ? L(lang, "الشركة تجريبية (Pilot) ببلاش ومالهاش تاريخ نهاية. اختار لها باقة الأول.", "A pilot agency is free and has no end date. Give it a plan first.") : errorText(r.error, lang);
+      return agencyView(req, res, lang, bad(msg), r.error === "forbidden" ? 403 : 422);
+    }
+    const until = new Date(r.agency.paid_until).toISOString().slice(0, 10);
+    return agencyView(req, res, lang, ok(r.payment.gift ? L(lang, `اتمدّت هدية لحد ${until}.`, `Extended as a gift until ${until}.`) : L(lang, `اتمدّت لحد ${until}. الدفعة ${r.payment.reference}: ${r.payment.amount_egp} ج.م.`, `Extended until ${until}. Payment ${r.payment.reference}: ${r.payment.amount_egp} EGP.`)));
+  }));
+  web.post("/owner/deletions/:id/done", ownerOnly(async (req, res, lang) => {
+    const id = uuidParam(req);
+    const r = id ? await AccountDeletion.markHandled(pool, req.session.broker, id) : { error: "not_found" };
+    return r.error ? ownerView(req, res, bad(L(lang, "الطلب مش موجود أو اتقفل قبل كده.", "That request is not there, or was closed before.")), 404) : ownerView(req, res, ok(L(lang, "الطلب اتقفل.", "The request is closed.")));
   }));
   web.post("/owner/agencies/:id/founding", ownerOnly(async (req, res, lang) => {
     if (!uuidParam(req)) return notFound(req, res, page);
@@ -318,7 +340,7 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
     const r = await OwnerAgencies.addExtraSeats(pool, req.session.broker, req.params.id, req.body.seats);
     if (r.error === "not_found") return notFound(req, res, page);
     if (r.error) {
-      const msg = { invalid: L(lang, `اكتب من 1 لـ ${Plans.EXTRA_SEAT.max} مستخدم.`, `Enter 1 to ${Plans.EXTRA_SEAT.max} seats.`), pilot: L(lang, "الشركة تجريبية (Pilot): مفيش مستخدمين إضافيين.", "A pilot agency can't have extra seats."), lapsed: L(lang, "الباقة خلصت (سماح / قراءة فقط / متوقفة): لازم تتجدد الأول.", "The plan has ended (grace / read-only / stopped): it must be renewed first."), not_paid: L(lang, "الشركة مش على باقة مدفوعة شغالة.", "The agency is not on a running paid plan."), limit: L(lang, `الحد الأقصى ${Plans.EXTRA_SEAT.max} مستخدمين إضافيين.`, `At most ${Plans.EXTRA_SEAT.max} extra seats in all.`), forbidden: L(lang, "مش مسموح.", "Not allowed.") }[r.error] || r.error;
+      const msg = { invalid: L(lang, `اكتب من 1 لـ ${Plans.EXTRA_SEAT.max} مستخدم.`, `Enter 1 to ${Plans.EXTRA_SEAT.max} seats.`), pilot: L(lang, "الشركة تجريبية (Pilot): مفيش مستخدمين إضافيين.", "A pilot agency can't have extra seats."), lapsed: L(lang, "الباقة خلصت (سماح / قراءة فقط / متوقفة): لازم تتجدد الأول.", "The plan has ended (grace / read-only / stopped): it must be renewed first."), not_paid: L(lang, "الشركة مش على باقة مدفوعة شغالة.", "The agency is not on a running paid plan."), limit: L(lang, `الحد الأقصى ${Plans.EXTRA_SEAT.max} مستخدمين إضافيين.`, `At most ${Plans.EXTRA_SEAT.max} extra seats in all.`), renewal_pending: errorText("renewal_pending", lang), forbidden: L(lang, "مش مسموح.", "Not allowed.") }[r.error] || r.error;
       return agencyView(req, res, lang, bad(msg), r.error === "forbidden" ? 403 : 422);
     }
     return agencyView(req, res, lang, ok(L(lang, `اتضاف ${r.payment.seats} مستخدم. الدفعة ${r.payment.reference}: ${r.payment.amount_egp} ج.م.`, `Added ${r.payment.seats} seat(s). Payment ${r.payment.reference}: ${r.payment.amount_egp} EGP.`)));
@@ -327,7 +349,7 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
     if (!uuidParam(req)) return notFound(req, res, page);
     const r = await OwnerAgencies.suspend(pool, req.session.broker, req.params.id);
     if (r.error === "not_found") return notFound(req, res, page);
-    return agencyView(req, res, lang, r.ok ? ok(L(lang, `اتوقفت (${r.brokers} بروكر).`, `Suspended (${r.brokers} brokers).`)) : bad(L(lang, "موقوفة بالفعل.", "Already suspended.")));
+    return agencyView(req, res, lang, r.ok ? ok(L(lang, `اتوقفت (${r.brokers} بروكر).`, `Suspended (${r.brokers} brokers).`)) : bad(r.error === "own_agency" ? errorText(r.error, lang) : L(lang, "موقوفة بالفعل.", "Already suspended.")), r.error === "own_agency" ? 422 : 200);
   }));
   web.post("/owner/agencies/:id/resume", ownerOnly(async (req, res, lang) => {
     if (!uuidParam(req)) return notFound(req, res, page);
@@ -438,6 +460,8 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const id = idParam(req);
     const r = id ? await Billing.confirmPayment(pool, id) : { error: "not_found" };
     if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة أو الفترة أو السعر اتغيروا). الغيه أو كلّم الشركة.", "This payment can no longer be confirmed (the plan, period or price changed). Cancel it or contact the agency.")), 409);
+    if (r.error === "seats_over") return ownerView(req, res, bad(L(lang, `الفريق فيه ${r.used} مستخدمين شغالين والباقة بتاخد ${r.limit}. مالك الشركة لازم يوقف ${r.remove} الأول، وبعدين أكّد الدفع.`, `The team has ${r.used} active people and the plan holds ${r.limit}. The agency owner must remove ${r.remove} first, then confirm the payment.`)), 409);
+    if (r.error === "account_closed") return ownerView(req, res, bad(L(lang, "الحساب ده مقفول أو طلب حذفه اتأكد. الغي الدفع.", "This account is closed or its deletion was confirmed. Cancel the payment.")), 409);
     if (r.error) return ownerView(req, res, bad(L(lang, "الدفع ده مش مستني.", "That payment isn't waiting.")), 400);
     await BillingNotices.paymentConfirmed(pool, r).catch((e) => console.warn("Payment notice failed:", e.message));
     return ownerView(req, res, ok(L(lang, `${r.payment.reference} اتأكد.`, `${r.payment.reference} confirmed.`)));

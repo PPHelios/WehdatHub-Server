@@ -1154,7 +1154,10 @@ CREATE TABLE IF NOT EXISTS public.payments (
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   bundle_id text,
   seats smallint,
-  detail jsonb
+  detail jsonb,
+  gift boolean DEFAULT false NOT NULL,
+  period_start timestamp with time zone,
+  period_end timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.viewings (
@@ -3239,7 +3242,7 @@ ALTER TABLE passkey_challenges ADD CONSTRAINT passkey_challenges_kind_check CHEC
 ALTER TABLE payment_offers ADD CONSTRAINT payment_offers_kind_check CHECK ((kind = ANY (ARRAY['unit'::text, 'project'::text])));
 ALTER TABLE payment_offers ADD CONSTRAINT payment_offers_lang_check CHECK ((lang = ANY (ARRAY['ar'::text, 'en'::text])));
 ALTER TABLE payment_offers ADD CONSTRAINT payment_offers_status_check CHECK ((status = ANY (ARRAY['needs_approval'::text, 'ready'::text, 'declined'::text, 'revoked'::text])));
-ALTER TABLE payments ADD CONSTRAINT payments_amount_egp_check CHECK ((amount_egp > 0));
+ALTER TABLE payments ADD CONSTRAINT payments_amount_egp_check CHECK (((amount_egp > 0) OR (gift AND (amount_egp = 0))));
 ALTER TABLE payments ADD CONSTRAINT payments_kind_check CHECK ((kind = ANY (ARRAY['plan'::text, 'voice_pack'::text, 'credit_bundle'::text, 'upgrade'::text, 'extra_seats'::text])));
 ALTER TABLE payments ADD CONSTRAINT payments_months_range_check CHECK (((months >= 1) AND (months <= 60)));
 ALTER TABLE payments ADD CONSTRAINT payments_plan_kind_check CHECK (((kind = ANY (ARRAY['plan'::text, 'upgrade'::text])) = (plan IS NOT NULL)));

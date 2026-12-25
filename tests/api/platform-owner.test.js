@@ -49,7 +49,8 @@ test("every new call answers 404 to an agency's own owner and manager, and 401 w
   const id = A();
   const calls = [
     ["get", "/today"], ["get", "/agencies"], ["get", `/agencies/${id}`], ["get", "/money"], ["get", "/growth"], ["get", "/quality"], ["get", "/problems"], ["get", "/settings"],
-    ["post", "/targets", { paying: 5 }], ["post", "/problems/state", { key: "e:x", state: "fixed" }], ["post", `/agencies/${id}/test`, { on: true }], ["post", `/agencies/${id}/source`, { source: "google" }]
+    ["post", "/targets", { paying: 5 }], ["post", "/problems/state", { key: "e:x", state: "fixed" }], ["post", `/agencies/${id}/test`, { on: true }], ["post", `/agencies/${id}/source`, { source: "google" }],
+    ["post", `/agencies/${id}/extend`, { months: 1, amount: 199 }], ["get", "/deletions"], ["post", `/deletions/${id}/done`]
   ];
   const others = [await login("owner"), await login("broker")];
   for (const [method, path, body] of calls) {
@@ -195,4 +196,18 @@ test("the first page of the day is counted once as use (the row was never writte
   await UsageLog.markActive(h.pool, b, "web", day);
   await UsageLog.markActive(h.pool, b, "web", day);
   expect(await h.query("SELECT event, channel FROM usage_events")).toEqual([{ event: "active", channel: "web" }]);
+});
+
+test("the app extends an agency's paid time and closes a deletion request, with the same rules as the website", async () => {
+  const id = h.AGENCY_B;
+  await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = now() + interval '10 days' WHERE id = $1", [id]);
+  expect((await call("post", `/agencies/${id}/extend`, owner, { months: 1 })).body).toMatchObject({ error: "invalid", field: "amount" });
+  const ok = await call("post", `/agencies/${id}/extend`, owner, { months: 1, amount: 199 });
+  expect(ok.body).toMatchObject({ ok: true, payment: { amount_egp: 199, months: 1, gift: false } });
+  expect((await call("post", `/agencies/${id}/plan`, owner, { plan: "team", months: 0 })).body).toMatchObject({ error: "shortens_paid_time", message: expect.any(String) });
+  await require("../../services/accountDeletion").requestDeletion(h.pool, h.BROKERS.colleague, { source: "app", confirm: "DELETE" });
+  const { items } = (await call("get", "/deletions", owner)).body;
+  expect(items).toEqual([expect.objectContaining({ scope: "account", person: "Broker Two", dueAt: expect.any(String) })]);
+  expect((await call("post", `/deletions/${items[0].id}/done`, owner)).body).toEqual({ ok: true });
+  expect((await call("get", "/deletions", owner)).body).toEqual({ items: [] });
 });

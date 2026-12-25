@@ -544,7 +544,7 @@ async function home(pool, viewer, now = new Date(), { window = "week", scope: as
     evening ? (
       manager
         ? pool.query(
-          `SELECT count(*)::int AS n FROM deals d WHERE d.agency_id = $1 AND ${require("../lib/dealCounted").countedIn("d", "$2", "$3")}`,
+          `SELECT count(*)::int AS n FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND ${require("../lib/dealCounted").countedIn("d", "$2", "$3")}`,
           [viewer.agency_id, since, tomorrow]
         )
         : pool.query(

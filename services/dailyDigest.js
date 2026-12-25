@@ -244,8 +244,8 @@ async function digestData(pool, agencyId, now, teamLeadId = null) {
   );
   const da = [agencyId, since];
   const deals = await pool.query(
-    `SELECT closing_broker_id AS broker_id, count(*)::int AS n, coalesce(sum(commission_total - external_share), 0)::bigint AS commission FROM deals d
-      WHERE d.agency_id = $1 AND ${DealCounted.counted("d")} AND ${DealCounted.countedAt("d")} >= $2${within("closing_broker_id", da)} GROUP BY closing_broker_id`,
+    `SELECT closing_broker_id AS broker_id, count(*)::int AS n, coalesce(sum(commission_total - external_share), 0)::bigint AS commission FROM deals d LEFT JOIN leads l ON l.id = d.lead_id AND l.agency_id = d.agency_id
+      WHERE ${Vis.leads("l")} AND d.agency_id = $1 AND ${DealCounted.counted("d")} AND ${DealCounted.countedAt("d")} >= $2${within("closing_broker_id", da)} GROUP BY closing_broker_id`,
     da
   );
   const ba = [agencyId];

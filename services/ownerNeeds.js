@@ -35,7 +35,7 @@ function aiHighCount(aiRows, paidEgp, fx) {
 }
 
 /** The inbox order: money, then the agency, then what is broken, then content. Only counts above zero. */
-const ORDER = ["payments", "creditRequests", "endingSoon", "lapsed", "aiHigh", "signups", "dormant", "newErrors", "failedJobs", "stuck", "fbDown", "places", "searches", "reports"];
+const ORDER = ["payments", "creditRequests", "endingSoon", "lapsed", "aiHigh", "signups", "deletions", "dormant", "newErrors", "failedJobs", "stuck", "fbDown", "places", "searches", "reports"];
 function inboxRows(counts) {
   return ORDER.map((id) => ({ id, count: Number(counts[id]) || 0 })).filter((r) => r.count > 0);
 }
@@ -48,7 +48,7 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
   const one = (sql, args) => pool.query(sql, args).then((r) => r.rows[0]);
   const since1 = new Date(now.getTime() - DAY).toISOString();
   const since30 = new Date(now.getTime() - 30 * DAY).toISOString();
-  const [errs, paid, renewed, search, places] = await Promise.all([
+  const [errs, paid, renewed, search, places, deletions] = await Promise.all([
     one(
       `SELECT (SELECT count(*)::int FROM (SELECT e.fingerprint FROM error_events e WHERE e.kind = 'error' AND e.created_at >= $1 AND e.resolved_at IS NULL AND ${notTest("e.agency_id")}
                 GROUP BY e.fingerprint HAVING NOT EXISTS (SELECT 1 FROM error_events x WHERE x.kind = 'error' AND x.fingerprint = e.fingerprint AND x.created_at < $1)) f) AS new_errors,
@@ -56,9 +56,10 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
       [since1]
     ),
     pool.query(`SELECT agency_id, sum(amount_egp)::float AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND ${notTest("payments.agency_id")} GROUP BY agency_id`, [since30]).then((r) => r.rows),
-    one(`SELECT count(DISTINCT agency_id)::int AS n FROM payments WHERE kind = 'plan' AND status = 'confirmed' AND confirmed_at >= $1 AND confirmed_at < $2 AND ${notTest("payments.agency_id")}`, [period.from, period.to]),
+    one(`SELECT count(DISTINCT agency_id)::int AS n FROM payments WHERE kind = 'plan' AND status = 'confirmed' AND NOT gift AND confirmed_at >= $1 AND confirmed_at < $2 AND ${notTest("payments.agency_id")}`, [period.from, period.to]),
     Review.openCounts(pool),
-    PlaceReview.counts(pool, since1)
+    PlaceReview.counts(pool, since1),
+    one("SELECT count(*)::int AS n FROM account_deletion_requests WHERE handled_at IS NULL AND confirmed_at IS NOT NULL")
   ]);
   const t = trialStats(trials, now);
   const lastActive = new Map(ai.filter((a) => a.id).map((a) => [a.id, a.lastActive]));
@@ -70,6 +71,7 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
     lapsed: lapsed.length,
     aiHigh: aiHighCount(ai, paidEgp, credits.fx),
     signups: signups.length,
+    deletions: deletions.n,
     dormant: Overview.dormant(agencies, now, lastActive).count,
     newErrors: errs.new_errors,
     failedJobs: Overview.overdueJobs(jobs, now, Overview.everyMsByName()).count,

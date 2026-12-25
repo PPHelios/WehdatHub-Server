@@ -43,6 +43,7 @@ const NEED_TARGETS = {
   lapsed: { screen: "agencies", filter: "lost" },
   aiHigh: { screen: "money" },
   signups: web("/app/owner?tab=more&section=signups"),
+  deletions: web("/app/owner?tab=more&section=deletions"),
   dormant: { screen: "agencies", filter: "quiet" },
   newErrors: { screen: "problems", filter: "error" },
   failedJobs: web("/app/owner?tab=quality"),

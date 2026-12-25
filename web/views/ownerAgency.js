@@ -60,15 +60,27 @@ function controls(a, lang, founding) {
 </section>
 <section class="ui-card stack" id="plan"><h2>${T(lang, "changePlan")}</h2>
   <form method="post" action="/app/owner/agencies/${a.id}/plan" class="stack" data-confirm="${T(lang, "planAsk", { a: a.name })}">
-    <div class="pills">${Plans.PLANS.map((p) => Kit.choice({ name: "plan", value: p.id, checked: p.id === a.plan, text: Plans.planName(p, lang) }))}</div>
+    <div class="pills">${Plans.plansFor(a.plan).map((p) => Kit.choice({ name: "plan", value: p.id, checked: p.id === a.plan, text: Plans.planName(p, lang) }))}</div>
     <div class="grid two">
       <label>${L(lang, "مدفوعة لحد", "Paid until")}<input type="date" name="until" value="${day(a.paid_until)}"></label>
       <label>${L(lang, "أو عدد شهور من النهارده", "Or months from today")}<input type="number" name="months" min="0" max="36" inputmode="numeric"></label>
     </div>
     ${switchField({ name: "pilot", value: "1", on: a.pilot, lang, label: T(lang, "pilot"), sentence: L(lang, "الشركة على باقة Office ببلاش لحد ما الـPOC يخلص.", "The agency is on the Office plan for free until the POC ends.") })}
+    ${switchField({ name: "shorten", value: "1", on: false, lang, label: L(lang, "قصّر المدة", "Shorten the time"), sentence: L(lang, "لازم لو التاريخ الجديد قبل النهاية الحالية: الوقت اللي الشركة دفعته بيضيع.", "Needed when the new end is before the current one: the agency loses time it has.") })}
     ${Kit.button({ type: "submit", label: T(lang, "changePlan") })}
   </form>
-  <p class="muted ui-small">${L(lang, "الأسعار في ملف الباقات؛ هنا بتغير باقة الشركة ومدتها بس.", "Prices live in the plans file; this only changes this agency's plan and dates.")}</p>
+  <p class="muted ui-small">${L(lang, "هنا بتغير باقة الشركة ومدتها بس، من غير تسجيل فلوس. لو الشركة دفعت، استخدم «مدّد الاشتراك».", "This only changes the agency's plan and dates and records no money. If the agency paid, use Extend.")}</p>
+</section>
+<section class="ui-card stack" id="extend"><h2>${L(lang, "مدّد الاشتراك", "Extend the subscription")}</h2>
+  <p class="muted">${L(lang, "الشهور بتتضاف على النهاية الحالية، أو من النهارده لو الباقة خلصت، والمبلغ بيتسجّل كدفعة مؤكدة.", "The months are added to the current end, or from today if the plan has ended, and the amount is recorded as a confirmed payment.")}${a.paid_until ? html` ${L(lang, "النهاية الحالية:", "Current end:")} <time dir="ltr">${day(a.paid_until)}</time>` : ""}</p>
+  <form method="post" action="/app/owner/agencies/${a.id}/extend" class="stack" data-confirm="${L(lang, `تمدّد اشتراك ${a.name} وتسجّل المبلغ؟`, `Extend ${a.name} and record the amount?`)}">
+    <div class="grid two">
+      <label>${L(lang, "عدد الشهور", "Months")}<input type="number" name="months" min="1" max="36" required inputmode="numeric"></label>
+      <label>${L(lang, "المبلغ اللي وصل (ج.م)", "Amount received (EGP)")}<input type="number" name="amount" min="0" inputmode="numeric"></label>
+    </div>
+    ${switchField({ name: "gift", value: "1", on: false, lang, label: L(lang, "هدية", "Gift"), sentence: L(lang, "من غير فلوس: بتتسجّل بصفر ومش بتتحسب في الدخل. سيب المبلغ فاضي.", "No money: recorded as 0 and never counted as revenue. Leave the amount empty.") })}
+    ${Kit.button({ type: "submit", label: L(lang, "مدّد", "Extend") })}
+  </form>
 </section>
 <section class="ui-card stack" id="founding" data-founding-partner="${a.founding_partner ? "1" : "0"}"><h2>${L(lang, "شريك مؤسس", "Founding Partner")}</h2>
   <p class="muted">${L(lang, `أول ${founding.max} شركة بس. المستخدمين: ${founding.used} من ${founding.max}. الشريك المؤسس بيتثبّت له سعر أول تجديد؛ الباقي (صفر رسوم تأسيس، مساعدة نقل البيانات) تشغيلي بإيدك.`, `First ${founding.max} agencies only. Used: ${founding.used} of ${founding.max}. A Founding Partner keeps the price for the first renewal cycle; the rest (no setup fee, migration help) is done by hand.`)}</p>

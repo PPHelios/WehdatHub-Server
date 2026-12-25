@@ -16,6 +16,7 @@ describe("agency owner delegation switches for billing", () => {
   beforeAll(async () => {
     db = await createTestDb();
     pool = db.pool;
+    await pool.query("UPDATE credit_plans SET seats = 20 WHERE id = 'solo'"); // room for the three people below
     await Credits.refresh(pool);
     await pool.query(
       `INSERT INTO agencies (id, name, slug, plan, approval, pilot, paid_until, manager_can_renew_plan, manager_can_buy_credits)

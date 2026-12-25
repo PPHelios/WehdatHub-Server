@@ -264,14 +264,15 @@ async function savePlans(db, body = {}) {
       const seats = intIn(k("seats"), 1, 1000);
       const units = intIn(k("units"), 1, 1000000);
       const credits = intIn(k("credits"), 0, 10000000);
+      const sort = k("sort") === undefined ? p.sort : intIn(k("sort"), 0, 1000);
       const name_ar = text(k("name_ar"));
       const name_en = text(k("name_en"));
       // The period prices: a form without the field keeps the table; the field present (even empty) replaces it. Free and trial are never sold.
       const prices = k("prices") === undefined ? undefined : p.id === "free" || Plans.isTrialPlan(p.id) ? {} : parsePrices(k("prices"));
-      if ([price, seats, units, credits].includes(null) || !name_ar || !name_en || prices === null) throw new InvalidCreditForm("plan", p.id);
+      if ([price, seats, units, credits, sort].includes(null) || !name_ar || !name_en || prices === null) throw new InvalidCreditForm("plan", p.id);
       await client.query(
-        "UPDATE credit_plans SET name_ar = $2, name_en = $3, price_egp = $4, seats = $5, units = $6, credits = $7, active = $8, prices = COALESCE($9::jsonb, prices), updated_at = NOW() WHERE id = $1",
-        [p.id, name_ar, name_en, price, seats, units, credits, p.id === "free" ? true : Plans.isTrialPlan(p.id) ? false : k("active") === "on", prices === undefined ? null : JSON.stringify(prices)]
+        "UPDATE credit_plans SET name_ar = $2, name_en = $3, price_egp = $4, seats = $5, units = $6, credits = $7, active = $8, prices = COALESCE($9::jsonb, prices), sort = $10, updated_at = NOW() WHERE id = $1",
+        [p.id, name_ar, name_en, price, seats, units, credits, p.id === "free" ? true : Plans.isTrialPlan(p.id) ? false : k("active") === "on", prices === undefined ? null : JSON.stringify(prices), sort]
       );
     }
     if (text(body.new_id)) {
@@ -286,9 +287,16 @@ async function savePlans(db, body = {}) {
       if (!ID_RE.test(id) || [price, seats, units, credits].includes(null) || !name_ar || !name_en || newPrices === null) throw new InvalidCreditForm("new_plan");
       const { rows: taken } = await client.query("SELECT 1 FROM credit_plans WHERE id = $1", [id]);
       if (taken.length) throw new InvalidCreditForm("new_plan");
+      // Its tier: as typed, or by price just under the first dearer plan (equal orders go by price), so a cheap plan never ranks on top.
+      const typedSort = text(body.new_sort) ? intIn(body.new_sort, 0, 1000) : undefined;
+      if (typedSort === null) throw new InvalidCreditForm("new_plan");
+      const monthly = price || Math.min(...Object.entries(newPrices).map(([m, n]) => n / Number(m)), Infinity);
+      const paid = (await plans(client)).filter((p) => p.id !== "free" && !Plans.isTrialPlan(p.id));
+      const dearer = paid.filter((p) => p.price_egp > monthly).map((p) => p.sort);
+      const sort = typedSort ?? (dearer.length ? Math.min(...dearer) : Math.max(0, ...paid.map((p) => p.sort)) + 1);
       await client.query(
-        "INSERT INTO credit_plans (id, name_ar, name_en, price_egp, seats, units, credits, sort, prices) VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT COALESCE(max(sort), 0) + 1 FROM credit_plans), $8::jsonb)",
-        [id, name_ar, name_en, price, seats, units, credits, JSON.stringify(newPrices)]
+        "INSERT INTO credit_plans (id, name_ar, name_en, price_egp, seats, units, credits, sort, prices) VALUES ($1, $2, $3, $4, $5, $6, $7, $9, $8::jsonb)",
+        [id, name_ar, name_en, price, seats, units, credits, JSON.stringify(newPrices), sort]
       );
     }
     return { ok: true };

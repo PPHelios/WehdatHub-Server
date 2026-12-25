@@ -11,7 +11,8 @@
 // While a paid period runs only the same plan for the same length (a renewal, queued after the end) or a higher plan (an `upgrade`
 // payment, pro-rated to the days left, paid_until unchanged) can be bought; downgrades and length switches wait for the expiry.
 // A 12-month payment locks the list prices (agencies.locked_prices until lock_until); a Founding Partner's first one locks 24 months.
-// The platform owner can add 1 to 4 extra seats mid-contract (addExtraSeats: 180 EGP a seat a month up front, +400 credits each).
+// The platform owner can add 1 to 4 extra seats mid-contract (addExtraSeats: 180 EGP a seat a month up front, +400 credits each); a renewal
+// charges them again for its period. The owner can also extend the paid time by months, paid or as a gift (extendPaid).
 "use strict";
 
 const crypto = require("crypto");
@@ -72,7 +73,8 @@ function ladderOf(agency, now = new Date()) {
   let graceEnd = new Date(end.getTime() + d.grace * DAY);
   if (!trial && agency.grace_extra_until && new Date(agency.grace_extra_until) > graceEnd) graceEnd = new Date(agency.grace_extra_until);
   const readonlyEnd = new Date(graceEnd.getTime() + d.readonly * DAY);
-  const phase = trial ? (t < end ? "trial" : t < readonlyEnd ? "readonly" : "blocked") : t < graceEnd ? "grace" : t < readonlyEnd ? "readonly" : "blocked";
+  // A held trial clock stands exactly at its end (t = end): the trial stays open while the payment waits.
+  const phase = trial ? (t < end || (agency.pending_plan_at && t <= end) ? "trial" : t < readonlyEnd ? "readonly" : "blocked") : t < graceEnd ? "grace" : t < readonlyEnd ? "readonly" : "blocked";
   return { kind, end, graceEnd, readonlyEnd, phase, paused: pause > 0, pauseMs: pause };
 }
 
@@ -113,7 +115,7 @@ async function agencyRows(db, agencyIds) {
     `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.grace_extra_until, a.signed_up_at, a.created_at,
             a.extra_seats, a.locked_prices, a.lock_until, a.founding_partner,
             a.manager_can_renew_plan, a.manager_can_buy_credits, a.trial_ai_credits,
-            (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed'
+            (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift
               ORDER BY p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
             (SELECT min(p.created_at) FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'pending') AS pending_plan_at
        FROM agencies a WHERE a.id = ANY($1::uuid[]) ORDER BY a.id`,
@@ -369,10 +371,13 @@ function newReference() {
   return `WH-${[...bytes].map((b) => REF_ALPHABET[b % REF_ALPHABET.length]).join("")}`;
 }
 
-/** The amount for a plan and months from the plan's price table, or an extra credit bundle; null for a period the plan doesn't offer. */
-function priceOf({ kind, plan, months, bundle }) {
+/** The plans this agency may buy: those on sale, plus its own when the platform owner switched it off. */
+const plansFor = (agency) => Plans.plansFor(agency?.plan);
+
+/** The amount for a plan and months from the plan's price table, or an extra credit bundle; null for a period the plan doesn't offer (`agency`: its own switched-off plan counts too). */
+function priceOf({ kind, plan, months, bundle }, agency = null) {
   if (kind === "credit_bundle") return Plans.bundleById(bundle)?.priceEgp ?? null;
-  const p = Plans.PLANS.find((x) => x.id === plan);
+  const p = plansFor(agency).find((x) => x.id === plan);
   return p && MONTHS.includes(months) ? Plans.priceFor(p, months) : null;
 }
 
@@ -384,14 +389,55 @@ const lockOf = (agency, now) => (agency?.locked_prices && agency.lock_until && n
  * is in the future) when that is lower. { amount, locked } or null for a period the plan doesn't offer.
  */
 function priceAt(agency, planId, months, now = new Date()) {
-  const list = priceOf({ kind: "plan", plan: planId, months: Number(months) });
+  const list = priceOf({ kind: "plan", plan: planId, months: Number(months) }, agency);
   if (!list) return null;
   const lock = Number(lockOf(agency, now)?.[planId]?.[months]);
   return Number.isFinite(lock) && lock > 0 && lock < list ? { amount: lock, locked: true } : { amount: list, locked: false };
 }
 
-/** Price lock snapshot written when a 12-month payment is confirmed: { plan: { months: EGP } } of every plan sold now. */
-const priceSnapshot = () => Object.fromEntries(Plans.PLANS.map((p) => [p.id, Object.fromEntries(Plans.periodsOf(p).map((m) => [m, Plans.priceFor(p, m)]))]));
+/**
+ * What a plan payment costs this agency: priceAt, plus its extra seats for the period when it renews while the plan runs (they stay
+ * with it; a payment after the end starts without them). { amount, locked, extraSeats: { seats, perSeat, amount } | null } or null.
+ */
+function renewalPrice(agency, planId, months, now = new Date()) {
+  const p = priceAt(agency, planId, months, now);
+  if (!p) return null;
+  const seats = keptSeats(agency, effectivePlan(agency, now));
+  if (!seats) return { ...p, extraSeats: null };
+  const extra = Plans.EXTRA_SEAT.priceEgp * seats * Number(months);
+  return { ...p, amount: p.amount + extra, extraSeats: { seats, perSeat: Plans.EXTRA_SEAT.priceEgp, amount: extra } };
+}
+
+/** The extra seats an agency keeps through a plan payment made now: only while its paid period runs. */
+const keptSeats = (agency, eff) => (eff.source === "paid" ? Number(agency.extra_seats || 0) : 0);
+
+/** A plan too small for the team that is active now (`paidSeats`: extra seats the payment covers): { error: "seats_over", used, limit, remove }, or null when everyone fits. */
+async function seatsOver(db, agency, eff, planId, paidSeats = 0) {
+  const { rows } = await db.query("SELECT count(*)::int AS n FROM brokers WHERE agency_id = $1 AND is_active", [agency.id]);
+  const limit = Plans.planById(planId).seats + Math.max(keptSeats(agency, eff), paidSeats);
+  return rows[0].n > limit ? { error: "seats_over", used: rows[0].n, limit, remove: rows[0].n - limit } : null;
+}
+
+/** A closed account: nobody active is left (deleted, or its owner joined another team) and it is not only suspended, or its owner confirmed its deletion. */
+async function isClosed(db, agencyId) {
+  const { rows } = await db.query(
+    `SELECT (NOT EXISTS (SELECT 1 FROM brokers b WHERE b.agency_id = a.id AND b.is_active) AND a.crm_settings->>'suspended_at' IS NULL)
+            OR EXISTS (SELECT 1 FROM account_deletion_requests r WHERE r.agency_id = a.id AND r.scope = 'agency' AND r.confirmed_at IS NOT NULL AND r.handled_at IS NULL) AS closed
+       FROM agencies a WHERE a.id = $1`,
+    [agencyId]
+  );
+  return Boolean(rows[0]?.closed);
+}
+
+/** Cancels every waiting payment of an account that closes (inside the caller's transaction). */
+async function cancelPending(db, agencyId) {
+  const { rowCount } = await db.query("UPDATE payments SET status = 'cancelled' WHERE agency_id = $1 AND status = 'pending'", [agencyId]);
+  if (rowCount) forgetPlanState(agencyId);
+  return rowCount;
+}
+
+/** Price lock snapshot written when a 12-month payment is confirmed: { plan: { months: EGP } } of every plan this agency may buy now. */
+const priceSnapshot = (agency) => Object.fromEntries(plansFor(agency).map((p) => [p.id, Object.fromEntries(Plans.periodsOf(p).map((m) => [m, Plans.priceFor(p, m)]))]));
 
 /**
  * What the rules allow while a paid period still runs (paid_until in the future): only the same plan renewed for the same length
@@ -407,8 +453,9 @@ function planChangeError(agency, eff, planId, months) {
   if (cur < 0 || next < 0) return null;
   if (next < cur) return "downgrade";
   if (next > cur) return "upgrade_required";
+  // A length its plan is not sold for any more (or was never: a monthly customer upgraded to Agency) can't be renewed: any sold one may be.
   const last = Number(agency.last_months);
-  if (last && Number(months) !== last) return "period_switch";
+  if (last && Number(months) !== last && Plans.priceFor(Plans.planById(planId), last) !== null) return "period_switch";
   return null;
 }
 
@@ -484,7 +531,8 @@ function upgradeStillGood(agency, payment, now) {
  * A manager announces a payment: { ok, payment } with its amount and reference, or { error }.
  * @param {Object} input - { kind: plan|upgrade|credit_bundle, plan, months, bundle }
  * Error codes beyond plan / forbidden / too_many / lapsed: downgrade, upgrade_required, period_switch, same_plan, not_paid,
- * upgrade_pending (also for a renewal: one waits for the other), amount (see planChangeError and quoteUpgrade).
+ * upgrade_pending (also for a renewal: one waits for the other), amount (see planChangeError and quoteUpgrade), account_closed,
+ * seats_over (the plan has fewer seats than the active team; with used, limit and remove).
  */
 async function requestPayment(db, manager, input = {}, { now = new Date() } = {}) {
   const isOwner = isAgencyOwner(manager);
@@ -494,8 +542,8 @@ async function requestPayment(db, manager, input = {}, { now = new Date() } = {}
   const months = kind === "plan" ? Number(input.months) : 1;
   const plan = kind === "plan" || kind === "upgrade" ? String(input.plan || "") : null;
   const bundle = kind === "credit_bundle" ? String(input.bundle || "") : null;
-  if (kind !== "upgrade" && !priceOf({ kind, plan, months, bundle })) return { error: "plan" };
   const agency = await agencyRow(db, manager.agency_id);
+  if (kind !== "upgrade" && !priceOf({ kind, plan, months, bundle }, agency)) return { error: "plan" };
   if (!agency || agency.approval !== "approved") return { error: "forbidden" };
   if (!isOwner) {
     if ((kind === "plan" || kind === "upgrade") && !agency.manager_can_renew_plan) {
@@ -505,6 +553,7 @@ async function requestPayment(db, manager, input = {}, { now = new Date() } = {}
       return { error: "owner_only" };
     }
   }
+  if (await isClosed(db, agency.id)) return { error: "account_closed" };
   const eff = effectivePlan(agency, now);
   await expireUpgrades(db, { agencyId: manager.agency_id, now });
   // Top-ups (and extra seats) need an active plan: not in grace, read-only or blocked. A plan payment is always allowed.
@@ -515,6 +564,8 @@ async function requestPayment(db, manager, input = {}, { now = new Date() } = {}
   if (kind === "upgrade") {
     const q = quoteUpgrade(agency, plan, now);
     if (q.error) return { error: q.error };
+    const over = await seatsOver(db, agency, eff, plan);
+    if (over) return over;
     if (await upgradeWaiting(db, manager.agency_id)) return { error: "upgrade_pending" };
     amount = q.amount;
     rowMonths = q.detail.fromMonths;
@@ -522,11 +573,13 @@ async function requestPayment(db, manager, input = {}, { now = new Date() } = {}
   } else if (kind === "plan") {
     const why = planChangeError(agency, eff, plan, months);
     if (why) return { error: why };
+    const over = await seatsOver(db, agency, eff, plan);
+    if (over) return over;
     // Only while the paid period runs: once it ended the upgrade can't be confirmed any more, and renewing must stay open.
     if (eff.source === "paid" && (await upgradeWaiting(db, manager.agency_id))) return { error: "upgrade_pending" };
-    const p = priceAt(agency, plan, months, now);
+    const p = renewalPrice(agency, plan, months, now);
     amount = p.amount;
-    if (p.locked) detail = { locked: true, list: priceOf({ kind, plan, months }) };
+    if (p.locked || p.extraSeats) detail = { ...(p.locked ? { locked: true, list: priceOf({ kind, plan, months }, agency) } : {}), ...(p.extraSeats ? { extraSeats: p.extraSeats } : {}) };
   } else {
     amount = priceOf({ kind, plan, months, bundle });
   }
@@ -578,7 +631,8 @@ async function updateBillingPermissions(db, owner, agencyId, { managerCanRenewPl
  * Hidden admin override (the platform owner only, not on the website): adds 1 to 4 extra seats mid-contract at 180 EGP a seat a
  * month, billed up front for the months left (ceil(days left / 30)); each seat adds 400 credits a month to the pool. Writes an
  * already confirmed 'extra_seats' payment with a reference (the audit trail). Not in grace, read-only or blocked, not on a pilot,
- * not beyond 4 extra seats in all. { ok, payment, extraSeats } or { error }: forbidden | invalid | not_found | pilot | lapsed | not_paid | limit.
+ * not beyond 4 extra seats in all, and not while a renewal waits (it was priced without them). { ok, payment, extraSeats } or { error }:
+ * forbidden | invalid | not_found | pilot | lapsed | not_paid | limit | renewal_pending.
  */
 async function addExtraSeats(pool, owner, agencyId, seats, { now = new Date() } = {}) {
   if (!require("./dashboards").isOwner(owner)) return { error: "forbidden" };
@@ -593,6 +647,7 @@ async function addExtraSeats(pool, owner, agencyId, seats, { now = new Date() } 
     if (LAPSED.includes(eff.source)) return { error: "lapsed" };
     if (eff.source !== "paid") return { error: "not_paid" };
     if (Number(agency.extra_seats || 0) + n > Plans.EXTRA_SEAT.max) return { error: "limit" };
+    if (agency.pending_plan_at) return { error: "renewal_pending" };
     const monthsLeft = Math.min(60, Math.max(1, Math.ceil((new Date(agency.paid_until) - now) / DAY / 30)));
     const amount = Plans.EXTRA_SEAT.priceEgp * n * monthsLeft;
     const detail = JSON.stringify({ seats: n, perSeat: Plans.EXTRA_SEAT.priceEgp, monthsLeft, credits: Plans.EXTRA_SEAT.credits * n, before: Number(agency.extra_seats || 0), paid_until: agency.paid_until });
@@ -609,6 +664,51 @@ async function addExtraSeats(pool, owner, agencyId, seats, { now = new Date() } 
     const { rows: a } = await client.query("UPDATE agencies SET extra_seats = extra_seats + $2, updated_at = NOW() WHERE id = $1 RETURNING extra_seats", [agencyId, n]);
     return { ok: true, payment, extraSeats: a[0].extra_seats };
   });
+}
+
+const MAX_EXTEND_MONTHS = 36;
+const MAX_EXTEND_EGP = 10000000;
+
+/**
+ * The platform owner extends an agency's paid time by whole months, from its current end (or from now when it has ended), and the
+ * money received is kept as a confirmed plan payment; a gift is recorded with amount 0 and never counts as revenue.
+ * { ok, payment, agency } or { error }: forbidden | invalid (field months or amount) | not_found | pilot | no_plan | account_closed.
+ */
+async function extendPaid(pool, owner, agencyId, { months, amount, gift = false } = {}, { now = new Date() } = {}) {
+  if (!require("./dashboards").isOwner(owner)) return { error: "forbidden" };
+  const whole = (v) => (/^\d+$/.test(String(v ?? "").trim()) ? Number(v) : NaN);
+  const n = whole(months);
+  if (!(n >= 1 && n <= MAX_EXTEND_MONTHS)) return { error: "invalid", field: "months" };
+  const typed = String(amount ?? "").trim();
+  const egp = gift === true && !typed ? 0 : whole(typed);
+  if (gift === true ? egp !== 0 : !(egp >= 1 && egp <= MAX_EXTEND_EGP)) return { error: "invalid", field: "amount" };
+  const out = await withTransaction(pool, async (client) => {
+    await client.query("SELECT 1 FROM agencies WHERE id = $1 FOR UPDATE", [agencyId]);
+    const agency = await agencyRow(client, agencyId);
+    if (!agency) return { error: "not_found" };
+    if (agency.pilot) return { error: "pilot" };
+    if (Plans.tierOf(agency.plan) < 0) return { error: "no_plan" };
+    if (await isClosed(client, agencyId)) return { error: "account_closed" };
+    const start = new Date(Math.max(agency.paid_until ? new Date(agency.paid_until).getTime() : 0, now.getTime()));
+    const { rows: a } = await client.query(
+      `UPDATE agencies SET paid_until = $2::timestamptz + make_interval(months => $3), grace_extra_until = NULL, updated_at = NOW()
+        WHERE id = $1 RETURNING id, name, plan, paid_until`,
+      [agencyId, start.toISOString(), n]
+    );
+    let payment = null;
+    for (let i = 0; i < 5 && !payment; i++) {
+      const { rows } = await client.query(
+        `INSERT INTO payments (agency_id, kind, plan, months, amount_egp, gift, reference, status, requested_by, confirmed_at, period_start, period_end, detail)
+         VALUES ($1, 'plan', $2, $3, $4, $5, $6, 'confirmed', $7, $8, $9, $10, $11::jsonb) ON CONFLICT (reference) DO NOTHING RETURNING *`,
+        [agencyId, agency.plan, n, egp, gift === true, newReference(), owner.id, now.toISOString(), start.toISOString(), new Date(a[0].paid_until).toISOString(), JSON.stringify({ extended: true, before: agency.paid_until })]
+      );
+      payment = rows[0] || null;
+    }
+    if (!payment) throw new Error("Could not allocate a payment reference");
+    return { ok: true, payment, agency: a[0] };
+  });
+  if (out.ok) forgetPlanState(agencyId);
+  return out;
 }
 
 async function paymentsOf(db, agencyId, { limit = 20 } = {}) {
@@ -629,10 +729,11 @@ async function pendingPayments(db) {
  * end (and the agency is no longer a free pilot), plus any referral months it earns (services/referrals.js); a credit
  * bundle adds its credits for the month it is confirmed in; an upgrade changes the plan only (paid_until stays).
  * Also on a plan payment: a 12-month payment writes the price lock (locked_prices / lock_until), a payment that used the lock
- * consumes it, and extra_seats goes back to 0 when the period had ended (a new paid period after expiry, not a renewal).
+ * consumes it, and extra_seats goes back to the seats it paid for (0 without any) when the period had ended (a new paid period after expiry).
  * Errors: not_found, not_pending, upgrade_stale (the agency is no longer on a paid period, is already on that tier, the upgrade
  * is over 7 days old, or its price for the period as it stands now is higher than the amount paid),
- * not_allowed (the payment would now be a downgrade or period switch; cancel it).
+ * not_allowed (the payment would now be a downgrade or period switch; cancel it), account_closed, seats_over (the active team is
+ * bigger than the plan: the agency owner removes people first).
  * @returns {Promise<{ ok, payment, agency, referral } | { error }>}
  */
 async function confirmPayment(pool, id, { now = new Date() } = {}) {
@@ -646,37 +747,45 @@ async function confirmPayment(pool, id, { now = new Date() } = {}) {
     const isPlan = p.kind === "plan";
     const before = isPlan || p.kind === "upgrade" ? await agencyRow(client, p.agency_id) : null;
     const was = before ? effectivePlan(before, now) : null;
+    if (await isClosed(client, p.agency_id)) return { error: "account_closed", payment: p };
     if (p.kind === "upgrade" && !upgradeStillGood(before, p, now)) return { error: "upgrade_stale", payment: p };
     if (isPlan && planChangeError(before, was, p.plan, p.months)) return { error: "not_allowed", payment: p };
+    // Extra seats the renewal paid for stay, also when the period ended before it was confirmed.
+    const paidSeats = Math.trunc(Number(p.detail?.extraSeats?.seats) || 0);
+    const over = before ? await seatsOver(client, before, was, p.plan, paidSeats) : null;
+    if (over) return { ...over, payment: p };
     const { rows: done } = await client.query("UPDATE payments SET status = 'confirmed', confirmed_at = $2 WHERE id = $1 RETURNING *", [id, now.toISOString()]);
     let agency;
     let referral = null;
     let restored = null;
     if (isPlan) {
       referral = await Referrals.onPlanPayment(client, p.agency_id, { now });
-      // The new period starts at the old paid_until when paid inside grace (grace days are not free days), and from the later of
-      // now and the current end otherwise (a payment while the plan still runs is queued after it; after read-only it starts today).
+      // The new period starts at the old paid_until when paid inside grace (grace days are not free days, but only the plan's own ones
+      // are charged: days the platform owner added, or that the payment waited, are not), and from the later of now and the current
+      // end otherwise (a payment while the plan still runs is queued after it; after read-only it starts today).
       const oldEnd = before.paid_until ? new Date(before.paid_until) : null;
-      const start = was.source === "grace" && oldEnd ? oldEnd : new Date(Math.max(oldEnd ? oldEnd.getTime() : 0, now.getTime()));
+      const start = was.source === "grace" && oldEnd ? new Date(Math.max(oldEnd.getTime(), now.getTime() - LADDER[was.kind].grace * DAY)) : new Date(Math.max(oldEnd ? oldEnd.getTime() : 0, now.getTime()));
       // The price lock: a payment that was priced from the lock uses it up; a fresh 12-month payment locks today's prices for 12
       // months (24 for a Founding Partner's first 12-month payment: its first renewal cycle is covered too).
       let lock = { sql: "", args: [] };
       if (p.detail?.locked) {
         lock = { sql: ", locked_prices = NULL, lock_until = NULL", args: [] };
       } else if (p.months === 12) {
-        const { rows: prior } = await client.query("SELECT count(*)::int AS n FROM payments WHERE agency_id = $1 AND kind = 'plan' AND status = 'confirmed' AND months = 12 AND id <> $2", [p.agency_id, p.id]);
+        const { rows: prior } = await client.query("SELECT count(*)::int AS n FROM payments WHERE agency_id = $1 AND kind = 'plan' AND status = 'confirmed' AND NOT gift AND months = 12 AND id <> $2", [p.agency_id, p.id]);
         const lockMonths = before.founding_partner && prior[0].n === 0 ? 24 : 12;
-        lock = { sql: ", locked_prices = $6::jsonb, lock_until = $3::timestamptz + make_interval(months => $7)", args: [JSON.stringify(priceSnapshot()), lockMonths] };
+        lock = { sql: ", locked_prices = $6::jsonb, lock_until = $3::timestamptz + make_interval(months => $7)", args: [JSON.stringify(priceSnapshot(before)), lockMonths] };
       }
       const { rows: a } = await client.query(
         `UPDATE agencies SET plan = $2, pilot = false, grace_extra_until = NULL,
                 paid_until = $3::timestamptz + make_interval(months => $4, days => ${Math.max(0, Math.trunc(referral.days || 0))}),
-                extra_seats = CASE WHEN $5::boolean THEN 0 ELSE extra_seats END${lock.sql},
+                extra_seats = CASE WHEN $5::boolean THEN ${paidSeats} ELSE extra_seats END${lock.sql},
                 updated_at = NOW()
           WHERE id = $1 RETURNING id, name, plan, paid_until, trial_ends_at, pilot, approval, extra_seats`,
         [p.agency_id, p.plan, start.toISOString(), p.months + referral.bonus, was.source !== "paid", ...lock.args]
       );
       agency = a[0];
+      const { rows: dated } = await client.query("UPDATE payments SET period_start = $2, period_end = $3 WHERE id = $1 RETURNING *", [id, start.toISOString(), new Date(agency.paid_until).toISOString()]);
+      done[0] = dated[0];
       if (LAPSED.includes(was.source)) restored = { from: was.source };
     } else if (p.kind === "upgrade") {
       const { rows: a } = await client.query(
@@ -723,7 +832,7 @@ async function endingSoon(db, { now = new Date(), days = 30 } = {}) {
   const until = new Date(now.getTime() + days * DAY).toISOString();
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval,
-            (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed'
+            (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift
               ORDER BY p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months
        FROM agencies a
       WHERE NOT a.pilot AND a.approval = 'approved'
@@ -879,6 +988,11 @@ module.exports = {
   savePayTo,
   priceOf,
   priceAt,
+  renewalPrice,
+  plansFor,
+  isClosed,
+  cancelPending,
+  extendPaid,
   planChangeError,
   quoteUpgrade,
   upgradeQuotes,

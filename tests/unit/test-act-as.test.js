@@ -43,6 +43,25 @@ test("a person of another agency is refused and the pick is dropped", async () =
   expect(TestRole.isActing("s2")).toBe(false);
 });
 
+test("the platform owner's own accounts are never in the list and never opened, whatever the admin number says", async () => {
+  const { resetConfig } = require("../../config");
+  process.env.OWNER_BROKER_IDS = "10000000-0000-0000-0000-000000000003";
+  resetConfig();
+  try {
+    const log = [];
+    TestRole.setActing("s4", "10000000-0000-0000-0000-000000000003");
+    await TestRole.applyActing(fakePool(log), { broker: me() }, "s4", env);
+    expect(log).toHaveLength(2);
+    for (const [sql, params] of log) {
+      expect(sql).toContain("NOT (id = ANY($4::uuid[]))");
+      expect(params[3]).toEqual(["10000000-0000-0000-0000-000000000003"]);
+    }
+  } finally {
+    delete process.env.OWNER_BROKER_IDS;
+    resetConfig();
+  }
+});
+
 test("nobody but the test number can act as anyone", async () => {
   TestRole.setActing("s3", "sara");
   const other = { broker: { ...me(), phone_normalized: "201000000009" } };

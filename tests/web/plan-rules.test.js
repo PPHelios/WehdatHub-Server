@@ -31,6 +31,8 @@ beforeEach(async () => {
   h = await createHarness();
   // The harness database is shared by the tests of this file: put the prices back before each one.
   await h.query("UPDATE credit_plans SET prices = '{\"1\": 199, \"6\": 1075, \"12\": 1990}'::jsonb WHERE id = 'solo'");
+  // The test agency has a team: Solo is given room for it, so the rules under test are met and not the seat check (which has its own tests).
+  await h.query("UPDATE credit_plans SET seats = 20 WHERE id = 'solo'");
   await Credits.refresh(h.pool);
   await h.seedBroker("owner");
   process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
@@ -56,6 +58,7 @@ const setPrices = async (plan, prices) => {
   await h.query("UPDATE credit_plans SET prices = $2::jsonb WHERE id = $1", [plan, JSON.stringify(prices)]);
   await Credits.refresh(h.pool);
 };
+const soloSeats = async (n) => { await h.query("UPDATE credit_plans SET seats = $1 WHERE id = 'solo'", [n]); await Credits.refresh(h.pool); };
 const agencyShape = (over = {}) => ({ plan: "solo", paid_until: days(90), trial_ends_at: null, pilot: false, last_months: 6, ...over });
 
 describe("5. upgrade quote (pure, injectable now)", () => {
@@ -260,6 +263,85 @@ describe("6. no downgrade, no length switch, no refund logic (requestPayment)", 
   });
 });
 
+describe("a plan must hold the team", () => {
+  test("a plan with fewer seats than the active team is refused at the request and at the confirmation, with the counts", async () => {
+    await soloSeats(1);
+    await setPaid("team", 1, -1);
+    expect(await request({ kind: "plan", plan: "solo", months: 1 })).toEqual({ error: "seats_over", used: 4, limit: 1, remove: 3 });
+    expect(await h.query("SELECT 1 FROM payments WHERE status = 'pending'")).toEqual([]);
+    // Once the owner removed the others it goes through; someone who came back before the confirmation stops it again.
+    await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND id <> $2", [h.AGENCY_A, h.BROKERS.owner.id]);
+    const { payment } = await request({ kind: "plan", plan: "solo", months: 1 });
+    await h.query("UPDATE brokers SET is_active = true WHERE id = $1", [h.BROKERS.broker.id]);
+    expect(await Billing.confirmPayment(h.pool, payment.id, { now: NOW })).toMatchObject({ error: "seats_over", used: 2, limit: 1, remove: 1 });
+    expect(await agencyRow()).toMatchObject({ plan: "team" });
+    await h.query("UPDATE brokers SET is_active = false WHERE id = $1", [h.BROKERS.broker.id]);
+    expect(await Billing.confirmPayment(h.pool, payment.id, { now: NOW })).toMatchObject({ ok: true, agency: { plan: "solo" } });
+  });
+
+  test("the Billing page tells the owner how many to remove first", async () => {
+    await soloSeats(1);
+    await setPaid("team", 1, -1, new Date());
+    await h.query("UPDATE brokers SET preferred_lang = 'en' WHERE id = $1", [h.BROKERS.owner.id]);
+    const o = await signIn(h, "owner");
+    const res = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "solo:1" });
+    expect(res.status).toBe(400);
+    expect(res.text).toContain('data-plan-error="seats_over"');
+    expect(res.text).toContain("Remove 3 on the Team page first");
+  });
+});
+
+describe("a plan switched off, and the order of plans", () => {
+  afterEach(async () => {
+    await h.query("UPDATE credit_plans SET active = true, sort = CASE id WHEN 'solo' THEN 1 WHEN 'team' THEN 2 WHEN 'office' THEN 3 ELSE 4 END WHERE id IN ('solo', 'team', 'office', 'agency')");
+    await h.query("DELETE FROM credit_plans WHERE id = 'mini'");
+    await Credits.refresh(h.pool);
+  });
+  const switchOff = async (id) => { await h.query("UPDATE credit_plans SET active = false WHERE id = $1", [id]); await Credits.refresh(h.pool); };
+
+  test("its customers keep its limits and can renew it; nobody else can buy it", async () => {
+    await setPaid("team", 6, 90);
+    await switchOff("team");
+    expect(Plans.PLANS.some((p) => p.id === "team")).toBe(false);
+    expect(await Billing.allowance(h.pool, h.AGENCY_A, { now: NOW })).toMatchObject({ plan: { id: "team" }, seats: { limit: 5 }, credits: { plan: 2000 } });
+    expect(Billing.plansFor({ plan: "team" }).map((p) => p.id)).toEqual(["solo", "team", "office", "agency"]);
+    expect(await request({ kind: "plan", plan: "team", months: 6 })).toMatchObject({ ok: true, payment: { amount_egp: 3235 } });
+    expect(Object.keys(Billing.upgradeQuotes(agencyShape({ plan: "team", last_months: 6 }), NOW))).toEqual(["office", "agency"]);
+    await setPaid("solo", 6, -40);
+    expect(await request({ kind: "plan", plan: "team", months: 6 })).toEqual({ error: "plan" });
+    expect(Billing.quoteUpgrade(agencyShape(), "team", NOW)).toEqual({ error: "plan" });
+  });
+
+  test("the tier comes from the order column: a new cheap plan is placed by its price, and the owner can move a plan", async () => {
+    const form = async (over = {}) => {
+      const out = {};
+      for (const p of await Credits.plans(h.pool)) {
+        Object.assign(out, { [`p_${p.id}_name_ar`]: p.name_ar, [`p_${p.id}_name_en`]: p.name_en, [`p_${p.id}_price`]: p.price_egp, [`p_${p.id}_seats`]: p.seats, [`p_${p.id}_units`]: p.units, [`p_${p.id}_credits`]: p.credits });
+        if (p.active) out[`p_${p.id}_active`] = "on";
+      }
+      return { ...out, ...over };
+    };
+    const mini = { new_id: "mini", new_name_ar: "ميني", new_name_en: "Mini", new_price: "99", new_seats: "2", new_units: "200", new_credits: "100", new_prices: "1:99" };
+    expect(await Credits.savePlans(h.pool, await form(mini))).toEqual({ ok: true });
+    expect(Plans.PLANS.map((p) => p.id)).toEqual(["mini", "solo", "team", "office", "agency"]);
+    expect(Billing.quoteUpgrade(agencyShape(), "mini", NOW)).toEqual({ error: "downgrade" });
+    expect(await Credits.savePlans(h.pool, await form({ p_mini_sort: "3" }))).toEqual({ ok: true }); // the same number as Office: the cheaper one first
+    expect(Plans.PLANS.map((p) => p.id)).toEqual(["solo", "team", "mini", "office", "agency"]);
+    expect(await Credits.savePlans(h.pool, await form({ p_mini_sort: "" }))).toEqual({ error: "plan", id: "mini" });
+  });
+});
+
+describe("renewing early when the current length is not sold", () => {
+  test("a monthly customer upgraded to Agency may renew for 6 or 12 months; a length still sold keeps the rule", async () => {
+    await setPaid("agency", 1, 10);
+    for (const months of [6, 12]) {
+      expect(await request({ kind: "plan", plan: "agency", months })).toMatchObject({ ok: true, payment: { months } });
+      await h.query("DELETE FROM payments WHERE status = 'pending'");
+    }
+    expect(await request({ kind: "plan", plan: "agency", months: 1 })).toEqual({ error: "plan" });
+  });
+});
+
 describe("7. price lock and Founding Partner", () => {
   test("confirming a 12-month payment snapshots the prices and locks them for 12 months; shorter payments write no lock", async () => {
     await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = NULL, trial_ends_at = NULL WHERE id = $1", [h.AGENCY_A]);
@@ -379,6 +461,7 @@ describe("8. extra seats (hidden admin override)", () => {
   });
 
   test("the seat limit is plan.seats + extra_seats, the credit pool +400 each (allowance output)", async () => {
+    await soloSeats(1);
     await setPaid("solo", 12, 100);
     let a = await Billing.allowance(h.pool, h.AGENCY_A, { now: NOW });
     expect(a.seats.limit).toBe(1);
@@ -396,6 +479,7 @@ describe("8. extra seats (hidden admin override)", () => {
   });
 
   test("grace AI rules include the extra seats: leftover of the last month's bigger pool, and 15% of the bigger pool for a 6/12 month plan", async () => {
+    await soloSeats(1);
     await setPaid("solo", 12, 100);
     await add(2); // pool 1,200
     await h.query("UPDATE agencies SET paid_until = $2 WHERE id = $1", [h.AGENCY_A, days(-1).toISOString()]);
@@ -455,6 +539,9 @@ describe("8. extra seats (hidden admin override)", () => {
     await add(2);
     // Renewal while active: kept.
     const renew = await request({ kind: "plan", plan: "solo", months: 6 });
+    expect(renew.payment.amount_egp).toBe(1075 + 180 * 2 * 6); // the seats stay, so the renewal pays for them
+    expect(renew.payment.detail).toMatchObject({ extraSeats: { seats: 2, perSeat: 180, amount: 2160 } });
+    expect(await add(1)).toEqual({ error: "renewal_pending" });
     await Billing.confirmPayment(h.pool, renew.payment.id, { now: NOW });
     expect((await agencyRow()).extra_seats).toBe(2);
     // An upgrade while active: kept.
@@ -474,6 +561,14 @@ describe("8. extra seats (hidden admin override)", () => {
     const g = await request({ kind: "plan", plan: "solo", months: 6 });
     await Billing.confirmPayment(h.pool, g.payment.id, { now: NOW });
     expect((await agencyRow()).extra_seats).toBe(0);
+  });
+
+  test("extra seats a renewal paid for stay even when the period ended before it was confirmed", async () => {
+    await setPaid("solo", 6, 1);
+    await add(2);
+    const { payment } = await request({ kind: "plan", plan: "solo", months: 6 });
+    const c = await Billing.confirmPayment(h.pool, payment.id, { now: days(20) });
+    expect(c).toMatchObject({ ok: true, restored: { from: "readonly" }, agency: { extra_seats: 2 } });
   });
 
   test("owner page: the form adds seats and shows the reference; messages for the refusals; the owner log lists it", async () => {
@@ -560,6 +655,7 @@ describe("the Plan page (bilingual)", () => {
   });
 
   test("the agency never sees the extra-seats record, only the totals", async () => {
+    await soloSeats(1);
     await setPaid("solo", 12, 100, live());
     const r = await Billing.addExtraSeats(h.pool, platformOwner(), h.AGENCY_A, 2);
     const o = await signIn(h, "owner");

@@ -190,6 +190,7 @@ function moreGroups(lang) {
       item("new", "building", "شركة جديدة", "New agency", "اعمل شركة وابعت لينك المالك", "Create one and send its owner the link"),
       item("stuck", "support", "بروكرز محتاجين مساعدة", "Brokers who need a hand", "انضموا ولسه ما بدأوش", "They joined and have not started"),
       item("referrals", "gift", "الدعوات", "Referrals", "مين دعا مين والشهور المجانية", "Who invited whom, and the free months"),
+      item("deletions", "trash", "طلبات حذف الحساب", "Account deletions", "حسابات لازم بياناتها تتمسح، وميعاد كل واحد", "Accounts whose data must be erased, and by when"),
       item("announce", "send", "إعلان للمديرين", "Announcement", "رسالة لكل مديري الشركات، وسجل تصرفاتك", "A message to every manager, and your actions log")
     ]],
     [L(lang, "الإعدادات", "Settings"), [
