@@ -185,6 +185,7 @@
 | `226_usage_active_and_log_indexes.sql` | Drops an unused `operation_logs` index and adds ones on `operation_logs (created_at)` and `usage_events (broker_id, event, created_at)`. |
 | `227_one_agency_bundle.sql` | Switches off the second copy of the 2,500-credit pack at EGP 899 in `credit_bundles`; `agency` stays. |
 | `228_owner_dashboard.js` | The platform owner's dashboard: `agencies.is_test` and `signup_source`, `trial_signups.source`, `error_states` (errors marked fixed or ignored), `agency_months` (what each paying agency is worth a month; past months filled from confirmed plan payments), kind `uptime` in `ops_daily`. |
+| `229_slow_error_kind.sql` | `error_events.kind` also allows `slow`, so slow pages are saved and listed under the owner's Problems. |
 | `230_notification_already_read.sql` | `notifications.reason` also allows `already_read`: a held alert read before its send time is not pushed. |
 | `231_team_lead_requests_and_call_cancel.sql` | `lead_requests.to_role` also allows `team_lead`; `lead_events.kind` also allows `follow_up_cancelled`. |
 | `235_payment_offers.sql` | `payment_offers`: a payment plan offer frozen as client-safe facts, with its approval state, link token hash and open counts. |

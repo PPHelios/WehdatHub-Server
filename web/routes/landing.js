@@ -14,11 +14,10 @@ const { MARK } = require("../icons");
 const { LANDING_PAGES, LANDING_SCREENS } = require("../assets");
 const Plans = require("../../domain/plans");
 const Signup = require("../../services/signup");
-const { securityHeaders, sameOrigin } = require("../security");
+const { securityHeaders, publicSecurityHeaders, sameOrigin } = require("../security");
 
 const TRY_IP = { limit: 5, windowSec: 3600 };
 const TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "index.html"), "utf8");
-const NEW_TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "new.html"), "utf8");
 const GUIDE_TEMPLATE = fs.readFileSync(path.join(__dirname, "..", "landing", "guide.html"), "utf8");
 const FIELDS = new Set(["name", "phone", "agency", "team", "rate"]);
 
@@ -84,16 +83,11 @@ function featureMenu(en, mobile = false) {
   return `<details class="feature-menu"><summary>${label("المميزات", "Features")}</summary><div class="feature-panel">${columns}</div></details>`;
 }
 
-/** The 20 feature pages as plain lists of links, for the new page. */
-const featureLists = (en) => groups.map(([ar, english, slugs]) => `<div><strong data-en="${escapeHtml(english)}">${escapeHtml(ar)}</strong>${slugs.map(slug => {
-  const [name, enName] = bySlug.get(slug).name;
-  return `<a href="${guidePath(slug, en)}" data-en="${escapeHtml(enName)}">${escapeHtml(name)}</a>`;
-}).join("")}</div>`).join("");
-
 /** What the shared mocks (web/static/landing/kit.js) need: their stylesheet, the web app's own, photos and saved website pages. */
 const mockData = (assets) => ({
   kitCss: assets.url("landing/kit.css"),
   appCss: [assets.url("app.css"), assets.url("ui.css")],
+  thumbs: Array.from({ length: 4 }, (_, i) => assets.url(`landing/demo-${i}-s.webp`)),
   demos: Array.from({ length: 4 }, (_, i) => assets.url(`landing/demo-${i}.webp`)),
   pages: Object.fromEntries(LANDING_PAGES.map(name => [name, Object.fromEntries(["ar", "en"].map(lang => [lang, assets.url(`landing/web-${name}-${lang}.html`)]))]))
 });
@@ -134,6 +128,7 @@ function guidePage(guide, en, assets, signupOpen) {
     __EN_URL__: SITE + guidePath(slug, true),
     __IMAGE__: SITE + assets.url(`landing/guides/${slug}-${lang}.webp`),
     __THEME_INIT__: assets.url("landing/theme-init.js"),
+    __TAGS__: assets.url("landing/tags.js"),
     __STYLESHEET__: assets.url("landing/site.css"),
     __HOME__: home,
     __MARK__: String(MARK).replace('class="mark"', 'class="lmk"'),
@@ -164,11 +159,11 @@ function mountLanding(app, { pool, assets }) {
   const signupOpen = async () => isOpen(await Signup.trialSettings(pool));
   mountGuides(app);
   for (const guide of guides) {
-    app.get(guidePath(guide.slug), securityHeaders, async (req, res) =>
+    app.get(guidePath(guide.slug), publicSecurityHeaders, async (req, res) =>
       res.type("html").send(guidePage(guide, langOf(req) === "en", assets, await signupOpen())));
   }
 
-  app.get("/", securityHeaders, async (req, res) => {
+  app.get("/", publicSecurityHeaders, async (req, res) => {
     const { enabled, tiers } = await Signup.trialSettings(pool);
     const open = isOpen({ enabled, tiers });
     const solo = tiers.solo;
@@ -202,6 +197,7 @@ function mountLanding(app, { pool, assets }) {
       .replace("__SCENARIO_JS__", assets.url("landing/scenarios.js"))
       .replace("__SCENARIO_CSS__", assets.url("landing/scenarios.css"))
       .replace("__THEME__", assets.url("landing/theme-init.js"))
+      .replace("__TAGS__", assets.url("landing/tags.js"))
       .replace("__MARK__", () => String(MARK).replace('class="mark"', 'class="lmk"'))
       .replace("__RESIDENCE__", assets.url("landing/residence.webp"))
       .replaceAll("__INTERIOR__", assets.url("landing/interior.webp"))
@@ -213,32 +209,6 @@ function mountLanding(app, { pool, assets }) {
       .replace("__DATA__", () => jsonForScript(data));
     allowStyleAttributes(res);
     return res.type("html").send(page);
-  });
-
-  // The new design, on its own address until it replaces the page at / (not in the sitemap, not indexed).
-  app.get("/new", securityHeaders, async (req, res) => {
-    const { enabled, tiers } = await Signup.trialSettings(pool);
-    const lang = langOf(req);
-    const data = {
-      lang,
-      ...mockData(assets),
-      signupOpen: isOpen({ enabled, tiers }),
-      trialDays: (Object.values(tiers).find((tier) => tier.enabled) || tiers.solo).days, // solo comes first
-      titles: { ar: HOME_HEAD.ar.__TITLE__, en: HOME_HEAD.en.__TITLE__ },
-      plans: Plans.PLANS.filter((p) => ["solo", "team", "office", "agency"].includes(p.id))
-        .map((p) => ({ name: p.name, seats: p.seats, units: p.units >= Plans.UNLIMITED ? "unlimited" : p.units, credits: p.credits, prices: p.prices }))
-    };
-    const values = {
-      ...HOME_HEAD[lang],
-      ...iconUrls(assets),
-      __CSS__: assets.url("landing/new.css"),
-      __KIT__: assets.url("landing/kit.js"),
-      __JS__: assets.url("landing/new.js"),
-      __FEATURES__: featureLists(lang === "en"),
-      __DATA__: jsonForScript(data)
-    };
-    allowStyleAttributes(res);
-    return res.type("html").send(NEW_TEMPLATE.replace(/__[A-Z_]+__/g, (k) => values[k]));
   });
 
   app.post("/try", securityHeaders, sameOrigin(), express.urlencoded({ extended: false, limit: "8kb", parameterLimit: 20 }), async (req, res) => {

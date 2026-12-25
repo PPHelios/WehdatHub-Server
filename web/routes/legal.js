@@ -5,9 +5,10 @@
 const Kit = require("../views/kit");
 
 const { BRAND } = require("../../domain/brand");
-const { securityHeaders } = require("../security");
+const { publicSecurityHeaders } = require("../security");
 const { html, layout } = require("../html");
 
+// DRAFT (24 Dec 2026): Terms 6, 8 and 13 to 20 and the Privacy wording of that day need counsel's review (owner's picks: change without notice, capped liability, no refunds).
 // DRAFT: the aggregated-statistics clauses (Terms 11, Privacy 12, added 19 Nov 2026) were drafted without a lawyer and need counsel's review (docs/analytics-plan.md).
 // DRAFT (12 Dec 2026): the app-store clause (Terms 12) and the providers list (Privacy 6) also need counsel's review.
 // 12 Dec 2026 (owner's facts): no company is formed yet, so both pages say WehdatHub is run by its founder as an individual
@@ -21,7 +22,7 @@ const TERMS = {
   path: "/terms",
   title: ["شروط الخدمة", "Terms of Service"],
   description: ["شروط استخدام وحدات هب: الاشتراك والدفع والحساب ومسؤوليات المستخدم.", "The terms for using Wehdat Hub: subscription, payment, your account and your responsibilities."],
-  updated: ["آخر تحديث: ١٢ ديسمبر ٢٠٢٦", "Last updated: 12 December 2026"],
+  updated: ["آخر تحديث: ٢٤ ديسمبر ٢٠٢٦", "Last updated: 24 December 2026"],
   sections: [
     {
       h: ["١. قبول الشروط", "1. Acceptance of Terms"],
@@ -50,8 +51,8 @@ const TERMS = {
     },
     {
       h: ["٦. الاشتراكات والفوترة", "6. Subscriptions and Billing"],
-      ar: ["تخضع الاستخدامات التجارية لرسوم الاشتراك المتفق عليها حسب الباقة المختارة.", "تتجدد الاشتراكات تلقائيًا ما لم يتم إلغاؤها قبل موعد التجديد. قد يؤدي عدم سداد الرسوم المستحقة إلى تعليق الوصول إلى البيانات."],
-      en: ["Commercial use is subject to the subscription fees agreed for the chosen plan.", "Subscriptions renew automatically unless cancelled before the renewal date. Unpaid fees may lead to suspension of access to the data."]
+      ar: ["الاشتراك مدفوع مقدمًا عبر إنستاباي أو تحويل بنكي، ولا يتجدد تلقائيًا ولا يُخصم أي مبلغ دون تحويل منك. يمكنك التوقف في أي وقت ويستمر وصولك حتى نهاية المدة. المبالغ المدفوعة غير مستردة، إلا إذا أوجب القانون ذلك."],
+      en: ["Subscriptions are prepaid by InstaPay or bank transfer. They do not renew automatically and nothing is charged unless you transfer it. You may stop at any time and keep access until the period ends. Fees are non-refundable, except where the law requires."]
     },
     {
       h: ["٧. الملكية الفكرية", "7. Intellectual Property"],
@@ -60,8 +61,8 @@ const TERMS = {
     },
     {
       h: ["٨. توافر الخدمة وحدود المسؤولية", "8. Service Availability and Limitation of Liability"],
-      ar: ["تُقدم المنصة «كما هي» و«حسب التوافر»، دون ضمان لعدم انقطاع الخدمة أو خلوها من الأخطاء.", "إلى أقصى حد يسمح به القانون، لا تتحمل «وحدات هب» أي أضرار غير مباشرة أو تبعية، بما في ذلك فوات الأرباح أو الصفقات أو فقد البيانات."],
-      en: ["The Platform is provided \"as is\" and \"as available\", without warranty of uninterrupted service or error-free operation.", "To the maximum extent permitted by law, Wehdat Hub is not liable for indirect, incidental or consequential damages, including lost profits, unfinished deals or data loss."]
+      ar: ["تُقدم المنصة «كما هي» و«حسب التوافر»، دون ضمان لعدم انقطاع الخدمة أو خلوها من الأخطاء.", "إلى أقصى حد يسمح به القانون، لا تتحمل «وحدات هب» مسؤولية الأضرار غير المباشرة أو فوات الربح أو الصفقات أو العمولات، ولا ما ينتج عن أخطاء في البيانات أو انقطاع الخدمة أو فقد البيانات أو الوصول غير المصرح به الناتج عن هجوم أو مزود خارجي أو تقصير المستخدم في حماية حسابه. وفي كل الأحوال لا تتجاوز مسؤوليتنا الإجمالية ما دفعته الشركة خلال الاثني عشر شهرًا السابقة للواقعة. ولا يسري هذا على الغش أو الخطأ الجسيم أو ما لا يجيز القانون استبعاده."],
+      en: ["The Platform is provided \"as is\" and \"as available\", without warranty of uninterrupted service or error-free operation.", "To the extent the law allows, Wehdat Hub is not liable for indirect loss, lost profits, deals or commissions, or for loss from data errors, downtime, data loss or unauthorised access caused by an attack, an outside provider or the user's failure to protect their account. Our total liability never exceeds what the Agency paid in the 12 months before the event. This does not apply to fraud, gross negligence or anything the law does not allow us to exclude."]
     },
     {
       h: ["٩. إنهاء الاستخدام", "9. Termination"],
@@ -84,7 +85,47 @@ const TERMS = {
       en: ["If you download the app from Google Play or the Apple App Store, these Terms are between you and Wehdat Hub only. Google and Apple are not parties to them and are not responsible for the app, its maintenance or support, or any claim about it. The store's own terms of use also apply, and Apple and its subsidiaries may enforce these Terms as they relate to the iOS app."]
     },
     {
-      h: ["١٣. التواصل", "13. Contact"],
+      h: ["١٣. تعديل الشروط والخدمة والأسعار", "13. Changes to the Terms, Service and Prices"],
+      ar: ["يحق لـ«وحدات هب» تعديل هذه الشروط أو سياسة الخصوصية أو الخدمة أو الأسعار في أي وقت ودون إشعار مسبق، ويسري التعديل من تاريخ نشره. استمرارك في الاستخدام يعني قبوله. لا يتغير سعر مدة مدفوعة أو سعر مثبت قبل انتهائه."],
+      en: ["Wehdat Hub may change these Terms, the Privacy Policy, the service or prices at any time without prior notice. Changes apply once published. Continued use means you accept them. The price of a paid period, or a locked price, does not change before it ends."]
+    },
+    {
+      h: ["١٤. الحوادث الأمنية", "14. Security Incidents"],
+      ar: ["نطبّق إجراءات حماية معقولة، لكن لا يوجد نظام آمن تمامًا ولا نضمن ذلك. إذا وقع اختراق يمس بياناتك الشخصية نُبلغ الجهة المختصة ونُخطرك وفق القانون. وعليك إبلاغنا فورًا بأي استخدام مشبوه لحسابك."],
+      en: ["We apply reasonable safeguards, but no system is fully secure and we do not guarantee it. If a breach affects your personal data we will notify the authority and you as the law requires. Tell us at once about any suspicious use of your account."]
+    },
+    {
+      h: ["١٥. دقة البيانات والذكاء الاصطناعي", "15. Accuracy and AI"],
+      ar: ["الأسعار والمساحات وخطط السداد ونتائج البحث والمطابقة ومخرجات الذكاء الاصطناعي والاستيراد قد تحتوي على أخطاء. راجعها وتأكد منها من المالك أو المطور قبل عرضها أو الاعتماد عليها. القرار والمسؤولية على المستخدم."],
+      en: ["Prices, areas, payment plans, search and matching results, AI output and imports may contain errors. Check them with the owner or developer before quoting or relying on them. The decision and responsibility are the user's."]
+    },
+    {
+      h: ["١٦. الاستخدام المقبول", "16. Acceptable Use"],
+      ar: ["يُحظر: رفع أرقام أو بيانات حُصل عليها دون وجه حق؛ الاتصال أو المراسلة التسويقية دون موافقة أو دون وسيلة لإلغائها؛ عرض وحدات وهمية أو دون تفويض؛ رفع بيانات حساسة لا يتطلبها العمل (مثل صور البطاقات أو الصحة)؛ نسخ المنصة أو كشطها أو هندستها عكسيًا أو إعادة بيعها؛ أو أي استخدام مخالف للقانون. يحق لنا إيقاف الحساب فورًا عند المخالفة."],
+      en: ["You may not: upload numbers or data obtained unlawfully; call or message for marketing without consent or an opt-out; list fake units or units you are not authorised to market; upload sensitive data the work does not need (such as ID card images or health data); copy, scrape, reverse engineer or resell the Platform; or break the law. We may suspend an account at once for a breach."]
+    },
+    {
+      h: ["١٧. التعويض", "17. Indemnity"],
+      ar: ["تلتزم الشركة بتعويض «وحدات هب» ومؤسسها عن أي مطالبة أو غرامة أو تكلفة تنتج عن محتواها، أو عن تواصلها مع العملاء والملاك، أو عن مخالفتها لهذه الشروط أو القانون."],
+      en: ["The Agency will compensate Wehdat Hub and its founder for any claim, fine or cost arising from its content, its contact with clients and owners, or its breach of these Terms or the law."]
+    },
+    {
+      h: ["١٨. المعالجة نيابة عن الشركة", "18. Processing on the Agency's Behalf"],
+      ar: ["الشركة هي المتحكم في بيانات عملائها وملاكها، وتُقر بأن لديها موافقتهم وأساسًا قانونيًا لمعالجتها ونقلها خارج مصر. تعالج «وحدات هب» هذه البيانات لتقديم الخدمة فقط ووفق تعليمات الشركة، وتستعين بمزودي الخدمة المذكورين في سياسة الخصوصية، وتُبلغ الشركة دون تأخير بأي اختراق يمس بياناتها، وتساعدها في طلبات أصحاب البيانات."],
+      en: ["The Agency is the controller of its clients' and owners' data and confirms it has their consent and a legal basis to process it and send it outside Egypt. Wehdat Hub processes it only to provide the service and on the Agency's instructions, uses the providers listed in the Privacy Policy, tells the Agency without undue delay about a breach affecting its data, and helps with data subjects' requests."]
+    },
+    {
+      h: ["١٩. بعد انتهاء الاشتراك", "19. After a Subscription Ends"],
+      ar: ["بعد انتهاء الاشتراك تبقى بياناتك متاحة للتصدير وفق مراحل المهلة المعلنة. ونحذفها خلال ٣٠ يومًا من طلب الحذف. نوصي بالاحتفاظ بنسخة خاصة بك."],
+      en: ["After a subscription ends, your data stays available to export through the published grace stages. We delete it within 30 days of a deletion request. Keep your own copy too."]
+    },
+    {
+      h: ["٢٠. أحداث خارجة عن الإرادة ولغة الشروط", "20. Events Outside Our Control and Language"],
+      ar: ["لا نُسأل عن تأخير أو توقف بسبب خارج عن إرادتنا، مثل انقطاع الإنترنت أو الكهرباء أو تعطل مزود خارجي أو قرار حكومي أو هجوم إلكتروني رغم الاحتياطات المعقولة. وعند اختلاف النسختين تسود العربية."],
+      en: ["We are not responsible for delay or downtime beyond our control, such as internet or power cuts, an outside provider's failure, a government order or a cyber attack despite reasonable safeguards. If the two versions differ, the Arabic one applies."]
+    },
+    {
+      h: ["٢١. التواصل", "21. Contact"],
       ar: ["للاستفسارات القانونية والتعاقدية وإشعارات الخدمة: " + CONTACT + ".", "الطرف المتعاقد معك هو مؤسس «وحدات هب» بصفته الشخصية حتى تأسيس شركة (انظر البند ١)."],
       en: ["For legal questions, contract clarifications and service notices: " + CONTACT + ".", "Your contract is with Wehdat Hub's founder as an individual until a company is formed (see section 1)."]
     }
@@ -95,7 +136,7 @@ const PRIVACY = {
   path: "/privacy",
   title: ["سياسة الخصوصية", "Privacy Policy"],
   description: ["وحدات هب بتجمع إيه من بياناتك، بتستخدمها إزاي، وإزاي تمسحها.", "What data Wehdat Hub collects, how it is used and how to delete it."],
-  updated: ["تاريخ السريان: ١٢ ديسمبر ٢٠٢٦", "Effective date: 12 December 2026"],
+  updated: ["تاريخ السريان: ٢٤ ديسمبر ٢٠٢٦", "Effective date: 24 December 2026"],
   sections: [
     {
       h: ["١. المقدمة ونطاق التطبيق", "1. Introduction and Scope"],
@@ -119,23 +160,23 @@ const PRIVACY = {
     },
     {
       h: ["٥. الذكاء الاصطناعي", "5. Artificial Intelligence"],
-      ar: ["تستخدم المنصة نماذج Google Gemini لتحويل النصوص والرسائل الصوتية إلى بطاقات عملاء ووحدات منظمة.", "تبقى كل بيانات يستخرجها الذكاء الاصطناعي مسودة يراجعها البروكر ويوافق عليها قبل حفظها نهائيًا."],
-      en: ["The Platform uses Google Gemini models to turn text and voice notes into structured client and unit records.", "Everything the AI extracts stays a draft that the broker reviews and approves before it is saved."]
+      ar: ["تستخدم المنصة نماذج Google Gemini لتحويل النصوص والرسائل الصوتية إلى بطاقات عملاء ووحدات منظمة. قد تعالج Google النصوص والتسجيلات خارج مصر، ولا تستخدمها في تدريب نماذجها ضمن الخدمة المدفوعة.", "تبقى كل بيانات يستخرجها الذكاء الاصطناعي مسودة يراجعها البروكر ويوافق عليها قبل حفظها نهائيًا."],
+      en: ["The Platform uses Google Gemini models to turn text and voice notes into structured client and unit records. Google may process this text and voice outside Egypt, and does not use it to train its models under its paid service.", "Everything the AI extracts stays a draft that the broker reviews and approves before it is saved."]
     },
     {
       h: ["٦. مزودو الخدمة", "6. Service Providers"],
-      ar: ["نشارك البيانات فقط مع مزودين يشغّلون الخدمة:", "الاستضافة وقاعدة البيانات: خادم نديره بأنفسنا على Oracle Cloud Infrastructure (OCI)، وعليه قاعدة بيانات PostgreSQL الخاصة بنا.", "تخزين الصور والملفات وملفات الخريطة والنسخ الاحتياطية اليومية لقاعدة البيانات: Cloudflare R2.", "الخرائط: OpenStreetMap وGoogle Maps، لعرض الخريطة وتحديد مواقع المشروعات.", "الرسائل: Telegram Bot API وMeta WhatsApp Cloud API، ونماذج إعلانات Meta (فيسبوك وإنستجرام) إذا ربطتها الشركة.", "الإشعارات وتقارير الأعطال واستخدام المميزات: Google Firebase (Cloud Messaging وCrashlytics وAnalytics)، وعلى iOS خدمة إشعارات Apple، وخدمات إشعارات المتصفح للويب.", "متاجر التطبيقات: Google Play وApple App Store لتنزيل التطبيق وتحديثه، وفق سياسات الخصوصية الخاصة بهما.", "الأتمتة (اختياري): Make.com، فقط إذا فعّلته الشركة.", "الذكاء الاصطناعي: Google Gemini (انظر القسم ٥)."],
-      en: ["We share data only with providers that run the service:", "Hosting and database: a server we manage on Oracle Cloud Infrastructure (OCI), running our own PostgreSQL database.", "Photos, files, map files and daily database backups: Cloudflare R2.", "Maps: OpenStreetMap and Google Maps, to show the map and place projects on it.", "Messaging: Telegram Bot API and Meta WhatsApp Cloud API, plus Meta (Facebook and Instagram) lead forms if the Agency connects them.", "Notifications, crash reports and feature usage: Google Firebase (Cloud Messaging, Crashlytics and Analytics), Apple Push Notification service on iOS, and browser push services on the web.", "App stores: Google Play and the Apple App Store, to download and update the app, under their own privacy policies.", "Automation (optional): Make.com, only if the Agency turns it on.", "AI: Google Gemini (see section 5)."]
+      ar: ["نشارك البيانات فقط مع مزودين يشغّلون الخدمة:", "الاستضافة وقاعدة البيانات: خادم نديره بأنفسنا على Oracle Cloud Infrastructure (OCI)، وعليه قاعدة بيانات PostgreSQL الخاصة بنا.", "تخزين الصور والملفات وملفات الخريطة والنسخ الاحتياطية اليومية لقاعدة البيانات: Cloudflare R2.", "الخرائط: OpenStreetMap وGoogle Maps، لعرض الخريطة وتحديد مواقع المشروعات.", "الرسائل: Telegram Bot API وMeta WhatsApp Cloud API، ونماذج إعلانات Meta (فيسبوك وإنستجرام) إذا ربطتها الشركة.", "الإشعارات وتقارير الأعطال واستخدام المميزات: Google Firebase (Cloud Messaging وCrashlytics وAnalytics)، وعلى iOS خدمة إشعارات Apple، وخدمات إشعارات المتصفح للويب.", "إحصاءات الموقع وقياس الإعلانات: Google Analytics وMeta Pixel على صفحات الموقع العامة فقط (وليس داخل حسابك)، وتستخدم ملفات تعريف الارتباط (كوكيز) لمعرفة الزيارات ومصدرها.", "متاجر التطبيقات: Google Play وApple App Store لتنزيل التطبيق وتحديثه، وفق سياسات الخصوصية الخاصة بهما.", "الأتمتة (اختياري): Make.com، فقط إذا فعّلته الشركة.", "الذكاء الاصطناعي: Google Gemini (انظر القسم ٥).", "المدفوعات: تتم بإنستاباي أو تحويل بنكي خارج المنصة، ونحفظ المبلغ ورقم المرجع وتأكيد السداد."],
+      en: ["We share data only with providers that run the service:", "Hosting and database: a server we manage on Oracle Cloud Infrastructure (OCI), running our own PostgreSQL database.", "Photos, files, map files and daily database backups: Cloudflare R2.", "Maps: OpenStreetMap and Google Maps, to show the map and place projects on it.", "Messaging: Telegram Bot API and Meta WhatsApp Cloud API, plus Meta (Facebook and Instagram) lead forms if the Agency connects them.", "Notifications, crash reports and feature usage: Google Firebase (Cloud Messaging, Crashlytics and Analytics), Apple Push Notification service on iOS, and browser push services on the web.", "Website statistics and ad measurement: Google Analytics and Meta Pixel on the public website pages only (not inside your account), which use cookies to count visits and where they came from.", "App stores: Google Play and the Apple App Store, to download and update the app, under their own privacy policies.", "Automation (optional): Make.com, only if the Agency turns it on.", "AI: Google Gemini (see section 5).", "Payments: made by InstaPay or bank transfer outside the Platform; we keep the amount, reference code and confirmation."]
     },
     {
       h: ["٧. الأمان ونقل البيانات", "7. Security and Data Location"],
-      ar: ["التشفير: نستخدم HTTPS/TLS لكل البيانات المنقولة. لا نحفظ كلمات المرور كنص عادي، ويعتمد الدخول على رموز التحقق لمرة واحدة ومفاتيح المرور الآمنة حيث تكون مفعّلة. أرقام الهواتف المستخدمة للمطابقة تُحفظ كبصمات مشفّرة.", "مكان المعالجة: تُحفظ البيانات وتُعالج لدى مزودي الخدمة المذكورين. قاعدة البيانات على خادمنا في Oracle Cloud داخل أوروبا، والنسخ الاحتياطية في Cloudflare R2 بغرب أوروبا. باستخدامك المنصة، فإنك توافق على نقل البيانات خارج جمهورية مصر العربية بمعايير حماية مناسبة."],
-      en: ["Encryption: all data in transit uses HTTPS/TLS. Passwords are never stored in plain text; sign-in relies on one-time codes and passkeys where enabled. Phone numbers used for matching are stored as keyed hashes.", "Where data is processed: data is stored and processed by the providers listed above. The database runs on our Oracle Cloud server in Europe, and its backups are kept in Cloudflare R2 in Western Europe. By using the Platform you agree that data may be transferred and kept outside the Arab Republic of Egypt under appropriate safeguards."]
+      ar: ["التشفير: نستخدم HTTPS/TLS لكل البيانات المنقولة. لا نحفظ كلمات المرور كنص عادي، ويعتمد الدخول على رموز التحقق لمرة واحدة ومفاتيح المرور الآمنة حيث تكون مفعّلة. أرقام الهواتف المستخدمة للمطابقة تُحفظ كبصمات مشفّرة.", "مكان المعالجة: تُحفظ البيانات وتُعالج لدى مزودي الخدمة المذكورين. قاعدة البيانات على خادمنا في Oracle Cloud داخل أوروبا، والنسخ الاحتياطية في Cloudflare R2 بغرب أوروبا. باستخدامك المنصة، فإنك توافق على نقل البيانات خارج جمهورية مصر العربية بمعايير حماية مناسبة.", "لا يوجد نظام آمن تمامًا ولا نضمن ذلك. إذا وقع اختراق يمس بياناتك الشخصية نُبلغ الجهة المختصة ونُخطرك وفق القانون."],
+      en: ["Encryption: all data in transit uses HTTPS/TLS. Passwords are never stored in plain text; sign-in relies on one-time codes and passkeys where enabled. Phone numbers used for matching are stored as keyed hashes.", "Where data is processed: data is stored and processed by the providers listed above. The database runs on our Oracle Cloud server in Europe, and its backups are kept in Cloudflare R2 in Western Europe. By using the Platform you agree that data may be transferred and kept outside the Arab Republic of Egypt under appropriate safeguards.", "No system is fully secure and we do not guarantee it. If a breach affects your personal data we will notify the authority and you as the law requires."]
     },
     {
       h: ["٨. مدة الاحتفاظ", "8. Retention"],
-      ar: ["الحسابات النشطة: تُحفظ البيانات طالما الاشتراك ساريًا.", "سجلات النظام: تُحذف سجلات النشاط وتقارير الأعطال تلقائيًا كل ٩٠ يومًا.", "النسخ الاحتياطية: تُحفظ نسخ قاعدة البيانات اليومية ٣٠ يومًا ثم تُحذف تلقائيًا.", "إغلاق الحساب: عند إنهاء الاشتراك أو طلب الحذف، تُحذف بيانات الحساب ومحتوى الشركة خلال ٣٠ يومًا، إلا ما يفرضه القانون من حفظ للسجلات المالية أو الضريبية."],
-      en: ["Active accounts: data is kept while the subscription is active.", "System logs: activity logs and crash reports are deleted automatically after 90 days.", "Backups: daily database backups are kept for 30 days, then deleted automatically.", "Closing an account: when the subscription ends or a deletion is requested, account data and Agency Content are deleted within 30 days, except records the law requires us to keep for tax or accounting."]
+      ar: ["الحسابات: تُحفظ البيانات طالما الحساب قائمًا، بما في ذلك بعد انتهاء الاشتراك حتى تطلب حذفها.", "سجلات النظام: تُحذف سجلات النشاط وتقارير الأعطال تلقائيًا كل ٩٠ يومًا.", "النسخ الاحتياطية: تُؤخذ نسخة من قاعدة البيانات كل ٦ ساعات وتُحفظ ٣٠ يومًا ثم تُحذف تلقائيًا.", "الحذف: عند طلب الحذف تُحذف بيانات الحساب ومحتوى الشركة خلال ٣٠ يومًا، إلا ما يفرضه القانون من حفظ للسجلات المالية أو الضريبية."],
+      en: ["Accounts: data is kept while the account exists, including after a subscription ends, until you ask us to delete it.", "System logs: activity logs and crash reports are deleted automatically after 90 days.", "Backups: the database is backed up every 6 hours; backups are kept for 30 days, then deleted automatically.", "Deletion: when you ask us to delete, account data and Agency Content are deleted within 30 days, except records the law requires us to keep for tax or accounting."]
     },
     {
       h: ["٩. حذف الحساب والبيانات", "9. Deleting Your Account and Data"],
@@ -144,8 +185,8 @@ const PRIVACY = {
     },
     {
       h: ["١٠. حقوقك", "10. Your Rights"],
-      ar: ["وفقًا لقانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠، لك الحق في:", "الاطلاع على بياناتك الشخصية والحصول على نسخة منها، وتصحيح البيانات غير الدقيقة، وتصدير بياناتك بصيغة CSV أو JSON، وسحب موافقتك وطلب المحو.", "لممارسة حقوقك أرسل طلبك إلى " + CONTACT + "، ونرد خلال ٣٠ يومًا دون رسوم."],
-      en: ["Under Egyptian Personal Data Protection Law No. 151 of 2020, you have the right to:", "see your personal data and get a copy, correct inaccurate data, export your data as CSV or JSON, and withdraw consent and request deletion.", "To exercise these rights, write to " + CONTACT + ". We reply within 30 days at no charge."]
+      ar: ["وفقًا لقانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠، لك الحق في:", "الاطلاع على بياناتك الشخصية والحصول على نسخة منها، وتصحيح البيانات غير الدقيقة، وتصدير بياناتك بصيغة CSV أو JSON، وسحب موافقتك وطلب المحو.", "لممارسة حقوقك أرسل طلبك إلى " + CONTACT + "، ونرد خلال ٦ أيام عمل دون رسوم. ولك أيضًا الاعتراض على المعالجة، وأن نُخطرك بأي اختراق يمس بياناتك."],
+      en: ["Under Egyptian Personal Data Protection Law No. 151 of 2020, you have the right to:", "see your personal data and get a copy, correct inaccurate data, export your data as CSV or JSON, and withdraw consent and request deletion.", "To exercise these rights, write to " + CONTACT + ". We reply within 6 working days at no charge. You may also object to processing, and be told of a breach affecting your data."]
     },
     {
       h: ["١١. الأطفال", "11. Children"],
@@ -159,8 +200,8 @@ const PRIVACY = {
     },
     {
       h: ["١٣. التعديلات", "13. Changes"],
-      ar: ["ننشر أي تعديل في هذه الصفحة مع تحديث تاريخ السريان. للتغييرات الجوهرية نُخطر مديري الشركات بالبريد الإلكتروني أو تنبيه المنصة."],
-      en: ["We post any change on this page with an updated effective date. For major changes we notify agency administrators by email or in-app alert."]
+      ar: ["يحق لنا تعديل هذه السياسة في أي وقت ودون إشعار مسبق، ويسري التعديل من تاريخ نشره في هذه الصفحة. استمرارك في الاستخدام يعني قبوله."],
+      en: ["We may change this policy at any time without prior notice. Changes apply once published on this page. Continued use means you accept them."]
     }
   ]
 };
@@ -211,14 +252,14 @@ function mountLegal(app, { assets }) {
             robots: "index, follow",
             scripts: false,
             manifest: false,
-            head: searchHead(doc.path, lang, T(lang, doc.description)),
+            head: html`${searchHead(doc.path, lang, T(lang, doc.description))}<script defer src="${assets.url("landing/tags.js")}"></script>`,
             body: pageBody(doc, lang, other)
           })
         )
       );
   };
-  app.get("/privacy", securityHeaders, serve(PRIVACY));
-  app.get("/terms", securityHeaders, serve(TERMS));
+  app.get("/privacy", publicSecurityHeaders, serve(PRIVACY));
+  app.get("/terms", publicSecurityHeaders, serve(TERMS));
 }
 
 module.exports = { mountLegal, searchHead, PRIVACY, TERMS, CONTACT };
