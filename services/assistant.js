@@ -182,7 +182,10 @@ async function ask(pool, broker, question, { channel = "web", now = new Date(), 
   const { blocks, dates, named } = await projectBlocks(pool, broker, q, scopes);
   // Offers written in any project's notes that fit the question (every active project is scanned, so 100+ projects work).
   const parsedFilters = Q.fallbackParse(q).filters;
-  const offers = await ProjectAnswer.offersFor(pool, broker.agency_id, parsedFilters, { limit: MAX_OFFER_LINES });
+  // A question that names projects is answered from those projects only: another project's offers are not mixed in.
+  const only = new Set(named.map((p) => p.id));
+  const own = only.size ? (await require("./projectOffers").projectsWithOffers(pool, broker.agency_id)).filter((p) => only.has(p.id)) : null;
+  const offers = await ProjectAnswer.offersFor(pool, broker.agency_id, parsedFilters, { limit: MAX_OFFER_LINES, projects: own });
   let offerReply = offers.total ? ProjectAnswer.notesReply(offers.hits, lang) : null;
   let incompleteOffers = null;
   if (!offers.total && Array.isArray(parsedFilters.property_types) && parsedFilters.property_types.length) {
@@ -209,7 +212,7 @@ async function ask(pool, broker, question, { channel = "web", now = new Date(), 
   // The projects that fit the question by their details (place, bedrooms, price from, down payment, offers): the same grouped search the results list
   // shows (services/projectSearch.js; the caller passes it so the question is read and logged once). The model answers from them, and a "not found" can
   // never contradict a list that has projects.
-  const found = results && results.total_projects ? results : null;
+  const found = results && results.total_projects && (!only.size || results.projects.every((p) => only.has(p.id))) ? results : null;
   const resultsLine = found ? require("../domain/projectAnswerLine").line(found, lang) : null;
   if (found) {
     const money = (n) => (n == null ? "" : Number(n).toLocaleString("en-US"));

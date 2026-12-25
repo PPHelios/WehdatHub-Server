@@ -40,7 +40,7 @@ function requestSummary(f, lang = "ar") {
   if (types.length) parts.push(types.join(en ? " or " : " أو "));
   if (f.listing_type) parts.push(f.listing_type === "rent" ? L(lang, "إيجار", "rent") : L(lang, "بيع", "sale"));
   const title = (x) => (en ? x.replace(/\b[a-z]/g, (c) => c.toUpperCase()) : x);
-  const places = [...(f.places || []).map((p) => Places.placeName(p.kind, p.key)?.[en ? "en" : "ar"]).filter(Boolean).map(title), ...(f.place_terms || [])];
+  const places = [...(f.places || []).map((p) => Places.placeName(p.kind, p.key)?.[en ? "en" : "ar"]).filter(Boolean).map(title), ...(f.area_scope?.names || []), ...(f.place_terms || [])];
   if (places.length) parts.push(places.join(en ? " or " : " أو "));
   const cur = f.currency || "EGP";
   if (f.price_min && f.price_max) parts.push(L(lang, `من ${Describe.money(f.price_min, lang, cur)} لـ ${Describe.money(f.price_max, lang, cur)}`, `${Describe.money(f.price_min, lang, cur)} to ${Describe.money(f.price_max, lang, cur)}`));

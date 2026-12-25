@@ -510,7 +510,10 @@ ${rows.length
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const lateByBroker = new Map(tab === "overdue" && pipe ? pipe.overdue.map(o => [o.broker_id, o.n]) : []);
     const lateCount = id => lateByBroker.has(id) ? " · " + lateByBroker.get(id) + L(lang, " متأخر", " late") : "";
-    const counters = tab === "portal" ? null : await Leads.countTabs(pool, broker, {}, { overdue: { overdue: true }, due_today: { dueToday: true }, no_answer: { noAnswer: true } });
+    const counters = tab === "portal" ? null : await Leads.countTabs(pool, broker,
+      // The same filters as the tiles' links keep, so a tile's number is what it opens.
+      { created, q: f.q, kind: f.kind, source: f.source, createdBy: f.createdBy, brokerId: f.brokerId, teamLeadId: f.teamLeadId, mine: f.mine, queue: ["uncontacted", "unassigned", "delayed-first-contact", "waiting-over-1h", "new-under-1h", "stuck", "viewings-tomorrow"].includes(req.query.queue) ? req.query.queue : undefined },
+      Object.fromEntries(Object.entries({ overdue: { overdue: true }, due_today: { dueToday: true }, no_answer: { noAnswer: true } }).map(([k, v]) => [k, { ...v, anyKind: f.anyKind, followKind: f.followKind }])));
     const unassigned = mayBulkAssign(broker) && tab !== "portal" ? (await Leads.listLeads(pool, broker, { queue: "unassigned", countOnly: true })).total : 0;
     const bulk = rows.length > 0 && mayBulkAssign(broker);
     const targets = bulk ? (manager ? brokers : (await activeBrokers(pool, broker.agency_id))
@@ -968,7 +971,7 @@ ${Stages.WANTS_UNIT.includes(lead.kind) || requests.length
           return html`<li data-request="${r.id}">${Card.requestSummary(r.filters, lang)} · <a href="/app/search?f=${SearchLink.encodeFilters(r.filters)}">${icon("units", 15)} ${r.matches.total} ${L(lang, "وحدة مناسبة", "fit now")}</a>${alertLabel}
   ${!canAct ? "" : r.alerts_enabled ? html`<form method="post" action="${path}/requests/alerts" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><input type="hidden" name="enabled" value="0">${Kit.button({ label: L(lang, "وقّف التنبيهات", "Pause alerts"), variant: "quiet", size: "sm" })}</form>` : elig.ok ? html`<form method="post" action="${path}/requests/alerts" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}"><input type="hidden" name="enabled" value="1">${Kit.button({ label: L(lang, "شغّل التنبيهات", "Resume alerts"), variant: "quiet", size: "sm" })}</form>` : ""}
   ${!canAct ? "" : html`<form method="post" action="${path}/requests/fulfil" class="inline">${hidden}<input type="hidden" name="request" value="${r.id}">${Kit.button({ label: L(lang, "اتنفذ", "Fulfilled"), variant: "quiet", size: "sm", icon: "check" })}</form>
-  ${refineForm(r.filters, lang, { action: `${path}/requests`, method: "post", hidden: html`${hidden}<input type="hidden" name="request" value="${r.id}">`, summary: L(lang, "عدّل الطلب", "Edit request"), submit: L(lang, "حفظ التعديل", "Save changes"), clear: null, places: false })}
+  ${refineForm(r.filters, lang, { action: `${path}/requests/edit`, method: "post", hidden: html`${hidden}<input type="hidden" name="request" value="${r.id}">`, summary: L(lang, "عدّل الطلب", "Edit request"), submit: L(lang, "حفظ التعديل", "Save changes"), clear: null, places: false })}
   <form method="post" action="${path}/requests/delete" class="inline" data-confirm="${L(lang, `تمسح الطلب «${Card.requestSummary(r.filters, lang)}»؟ مش هينفع ترجع.`, `Remove the request “${Card.requestSummary(r.filters, lang)}”? This can't be undone.`)}">${hidden}<input type="hidden" name="request" value="${r.id}">${Kit.button({ label: L(lang, "امسح", "Remove"), variant: "quiet", danger: true, size: "sm", icon: "trash" })}</form>`}
   ${r.matches.rows.length
     ? html`<ul>${r.matches.rows.slice(0, 3).map(
@@ -1355,7 +1358,7 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     return leadPage(req, res, lead, { status: 422, notice: `${L(langOf(req), "الوحدة دي مش متاحة.", "This unit isn't available.")}` });
   });
   write("lang", (req, lead, version) => Leads.setLang(pool, actor(req), lead.id, req.body.lang, { version }), "lang");
-  write("requests", (req, lead) => {
+  const saveLeadRequest = (req, lead) => {
     const filters = SearchLink.filtersFromForm(req.body);
     const editing = String(req.body.request || "");
     // A typed budget that could not be read ("0", "-5", words) is refused, never dropped with "saved".
@@ -1363,7 +1366,9 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     if (badBudget) return { error: "request_budget" };
     if (editing) return LeadRequests.editRequest(pool, actor(req), lead.id, editing, (old) => ({ filters: LeadRequests.editFromForm(old, req.body, langOf(req)) }));
     return LeadRequests.saveRequest(pool, actor(req), lead.id, filters);
-  }, "request");
+  };
+  write("requests", saveLeadRequest, "request");
+  write("requests/edit", saveLeadRequest, "request");
   write("offers", (req, lead, version) => LeadOffers.add(pool, actor(req), lead.id, { amount: req.body.amount, by: req.body.by, unit: req.body.unit, validUntil: req.body.valid_until, deposit: req.body.deposit }, { version }), "offer");
   write("offers/answer", (req, lead) => LeadOffers.answer(pool, actor(req), lead.id, req.body.offer, req.body.status), "offer");
   write("requests/delete", (req, lead) => LeadRequests.removeRequest(pool, actor(req), lead.id, req.body.request), "request_removed");

@@ -216,6 +216,10 @@ function mountWeb(app, { pool, config }) {
     }
     next();
   });
+  priv.use((req, res, next) => {
+    res.locals.capPage = (message, lang) => page(req, res, { title: message, body: Kit.errorPage({ code: 429, glyph: "bell", title: message, action: Kit.button({ href: "/app/", label: lang === "en" ? "Home" : "الرئيسية", icon: "home" }) }) }, 429);
+    next();
+  });
   for (const p of pages.PRIVATE) p.register(priv, ctx);
   web.use(priv);
 

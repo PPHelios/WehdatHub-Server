@@ -23,7 +23,15 @@ const chk = (on) => (on ? raw(" checked") : "");
 const WHEN_OPTS = { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" };
 const WHEN_EN = new Intl.DateTimeFormat("en-GB", WHEN_OPTS);
 const WHEN_AR = new Intl.DateTimeFormat("ar-EG-u-nu-latn", WHEN_OPTS);
-const when = (d, lang) => (d ? (lang === "en" ? WHEN_EN : WHEN_AR).format(new Date(d)) : "");
+// The year shows only when it is not this one (a follow-up set for next year, an old entry).
+const WHEN_YEAR = { en: new Intl.DateTimeFormat("en-GB", { ...WHEN_OPTS, year: "numeric" }), ar: new Intl.DateTimeFormat("ar-EG-u-nu-latn", { ...WHEN_OPTS, year: "numeric" }) };
+const cairoYear = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", year: "numeric" });
+function when(d, lang) {
+  if (!d) return "";
+  const at = new Date(d);
+  if (cairoYear.format(at) !== cairoYear.format(new Date())) return WHEN_YEAR[lang === "en" ? "en" : "ar"].format(at);
+  return (lang === "en" ? WHEN_EN : WHEN_AR).format(at);
+}
 const leadPath = (lead, sub = "") => `/app/leads/${Card.refLabel(lead.ref)}${sub}`;
 
 // Same colours as the app's stageTone (components/LeadCard.tsx).

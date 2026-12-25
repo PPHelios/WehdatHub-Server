@@ -86,7 +86,7 @@ test("editing a request keeps its alerts state and the filters the short form do
   const web = await signIn(h, "broker");
   const page = (await web.agent.get("/app/leads/L-0001")).text;
   expect(page).toContain(`name="request" value="${old.id}"`);
-  const posted = await web.agent.post("/app/leads/L-0001/requests").set("X-CSRF-Token", web.csrf).type("form").send({ request: old.id, place: "التجمع", type: "villa", price_max: "7000000", bedrooms_min: "3", listing_type: "sale" });
+  const posted = await web.agent.post("/app/leads/L-0001/requests/edit").set("X-CSRF-Token", web.csrf).type("form").send({ request: old.id, place: "التجمع", type: "villa", price_max: "7000000", bedrooms_min: "3", listing_type: "sale" });
   expect(posted.status).toBe(303);
   const rows = await h.query("SELECT filters FROM saved_searches WHERE lead_id IS NOT NULL");
   expect(rows).toHaveLength(1);

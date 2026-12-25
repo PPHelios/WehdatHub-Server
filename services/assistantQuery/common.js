@@ -66,7 +66,7 @@ function buildUnitAppliedFilters(filters, marketLock, en) {
   else if (f.listing_type === "rent") out.push(en ? "Type: Rent" : "الغرض: إيجار");
   if (Array.isArray(f.property_types) && f.property_types.length) out.push(f.property_types.join("/"));
   if (Array.isArray(f.places) && f.places.length) out.push(f.places.map((p) => p.key).join(", "));
-  else if (Array.isArray(f.place_terms) && f.place_terms.length) out.push(f.place_terms.join(", "));
+  else if (f.area_scope?.names?.length || (Array.isArray(f.place_terms) && f.place_terms.length)) out.push([...(f.area_scope?.names || []), ...(f.place_terms || [])].join(", "));
   if (f.price_max != null) out.push(en ? `Price <= ${f.price_max}` : `السعر <= ${f.price_max}`);
   if (f.price_min != null) out.push(en ? `Price >= ${f.price_min}` : `السعر >= ${f.price_min}`);
   if (f.bedrooms_min != null) out.push(en ? `${f.bedrooms_min}+ beds` : `${f.bedrooms_min}+ غرف`);

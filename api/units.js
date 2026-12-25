@@ -92,7 +92,9 @@ function register(api, { pool }) {
     // Filters: one reader for the website and the app (domain/unitFilters.js).
     // Older apps get `old` only; with `dashboard` it would drop the auto-hidden units.
     const f = UnitFilters.read(review ? { ...q, old: undefined } : q, { isOwner: Authz.isAgencyOwner(broker), status });
-    UnitFilters.appendTo(where, args, UnitFilters.conditions(f, { brokerId: broker.id, alias: "listings", compound: q.compound ? String(q.compound).slice(0, 120) : "" }));
+    const wanted = q.compound ? String(q.compound).slice(0, 120) : "";
+    const area = UnitFilters.areaOf(wanted); // an area typed where a compound goes filters the whole area
+    UnitFilters.appendTo(where, args, UnitFilters.conditions(f, { brokerId: broker.id, alias: "listings", compound: area ? "" : wanted, area }));
     if (q.addedFrom || q.addedTo) {
       const range = require("../domain/assistantRouter").resolveInterval({ from: q.addedFrom, to: q.addedTo });
       if (range.error || !q.addedFrom || !q.addedTo) return res.status(422).json({ error: range.error || "invalid_range" });

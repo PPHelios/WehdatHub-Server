@@ -212,16 +212,18 @@
   }
 
 
-  // Notes of up to 1000 characters: warn and hold the save instead of the browser silently cutting what was typed or pasted.
+  // Notes (1000 characters), searches and questions (data-warn-limit): warn and hold the send instead of the browser silently
+  // cutting what was typed or pasted.
   function noteLimit(el) {
-    if (!el.matches || !el.matches('textarea[maxlength="1000"], input[maxlength="1000"]')) return;
+    if (!el.matches || !el.matches('textarea[maxlength="1000"], input[maxlength="1000"], [data-warn-limit][maxlength]')) return;
+    el.setAttribute("data-limit", el.getAttribute("maxlength"));
     el.removeAttribute("maxlength");
-    el.setAttribute("data-limit", "1000");
   }
   function checkNote(el) {
-    if (!el.getAttribute || el.getAttribute("data-limit") !== "1000") return;
-    var over = el.value.length - 1000;
-    var msg = over > 0 ? (document.documentElement.lang === "en" ? "Too long: remove " + over + " characters (1000 at most)." : "النص طويل: شيل " + over + " حرف (الحد ١٠٠٠).") : "";
+    var limit = el.getAttribute && Number(el.getAttribute("data-limit"));
+    if (!limit) return;
+    var over = el.value.length - limit;
+    var msg = over > 0 ? (document.documentElement.lang === "en" ? "Too long: remove " + over + " characters (" + limit + " at most)." : "النص طويل: شيل " + over + " حرف (الحد " + limit + ").") : "";
     el.setCustomValidity(msg);
     var note = el.nextElementSibling;
     if (!note || !note.hasAttribute("data-limit-warning")) {
@@ -235,7 +237,7 @@
     note.textContent = msg;
   }
   function noteLimits(root) {
-    (root.querySelectorAll ? root : document).querySelectorAll('[maxlength="1000"]').forEach(function (el) { noteLimit(el); checkNote(el); });
+    (root.querySelectorAll ? root : document).querySelectorAll('[maxlength="1000"], [data-warn-limit][maxlength]').forEach(function (el) { noteLimit(el); checkNote(el); });
   }
   document.addEventListener("DOMContentLoaded", function () { noteLimits(document); });
   document.addEventListener("htmx:afterSwap", function (e) { noteLimits(e.target || document); });

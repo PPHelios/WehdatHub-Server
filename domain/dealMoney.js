@@ -82,4 +82,8 @@ function amountsText(totals) {
   return parts.join(" + ") || "0 EGP";
 }
 
-module.exports = { latinDigits, currencyDigits, decimalAmount, amountsText, parseMinor, payoutOwed, estimateEgp };
+/** For screens: "284000.00 EGP" reads as "284,000 EGP" (cents only when there are any), and "284,000 ج.م" in Arabic. */
+const moneyWords = (text, en) => String(text).replace(/(\d+)(\.\d+)? (EGP|USD|EUR)/g, (_, whole, cents = "", code) =>
+  `${Number(whole).toLocaleString("en-US")}${/^\.0*$/.test(cents) ? "" : cents} ${!en && code === "EGP" ? "ج.م" : code}`);
+
+module.exports = { moneyWords, latinDigits, currencyDigits, decimalAmount, amountsText, parseMinor, payoutOwed, estimateEgp };

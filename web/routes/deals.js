@@ -10,7 +10,7 @@ const crypto = require("crypto");
 const Deals = require("../../services/deals");
 const { parseCommission } = require("../../lib/deals");
 const DealMoney = require("../../services/dealMoney");
-const { decimalAmount } = require("../../domain/dealMoney");
+const { decimalAmount, moneyWords } = require("../../domain/dealMoney");
 const Leases = require("../../services/leases");
 const { inputFromForm: inputOf, correctionFrom } = require("../../lib/dealForm");
 const Leads = require("../../services/leads");
@@ -62,7 +62,7 @@ function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
     ${writable && owed ? form("receive_all", "", t("اتحصل كله", "All received")) : ""}</div>
     ${writable ? html`<p class="muted">${t("الصفقة بتبقى «اتحصّلت» لوحدها لما كل المبلغ المتفق عليه يوصل الشركة.", "The deal turns Collected by itself once every agreed amount reaches the office.")}</p>` : ""}
     ${(data.personal || []).map((row) => {
-      const value = (minor) => `${decimalAmount(minor, row.currency)} ${row.currency}`;
+      const value = (minor) => moneyWords(`${decimalAmount(minor, row.currency)} ${row.currency}`, lang === "en");
       return html`<div class="stack deal-balance"><h3>${labels[row.payer]} · ${row.currency}</h3>
         ${Ui.recordFacts([
           [t("نصيبك المتفق عليه", "Your agreed earnings"), amount(value(row.earn_minor))],
@@ -75,7 +75,7 @@ function dealMoneySection({ lang, endpoint, hidden, data, writable, manager }) {
       </div>`;
     })}
     ${data.balances.map((row) => {
-      const moneyField = (minor) => `${decimalAmount(minor, row.currency)} ${row.currency}`;
+      const moneyField = (minor) => moneyWords(`${decimalAmount(minor, row.currency)} ${row.currency}`, lang === "en");
       const balance = html`<input type="hidden" name="balanceId" value="${row.id}">`;
       const pending = (data.pending || []).filter((entry) => entry.balance_id === row.id);
       const allocations = (data.allocations || []).filter((entry) => entry.balance_id === row.id);
@@ -191,9 +191,9 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
        [summary.with_brokers, summary.scope === "agency" ? l("تحصيل الشهر لسه مع البروكرز", "This month's collections still with brokers") : l("تحصيل الشهر لسه معاك", "This month's collections still with you")]]
       .filter(([figure]) => figure?.original.length).map(([figure, label, metric]) => html`<div class="stack ui-money-fig">
         <div class="ui-mini-head"><span>${label}</span>${drill && metric ? Kit.button({ href: `/app/deals/cash?metric=${metric}&from=${summary.from}&to=${summary.to}`, variant: "quiet", size: "sm", label: `${l("افتح القايمة بالتواريخ", "Open the dated list")} ›`, data: { "money-drill": metric } }) : ""}</div>
-        <p dir="ltr" class="ui-money-total">${figure.original.join(" + ") || "0 EGP"}
+        <p dir="${lang === "en" ? "ltr" : "auto"}" class="ui-money-total">${moneyWords(figure.original.join(" + ") || "0 EGP", lang === "en")}
           ${figure.egp.missing.length ? l("· تقدير الجنيه ناقص", "· EGP estimate incomplete")
-            : figure.original.length && figure.original.join(" + ") !== figure.egp.display ? `≈ ${figure.egp.display}` : ""}</p>
+            : figure.original.length && figure.original.join(" + ") !== figure.egp.display ? `≈ ${moneyWords(figure.egp.display, lang === "en")}` : ""}</p>
         ${Object.keys(figure.amounts).map((currency) => {
           const weeks = figure.weekly.filter((row) => row.currency === currency);
           return weeks.length > 1 ? html`<div><span class="ui-muted ui-small" dir="ltr">${currency} · ${l("أسبوع", "Week")}</span>${columns(weeks.map((row) => ({ label: String(row.week + 1), value: Number(row.amount), text: `${row.amount} ${currency}` })), { title: `${label} · ${currency}`, lang })}</div>` : "";

@@ -113,7 +113,7 @@ ${error ? Kit.notice({ tone: "bad", data: { "assistant-error": error }, text: Ai
 <form method="post" action="/app/ask" class="ui-card stack assistant-compose" data-search-form>
   ${report?.nextContext ? html`<input type="hidden" name="context" value="${JSON.stringify(report.nextContext)}">` : ""}
   <label>${L(lang, "سؤالك", "Your question")}
-  <textarea name="q" rows="3" maxlength="${A.MAX_QUESTION}" required placeholder="${L(lang, "مثلا: امتى استلام بادية؟ مين من الليدز عايز 3 أوض في زايد؟ ورايا إيه النهارده؟", "e.g. When is Badya's delivery? Which of my clients want 3 bedrooms in Zayed? What's due today?")}">${question}</textarea></label>
+  <textarea name="q" rows="3" maxlength="${A.MAX_QUESTION}" data-warn-limit required placeholder="${L(lang, "مثلا: امتى استلام بادية؟ مين من الليدز عايز 3 أوض في زايد؟ ورايا إيه النهارده؟", "e.g. When is Badya's delivery? Which of my clients want 3 bedrooms in Zayed? What's due today?")}">${question}</textarea></label>
   <div class="row wrap between assistant-compose-bar">
     <label class="row assistant-mode-pick">${L(lang, "الوضع", "Mode")}
       <select name="mode">${MODES.map((value) => html`<option value="${value}"${value === (mode || "auto") ? html` selected` : ""}>${L(lang, ...MODE_LABELS[value])}</option>`)}</select>
