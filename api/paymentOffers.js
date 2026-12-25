@@ -20,6 +20,7 @@ function register(api, { pool }) {
     });
 
   route("get", "/payment/source", (me, req) => Offers.source(pool, me, req.query));
+  route("post", "/payment/resale-fill", (me, req) => Offers.fillResale(pool, me, req.body?.unit));
   route("post", "/payment/quote", (me, req) => Offers.quote(pool, me, req.body || {}));
   route("get", "/payment/fit", (me, req) => Offers.fit(pool, me, req.query));
   route("post", "/payment/offers", (me, req) => Offers.create(pool, me, req.body || {}), 201);
@@ -28,7 +29,7 @@ function register(api, { pool }) {
   route("post", "/payment/offers/:id/approve", (me, req) => Offers.approve(pool, me, req.params.id));
   route("post", "/payment/offers/:id/decline", (me, req) => Offers.decline(pool, me, req.params.id, { note: req.body?.note || "" }));
   route("post", "/payment/offers/:id/revoke", (me, req) => Offers.revoke(pool, me, req.params.id));
-  route("post", "/payment/offers/:id/send", (me, req) => Offers.send(pool, me, req.params.id));
+  route("post", "/payment/offers/:id/send", (me, req) => Offers.send(pool, me, req.params.id, { commission: req.body?.commission, commission_currency: req.body?.commission_currency }));
   route("get", "/payment/offers/:id/pdf", async (me, req, res) => {
     const out = await Offers.pdf(pool, me, req.params.id);
     if (!out.error) res.set({ "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${out.filename}"` }).send(out.pdf);

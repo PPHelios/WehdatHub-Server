@@ -44,19 +44,28 @@ async function sheetPage(file) {
   return { list: [{ label: 1, mime: "text/plain", data: Buffer.from(text, "utf8"), fingerprint }], pdf: null };
 }
 
+/** The project's notes (and the developer's usual terms) as one text page. */
+async function notesPage(db, project) {
+  const { rows } = project.developer_id ? await db.query("SELECT usual_payment_terms FROM developers WHERE id = $1 AND agency_id = $2", [project.developer_id, project.agency_id]) : { rows: [] };
+  const text = [project.notes, rows[0]?.usual_payment_terms].filter((v) => String(v || "").trim()).join("\n").slice(0, MAX_SHEET_CHARS);
+  if (!text) return { error: "NO_PLANS" };
+  const fingerprint = `${P.VERSION}:notes:${crypto.createHash("sha256").update(text).digest("hex")}`;
+  return { list: [{ label: 1, mime: "text/plain", data: Buffer.from(text, "utf8"), fingerprint }], pdf: null };
+}
+
 /**
- * Reads the file into a preview of plans (kept on the project) and keeps the file under Materials.
+ * Reads the file (or, with fromNotes, the project's notes) into a preview of plans (kept on the project) and keeps the file under Materials.
  * @returns {Promise<{ ok, plans, cut, read, reused, failed } | { error, left?, needed? }>} cut = plans found past the most shown.
  */
-async function read(pool, actor, projectId, { files = [], pages = "" } = {}, { now = new Date() } = {}) {
+async function read(pool, actor, projectId, { files = [], pages = "", fromNotes = false } = {}, { now = new Date() } = {}) {
   if (!isManager(actor)) return { error: "forbidden" };
   const project = await projectOf(pool, actor, projectId);
   if (!project) return { error: "not_found" };
   if (!(await PriceReading.settingOf(pool, actor.agency_id)).enabled) return { error: "OFF" };
-  if (!files.length) return { error: "NO_FILE" };
+  if (!files.length && !fromNotes) return { error: "NO_FILE" };
   const sheet = files.find((f) => SHEET_RE.test(f.originalname || ""));
   if (sheet && files.length > 1) return { error: "ONE_PDF" };
-  const got = sheet ? await sheetPage(sheet) : await PriceReading.pagesOf(files, pages, { version: P.VERSION, maxPages: P.MAX_PAGES });
+  const got = fromNotes ? await notesPage(pool, project) : sheet ? await sheetPage(sheet) : await PriceReading.pagesOf(files, pages, { version: P.VERSION, maxPages: P.MAX_PAGES });
   if (got.error) return got;
   const r = await PriceReading.readPages(pool, actor, project.id, got.list, { prompt: P.PROMPT, parse: P.plansFromAnswer, operationType: "plans_read", now });
   if (r.error) return r;
@@ -67,11 +76,11 @@ async function read(pool, actor, projectId, { files = [], pages = "" } = {}, { n
   if (!plans.length) return { error: "NO_PLANS", failed: r.failed };
 
   // The file stays with the project's materials (internal). A sheet is kept as is; a PDF or photos as uploaded.
-  const fileName = String((sheet || got.pdf || files[0]).originalname || "plans").slice(0, 200);
-  for (const f of sheet ? [] : files.slice(0, P.MAX_PAGES)) await Catalogue.uploadMaterial(pool, actor, project.id, f, { label: `💳 ${String(f.originalname || "plans").slice(0, 70)}`, kind: "other" });
+  const fileName = fromNotes ? "" : String((sheet || got.pdf || files[0]).originalname || "plans").slice(0, 200);
+  for (const f of fromNotes || sheet ? [] : files.slice(0, P.MAX_PAGES)) await Catalogue.uploadMaterial(pool, actor, project.id, f, { label: `💳 ${String(f.originalname || "plans").slice(0, 70)}`, kind: "other" });
   if (sheet) await Catalogue.uploadMaterial(pool, actor, project.id, sheet, { label: `💳 ${fileName.slice(0, 70)}`, kind: "other" });
 
-  const draft = { plans, cut, applied: project.plans_draft?.applied || null, file_name: fileName, pages: got.list.map((p) => p.label), failed: r.failed, read_at: now.toISOString() };
+  const draft = { plans, cut, applied: project.plans_draft?.applied || null, file_name: fileName, from_notes: fromNotes, pages: got.list.map((p) => p.label), failed: r.failed, read_at: now.toISOString() };
   await pool.query("UPDATE projects SET plans_draft = $3::jsonb WHERE id = $1 AND agency_id = $2", [project.id, actor.agency_id, JSON.stringify(draft)]);
   return { ok: true, plans, cut, read: r.read, reused: r.reused, failed: r.failed };
 }

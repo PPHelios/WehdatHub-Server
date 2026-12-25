@@ -65,7 +65,7 @@ const PLAN_READ_ERRORS = {
   too_many_pages: [`${PR.MAX_PAGES} صفحات بالكتير.`, `At most ${PR.MAX_PAGES} pages.`],
   ALLOWANCE: ["رصيد الشهر مش كفاية.", "This month's credits aren't enough."],
   AI_FAILED: ["القراءة فشلت؛ جرب تاني.", "Reading failed; try again."],
-  NO_PLANS: ["ملقيناش أنظمة سداد في الملف.", "No payment plans found in the file."]
+  NO_PLANS: ["ملقيناش أنظمة سداد.", "No payment plans found."]
 };
 
 /** The plans file reader (managers, when document reading is on) and the preview to tick, edit and save. */
@@ -84,7 +84,7 @@ function plansReadSection(lang, project, reading, query = {}) {
       : "";
   const preview = draft?.plans?.length
     ? html`<form method="post" action="${base}/plans/draft/apply" class="stack" data-plans-draft>
-    <p>${icon("spark", 16)} ${L(lang, `أنظمة اتقرت من ${draft.file_name}. علّم اللي عايزه، عدّل لو محتاج، واحفظ.`, `Plans read from ${draft.file_name}. Tick the ones you want, edit if needed, and save.`)}</p>
+    <p>${icon("spark", 16)} ${L(lang, `أنظمة اتقرت من ${draft.from_notes ? "ملاحظات المشروع" : draft.file_name}. علّم اللي عايزه، عدّل لو محتاج، واحفظ.`, `Plans read from ${draft.from_notes ? "the project notes" : draft.file_name}. Tick the ones you want, edit if needed, and save.`)}</p>
     ${draft.cut > 0 ? Kit.notice({ tone: "warn", data: { "plans-cut": true }, text: L(lang, `الملف فيه أنظمة أكتر: بنعرض أول ${PR.MAX_PLANS} بس، و${draft.cut} مش ظاهرين. ضيفهم بإيدك لو محتاجهم.`, `The file has more plans: only the first ${PR.MAX_PLANS} are shown, ${draft.cut} are not. Add them by hand if you need them.`) }) : ""}
     ${draft.plans.map((pl, i) => html`<fieldset data-draft-plan="${i}"><legend><label><input type="checkbox" name="pick" value="${i}" checked> ${pl.name}</label></legend>
       <div class="row">
@@ -106,7 +106,9 @@ function plansReadSection(lang, project, reading, query = {}) {
     <label>${L(lang, "الصفحات (للـ PDF)", "Pages (for a PDF)")} <input name="pages" dir="ltr" placeholder="1-3" maxlength="40"></label>
     <p class="muted">${L(lang, `${PR.MAX_PAGES} صفحات بالكتير (الشيت بصفحة)، من صفحات الشهر (فاضل ${reading.left}). مفيش حاجة بتتحفظ قبل ما تراجع. الملف بيتحفظ في الملفات (داخلي).`, `At most ${PR.MAX_PAGES} pages (a sheet counts as one), from this month's pages (${reading.left} left). Nothing is saved until you check it. The file is kept under Materials (internal).`)}</p>
     ${Kit.button({ label: L(lang, "اقرا الأنظمة", "Read the plans"), variant: "quiet" })}
-  </form>`
+  </form>${String(project.notes || "").trim()
+      ? html`<form method="post" action="${base}/plans/read" data-plans-notes><input type="hidden" name="from_notes" value="1">${Kit.button({ label: L(lang, "اقرا الأنظمة من ملاحظات المشروع", "Read the plans from the project notes"), variant: "quiet", icon: "spark" })}</form>`
+      : ""}`
     : "";
   return notice || preview || form ? html`<section class="ui-card stack" id="plans-read">${notice}${preview}${form}</section>` : "";
 }
@@ -686,7 +688,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     if (!isManager(broker)) return forbidden(req, res);
     const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
     if (!gate.allowed) return res.status(429).type("text/plain").send(L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment."));
-    const r = await PlanReading.read(pool, broker, req.params.id, { files: req.files?.doc || [], pages: req.body.pages });
+    const r = await PlanReading.read(pool, broker, req.params.id, { files: req.files?.doc || [], pages: req.body.pages, fromNotes: req.body.from_notes === "1" });
     if (r.error === "not_found") return notFound(req, res);
     if (r.error) return res.redirect(303, `/app/catalogue/projects/${req.params.id}?plans_error=${encodeURIComponent(r.error)}${r.error === "ALLOWANCE" ? `&left=${r.left}&needed=${r.needed}` : ""}#plans-read`);
     return res.redirect(303, `/app/catalogue/projects/${req.params.id}#plans-read`);
