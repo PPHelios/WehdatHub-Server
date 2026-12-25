@@ -54,7 +54,9 @@ function register(web, { pool, page }) {
     const platform = AdText.PLATFORM_KEYS.includes(req.query.platform) ? req.query.platform : AdText.PLATFORM_KEYS.includes(prefs.last) ? prefs.last : "facebook";
     const explicit = ["lang", "price", "contact", "logo"].some((k) => req.query[k] !== undefined);
     const saved = prefs[platform] || {};
-    const opts = AdText.normalizeOptions({ platform, ...(explicit ? req.query : saved), hooks: req.query.hooks !== undefined ? [].concat(req.query.hooks) : saved.hooks });
+    // The form sends logo=0 before the ticked box's logo=1 (the last one wins), and no hooks at all when none is ticked.
+    const asked = { ...req.query, logo: [].concat(req.query.logo ?? []).pop(), hooks: req.query.hooks ?? [] };
+    const opts = AdText.normalizeOptions({ platform, ...(explicit ? asked : { ...saved, hooks: req.query.hooks ?? saved.hooks }) });
     res.cookie(PREFS_COOKIE, JSON.stringify({ ...prefs, last: platform, [platform]: { lang: opts.lang, price: opts.price, contact: opts.contact, logo: opts.logo ? "1" : "0", hooks: opts.hooks } }), { path: "/app", maxAge: 365 * 24 * 3600 * 1000, sameSite: "lax", secure: Boolean(getConfig().isProd), httpOnly: true });
 
     const { ad, warnings, hooks, images, hasLogo, logoVersion, platform: p, source } = await AdPrepare.prepare(pool, listing, broker, opts);
