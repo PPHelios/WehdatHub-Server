@@ -196,20 +196,25 @@ async function attentionCounts(pool, viewer, now, scope) {
  */
 async function quietBrokers(pool, viewer, now, scope) {
   if (scope === "me") return 0;
+  return (await quietBrokerNames(pool, viewer, now)).length;
+}
+
+/** Who those brokers are. */
+async function quietBrokerNames(pool, viewer, now = new Date()) {
   const manager = Authz.isManager(viewer);
-  if (!manager && !Authz.isTeamLead(viewer)) return 0;
+  if (!manager && !Authz.isTeamLead(viewer)) return [];
   const Discipline = require("../domain/discipline");
   const team = manager ? "" : "AND b.team_lead_id = $4";
   const args = [viewer.agency_id, new Date(now.getTime() - 48 * 3600 * 1000).toISOString(), Discipline.UPDATE_EVENT_KINDS, ...(manager ? [] : [viewer.id])];
   const { rows } = await pool.query(
-    `SELECT count(*)::int AS n FROM brokers b
+    `SELECT b.name FROM brokers b
       WHERE b.agency_id = $1 AND b.is_active AND b.role = 'broker' ${team}
         AND EXISTS (SELECT 1 FROM leads l WHERE ${Vis.leads("l")} AND l.agency_id = $1 AND l.assigned_broker_id = b.id AND l.stage NOT IN ${Stages.CLOSED_SQL})
         AND NOT EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = $1 AND e.broker_id = b.id AND e.undone_at IS NULL
-                         AND e.created_at >= $2 AND e.kind = ANY($3::text[]))`,
+                         AND e.created_at >= $2 AND e.kind = ANY($3::text[])) ORDER BY b.name`,
     args
   );
-  return rows[0].n;
+  return rows.map((r) => r.name);
 }
 
 /** The lead counts behind the Home tiles, with the oldest item of the ones that show an age. */
@@ -706,4 +711,4 @@ async function overduePage(pool, viewer, offset) {
   return await oldUnits(pool, viewer, await scopeIds(pool, viewer), new Date(), 20, offset) || { total: 0, items: [] };
 }
 
-module.exports = { homeTiles, reminderFor, summarizeIntake, homeScope, homeScopes, scopeName, homeLeadScope, attentionCounts, build, SECTIONS, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };
+module.exports = { quietBrokerNames, homeTiles, reminderFor, summarizeIntake, homeScope, homeScopes, scopeName, homeLeadScope, attentionCounts, build, SECTIONS, tasksOf, oldUnitsFor, oldUnits, scopeIds, home, homeShowings, performance, overduePage, OLD_AFTER_DAYS };

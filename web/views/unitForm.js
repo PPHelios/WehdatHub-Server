@@ -171,7 +171,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     ${select("currency", L(lang, "العملة", "Currency"), v.currency, [["", "EGP"], ["USD", "USD"], ["EUR", "EUR"]])}
     ${select("rent_period", L(lang, "الإيجار", "Rent period"), v.rent_period, [["", "—"], ["monthly", L(lang, "شهري", "Monthly")], ["yearly", L(lang, "سنوي", "Yearly")]], { rule: { showIf: "listing_type=rent" } })}
     ${input("area_value", L(lang, "المساحة م² * (المباني للفلل)", "Area m² * (BUA for villas)"), v.area_value, { type: "number", extra: ' min="0" step="any"' })}
-    ${input("bedrooms", L(lang, "الغرف *", "Bedrooms *"), v.bedrooms, { type: "number", extra: ' min="0"' })}
+    ${input("bedrooms", L(lang, "الغرف *", "Bedrooms *"), v.bedrooms, { type: "number", extra: ' min="0"', rule: { types: [...Rules.APARTMENT_LIKE, ...Rules.VILLA_LIKE] } })}
     ${input("bathrooms", L(lang, "الحمامات", "Bathrooms"), v.bathrooms, { type: "number", extra: ' min="0"' })}
     ${input("floor_level", L(lang, "الدور (0 = أرضي)", "Floor (0 = ground)"), v.floor_level, { type: "number", rule: { types: Rules.FIELD_TYPES.floor_level } })}
     ${select("finishing", L(lang, "التشطيب", "Finishing"), v.finishing, [["", "—"], ...Object.entries(Describe.FINISHING_LABELS).map(([k, p]) => [k, pick(p, lang)])])}

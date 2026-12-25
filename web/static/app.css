@@ -924,6 +924,7 @@ select.need { border: 2px solid var(--brand); }
   body.has-tabbar { --tabbar-h: 0px; --sidebar-width: 224px; padding-block-end: 0; padding-inline-start: var(--sidebar-width); }
   .tabbar:not(.de), .tabbar.de, .tabbar.crm { display: none; }
   .has-tabbar > .top { margin-inline-start: calc(-1 * var(--sidebar-width)); }
+  .has-tabbar > .top { z-index: 26; } /* the logo sits over the side menu, never under it */
   .sidemenu { position: fixed; inset-inline-start: 0; inset-block: 58px 0; inline-size: var(--sidebar-width); z-index: 25; display: flex; flex-direction: column; gap: 2px; padding: 14px 12px; overflow-y: auto; background: var(--card); border-inline-end: 1px solid var(--line); }
   .sidemenu a { display: flex; align-items: center; gap: 9px; min-block-size: 36px; padding: 5px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; font-weight: 500; font-size: var(--t-body-sm); transition: background 0.15s var(--ease), color 0.15s var(--ease); }
   .sidemenu .ico { inline-size: 18px; block-size: 18px; flex: none; }

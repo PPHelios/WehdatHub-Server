@@ -12,6 +12,7 @@ const LeadCommand = require("./leadCommand");
 const Leads = require("./leads");
 const Viewings = require("./viewings");
 
+const UNIT_IN_TEXT = /(?:\s+(?:على|علي|في|لوحد[ةه]|للوحد[ةه]|الوحد[ةه]|وحد[ةه]|on|for|at|unit))*\s+#?(?!L-?\d)([A-Za-z]{2,5}-?\d{2,5})(?=\s|$)/i;
 const KINDS = ["helper_call", "helper_followup_set", "helper_followup_done", "helper_viewing_set", "helper_viewing_move", "helper_viewing_done", "helper_viewing_cancel", "helper_assign", "helper_nudge"];
 const DAY_MS = 86400000;
 const DAYS = { today: 0, النهارده: 0, النهاردة: 0, انهارده: 0, اليوم: 0, tomorrow: 1, بكرة: 1, بكره: 1, بكرا: 1, "after tomorrow": 2, "بعد بكرة": 2, "بعد بكره": 2, "بعد بكرا": 2 };
@@ -210,8 +211,17 @@ async function resolveBroker(pool, actor, text, pickedId, en, clientPart, nameWi
 
 /** The preview for one of the helper's writes, or null when the text is not one of them. Writes nothing. */
 async function preview(pool, actor, text, { en, selection = null, now = new Date() } = {}) {
-  const cmd = readHelper(text, now);
+  let cmd = readHelper(text, now);
   if (!cmd) return null;
+  // A unit code in a booking belongs to the showing, not to the client's name or a note.
+  const coded = cmd.kind === "helper_viewing_set" ? UNIT_IN_TEXT.exec(digits(String(text))) : null;
+  if (coded) {
+    const unit = await require("../lib/listingStore").findByCode(pool, actor.agency_id, coded[1]);
+    if (!unit) return { intent: "lead_command", headline: en ? `No unit with code ${coded[1]}.` : `مفيش وحدة بالكود ${coded[1]}.`, cards: [], aiUsed: false };
+    cmd = readHelper(digits(String(text)).replace(coded[0], ""), now);
+    if (!cmd) return null;
+    cmd.unit = { id: unit.id, code: unit.code };
+  }
   const out = await previewOf(pool, actor, cmd, { en, selection, now });
   // A verbless "<client> لـ<broker>" is only taken when it is a full, exact write to confirm; anything else goes to the other readers.
   return cmd.verbless && !out?.confirmPayload ? null : out;
@@ -293,8 +303,8 @@ async function previewOf(pool, actor, cmd, { en, selection, now }) {
           [row(t("من", "From"), when(old.starts_at)), row(t("إلى", "To"), when(at))]));
     }
     const showing = cmd.kind === "helper_viewing_set";
-    return send(`${name} · ${when(at)}`, { kind: cmd.kind, ...base, at: at.toISOString(), note: cmd.when.note || null },
-      showing ? card(t("حجز معاينة", "Book a showing"), t("احجز المعاينة", "Book the showing"), t("المعاينة اتحجزت", "Showing booked"), [at_(at)])
+    return send(`${name} · ${when(at)}`, { kind: cmd.kind, ...base, at: at.toISOString(), note: cmd.when.note || null, ...(cmd.unit && { listingId: cmd.unit.id }) },
+      showing ? card(t("حجز معاينة", "Book a showing"), t("احجز المعاينة", "Book the showing"), t("المعاينة اتحجزت", "Showing booked"), [at_(at), ...(cmd.unit ? [row(t("الوحدة", "Unit"), cmd.unit.code)] : [])])
         : card(t("تذكير بمكالمة", "Call reminder"), t("احفظ التذكير", "Save the reminder"), t("اتحفظ التذكير", "Reminder saved"),
           [at_(at), ...(cmd.when.note ? [row(t("ملاحظة", "Note"), cmd.when.note)] : [])]));
   }
@@ -351,7 +361,7 @@ async function execute(pool, actor, cp, actionId) {
     case "helper_viewing_done":
       return Leads.completeFollowUp(pool, actor, cp.leadId, { version: cp.expectedVersion, requestId });
     case "helper_viewing_set":
-      return Viewings.schedule(pool, actor, cp.leadId, { at: new Date(cp.at), version: cp.expectedVersion, requestId });
+      return Viewings.schedule(pool, actor, cp.leadId, { at: new Date(cp.at), listing: cp.listingId ? { id: cp.listingId, agency_id: actor.agency_id } : null, version: cp.expectedVersion, requestId });
     case "helper_viewing_move":
       return Viewings.schedule(pool, actor, cp.leadId, { at: new Date(cp.at),
         listing: cp.listingId ? { id: cp.listingId, agency_id: actor.agency_id } : null,

@@ -2068,6 +2068,19 @@ label :is(input, select, textarea):is(:user-invalid, [aria-invalid="true"]) { bo
 
 /* Today: the live lead card (web/todayCards.js liveLeadsCard); the bar turns amber at half time, red in the last tenth. */
 .live-leads:empty { display: none; }
+.live-word { display: none; }
+/* Wide screens: one compact line per lead with worded buttons, and the day's list beside the live card. */
+@media (min-width: 920px) {
+  .live-lead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .live-lead > p { margin: 0; }
+  .live-lead .actions { margin-inline-start: auto; }
+  .live-lead .ui-iconbtn { display: inline-flex; gap: 6px; inline-size: auto; border-radius: 12px; padding-inline: 14px; }
+  .live-word { display: inline; }
+  main .today-workspace:has(> .live-leads:not(:empty)) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 16px; }
+  main .today-workspace:has(> .live-leads:not(:empty)) > * { grid-column: 1 / -1; min-width: 0; }
+  main .today-workspace:has(> .live-leads:not(:empty)) > .live-leads { grid-column: 1; grid-row: 1; margin: 0; }
+  main .today-workspace:has(> .live-leads:not(:empty)) > :is(#my-tasks, [data-start-here]) { grid-column: 2; grid-row: 1; }
+}
 .live-lead { display: grid; gap: 6px; padding-block: 10px; border-block-end: var(--ui-hair); }
 .live-lead:last-child { border-block-end: 0; }
 .live-lead-head { color: var(--ink); text-decoration: none; }

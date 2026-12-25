@@ -123,6 +123,7 @@ async function prepare(pool, actor, input = {}) {
     price = currency === "EGP" ? unit.price_value : require("../domain/fx").toEgp(unit.price_value, currency, await require("./fx").loadRates(pool, actor.agency_id));
     if (price === null) return { error: "unit_currency_price_needed", currency };
   }
+  if (input.commissionInvalid && !input.sides) return { error: "commission_missing" };
   const sides = Sides.fromSides(price, input.sides);
   if (sides?.error) return { error: sides.error };
   if (sides) input = { ...input, mode: sides.mode, pct: sides.pct, amount: sides.amount };
@@ -227,12 +228,13 @@ async function createDeal(pool, actor, input, { idemKey = null, unitVersion = nu
       if (d.listingId && d.unitCode) {
         lockedUnit = await Store.findByCode(client, actor.agency_id, d.unitCode, { forUpdate: true });
       }
+      if (isLive(d.status) && d.collectAll && !(await require("./dealMoney").canRecordMoney(client, actor))) return { error: "status_from_money" };
+      const conflicts = await findLiveConflicts(client, actor.agency_id, { leadId: d.leadId, listingId: d.listingId });
+      // A draft on a unit that already has a signed deal is warned about too.
+      if (d.listingId && !isReusableModel(lockedUnit) && conflicts.sameUnitDeals.length && !d.confirmDuplicate) {
+        return { warning: "duplicate_live_unit", deals: conflicts.sameUnitDeals.map((r) => ({ id: r.id, ref: refLabel(r.ref), status: r.status, deal_type: r.deal_type, closed_at: r.closed_at })) };
+      }
       if (isLive(d.status)) {
-        if (d.collectAll && !(await require("./dealMoney").canRecordMoney(client, actor))) return { error: "status_from_money" };
-        const conflicts = await findLiveConflicts(client, actor.agency_id, { leadId: d.leadId, listingId: d.listingId });
-        if (d.listingId && !isReusableModel(lockedUnit) && conflicts.sameUnitDeals.length && !d.confirmDuplicate) {
-          return { warning: "duplicate_live_unit", deals: conflicts.sameUnitDeals.map((r) => ({ id: r.id, ref: refLabel(r.ref), status: r.status, deal_type: r.deal_type, closed_at: r.closed_at })) };
-        }
         if (conflicts.otherUnitLeadDeals.length && !d.confirmLeadSecondUnit) {
           return { warning: "lead_other_unit_live", deals: conflicts.otherUnitLeadDeals.map((r) => ({ id: r.id, ref: refLabel(r.ref), status: r.status, unit_code: r.unit_code })) };
         }

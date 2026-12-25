@@ -64,7 +64,6 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: en ? "More" : "المزيد",
       body: html`${Kit.pageHeading({ title: en ? "More" : "المزيد" })}
-${["isDataEntry", "isCrmOwner"].some((is) => require("../../lib/authz")[is](broker)) ? "" : require("../views/coach").coachTip("shortMenu", broker, en ? "en" : "ar")}
 <a class="ui-card more-profile" href="/app/settings"><span class="more-avatar" aria-hidden="true">${[...(broker.name || "?")][0]}</span><span><strong>${broker.name}</strong><span class="muted">${req.session.agency?.name}</span></span></a>
 ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sections.map((n) => row(n.href, n.icon, en ? n.en : n.ar, "", n.desktop ? "desktop-only" : ""))}</ul></section>` : ""}
 <section class="ui-card list"><ul class="rows">
@@ -168,7 +167,7 @@ ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sectio
     const scope = ["agency", "team", "me"].includes(req.query.scope) ? req.query.scope : undefined;
     const rows = await Leases.list(pool, broker, { unassigned, expired: status === "expired", soon: status === "soon", scope });
     const open = people ? (unassigned ? rows.length : rows.filter((z) => z.unassigned && !z.done).length) : 0;
-    const card = (z) => html`<a class="ui-card tracking-record tracking-lease" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-row="${z.code}"><div class="row between"><span class="tracking-title">${icon("key", 17)} <bdi><b>${z.code}</b></bdi> <span class="muted">${z.tenant_name || "—"} · ${z.unassigned ? (en ? "No one following" : "من غير مسؤول") : z.broker_name}</span></span><span class="ui-pill ${z.done ? "ok" : z.daysLeft <= 60 ? "bad" : "info"}">${z.done ? icon("check", 14) : en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div><div class="muted ui-small">${z.ownerName ? `${en ? "Owner" : "المالك"}: ${z.ownerName} · ` : ""}<bdi dir="ltr">${z.end.toISOString().slice(0, 10)}</bdi></div></a>`;
+    const card = (z) => html`<a class="ui-card tracking-record tracking-lease" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-row="${z.code}"><div class="row between"><span class="tracking-title">${icon("key", 17)} <bdi><b>${z.code}</b></bdi> <span class="muted">${z.tenant_name || "—"} · ${z.unassigned ? (en ? "No one following" : "من غير مسؤول") : z.broker_name}</span></span><span class="ui-pill ${z.done ? "ok" : z.daysLeft <= 60 ? "bad" : "info"}">${z.done ? icon("check", 14) : z.daysLeft < 0 ? (en ? "Ended" : "خلص") : en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div><div class="muted ui-small">${z.ownerName ? `${en ? "Owner" : "المالك"}: ${z.ownerName} · ` : ""}<bdi dir="ltr">${z.end.toISOString().slice(0, 10)}</bdi></div></a>`;
     const list = html`<div class="stack" data-leases>${rows.map((z, i) => (people && !z.done ? html`${kit.checkbox({ name: "codes", value: z.code, checked: unassigned && i < 200, label: z.code })}${card(z)}` : card(z)))}</div>`;
     const refused = ["codes", "assignee", "lease_private", "lease_too_many"].includes(req.query.error) ? require("../../lib/errorText").of(req.query.error, en ? "en" : "ar") : "";
     const kept = /^[1-9]\d{0,2}$/.test(String(req.query.kept || "")) ? Number(req.query.kept) : 0;
@@ -267,10 +266,10 @@ function todayPage({ broker, agency, actions, steps, day, now, en, taskPage, age
   <div class="ui-row home-search-links">${Kit.button({ href: "/app/search", variant: "quiet", size: "sm", icon: "search", label: en ? "Search with filters" : "بحث بالفلاتر" })}${require("../../lib/authz").isDataEntry(broker) ? "" : Kit.button({ href: "/app/ask", variant: "quiet", size: "sm", icon: "chat", label: en ? "Ask the assistant" : "اسأل المساعد" })}</div>
 </section>
 ${reminderRow}
-${company ? "" : TodayCards.liveLeadsCard(liveLeads, en, csrf, scope, back)}
 ${TodayCards.performance({ broker, scope, window, agenda, figures, en, part: "scope" })}
 ${stepsFirst ? firstStepsCard(steps, en ? "en" : "ar", { sample: broker.sample_ready }) : ""}
 <div class="today-workspace">
+${company ? "" : TodayCards.liveLeadsCard(liveLeads, en, csrf, scope, back)}
 ${ownerView || entry ? TodayCards.startHere(start, { en, csrf, back, scope }) : html`<section class="stack" id="my-tasks" data-today hx-get="${back}" hx-select="[data-today]" hx-trigger="homeChanged from:body" hx-swap="outerHTML">
   <div class="row between"><h2 tabindex="-1">${en ? "My agenda today" : "مواعيدي النهارده"}</h2>
     <nav class="ui-seg agenda-tabs" aria-label="${en ? "Filter agenda" : "فلتر المواعيد"}">${filters.map(([key,label]) => html`<a href="${taskLink(0,key)}"${agenda === key ? raw(' aria-current="page"') : ""}>${label}</a>`)}</nav>
@@ -286,7 +285,7 @@ ${ownerView || entry ? TodayCards.startHere(start, { en, csrf, back, scope }) : 
       <span><b>${t.name || t.ref}</b><span class="muted"><span class="ui-dot ${t.dot}">${t.nextViewing ? (en ? "Next viewing" : "المعاينة الجاية") : t.chip}</span> · <bdi>${t.note}</bdi></span></span>
     </a>
     <div class="row actions">
-      ${t.phone ? html`<a class="ui-iconbtn" href="tel:+${t.phone}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}</a><a class="ui-iconbtn" href="https://wa.me/${t.phone}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}</a>` : ""}
+      ${t.phone ? html`<a class="ui-iconbtn" href="tel:+${String(t.phone).replace(/\D/g, "")}" aria-label="${en ? "Call" : "اتصال"}" title="${en ? "Call" : "اتصال"}">${icon("phone", 16)}</a><a class="ui-iconbtn" href="https://wa.me/${String(t.phone).replace(/\D/g, "")}" target="_blank" rel="noopener" aria-label="${en ? "WhatsApp" : "واتساب"}" title="${en ? "WhatsApp" : "واتساب"}">${icon("chat", 16)}</a>` : ""}
       <a class="ui-iconbtn" href="/app/leads/${t.ref}" aria-label="${en ? "Open" : "افتح"}">${icon("back", 17)}</a>
     </div>
   </article>`
@@ -323,7 +322,7 @@ ${(d.coldCallCallbacks || []).length
 ${entry && failed.has("leases") ? sectionError("leases") : ""}
 ${entry
   ? html`<section class="stack" data-today-leases><div class="row between"><h2>${(d.leases || []).length ? (en ? "Leases ending soon" : "عقود قربت تخلص") : (en ? "Leases" : "عقود الإيجار")}</h2><a href="/app/leases">${en ? "All" : "الكل"}</a></div>
-  ${(d.leases || []).slice(0, 5).map((z) => html`<a class="ui-card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant || ""}</span></span><span class="ui-pill ${z.daysLeft <= 60 ? "bad" : "info"}">${en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}
+  ${(d.leases || []).slice(0, 5).map((z) => html`<a class="ui-card task" href="/app/units/${encodeURIComponent(z.code)}#lease" data-lease-soon="${z.code}"><div class="row between"><span><b>${z.code}</b> <span class="muted">${z.tenant || ""}</span></span><span class="ui-pill ${z.daysLeft <= 60 ? "bad" : "info"}">${z.daysLeft < 0 ? (en ? "Ended" : "خلص") : en ? `${z.daysLeft} days` : `${z.daysLeft} يوم`}</span></div></a>`)}
   ${unassignedLeases ? kit.button({ href: "/app/leases?unassigned=1", variant: "quiet", label: `${en ? "Unassigned" : "من غير مسؤول"} (${unassignedLeases})` }) : ""}</section>`
   : ""}
 </div>

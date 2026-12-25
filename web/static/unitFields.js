@@ -94,7 +94,8 @@
     if (num(form, "garden_area")) parts.push(en ? "garden " + num(form, "garden_area") + " m²" : "جنينة " + num(form, "garden_area") + " م²");
     if (num(form, "roof_area")) parts.push(en ? "roof " + num(form, "roof_area") + " m²" : "روف " + num(form, "roof_area") + " م²");
     var fin = chosenText(form, "finishing");
-    if (fin) parts.push(en ? fin + " finishing" : "تشطيب " + fin);
+    // The finishing label may already say "تشطيب" (تشطيب كامل): never twice.
+    if (fin) parts.push(en ? (/finish/i.test(fin) ? fin : fin + " finishing") : (fin.indexOf("تشطيب") === -1 ? "تشطيب " + fin : fin));
     var furn = chosenText(form, "furnishing");
     if (furn) parts.push(furn);
     if (sale) {

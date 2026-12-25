@@ -197,6 +197,13 @@
   window.addEventListener("online", online);
   window.addEventListener("offline", online);
   document.addEventListener("DOMContentLoaded", online);
+  // Saving with no network: keep the page and what was typed, instead of the browser's own error page.
+  document.addEventListener("submit", function (e) {
+    if (navigator.onLine !== false || String(e.target.method).toLowerCase() !== "post" || !window.whToast) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.whToast(document.documentElement.lang === "en" ? "No internet. Nothing was saved; try again when you are back." : "مفيش إنترنت. مفيش حاجة اتحفظت؛ جرّب تاني لما يرجع.", true);
+  }, true);
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" }).catch(function () {});

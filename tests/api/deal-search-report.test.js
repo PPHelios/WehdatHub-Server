@@ -131,7 +131,7 @@ test("dealsSummary & GET /api/v1/deals separate closer vs participant without do
   // Cancelled deal inside [from, to) is excluded from BOTH listDeals items and dealSummary
   const d4 = await Deals.createDeal(h.pool, admin, {
     leadKey: lead3.ref, unitCode: "RS-A", price: 9999999, mode: "amount", amount: 99000,
-    closingBrokerId: b1.id, status: "cancelled"
+    closingBrokerId: b1.id, status: "cancelled", confirmDuplicate: true
   });
   expect(d4.ok).toBe(true);
   const fromYmd = new Date(Date.now() - 86400000).toISOString().slice(0, 10);

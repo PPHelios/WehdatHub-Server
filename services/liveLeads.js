@@ -91,7 +91,7 @@ async function forHome(pool, viewer, now = new Date(), { own = false } = {}) {
   if (!total) return null;
   // A team lead can hand a lead to a teammate straight from the card.
   const choices = Authz.isTeamLead(viewer) && !solo ? await available(pool, viewer.agency_id, now, viewer.id) : [];
-  return { kind: "countdown", items: rows.map((r) => item(viewer, r, rules, now, lang)), total, more: Math.max(0, total - rows.length), ...(choices.length ? { choices } : {}) };
+  return { kind: "countdown", mineOnly: filters.length === 1, items: rows.map((r) => item(viewer, r, rules, now, lang)), total, more: Math.max(0, total - rows.length), ...(choices.length ? { choices } : {}) };
 }
 
 module.exports = { forHome };

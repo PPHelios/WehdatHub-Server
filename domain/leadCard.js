@@ -126,7 +126,7 @@ function timelineLine(ev, lang) {
       case "note":
         return `📝 ${d.text || ""}`;
       case "contacted":
-        return L(lang, "📞 اتكلمنا", "📞 Contacted");
+        return `${L(lang, "📞 اتكلمنا", "📞 Contacted")}${d.outcome && d.outcome !== "answered" ? `: ${Stages.callOutcomeLabel(d.outcome, lang)}` : ""}`;
       case "follow_up_set":
         return `⏰ ${d.kind === "viewing" ? L(lang, "معاينة", "Showing") : L(lang, "متابعة", "Follow-up")} ${when(d.at)}`;
       case "follow_up_done":

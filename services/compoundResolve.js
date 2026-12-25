@@ -40,6 +40,16 @@ function locate(areas, fields, place) {
   return { area_id, subzone_id };
 }
 
+/** A unit with an area and no compound keeps the area's name as its district: place search, titles and the duplicate check read the words. */
+function named(areas, fields, loc) {
+  const area = areas.find((a) => a.id === (loc.subzone_id || loc.area_id));
+  const current = String(fields.district || "").trim();
+  // A district that is just another area's name is replaced when the area changes; anything else typed is kept.
+  const stale = current && areas.some((a) => a.name_ar === current || a.name_en === current);
+  if (!area || (current && !stale)) return loc;
+  return { ...loc, district: area.name_ar || area.name_en };
+}
+
 /**
  * Column changes for the compound the fields carry. Returns {} when there is nothing to normalize.
  * A typed name that is an area or sub-zone (not a compound) sets the area instead of waiting as a new compound.
@@ -53,7 +63,7 @@ async function resolve(db, fields) {
     const phase = areas.find((a) => a.id === fields.subzone_id && a.place_type === "phase");
     const owner = phase ? (await db.query("SELECT id, name_en, name_ar FROM map_places WHERE approved AND area_id = $1 ORDER BY name_en LIMIT 1", [phase.parent_id])).rows[0] : null;
     if (owner) return { place_id: owner.id, compound_state: null, compound: owner.name_ar || owner.name_en, compound_en: owner.name_en || null, ...locate(areas, fields, null) };
-    return { place_id: null, compound_state: null, ...locate(areas, fields, null) };
+    return { place_id: null, compound_state: null, ...named(areas, fields, locate(areas, fields, null)) };
   }
   const { rows, index } = await approvedIndex(db);
   const hit = P.resolveName(index, typed) || P.resolveName(index, fields.compound_en);
@@ -69,7 +79,7 @@ async function resolve(db, fields) {
     }
     const { name, extra } = P.splitCompound(typed);
     const asArea = A.resolveArea(A.buildIndex(areas), name || typed);
-    if (asArea?.id) return { place_id: null, compound_state: null, compound: null, compound_en: null, ...locate(areas, { ...fields, ...A.placement(areas, asArea.id) }, null), ...(extra ? { extra } : {}) };
+    if (asArea?.id) return { place_id: null, compound_state: null, compound: null, compound_en: null, ...named(areas, fields, locate(areas, { ...fields, ...A.placement(areas, asArea.id) }, null)), ...(extra ? { extra } : {}) };
     return { place_id: null, compound_state: "needs_fix", compound: name || typed, ...locate(areas, fields, null), ...(extra ? { extra } : {}) };
   }
   const place = rows.find((r) => r.id === hit.id);

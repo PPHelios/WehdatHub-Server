@@ -782,6 +782,17 @@ describe("clients who want X (crm_client_matches)", () => {
     expect(await names("which clients want an apartment in new cairo under 9 million")).toEqual(["Open", "Three Bed", "Two Bed Small"]);
   });
 
+  test("a budget in dollars is compared in EGP at the agency's rate", async () => {
+    const LeadRequests = require("../../services/leadRequests");
+    const admin = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.admin.id]))[0];
+    await require("../../services/fx").saveRates(h.pool, admin, { USD: "50", EUR: "" });
+    const lead = (await Leads.captureLead(h.pool, admin, { phones: "01077772001", name: "Dollar", assignTo: h.BROKERS.broker.id })).lead;
+    expect((await LeadRequests.saveRequest(h.pool, admin, lead.id, { property_types: ["apartment"], places: [{ kind: "area", key: "new_cairo" }], price_min: 150000, currency: "USD" })).ok).toBe(true);
+    const total = async (q) => (await ask(await auth("admin"), q)).body.cards[0].total;
+    expect(await total("which clients want an apartment in new cairo under 9 million")).toBe(1);
+    expect(await total("which clients want an apartment in new cairo under 5 million")).toBe(0);
+  });
+
   test("ambiguous wording continues the same search; client-wants wording stays a unit search", async () => {
     const hdr = await auth("admin");
     const mixed = await ask(hdr, "clients apartment new cairo");

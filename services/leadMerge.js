@@ -244,4 +244,12 @@ async function preview(pool, manager, keepKey, dropKey) {
   return { ok: true, ...previewFields(keep, drop) };
 }
 
-module.exports = { MAX_PHONES, mergedFields, previewFields, preview, merge };
+/** The lead a merged-away reference was folded into, when this person may see it; else null. */
+async function keptFor(pool, viewer, ref) {
+  const gone = require("../domain/leadCard").parseRef(ref);
+  if (!gone) return null;
+  const { rows: [hit] } = await pool.query("SELECT lead_id FROM lead_events WHERE agency_id = $1 AND kind = 'merged' AND data->>'from_ref' = $2 ORDER BY created_at DESC LIMIT 1", [viewer.agency_id, String(gone)]);
+  return hit ? require("./leads").getLead(pool, viewer, hit.lead_id) : null;
+}
+
+module.exports = { keptFor, MAX_PHONES, mergedFields, previewFields, preview, merge };
