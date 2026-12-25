@@ -4,6 +4,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const Vis = require("../lib/visibility");
 const Share = require("../lib/shareLinks");
 const Storage = require("../lib/supabase");
 const Notifications = require("../lib/notifications");
@@ -169,4 +170,10 @@ async function renderPdf(pool, r) {
   return { filename: `payment-offer-${String(s.code || r.id.slice(0, 8)).replace(/[^A-Za-z0-9_-]/g, "")}.pdf`, pdf };
 }
 
-module.exports = { pictureData, coverFacts, resolveByToken, recordOpen, recordPdf, recordShowing, renderPdf };
+/** The offer's own lead, for a showing request sent from its link; null when it is gone or hidden. */
+async function leadOf(db, row) {
+  const { rows } = await db.query(`SELECT id, agency_id, ref, name, phone_e164, assigned_broker_id FROM leads WHERE ${Vis.leads("leads")} AND id = $1 AND agency_id = $2`, [row.lead_id, row.agency_id]);
+  return rows[0] || null;
+}
+
+module.exports = { leadOf, pictureData, coverFacts, resolveByToken, recordOpen, recordPdf, recordShowing, renderPdf };

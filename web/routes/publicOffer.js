@@ -12,7 +12,6 @@ const Notifications = require("../../lib/notifications");
 const Card = require("../../domain/leadCard");
 const Describe = require("../../domain/describe");
 const RateLimit = require("../../lib/rateLimit");
-const Vis = require("../../lib/visibility");
 const { L } = require("../../lib/copy");
 const { RESERVED_SLUGS } = require("../../domain/slug");
 const { carousel } = require("../views/carousel");
@@ -164,10 +163,7 @@ function mountPublic(app, { pool, assets }) {
     const what = snapshot.code || snapshot.title;
     let lead = null;
     let target = broker;
-    if (row.lead_id) {
-      const found = await pool.query(`SELECT id, agency_id, ref, name, phone_e164, assigned_broker_id FROM leads WHERE ${Vis.leads("leads")} AND id = $1 AND agency_id = $2`, [row.lead_id, row.agency_id]);
-      lead = found.rows[0] || null;
-    }
+    if (row.lead_id) lead = await Offers.leadOf(pool, row);
     const note = [`Client asked for a showing from the payment offer (${what})`, `${values.name} ${values.phone}`, values.message].filter(Boolean).join(": ");
     if (lead) {
       await Leads.addSystemNote(pool, lead, { text: note, code: snapshot.code }).catch((e) => console.warn("Showing note failed:", e.message));

@@ -584,11 +584,11 @@ function register(web, { pool, page, assets }) {
 async function leadSection(pool, broker, lead, { canWork, lang }) {
   const s = V.t(lang);
   const ref = Card.refLabel(lead.ref);
-  const out = await Offers.list(pool, broker, { lead: ref });
+  const out = await Offers.list(pool, broker, { lead: ref, brief: true });
   const items = out.items || [];
   if (!items.length && !canWork) return "";
   return html`<section class="ui-card stack" id="payment-offers"><h2>${icon("card", 18)} ${s.offers}</h2>
-    ${items.length ? html`<div class="stack">${items.slice(0, 3).map((o) => V.offerRow(o, lang))}</div>` : html`<p class="muted">${s.noOffers}</p>`}
+    ${items.length ? html`<div class="stack">${items.map((o) => V.offerRow(o, lang))}</div>` : html`<p class="muted">${s.noOffers}</p>`}
     <p class="row wrap">${canWork ? Kit.button({ href: `/app/payment/fit?lead=${ref}`, label: s.budgetFit, variant: "quiet", size: "sm", icon: "money" }) : ""} ${out.total > 3 ? Kit.button({ href: `/app/payment/offers?lead=${ref}`, label: s.allOffers, variant: "quiet", size: "sm" }) : ""}</p></section>`;
 }
 

@@ -589,14 +589,16 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
   web.post("/catalogue/developers/:id", write((req) => Catalogue.saveDeveloper(pool, actorOf(req), { ...req.body, id: req.params.id }), { show: showDeveloper, done: (req) => `/app/catalogue/developers/${req.params.id}?saved=1` }));
 
   // The old calculator's addresses (saved links) open the payment calculator (web/routes/payment.js) and its schedule file.
+  const PROJECT_ID = /^[0-9a-f-]{36}$/i;
   const calculatorOf = (req) => {
     const unit = String(req.query.unit || "");
     const old = [["down", "dp1"], ["years", "y1"], ["freq", "f1"]].filter(([from]) => req.query[from]).map(([from, to]) => [to, String(req.query[from])]);
     return { unit, query: new URLSearchParams([unit ? ["unit", unit] : ["project", req.params.id], ...old]).toString() };
   };
   web.get("/catalogue/projects/:id/calculator.xlsx", (req, res) => {
+    if (!PROJECT_ID.test(req.params.id)) return notFound(req, res);
     const { unit, query } = calculatorOf(req);
-    res.redirect(303, `/app/payment${unit ? "/schedule.xlsx" : ""}?${query}`);
+    return res.redirect(303, `/app/payment${unit ? "/schedule.xlsx" : ""}?${query}`);
   });
 
   // The ticked files as one WhatsApp message: shown first, then opened. Only what a client may see, whatever ids are asked.
@@ -670,7 +672,7 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
     return page(req, res, { title: `${lang === "en" ? p.name_en || p.name : p.name} · ${L(lang, "عرض", "Presentation")}`, nav: "catalogue", body });
   });
 
-  web.get("/catalogue/projects/:id/calculator", (req, res) => res.redirect(303, `/app/payment?${calculatorOf(req).query}`));
+  web.get("/catalogue/projects/:id/calculator", (req, res) => (PROJECT_ID.test(req.params.id) ? res.redirect(303, `/app/payment?${calculatorOf(req).query}`) : notFound(req, res)));
   web.get("/catalogue/projects/:id", (req, res) => showProject(req, res));
   web.post("/catalogue/projects/:id", write((req) => (needsPlace(req.body) ? { error: "invalid", field: "place" } : Catalogue.saveProject(pool, actorOf(req), { ...req.body, id: req.params.id })), { show: showEdit, done: (req) => projectUrl(req) }));
   web.post("/catalogue/projects/:id/clarify", write((req) => Catalogue.addClarification(pool, actorOf(req), req.params.id, req.body), { show: showProject, done: (req) => `${projectUrl(req)}#clarify` }));

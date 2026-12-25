@@ -160,6 +160,7 @@ async function get(db, actor, id, { now = new Date() } = {}) {
 }
 
 /** f: { lead (reference), unit (code), project (id), status, page (from 1) } → { items, waiting, total, page } */
+/** The offers page; `brief` is one lead's latest offers in a single query (the lead page), with no waiting count. */
 async function list(db, actor, f = {}, { now = new Date() } = {}) {
   if (Authz.isDataEntry(actor)) return { error: "forbidden" };
   const args = [actor.agency_id];
@@ -179,6 +180,10 @@ async function list(db, actor, f = {}, { now = new Date() } = {}) {
   if (STATUSES.includes(f.status)) add("o.status = ?", f.status);
   const cond = where.join(" AND ");
   const page = Math.max(1, Math.min(parseInt(f.page, 10) || 1, 10000));
+  if (f.brief) {
+    const { rows } = await db.query(`SELECT ${COLS}, count(*) OVER()::int AS total_rows ${from()} WHERE ${cond} ORDER BY o.created_at DESC, o.id LIMIT 3`, args);
+    return { items: rows.map((r) => view(r, actor, { now })), total: rows[0]?.total_rows || 0 };
+  }
   const { rows: count } = await db.query(`SELECT count(*)::int AS n ${from()} WHERE ${cond}`, args);
   const { rows } = await db.query(`SELECT ${COLS} ${from()} WHERE ${cond} ORDER BY o.created_at DESC, o.id LIMIT ${PAGE} OFFSET ${(page - 1) * PAGE}`, args);
   const { rows: waiting } = await db.query(`SELECT count(*)::int AS n FROM payment_offers o WHERE ${base} AND o.status = 'needs_approval'`, baseArgs);
@@ -345,5 +350,6 @@ module.exports = {
   recordPdf: Client.recordPdf,
   recordShowing: Client.recordShowing,
   renderPdf: Client.renderPdf,
+  leadOf: Client.leadOf,
   fit: require("./paymentFit").fit
 };
