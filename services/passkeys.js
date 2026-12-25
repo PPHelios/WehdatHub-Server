@@ -9,7 +9,7 @@ const Links = require("../lib/links");
 
 const CHALLENGE_MIN = 5;
 const MAX_PER_BROKER = 10;
-const RP_NAME = "WehdatHub";
+const RP_NAME = "Wehdat Hub";
 
 function rp() {
   const origin = Links.siteOrigin();

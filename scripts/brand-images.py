@@ -87,7 +87,7 @@ def card(lang):
         font = ImageFont.truetype(f"fonts/Cairo-{weight}.ttf", px, layout_engine=ImageFont.Layout.RAQM)
         draw.text((W / 2, y), value, font=font, fill=colour, anchor="mm", direction="rtl" if rtl else "ltr")
 
-    text(388, "وحدات هب" if rtl else "WehdatHub", 86, INK, "ExtraBold")
+    text(388, "وحدات هب" if rtl else "Wehdat Hub", 86, INK, "ExtraBold")
     text(478, "برنامج العقارات للبروكر والشركات في مصر" if rtl else "Real estate CRM for brokers and agencies in Egypt", 38, MUTED, "Bold")
     text(555, "wehdathub.com", 28, "#087b62", "Bold")
     return out.convert("RGB")

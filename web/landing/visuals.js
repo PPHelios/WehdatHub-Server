@@ -47,7 +47,7 @@ const screens = {
     ["money", "عمولة المكتب|Agency commission", "٢٪ من قيمة البيع|2% of sale value", "٨٠٬٠٠٠ ج.م.|EGP 80,000"],
     ["team", "نصيب البروكر|Broker share", "٢٥٪ من عمولة المكتب|25% of agency commission", "٢٠٬٠٠٠ ج.م.|EGP 20,000"]
   ]],
-  "ai-assistant": ["spark", "اسأل وحدات هب|Ask WehdatHub", "ورّيني شقق الإيجار في المعادي لحد ٢٥ ألف في الشهر|Show me rentals in Maadi up to EGP 25,000 per month", [
+  "ai-assistant": ["spark", "اسأل وحدات هب|Ask Wehdat Hub", "ورّيني شقق الإيجار في المعادي لحد ٢٥ ألف في الشهر|Show me rentals in Maadi up to EGP 25,000 per month", [
     ["units", "شقة في دجلة|Apartment in Degla", "١٢٥ م² · ٢ نوم|125 m² · 2 beds", "٢٣ ألف ج.م. شهريًا|EGP 23k / month"],
     ["units", "شقة في سرايات المعادي|Apartment in Maadi Sarayat", "١٣٠ م² · ٢ نوم|130 m² · 2 beds", "٢٥ ألف ج.م. شهريًا|EGP 25k / month"]
   ]],
@@ -55,7 +55,7 @@ const screens = {
     ["calendar", "أنظمة السداد|Payment plans", "المقدم ١٠٪ · التقسيط على ٦ سنين|10% down · 6 years", "من بيانات المشروع|Project record"],
     ["help", "وديعة الصيانة|Maintenance deposit", "مفيش مبلغ مسجّل|Amount not recorded", "راجع المطوّر|Check with developer", "warn"]
   ]],
-  "client-search": ["spark", "اسأل وحدات هب|Ask WehdatHub", "مين من عملائي بيدوّر على شقة ٣ نوم في زايد؟|Which of my clients want a three-bedroom apartment in Zayed?", [
+  "client-search": ["spark", "اسأل وحدات هب|Ask Wehdat Hub", "مين من عملائي بيدوّر على شقة ٣ نوم في زايد؟|Which of my clients want a three-bedroom apartment in Zayed?", [
     ["leads", "ندى سامي|Nada Samy", "٣ نوم في الشيخ زايد · لحد ٦ مليون|3 bedrooms in Sheikh Zayed · up to EGP 6m", "طلب محفوظ|Saved brief"],
     ["leads", "نور أحمد|Nour Ahmed", "٣ نوم في الشيخ زايد · لحد ٥ مليون|3 bedrooms in Sheikh Zayed · up to EGP 5m", "طلب محفوظ|Saved brief"]
   ]],
@@ -105,7 +105,7 @@ function visual(slug, en) {
   };
   return `<div class="gv" lang="${en ? "en" : "ar"}" dir="${en ? "ltr" : "rtl"}">
     <div class="gv-screen gv-${layout}">
-      <div class="gv-top"><strong>${t("وحدات هب|WehdatHub")}</strong><span>${t("بيانات للتوضيح|Sample data")}</span></div>
+      <div class="gv-top"><strong>${t("وحدات هب|Wehdat Hub")}</strong><span>${t("بيانات للتوضيح|Sample data")}</span></div>
       <div class="gv-head"><span class="gv-icon">${glyph(icon)}</span><strong>${t(title)}</strong></div>
       <div class="gv-context">${t(context)}</div>
       ${layout === "photo" ? '<img class="gv-cover" alt="" src="/app/static/landing/interior.webp" width="640" height="320">' : ""}

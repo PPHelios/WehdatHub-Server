@@ -58,7 +58,7 @@ async function summaryText(pool, now = new Date()) {
     [TYPES, since]
   );
   for (const r of bySev) if (r.sev in sev) sev[r.sev] = r.n;
-  return [`📋 WehdatHub failures, last 24 h: ${total} (${sev.high} high, ${sev.medium} medium, ${sev.low} low)`,...lines, "Details: /app/failures"].join("\n");
+  return [`📋 Wehdat Hub failures, last 24 h: ${total} (${sev.high} high, ${sev.medium} medium, ${sev.low} low)`,...lines, "Details: /app/failures"].join("\n");
 }
 
 /** Daily failure summary to the owner on Telegram. */

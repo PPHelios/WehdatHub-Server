@@ -22,8 +22,8 @@ const ErrorReports = require("../lib/errorReports");
 const { BRAND } = require("../domain/brand");
 
 const MANIFEST = {
-  name: "WehdatHub",
-  short_name: "WehdatHub",
+  name: "Wehdat Hub",
+  short_name: "Wehdat Hub",
   lang: "ar",
   dir: "rtl",
   start_url: "/app/",

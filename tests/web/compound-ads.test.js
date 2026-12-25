@@ -1,6 +1,6 @@
 // tests/web/compound-ads.test.js — The compound ad library (docs/plans/ad-studio.md): the seed loaded by migration 154, the owner's
 // editor (/app/owner/compound-ads: owner only, version bump, warnings shown but never blocking), and the agency version
-// (wins over the library, waits for review, "WehdatHub updated", back to the WehdatHub version). Usage goes to usage_events.
+// (wins over the library, waits for review, "Wehdat Hub updated", back to the Wehdat Hub version). Usage goes to usage_events.
 "use strict";
 
 jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
@@ -86,7 +86,7 @@ test("an over-long description is refused and the typed text kept", async () => 
   expect((await Ads.libraryText(h.pool, id)).version).toBe(1);
 });
 
-test("the agency version wins, waits for review, sees 'WehdatHub updated', and resets to the WehdatHub version", async () => {
+test("the agency version wins, waits for review, sees 'Wehdat Hub updated', and resets to the Wehdat Hub version", async () => {
   const id = await placeOf("Villette");
   const manager = { ...h.BROKERS.admin, role: "manager" };
   const broker = { ...h.BROKERS.broker, role: "broker" };
@@ -144,7 +144,7 @@ test("review queue: agency versions wait without the agency's name; adopt as is,
   expect(page.text).toContain('<mark data-warn="phone"'); // Beta's phone flagged in the queue
   expect(page.text).toContain("2 agencies keep their own version");
 
-  // Adopt Alpha's as it is: the library takes its texts and hashtags, and Alpha does not see "WehdatHub updated".
+  // Adopt Alpha's as it is: the library takes its texts and hashtags, and Alpha does not see "Wehdat Hub updated".
   const before = await Ads.libraryText(h.pool, one);
   const adopt = await owner.agent.post(`/app/owner/compound-ads/${one}/review`).type("form").send({ key: h.AGENCY_A, action: "adopt", _csrf: owner.csrf });
   expect(adopt.status).toBe(303);

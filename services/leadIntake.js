@@ -114,7 +114,7 @@ async function disconnect(pool, intake, reason, r, now = new Date()) {
         kind: "manager_alert",
         dedupeKey: `intake_disconnected:${intake.id}:${now.toISOString()}`,
         title: L(m, `⚠️ ربط «${intake.name}» مع فيسبوك وقف`, `⚠️ The "${intake.name}" Facebook connection stopped`),
-        body: L(m, `${reasonOf(reason, 0)} الليدز الجديدة من الصفحة مش هيوصلوا. ابعت لدعم WehdatHub توصّل الصفحة تاني.`, `${reasonOf(reason, 1)} New leads from the Page will not arrive. Ask WehdatHub support to reconnect the Page.`),
+        body: L(m, `${reasonOf(reason, 0)} الليدز الجديدة من الصفحة مش هيوصلوا. ابعت لدعم وحدات هب توصّل الصفحة تاني.`, `${reasonOf(reason, 1)} New leads from the Page will not arrive. Ask Wehdat Hub support to reconnect the Page.`),
         url: "/app/sources"
       });
     }
@@ -256,7 +256,7 @@ async function tellRepeat(pool, lead, intake, now) {
 /** A sample Meta lead (the field names Meta uses), for tests and docs. */
 const SAMPLE = {
   platform: "fb",
-  campaign_name: "WehdatHub test",
+  campaign_name: "Wehdat Hub test",
   field_data: [{ name: "full_name", values: ["Test lead"] }, { name: "phone_number", values: ["p:+201000000000"] }]
 };
 
@@ -483,7 +483,7 @@ async function quietCheck(pool, { now = new Date() } = {}) {
           kind: "manager_alert",
           dedupeKey: `intake_quiet:${i.id}:${now.toISOString().slice(0, 10)}`,
           title: L(m, `🔕 مفيش ليدز من «${i.name}» من ${i.quiet_days} يوم أو أكتر`, `🔕 No leads from "${i.name}" for ${i.quiet_days}+ days`),
-          body: L(m, "لو الإعلانات شغالة، كلّم دعم WehdatHub نتأكد من الربط.", "If your ads are running, tell WehdatHub support so we check the connection."),
+          body: L(m, "لو الإعلانات شغالة، كلّم دعم وحدات هب نتأكد من الربط.", "If your ads are running, tell Wehdat Hub support so we check the connection."),
           url: "/app/sources"
         });
       }

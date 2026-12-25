@@ -36,7 +36,7 @@ function structuredData(plans) {
     const price = p.prices[m];
     return [{ "@type": "Offer", name: p.name[1], price, priceCurrency: "EGP", priceSpecification: { "@type": "UnitPriceSpecification", price, priceCurrency: "EGP", billingDuration: `P${m}M` } }];
   });
-  return { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "WehdatHub", alternateName: "وحدات هب", url: `${SITE}/`, applicationCategory: "BusinessApplication", operatingSystem: "Android, Web", inLanguage: ["ar", "en"], offers };
+  return { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Wehdat Hub", alternateName: "وحدات هب", url: `${SITE}/`, applicationCategory: "BusinessApplication", operatingSystem: "Android, Web", inLanguage: ["ar", "en"], offers };
 }
 
 const guides = require("../landing/guides");
@@ -52,7 +52,7 @@ const HOME_HEAD = {
   },
   en: {
     __LANG__: "en", __DIR__: "ltr", __URL__: `${SITE}/?lang=en`, __OG_LOCALE__: "en_US", __OG_ALT__: "ar_EG",
-    __TITLE__: "WehdatHub | Real estate CRM for brokers and agencies in Egypt",
+    __TITLE__: "Wehdat Hub | Real estate CRM for brokers and agencies in Egypt",
     __DESCRIPTION__: "Real estate CRM for brokers and agencies in Egypt: find and add units by voice or from WhatsApp, and follow every lead from your phone.",
     __OG_DESCRIPTION__: "Find and add units by voice or from WhatsApp, follow every lead to the deal, and see how many clients each campaign brought."
   }
@@ -109,7 +109,7 @@ function guidePage(guide, en, assets, signupOpen) {
   const { slug } = guide;
   const at = en ? 1 : 0;
   const lang = en ? "en" : "ar";
-  const brand = en ? "WehdatHub" : "وحدات هب";
+  const brand = en ? "Wehdat Hub" : "وحدات هب";
   const group = groups.find(g => g[2].includes(slug));
   const related = group[2].filter(s => s !== slug).map(s =>
     `<a href="${guidePath(s, en)}">${escapeHtml(bySlug.get(s).heading[at])}</a>`).join("");

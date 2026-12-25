@@ -11,8 +11,8 @@ const Links = require("../lib/links");
 /** The one reply for anything but "login": work happens in the app and on the website. */
 function useAppText(lang) {
   return lang === "en"
-    ? `📱 Work now happens in the WehdatHub app and on the website: ${Links.appUrl("/")}\nSend *login* here for a sign-in link.`
-    : `📱 الشغل دلوقتي في تطبيق WehdatHub وعلى الموقع: ${Links.appUrl("/")}\nابعت *«دخول»* هنا ولينك الدخول يوصلك.`;
+    ? `📱 Work now happens in the Wehdat Hub app and on the website: ${Links.appUrl("/")}\nSend *login* here for a sign-in link.`
+    : `📱 الشغل دلوقتي في تطبيق وحدات هب وعلى الموقع: ${Links.appUrl("/")}\nابعت *«دخول»* هنا ولينك الدخول يوصلك.`;
 }
 
 async function dispatchMessage(broker, message, ctx) {

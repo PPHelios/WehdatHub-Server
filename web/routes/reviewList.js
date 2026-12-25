@@ -104,7 +104,7 @@ ${removed ? Kit.notice({ tone: "ok", text: L(lang, "اتشالت.", "Removed."),
 ${items.length ? tabBar(items, tab, { lang, canLead }) : ""}
 ${items.length
   ? shown.length ? html`<ul class="portal-list">${shown.map((i) => itemCard(i, items, { lang, csrf, canUnit, canLead, tab }))}</ul>` : Kit.emptyState({ lang, icon: "inbox", title: L(lang, "مفيش حاجة هنا", "Nothing here"), text: L(lang, "الباقي في التابات التانية.", "The rest is in the other tabs.") })
-  : Kit.emptyState({ lang, icon: "inbox", title: L(lang, "مفيش حاجة مستنية", "Nothing waiting"), text: L(lang, "من تطبيق WehdatHub على موبايلك: شارك رسالة أو صور من واتساب واختار «احفظها للمراجعة»، وهتظهر هنا.", "With the WehdatHub app on your phone, share a message or photos from WhatsApp and choose “Save for later”. They appear here.") })}
+  : Kit.emptyState({ lang, icon: "inbox", title: L(lang, "مفيش حاجة مستنية", "Nothing waiting"), text: L(lang, "من تطبيق وحدات هب على موبايلك: شارك رسالة أو صور من واتساب واختار «احفظها للمراجعة»، وهتظهر هنا.", "With the Wehdat Hub app on your phone, share a message or photos from WhatsApp and choose “Save for later”. They appear here.") })}
 </div>`
     });
   });

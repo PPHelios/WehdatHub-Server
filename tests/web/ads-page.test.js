@@ -1,5 +1,5 @@
 // tests/web/ads-page.test.js — The agency's Ads page (/app/ads, docs/plans/ad-studio.md §2.2): who may open and edit it, our own
-// compound text (saved with warnings, never blocked; back to the WehdatHub version; "WehdatHub updated"), the ad style and the
+// compound text (saved with warnings, never blocked; back to the Wehdat Hub version; "Wehdat Hub updated"), the ad style and the
 // logo place, and that Prepare ad uses all of it.
 "use strict";
 
@@ -53,7 +53,7 @@ test("brokers and team leads get the ordinary 404; a manager edits", async () =>
   expect((await admin.agent.get("/app/units/ADS-1/ad")).text).toContain("data-edit-ad-settings");
 });
 
-test("our compound text: saved with warnings (never blocked), used by Prepare ad, flagged when WehdatHub updates, reset", async () => {
+test("our compound text: saved with warnings (never blocked), used by Prepare ad, flagged when Wehdat Hub updates, reset", async () => {
   const admin = await signIn(h, "admin");
   const tooLong = await admin.agent.post(`/app/ads/compounds/${place.place_id}`).type("form").send({ short_ar: "ا".repeat(700), _csrf: admin.csrf });
   expect(tooLong.status).toBe(400);

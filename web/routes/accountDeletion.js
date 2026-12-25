@@ -15,7 +15,7 @@ const { searchHead } = require("./legal");
 const { L } = require("../../lib/copy");
 
 const CONTACT = require("../../config").getConfig().supportEmail;
-const SUBJECT = { ar: "طلب حذف الحساب - وحدات هَب", en: "Account Deletion Request - WehdatHub" };
+const SUBJECT = { ar: "طلب حذف الحساب - وحدات هب", en: "Account Deletion Request - Wehdat Hub" };
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const mailto = (lang) => `mailto:${CONTACT}?subject=${encodeURIComponent(SUBJECT[lang])}`;
 
@@ -141,7 +141,7 @@ function mountPublic(app, { assets }) {
     return res
       .status(200)
       .type("html")
-      .send(String(layout({ assets: assets.url, lang, title, robots: "index, follow", scripts: false, manifest: false, head: searchHead("/delete-account", lang, L(lang, "إزاي تطلب حذف حسابك وبياناتك من وحدات هب، وإيه اللي بيتمسح.", "How to delete your WehdatHub account and data, and what is removed.")), body })));
+      .send(String(layout({ assets: assets.url, lang, title, robots: "index, follow", scripts: false, manifest: false, head: searchHead("/delete-account", lang, L(lang, "إزاي تطلب حذف حسابك وبياناتك من وحدات هب، وإيه اللي بيتمسح.", "How to delete your Wehdat Hub account and data, and what is removed.")), body })));
   });
 }
 

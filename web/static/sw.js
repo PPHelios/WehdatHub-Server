@@ -43,7 +43,7 @@ self.addEventListener("push", (event) => {
   }
   const url = typeof data.url === "string" && data.url.startsWith("/app/") ? data.url : "/app/notifications";
   event.waitUntil(
-    self.registration.showNotification(data.title || "WehdatHub", { body: data.body || "", data: { url, id: /^\d+$/.test(data.id || "") ? data.id : null }, icon: "/app/static/icons/icon-192.png", badge: "/app/static/icons/badge-96.png" })
+    self.registration.showNotification(data.title || "Wehdat Hub", { body: data.body || "", data: { url, id: /^\d+$/.test(data.id || "") ? data.id : null }, icon: "/app/static/icons/icon-192.png", badge: "/app/static/icons/badge-96.png" })
   );
 });
 
