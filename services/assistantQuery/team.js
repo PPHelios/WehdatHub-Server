@@ -241,7 +241,7 @@ async function runDisciplineOrBroker(pool, actor, routeInfo, now, en, cleanText 
           ? [{
               kind: "bar_breakdown",
               title: en ? "Deals by broker" : "الصفقات لكل بروكر",
-              rows: ranked.slice(0, 6).map((b) => ({
+              rows: ranked.slice(0, scopedBrokerIds ? ranked.length : 6).map((b) => ({
                 key: String(b.id),
                 label: b.name,
                 count: Number(b.deals || 0),

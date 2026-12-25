@@ -62,7 +62,7 @@ function countSet(v) {
  * ({ action, method: "post", hidden, summary, submit, clear: null }). Quick filters sit on top; the rest fold into
  * groups so the sheet fits a phone screen.
  */
-function refineForm(filters, lang = "ar", { open = false, action = "/app/search", method = "get", hidden = "", summary = null, submit = null, clear = "/app/search" } = {}) {
+function refineForm(filters, lang = "ar", { open = false, action = "/app/search", method = "get", hidden = "", summary = null, submit = null, clear = "/app/search", places = true } = {}) {
   const v = formFromFilters(filters || {}, lang);
   const groups = [...new Set(Features.FEATURES.map((f) => f.group))];
   const n = countSet(v);
@@ -109,7 +109,7 @@ function refineForm(filters, lang = "ar", { open = false, action = "/app/search"
   ${group(L(lang, "كود الوحدة", "Unit code"), any(v.code), html`<label>${L(lang, "كود الوحدة", "Unit code")}<input name="code" value="${v.code}" dir="ltr"></label>`)}
   <div class="row sheet-actions">${Kit.button({ label: submit || L(lang, "بحث", "Search") })}${clear ? html`${Kit.button({ href: clear, label: L(lang, "مسح", "Clear"), variant: "quiet" })}` : ""}</div>
 </form>
-${placeList()}
+${places ? placeList() : ""}
 </details>`;
 }
 

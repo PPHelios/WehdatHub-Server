@@ -1,6 +1,7 @@
 // services/search.js — The one search service (WhatsApp text, voice, and later the web). Returns data.
 // Same input → same filters → same SQL → same ids in the same order.
 "use strict";
+const { areaSql } = require("../domain/unitFilters");
 const { roomsSql } = require("../domain/fieldRules");
 
 const Q = require("../domain/searchQuery");
@@ -280,6 +281,7 @@ function buildSearchQuery(agencyId, parsedOrFilters, { limit = SNAPSHOT_MAX, off
     // Places: resolved keys use the indexed key columns; free place words use the search document.
     if (f.places.length) {
       const ors = f.places.map((p) => {
+        if (p.kind === "area") return areaSql("l", p.key, add);
         const col = { compound: "compound_key", developer: "developer_key", area: "area_key" }[p.kind];
         return `l.${col} = ${add(p.key)}`;
       });

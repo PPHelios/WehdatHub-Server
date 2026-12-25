@@ -79,7 +79,7 @@ async function tellTeamLead(pool, actor, lead, kind, eventId, now) {
   );
   const tl = rows[0];
   if (!tl || tl.id === actor.id) return;
-  const what = { note: L(tl, "تحديث", "update"), stage: L(tl, "تغيير مرحلة", "stage change"), contacted: L(tl, "اتكلّم", "contacted"), follow_up_set: L(tl, "متابعة", "follow-up"), follow_up_done: L(tl, "متابعة خلصت", "follow-up done"), offer: L(tl, "عرض سعر", "offer"), flag: L(tl, "طلب مساعدة", "request"), flag_handled: L(tl, "طلب اتعالج", "request done") }[kind] || kind;
+  const what = { note: L(tl, "تحديث", "update"), stage: L(tl, "تغيير مرحلة", "stage change"), contacted: L(tl, "اتكلّم", "contacted"), follow_up_set: L(tl, "متابعة", "follow-up"), follow_up_done: L(tl, "متابعة خلصت", "follow-up done"), follow_up_cancelled: L(tl, "متابعة اتلغت", "follow-up cancelled"), offer: L(tl, "عرض سعر", "offer"), flag: L(tl, "طلب مساعدة", "request"), flag_handled: L(tl, "طلب اتعالج", "request done") }[kind] || kind;
   await Notifications.notifyBroker(pool, tl, {
     kind: "team_activity",
     dedupeKey: `team:${eventId}:${tl.id}`,

@@ -214,7 +214,7 @@ test.each([["en", "01055501971"], ["ar", "01055501972"]])("commission handover a
     await confirm.evaluate((node) => { node.closest("details").open = true; });
     await confirm.locator("[name=amount]").fill("60.25");
     await submit(office.pg, confirm);
-    expect(await office.pg.locator("#deal-money").textContent()).toContain("15.00 USD");
+    expect(await office.pg.locator("#deal-money").textContent()).toContain("15 USD");
     const payout = form(office.pg, "pay");
     await payout.evaluate((node) => { node.closest("details").open = true; });
     await payout.locator("[name=amount]").fill("60.25");

@@ -3,6 +3,7 @@
 // carries a price and an area; anything else in the notes is ignored.
 "use strict";
 const { roomsOf } = require("./fieldRules");
+const Places = require("./places");
 
 const { normalizeSearch } = require("./searchText");
 const { normalizeDigits } = require("../lib/text");
@@ -77,7 +78,11 @@ function parseUnits(notes) {
 function matchesPlace(project, places) {
   if (!places.length) return true;
   const fields = [project.district, project.city, project.name, project.name_en].map((f) => normalizeSearch(f || ""));
+  // An area asked for also covers its known compounds: a project called Mivida is in New Cairo whatever its district says.
+  const compound = [project.name_en, project.name, project.district].map((f) => (f ? Places.resolvePlace(f) : null)).find((h) => h?.kind === "compound");
+  const inArea = compound ? Places.COMPOUNDS[compound.key]?.[0] : null;
   return places.some((p) => {
+    if (inArea && p === normalizeSearch(inArea)) return true;
     // The place and every spelling listed with it (either direction): "العبور" finds "obour".
     const words = new Set([p]);
     for (const [key, alts] of Object.entries(LOCATION_ALIASES)) {

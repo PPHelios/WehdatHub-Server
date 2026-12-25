@@ -39,11 +39,12 @@ const below = (areas, id) => {
 async function scope(pool, terms) {
   const areas = await approved(pool);
   const index = A.buildIndex(areas);
-  const out = { areas: [], subzones: [] };
+  const out = { areas: [], subzones: [], names: [] };
   const rest = [];
   for (const t of terms) {
     const hit = A.resolveArea(index, t);
     const node = hit?.id ? areas.find((a) => a.id === hit.id) : null;
+    if (node) out.names.push(String(t).slice(0, 60));
     if (!node) rest.push(t);
     else if (!node.parent_id) out.areas.push(node.id);
     else out.subzones.push(...below(areas, node.id));

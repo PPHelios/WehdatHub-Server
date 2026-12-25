@@ -4,6 +4,7 @@
 "use strict";
 
 const Deal = require("./dealType");
+const Places = require("./places");
 const { codeWordPatterns, codeKey, codeKeySql } = require("./searchText");
 const { PROPERTY_TYPES } = require("./fieldRules");
 const { FURNISHING_STATUSES, FINISHING_STATUSES } = require("./furnishingStatus");
@@ -11,6 +12,22 @@ const { FURNISHING_STATUSES, FINISHING_STATUSES } = require("./furnishingStatus"
 const OLD_AFTER_DAYS = 21; // "Units to check" (services/today.js uses the same number)
 const DAY = 24 * 3600 * 1000;
 const oneOf = (v, list) => (list.includes(String(v || "")) ? String(v) : "");
+
+/** The area a typed word names exactly ("Sheikh Zayed", "التجمع"), or null. */
+function areaOf(text) {
+  const hit = String(text || "").trim() ? Places.resolvePlace(text) : null;
+  return hit?.kind === "area" ? hit.key : null;
+}
+
+/**
+ * Units of a whole area: by their own area key (district, city, compound) or by the area picked for them in the areas tree,
+ * so a unit that names only a district inside New Cairo is still in New Cairo. add(value) returns the value's placeholder.
+ */
+function areaSql(alias, key, add) {
+  const c = (name) => (alias ? `${alias}.${name}` : name);
+  const names = (Places.AREAS[key] || []).map((n) => n.toLowerCase());
+  return `(${c("area_key")} = ${add(key)} OR ${c("area_id")} IN (SELECT id FROM areas WHERE parent_id IS NULL AND status = 'approved' AND (lower(name_en) = ANY(${add(names)}::text[]) OR name_ar = ANY(${add(names)}::text[]))))`;
+}
 
 /**
  * Reads the filter query: the values a page needs to keep in its links, all cleaned.
@@ -39,7 +56,7 @@ function read(q = {}, { isOwner = false, status = "active" } = {}) {
  * The conditions for read()'s filters → [{ sql, values }]. alias: the listings table's alias ("" for none). compound: the
  * exact compound name the caller resolved (or ""). now: for "units to check" and "not updated for N days".
  */
-function conditions(f, { brokerId, alias = "", compound = "", compoundPart = false, now = new Date() } = {}) {
+function conditions(f, { brokerId, alias = "", compound = "", compoundPart = false, area = null, now = new Date() } = {}) {
   const c = (name) => (alias ? `${alias}.${name}` : name);
   const out = [];
   const add = (sql, ...values) => out.push({ sql, values });
@@ -50,6 +67,10 @@ function conditions(f, { brokerId, alias = "", compound = "", compoundPart = fal
     add(`COALESCE(${c("confirmed_at")}, ${c("updated_at")}, ${c("created_at")}) < ?`, new Date(now.getTime() - OLD_AFTER_DAYS * DAY).toISOString());
   }
   if (f.staleDays) add(`COALESCE(${c("updated_at")}, ${c("created_at")}) < ?`, new Date(now.getTime() - f.staleDays * DAY).toISOString());
+  if (area) {
+    const values = [];
+    add(areaSql(alias, area, (v) => (values.push(v), "?")), ...values);
+  }
   if (compound) {
     const key = codeKey(compound);
     if (!key) add(`${c("compound")} = ?`, compound);
@@ -99,4 +120,4 @@ function appendTo(where, args, list) {
   }
 }
 
-module.exports = { read, conditions, appendTo, OLD_AFTER_DAYS };
+module.exports = { areaOf, areaSql, read, conditions, appendTo, OLD_AFTER_DAYS };

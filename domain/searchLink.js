@@ -38,7 +38,8 @@ function sanitizeFilters(input) {
   out.place_terms = strList(f.place_terms, 6);
   const areas = scopeIds(f.area_scope?.areas);
   const subzones = scopeIds(f.area_scope?.subzones);
-  if (areas.length || subzones.length) out.area_scope = { areas, subzones };
+  const names = strList(f.area_scope?.names, 6);
+  if (areas.length || subzones.length) out.area_scope = { areas, subzones, ...(names.length ? { names } : {}) };
   out.features = strList(f.features, 40).filter((k) => Features.featureLabel(k, "en"));
   out.feature_terms = strList(f.feature_terms, 6);
   out.finishing = strList(f.finishing).filter((k) => FINISHING.includes(k));
@@ -129,7 +130,7 @@ function formFromFilters(f, lang = "ar") {
     listing_type: filters.listing_type || "",
     market: filters.market || "",
     type: filters.property_types,
-    place: [...placeNames, ...filters.place_terms].join("، "),
+    place: [...placeNames, ...(filters.area_scope?.names || []), ...filters.place_terms].join("، "),
     price_min: filters.price_min ?? "",
     price_max: filters.price_max ?? "",
     area_min: filters.area_min ?? "",

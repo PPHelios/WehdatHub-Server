@@ -227,6 +227,7 @@ function sheetPage({ sheet, solo = false, rows, counts, runs = null, queue = nul
         ${Kit.button({ href: `/app/cold-calls/${sheet.id}?calling=1`, label: L(lang, "بعدين", "Save for later"), variant: "quiet", size: "sm" })}</span>
       </div>` : ""}
       ${r.unit_fields ? html`<p class="muted ui-small" data-cc-unit>${icon("home", 14)} ${L(lang, "من الشيت", "From the sheet")}: ${ColdCallImport.propertySummary(r.unit_fields, null, lang)}</p>` : ""}
+      ${r.status === "call_back" && r.callback_at ? html`<p class="ui-small" data-cc-callback>${icon("calendar", 14)} ${statusLabel("call_back", lang)}: <b>${require("./leads").when(r.callback_at, lang)}</b></p>` : ""}
       ${r.notes ? html`<p class="muted ui-small">${icon("clipboard", 14)} ${r.notes}</p>` : ""}
       ${r.converted_lead_ref ? html`<p class="ui-small"><a href="/app/leads/${r.converted_lead_ref}">${icon("check", 14)} ${r.converted_lead_ref}</a></p>` : ""}
       <div class="row wrap">

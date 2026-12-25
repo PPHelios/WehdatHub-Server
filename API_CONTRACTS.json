@@ -301,6 +301,7 @@
       "num": ["v"]
     },
     "domain/dealMoney.js": {
+      "moneyWords": ["text", "en"],
       "latinDigits": ["value"],
       "currencyDigits": ["currency"],
       "decimalAmount": ["minor", "currency"],
@@ -916,6 +917,8 @@
       "catalogueMatch": ["a", "b"]
     },
     "domain/unitFilters.js": {
+      "areaOf": ["text"],
+      "areaSql": ["alias", "key", "add"],
       "read": ["q", "params"],
       "conditions": ["f", "params"],
       "appendTo": ["where", "args", "list"],
@@ -2532,6 +2535,10 @@
       "merge": ["pool", "manager", "keepKey", "dropKey", "params"]
     },
     "services/leadRequests.js": {
+      "editableCriteria": ["filters", "lang"],
+      "editFromCriteria": ["old", "criteria", "kind"],
+      "editFromForm": ["old", "body", "lang"],
+      "editRequest": ["pool", "actor", "leadKey", "requestId", "build"],
       "hasMandatorySpecs": ["f", "u"],
       "alertEligibility": ["rawFilters"],
       "recordBaseline": ["db", "agencyId", "leadId", "searchId", "filters", "now", "params"],
@@ -2636,6 +2643,7 @@
       "claimLead": ["pool", "actor", "key", "params"],
       "setStage": ["pool", "actor", "key", "params"],
       "addNote": ["pool", "actor", "key", "text", "params"],
+      "teamLeadOf": ["pool", "actor"],
       "flagForManager": ["pool", "actor", "key", "text", "params"],
       "handleFlag": ["pool", "actor", "key", "reply", "params"],
       "openFlags": ["pool", "actor"],
@@ -2646,6 +2654,7 @@
       "applyChange": ["client", "actor", "lead", "kind", "c", "now"],
       "setFollowUp": ["pool", "actor", "key", "params"],
       "completeFollowUp": ["pool", "actor", "key", "params"],
+      "cancelFollowUp": ["pool", "actor", "key", "params"],
       "postponeFollowUp": ["pool", "actor", "key", "params"],
       "applyUpdate": ["pool", "actor", "key", "u", "params"],
       "setLang": ["pool", "actor", "key", "lang", "params"],
@@ -3350,6 +3359,7 @@
       "viewingScope": ["actor", "params"],
       "OPEN": "Array",
       "listForBroker": ["pool", "broker", "params"],
+      "calendarFor": ["pool", "broker", "params"],
       "whenLabel": ["at", "lang"],
       "unitLabel": ["listing", "lang"],
       "clientMessage": ["params"],

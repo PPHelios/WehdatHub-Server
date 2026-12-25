@@ -81,9 +81,11 @@ function register(api, { pool }) {
     }
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 200);
     const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
-    const rows = await Viewings.listForBroker(pool, broker, { from, to, limit, offset });
+    // calls=1: follow-up calls too, each row saying what it is (apps that don't ask keep getting showings only).
+    const withCalls = req.query.calls === "1";
+    const rows = await Viewings[withCalls ? "calendarFor" : "listForBroker"](pool, broker, { from, to, limit, offset });
     return res.json({
-      items: rows.map((r) => ({ id: r.id, startsAt: iso(r.starts_at), place: r.place, status: r.status, proposedAt: iso(r.client_proposed_at), clientNote: r.client_note, leadRef: Card.refLabel(r.ref), leadName: r.name, unitCode: r.code })),
+      items: rows.map((r) => ({ id: r.id, ...(withCalls ? { kind: r.kind } : {}), startsAt: iso(r.starts_at), place: r.place, status: r.status, proposedAt: iso(r.client_proposed_at), clientNote: r.client_note, leadRef: Card.refLabel(r.ref), leadName: r.name, unitCode: r.code })),
       offset,
       hasMore: Boolean(rows.hasMore)
     });

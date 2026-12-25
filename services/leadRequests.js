@@ -71,6 +71,58 @@ function captureSuggestion(rawFilters, kind, lang) {
   return rebuilt && SearchLink.encodeFilters(rebuilt) === SearchLink.encodeFilters(expected) ? criteria : null;
 }
 
+/** A saved request as the app's short form shows it: place, types, budget and its currency. */
+function editableCriteria(filters, lang = "ar") {
+  const form = SearchLink.formFromFilters(filters, lang);
+  return { place: form.place, type: form.type[0] || "", ...(form.type.length > 1 ? { types: form.type } : {}), budget: String(form.price_max), currency: filters.currency || "EGP" };
+}
+
+const PLACE_KEYS = ["places", "place_terms", "area_scope"];
+const pickKeys = (from, keys) => Object.fromEntries(keys.map((k) => [k, from[k]]));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The app's short form edits place, types and budget. Only what was changed in it replaces the saved value, so rooms, area
+ * and the other filters of a request made on the website or from a search stay.
+ */
+function editFromCriteria(old, criteria, kind) {
+  const c = criteria && typeof criteria === "object" ? criteria : {};
+  const { filters: next, error } = captureFilters(c, kind);
+  if (error) return { error };
+  if (!next) return { error: "request_empty" };
+  const before = editableCriteria(old, c.lang === "en" ? "en" : "ar");
+  const typesOf = (x) => [...new Set([x.type, ...(x.types || [])].filter(Boolean))].sort();
+  // The short form has no buy/rent choice: the saved one stays.
+  const out = { ...old, listing_type: old.listing_type || next.listing_type };
+  const placeNow = String(c.place || "").trim();
+  if (placeNow !== before.place && placeNow !== editableCriteria(old, c.lang === "en" ? "ar" : "en").place) Object.assign(out, pickKeys(next, PLACE_KEYS));
+  if (!same(typesOf(c), typesOf(before))) Object.assign(out, pickKeys(next, ["property_types", "property_type_order"]));
+  if (normalizeDigits(String(c.budget ?? "")).trim() !== before.budget || (c.currency || "EGP") !== before.currency) {
+    const others = ["price_min", "max_down_payment", "max_installment"].filter((k) => old[k] != null);
+    out.price_max = next.price_max;
+    // With the budget emptied, the other money filters keep their currency. A new currency cannot keep the old amounts.
+    if (next.price_max == null && others.length) out.currency = old.currency;
+    else {
+      out.currency = next.currency;
+      if ((next.currency || "EGP") !== (old.currency || "EGP")) for (const k of others) out[k] = null;
+    }
+  }
+  return { filters: SearchLink.sanitizeFilters(out) };
+}
+
+/** The website's full form. Filters it has no field for (or shows only in part) are kept when their field was left as it was. */
+function editFromForm(old, body, lang) {
+  const next = SearchLink.filtersFromForm(body);
+  const shown = SearchLink.formFromFilters(old, lang);
+  const out = { ...next, currency: old.currency, sort: old.sort, payment_years: old.payment_years, payment_down_pct: old.payment_down_pct };
+  if (String(body.place || "").trim() === shown.place) Object.assign(out, pickKeys(old, PLACE_KEYS));
+  if (same([...next.property_types].sort(), [...old.property_types].sort())) out.property_type_order = old.property_type_order;
+  if (String(body.finishing || "") === (old.finishing[0] || "")) out.finishing = old.finishing;
+  // The form ticks "Resale" when nothing was chosen.
+  if (!old.market && next.market === "resale") out.market = null;
+  return SearchLink.sanitizeFilters(out);
+}
+
 const MAX_REQUESTS = 3;
 const SHOWN = 5;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -252,6 +304,21 @@ async function writeRequest(client, actor, lead, filters, { requestId, name, own
   request = rows[0];
   if (alerts) await recordBaseline(client, actor.agency_id, lead.id, request.id, filters, now);
   return { request };
+}
+
+/**
+ * Edits a saved request in place (alerts stay as they were). `build(oldFilters)` returns { filters } or { error }.
+ * The same permission as adding and removing.
+ */
+async function editRequest(pool, actor, leadKey, requestId, build) {
+  const lead = await Leads.getLead(pool, actor, leadKey);
+  if (!lead) return { error: "not_found" };
+  if (!Authz.canEditLead(actor, lead)) return { error: "forbidden" };
+  const old = (await listRequests(pool, actor, lead)).find((r) => r.id === String(requestId));
+  if (!old) return { error: "not_found" };
+  const { filters, error } = build(old.filters, lead);
+  if (error) return { error };
+  return saveRequest(pool, actor, lead.id, filters, { requestId: old.id });
 }
 
 /** Removes a request (and its recorded matches). */
@@ -464,4 +531,4 @@ async function fulfilRequest(pool, actor, leadKey, requestId, { now = new Date()
   return rowCount ? { ok: true } : { error: "not_found" };
 }
 
-module.exports = { hasMandatorySpecs, alertEligibility, recordBaseline, captureFilters, captureSuggestion, saveCapturedRequest, MAX_REQUESTS, listRequests, currentMatches, matchCounts, saveRequest, removeRequest, whoWants, sendToClient, confirmShared, setMatchStatus, setAlertsEnabled, fulfilRequest };
+module.exports = { editableCriteria, editFromCriteria, editFromForm, editRequest, hasMandatorySpecs, alertEligibility, recordBaseline, captureFilters, captureSuggestion, saveCapturedRequest, MAX_REQUESTS, listRequests, currentMatches, matchCounts, saveRequest, removeRequest, whoWants, sendToClient, confirmShared, setMatchStatus, setAlertsEnabled, fulfilRequest };

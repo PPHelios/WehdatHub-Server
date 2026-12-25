@@ -61,6 +61,8 @@ function placeIdsOf(terms, areas) {
     const hit = A.suggest(t, { places: [], areas }, 3, "en").find((s) => s.via !== "alike");
     if (hit) ids.add(hit.id);
   }
+  // A whole area ("New Cairo") takes in every district and sub-zone under it.
+  for (const id of ids) for (const a of areas) if (a.parent_id === id) ids.add(a.id);
   return ids;
 }
 

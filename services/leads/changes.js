@@ -25,6 +25,7 @@ const REVERSIBLE = {
   contacted: ["stage", "last_contact_at", "response_due_at", "last_call_outcome"],
   follow_up_set: FOLLOW_UP_FIELDS,
   follow_up_done: FOLLOW_UP_FIELDS,
+  follow_up_cancelled: FOLLOW_UP_FIELDS,
   note: [],
   flag: ["flagged_at", "flag_note", "flagged_by"],
   flag_handled: ["flagged_at", "flag_note", "flagged_by"],
@@ -32,9 +33,9 @@ const REVERSIBLE = {
 };
 
 // client: an outer transaction the write joins (the team lead is told after it commits, like every other write).
-async function mutate(pool, actor, key, { kind, version = null, manage = false, now = new Date(), requestId = null, client = null, takeUnassigned = false }, change) {
+async function mutate(pool, actor, key, { kind, version = null, manage = false, now = new Date(), requestId = null, client = null, takeUnassigned = false, skipTeamLead = false }, change) {
   const out = await mutateInTransaction(pool, actor, key, { kind, version, manage, now, requestId, client, takeUnassigned }, change);
-  if (out.ok && !out.replay && !out.lead.is_private) {
+  if (out.ok && !out.replay && !out.lead.is_private && !skipTeamLead) {
     const tell = () => tellTeamLead(pool, actor, out.lead, kind, out.eventId, now);
     if (client) client._afterCommit.push(tell);
     else await tell();
@@ -42,7 +43,7 @@ async function mutate(pool, actor, key, { kind, version = null, manage = false, 
   return out;
 }
 
-const COLLABORATIVE_EVENTS = new Set(["contacted", "stage", "note", "follow_up_set", "follow_up_done"]);
+const COLLABORATIVE_EVENTS = new Set(["contacted", "stage", "note", "follow_up_set", "follow_up_done", "follow_up_cancelled"]);
 
 async function mutateInTransaction(pool, actor, key, { kind, version = null, manage = false, now = new Date(), requestId = null, client: txClient = null, takeUnassigned = false }, change) {
   const sharedWork = !manage && COLLABORATIVE_EVENTS.has(kind);
@@ -461,6 +462,18 @@ async function checkExpectedFollowUp(client, lead, expected) {
 }
 
 /**
+ * Cancels the open follow-up call: nothing is left open, the history says it was cancelled, and undo brings it back.
+ * A showing is cancelled as a showing (services/viewings.js cancel).
+ */
+async function cancelFollowUp(pool, actor, key, { version = null, now = new Date(), requestId = null } = {}) {
+  return mutate(pool, actor, key, { kind: "follow_up_cancelled", version, now, requestId }, (lead) =>
+    lead.follow_up_status === "open" && (lead.follow_up_kind || "call") === "call"
+      ? { fields: CLEAR_FOLLOW_UP, data: followUpDone(lead).data }
+      : { error: "no_open_follow_up" }
+  );
+}
+
+/**
  * `note` (how it went) is saved with the completion in one transaction: both or neither, so a retry never writes it twice.
  * `showing` closes the past showing instead: it may be booked while the open follow-up is a call, which stays open.
  */
@@ -659,4 +672,4 @@ async function setLang(pool, actor, key, lang, { version = null, now = new Date(
   });
 }
 
-module.exports = { UNDO_MS, mutate, applyChange, applyUpdate, recordDeal, liveDealsForLead, restoreDealStage, undoMany, assignLead, claimLead, setStage, addNote, markContacted, setFollowUp, completeFollowUp, postponeFollowUp, undo, noteRequest, noteOffer, logMatchSent, setLang };
+module.exports = { UNDO_MS, mutate, applyChange, applyUpdate, recordDeal, liveDealsForLead, restoreDealStage, undoMany, assignLead, claimLead, setStage, addNote, markContacted, setFollowUp, completeFollowUp, cancelFollowUp, postponeFollowUp, undo, noteRequest, noteOffer, logMatchSent, setLang };
