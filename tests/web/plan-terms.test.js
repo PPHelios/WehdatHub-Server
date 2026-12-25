@@ -49,6 +49,14 @@ test("editing a plan leaves a running paid period as it was bought", async () =>
   expect(Billing.effectivePlan(await row(), days(1)).plan).toMatchObject({ seats: 20, units: 1000 });
 });
 
+test("an upgrade is priced from what the period cost, not from a later price", async () => {
+  await pay({ kind: "plan", plan: "team", months: 1 });
+  const before = Billing.quoteUpgrade(await row(), "office", NOW).amount;
+  await h.query("UPDATE credit_plans SET prices = '{\"1\": 999}'::jsonb WHERE id = 'team'");
+  await Credits.refresh(h.pool);
+  expect(Billing.quoteUpgrade(await row(), "office", NOW).amount).toBe(before);
+});
+
 test("a smaller plan paid while the current one runs starts with the next period", async () => {
   await pay({ kind: "plan", plan: "team", months: 6 });
   const first = (await row()).paid_until;

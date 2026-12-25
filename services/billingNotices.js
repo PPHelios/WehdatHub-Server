@@ -10,7 +10,8 @@ const Plans = require("../domain/plans");
 const { MANAGER_ROLES } = require("../lib/authz");
 
 const L = (b, ar, en) => (b.preferred_lang === "en" ? en : ar);
-const day = (d) => new Date(d).toISOString().slice(0, 10);
+// The date as people in Egypt see it.
+const day = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 
 async function toManagers(pool, agencyId, { dedupeKey, title, body, url = "/app/usage#plan", now = new Date() }) {
   let n = 0;
@@ -40,6 +41,20 @@ function signupRequested(agency, broker, referrer = null, pool = null) {
   if (referrer) lines.push(`🎁 Invited by ${referrer.name}`);
   lines.push("Approve or reject on /app/owner.");
   return ErrorReports.alertOwner(lines.join("\n"), { category: "new_trial", pool }).catch(() => {});
+}
+
+/** The payer says the money left their account: tell the owner to look. */
+function paymentReported(payment, agency, pool = null) {
+  return ErrorReports.alertOwner([`💸 Transfer reported ${payment.reference}`, `${agency.name} · ${payment.amount_egp} EGP${payment.proof_ref ? ` · ref ${payment.proof_ref}` : ""}`, "Check the account, then confirm or reject on /app/owner."].join("\n"), { category: "payments", pool }).catch(() => {});
+}
+
+function paymentRejected(pool, payment, { now = new Date() } = {}) {
+  return toManagers(pool, payment.agency_id, {
+    dedupeKey: `payment_rejected:${payment.id}`,
+    title: (m) => L(m, `❌ الدفع ${payment.reference} ما اتأكدش.`, `❌ Payment ${payment.reference} was not confirmed.`),
+    body: () => payment.reject_reason,
+    now
+  });
 }
 
 async function paymentConfirmed(pool, { payment, agency, referral = null, restored: back = null }, { now = new Date() } = {}) {
@@ -80,6 +95,7 @@ async function paymentConfirmed(pool, { payment, agency, referral = null, restor
 async function remindEnding(pool, { now = new Date() } = {}) {
   let sent = 0;
   await Billing.applyPlanChanges(pool, { now });
+  await Billing.expirePayments(pool, { now });
   for (const a of await Billing.endingSoon(pool, { now, days: Math.max(...Billing.REMINDER_DAYS.long) })) {
     const paid = a.paid_until && new Date(a.paid_until) > now;
     const end = paid ? a.paid_until : a.trial_ends_at;
@@ -95,9 +111,12 @@ async function remindEnding(pool, { now = new Date() } = {}) {
         now
       });
     }
-    const due = Billing.reminderDue(kind, new Date(end) - now);
+    const trialToday = kind === "trial" && day(end) === day(now);
+    const due = trialToday ? { days: 0 } : Billing.reminderDue(kind, new Date(end) - now);
     if (!due) continue;
-    const left = (m) => (due.days === 1 ? L(m, "فاضل يوم", "1 day left") : L(m, `فاضل ${due.days} أيام`, `${due.days} days left`));
+    const agency = await Billing.agencyRow(pool, a.id);
+    if (agency.pending_plan_at) continue; // a payment is waiting: no reminders while we check it
+    const left = (m) => (due.days === 0 ? L(m, "النهارده", "today") : due.days === 1 ? L(m, "فاضل يوم", "1 day left") : L(m, `فاضل ${due.days} أيام`, `${due.days} days left`));
     sent += await toManagers(pool, a.id, {
       url: null,
       dedupeKey: `plan_end:${a.id}:${day(end)}:${due.days}`,
@@ -207,4 +226,4 @@ const reminderJob = () => ({
   run: async ({ pool, now }) => ({ counts: { upgrades_expired: await Billing.expireUpgrades(pool, { now }), ...(await remindEnding(pool, { now })), lapsed: (await remindLapsed(pool, { now })).sent, units: (await warnUnits(pool, { now })).sent } })
 });
 
-module.exports = { paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };
+module.exports = { paymentReported, paymentRejected, paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };

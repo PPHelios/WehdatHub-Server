@@ -207,6 +207,27 @@ function register(api, { pool }) {
     return res.json({ ok: true, payment: Billing.publicPayment(r.payment) });
   });
 
+  const proofUpload = uploads([{ name: "proof", maxCount: 1, accept: /^image\/(png|jpeg|webp)$/ }], { maxMb: 3 });
+  api.post("/plan/payments/:id/proof", proofUpload, async (req, res) => {
+    const r = await Billing.submitProof(pool, req.session.broker, req.params.id, { reference: req.body?.reference, file: req.files?.proof?.[0] });
+    if (r.error) return fail(res, r, r.error === "forbidden" || r.error === "owner_only" ? 403 : 400);
+    require("../services/billingNotices").paymentReported(r.payment, r.agency, pool);
+    return res.json({ ok: true, payment: Billing.publicPayment(r.payment) });
+  });
+
+  api.post("/plan/payments/:id/cancel", async (req, res) => {
+    const r = await Billing.cancelOwn(pool, req.session.broker, req.params.id);
+    if (r.error) return fail(res, r, r.error === "forbidden" || r.error === "owner_only" ? 403 : 400);
+    return res.json({ ok: true });
+  });
+
+  api.post("/platform/payments/:id/reject", platform, async (req, res) => {
+    const r = await Billing.rejectPayment(pool, req.params.id, req.body?.reason);
+    if (r.error) return fail(res, r, 400);
+    await require("../services/billingNotices").paymentRejected(pool, r.payment).catch(() => {});
+    return res.json({ ok: true });
+  });
+
   api.post("/agency/billing-permissions", agencyOwner, async (req, res) => {
     const r = await Billing.updateBillingPermissions(pool, req.session.broker, req.session.broker.agency_id, {
       managerCanRenewPlan: req.body?.managerCanRenewPlan,
@@ -287,7 +308,7 @@ function register(api, { pool }) {
   });
 
   api.post("/platform/payments/:id/confirm", platform, async (req, res) => {
-    const r = await Billing.confirmPayment(pool, req.params.id);
+    const r = await Billing.confirmPayment(pool, req.params.id, { received: req.body?.received });
     if (r.error) return fail(res, r, ["upgrade_stale", "not_allowed", "seats_over", "account_closed"].includes(r.error) ? 409 : 400);
     const BillingNotices = require("../services/billingNotices");
     await BillingNotices.paymentConfirmed(pool, r).catch((e) => console.warn("Payment notice failed:", e.message));

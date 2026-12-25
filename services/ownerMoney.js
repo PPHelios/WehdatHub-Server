@@ -114,7 +114,7 @@ async function load(pool, { now = new Date(), rows = null } = {}) {
     byPlan: value.byPlan.map((p) => ({ ...p, name: { ar: p.name[0], en: p.name[1] } })),
     costs: ai.map((a) => ({ id: a.id, name: a.name, aiEgp: Math.round(a.usd * usdToEgp()), paidEgp: paidBy.get(a.id) || 0 })),
     trend: line,
-    pending: pending.filter((p) => !p.is_test).map((p) => ({ id: String(p.id), agencyId: p.agency_id, agencyName: p.agency_name, kind: p.kind, plan: p.plan || null, months: p.months, amountEgp: Number(p.amount_egp), reference: p.reference, at: new Date(p.created_at).toISOString() }))
+    pending: pending.filter((p) => !p.is_test).map((p) => ({ id: String(p.id), agencyId: p.agency_id, agencyName: p.agency_name, kind: p.kind, plan: p.plan || null, months: p.months, proofRef: p.proof_ref || null, reported: Boolean(p.proof_at), amountEgp: Number(p.amount_egp), reference: p.reference, at: new Date(p.created_at).toISOString() }))
   };
 }
 

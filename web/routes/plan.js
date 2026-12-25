@@ -9,6 +9,8 @@ const Kit = require("../views/kit");
 const Billing = require("../../services/billing");
 const Referrals = require("../../services/referrals");
 const BillingNotices = require("../../services/billingNotices");
+const { uploads } = require("../uploads");
+const Session = require("../session");
 const Plans = require("../../domain/plans");
 const { MANAGER_ROLES, isAgencyOwner } = require("../../lib/authz");
 const { html } = require("../html");
@@ -54,6 +56,8 @@ const ERRORS = {
   same_plan: ["دي باقتك الحالية بالفعل. للتجديد اختار نفس الباقة والمدة.", "That is already your plan. To renew pick the same plan and length."],
   not_paid: ["الترقية لباقة مدفوعة شغالة بس. اختار باقة واشتريها عادي.", "An upgrade needs a running paid plan. Pick a plan and buy it as usual."],
   lock_pending: ["عندك طلب دفع بالسعر المثبّت مستني التأكيد. استنى تأكيده أو الغيه الأول.", "A payment at your locked price is already waiting. Wait for it to be confirmed, or cancel it first."],
+  proof_missing: ["اكتب رقم العملية أو ارفع صورة التحويل.", "Enter the reference number or add a screenshot."],
+  not_pending: ["الطلب ده مبقاش مستني.", "That request isn't waiting any more."],
   downgrade_queued: ["عندك باقة أقل مدفوعة وهتبدأ بعد الفترة الحالية، فالترقية مش متاحة دلوقتي.", "A smaller plan is paid and starts after this period, so an upgrade isn't available now."],
   upgrade_pending: ["عندك ترقية مستنية التأكيد. استنى تأكيدها أو كلّمنا.", "You already have an upgrade waiting for confirmation. Wait for it or contact us."],
   amount: ["مفيش فرق سعر يتحسب للترقية دي.", "There is no price difference to charge for this upgrade."]
@@ -97,6 +101,13 @@ function paymentCard(p, payTo, lang) {
   ${payTo.bank ? html`<p>${L(lang, "تحويل بنكي", "Bank transfer")}: <span dir="auto">${payTo.bank}</span></p>` : ""}
   ${!payTo.instapay && !payTo.bank ? html`<p class="muted">${L(lang, "تفاصيل الدفع هتوصلك مننا قريب.", "We'll send you the payment details shortly.")}</p>` : ""}
   <p class="muted">${L(lang, "الحالة: مستني التأكيد — أول ما الفلوس توصل بنأكد الدفع وتتبلغ.", "Status: Waiting for confirmation — as soon as the money arrives we confirm it and notify you.")}</p>
+  ${p.proof_at ? html`<p data-proof-sent>${L(lang, "بلّغتنا بالتحويل، وبنراجعه.", "You told us about the transfer. We're checking it.")}${p.proof_ref ? html` <span dir="ltr">${p.proof_ref}</span>` : ""}</p>` : ""}
+  <form method="post" action="/app/plan/payments/${p.id}/proof" enctype="multipart/form-data" class="stack" data-proof-form>
+    <label>${L(lang, "رقم العملية من البنك أو InstaPay", "Bank or InstaPay reference number")} <input name="reference" maxlength="60" dir="ltr"></label>
+    <label>${L(lang, "أو صورة التحويل", "Or a screenshot of the transfer")} <input type="file" name="proof" accept="image/png,image/jpeg,image/webp"></label>
+    ${Kit.button({ type: "submit", label: L(lang, "حوّلت المبلغ", "I've transferred") })}
+  </form>
+  <form method="post" action="/app/plan/payments/${p.id}/cancel" data-confirm="${L(lang, "تلغي طلب الدفع ده؟", "Cancel this payment request?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "إلغاء الطلب", "Cancel request") })}</form>
 </section>`;
 }
 
@@ -330,6 +341,25 @@ ${planHtml}`
     const r = await Credits.requestMore(pool, broker, { credits, note: req.body.note });
     if (r.error) return render(req, res, { notice: Kit.notice({ tone: "bad", text: (CREDIT_ERRORS[r.error] || CREDIT_ERRORS.credits)[lang === "en" ? 1 : 0] }) }, r.error === "forbidden" ? 403 : 400);
     return render(req, res, { notice: Kit.notice({ tone: "ok", text: L(lang, "الطلب وصل لصاحب التطبيق.", "Your request reached the app owner."), data: { "credit-request-sent": "" } }) });
+  });
+
+  Session.allowMultipart(/^\/plan\/payments\/\d+\/proof$/);
+  const uploadProof = uploads([{ name: "proof", maxCount: 1, accept: /^image\/(png|jpeg|webp)$/ }], { maxMb: 3 });
+  const answer = (req, res, r, okText) => {
+    const lang = langOf(req);
+    if (r.error) return render(req, res, { notice: Kit.notice({ tone: "bad", text: (ERRORS[r.error] || ERRORS.plan)[lang === "en" ? 1 : 0], data: { "plan-error": r.error } }) }, r.error === "forbidden" || r.error === "owner_only" ? 403 : 400);
+    return render(req, res, { notice: Kit.notice({ tone: "ok", text: okText }) });
+  };
+  web.post("/plan/payments/:id/proof", uploadProof, async (req, res) => {
+    const lang = langOf(req);
+    const r = await Billing.submitProof(pool, req.session.broker, req.params.id, { reference: req.body.reference, file: req.files?.proof?.[0] });
+    if (r.ok) BillingNotices.paymentReported(r.payment, r.agency, pool);
+    return answer(req, res, r, L(lang, "وصلنا. هنراجع التحويل ونبلغك.", "Got it. We'll check the transfer and tell you."));
+  });
+  web.post("/plan/payments/:id/cancel", async (req, res) => {
+    const lang = langOf(req);
+    const r = await Billing.cancelOwn(pool, req.session.broker, req.params.id);
+    return answer(req, res, r, L(lang, "الطلب اتلغى.", "The request is cancelled."));
   });
 
   web.post("/plan/pay", async (req, res) => {

@@ -86,6 +86,16 @@ function ladderOf(agency, now = new Date()) {
 /** The paid plan of an agency now: a smaller plan paid ahead takes over when its period starts. */
 const planIdOf = (agency, now = new Date()) => (agency.next_plan && agency.next_plan_from && new Date(agency.next_plan_from) <= now ? agency.next_plan : agency.plan);
 
+/** The price and months of the period of `planId` running now, or null when none was kept (an upgrade or extension since). */
+function paidPrice(agency, planId, now) {
+  let best = null;
+  for (const t of agency.terms || []) {
+    const from = new Date(t.from);
+    if (t.terms.plan === planId && from <= now && (!best || from >= best.from)) best = { from, terms: t.terms };
+  }
+  return best?.terms.price ? best.terms : null;
+}
+
 /** The paid plan with the seats, units and credits its running period was bought with (the live plan when the period kept none). */
 function paidPlan(agency, now) {
   const id = planIdOf(agency, now);
@@ -499,7 +509,9 @@ function quoteUpgrade(agency, planId, now = new Date()) {
   if (dt < 0) return { error: "downgrade" };
   const last = Number(agency.last_months);
   const curMonths = last && Plans.priceFor(cur, last) ? last : 1;
-  const curPaid = priceAt(agency, cur.id, curMonths, now) || { amount: cur.priceEgp, locked: false };
+  // What the running period cost, so a later price change doesn't move the difference; the price today when it kept none.
+  const bought = paidPrice(agency, cur.id, now);
+  const curPaid = bought && bought.months === curMonths ? { amount: bought.price, locked: false } : priceAt(agency, cur.id, curMonths, now) || { amount: cur.priceEgp, locked: false };
   const toMonths = Plans.priceFor(target, curMonths) ? curMonths : Plans.periodsOf(target)[0];
   const toPrice = priceAt(agency, target.id, toMonths, now);
   if (!toPrice) return { error: "plan" };
@@ -531,8 +543,8 @@ const upgradeWaiting = async (db, agencyId) =>
 /** Cancels upgrades announced more than 7 days ago and never confirmed (one agency's, or all of them in the hourly billing job). */
 async function expireUpgrades(db, { agencyId = null, now = new Date() } = {}) {
   const { rows } = await db.query(
-    `UPDATE payments SET status = 'cancelled'
-      WHERE kind = 'upgrade' AND status = 'pending' AND created_at < $1 AND ($2::uuid IS NULL OR agency_id = $2::uuid) RETURNING agency_id`,
+    `UPDATE payments SET status = 'cancelled', cancel_reason = 'expired'
+      WHERE kind = 'upgrade' AND status = 'pending' AND proof_at IS NULL AND created_at < $1 AND ($2::uuid IS NULL OR agency_id = $2::uuid) RETURNING agency_id`,
     [new Date(now.getTime() - UPGRADE_VALID_MS).toISOString(), agencyId]
   );
   for (const r of rows) forgetPlanState(r.agency_id);
@@ -576,6 +588,7 @@ async function requestPayment(db, manager, input = {}, { now = new Date() } = {}
   if (await isClosed(db, agency.id)) return { error: "account_closed" };
   const eff = effectivePlan(agency, now);
   await expireUpgrades(db, { agencyId: manager.agency_id, now });
+  await expirePayments(db, { agencyId: manager.agency_id, now });
   // Top-ups (and extra seats) need an active plan: not in grace, read-only or blocked. A plan payment is always allowed.
   if (kind === "credit_bundle" && LAPSED.includes(eff.source)) return { error: "lapsed" };
   let amount;
@@ -596,7 +609,6 @@ async function requestPayment(db, manager, input = {}, { now = new Date() } = {}
     const over = await seatsOver(db, agency, eff, plan);
     if (over) return over;
     // Only while the paid period runs: once it ended the upgrade can't be confirmed any more, and renewing must stay open.
-    if (eff.source === "paid" && (await upgradeWaiting(db, manager.agency_id))) return { error: "upgrade_pending" };
     const p = renewalPrice(agency, plan, months, now);
     if (p.locked) {
       const { rows: held } = await db.query("SELECT 1 FROM payments WHERE agency_id = $1 AND status = 'pending' AND detail->>'locked' = 'true' LIMIT 1", [manager.agency_id]);
@@ -693,7 +705,10 @@ async function addExtraSeats(pool, owner, agencyId, seats, { now = new Date() } 
 /** Writes on the payment what its period gets from the plan as it is now. */
 const keepTerms = (db, paymentId, planId) =>
   db.query(
-    "UPDATE payments SET terms = (SELECT jsonb_build_object('plan', id, 'seats', seats, 'units', units, 'credits', credits) FROM credit_plans WHERE id = $2) WHERE id = $1",
+    `UPDATE payments SET terms = (SELECT jsonb_build_object('plan', id, 'seats', seats, 'units', units, 'credits', credits) FROM credit_plans WHERE id = $2)
+       || CASE WHEN kind = 'plan' AND NOT gift AND detail->>'extended' IS NULL
+            THEN jsonb_build_object('price', amount_egp - COALESCE((detail->'extraSeats'->>'amount')::int, 0), 'months', months) ELSE '{}'::jsonb END
+      WHERE id = $1`,
     [paymentId, planId]
   );
 
@@ -808,7 +823,9 @@ async function pendingPayments(db) {
  * bigger than the plan: the agency owner removes people first).
  * @returns {Promise<{ ok, payment, agency, referral } | { error }>}
  */
-async function confirmPayment(pool, id, { now = new Date() } = {}) {
+async function confirmPayment(pool, id, { now = new Date(), received = null } = {}) {
+  const got = String(received ?? "").trim();
+  if (got && !/^\d{1,8}$/.test(got)) return { error: "invalid_amount" };
   const out = await withTransaction(pool, async (client) => {
     const { rows } = await client.query("SELECT * FROM payments WHERE id = $1 FOR UPDATE", [id]);
     const p = rows[0];
@@ -824,9 +841,11 @@ async function confirmPayment(pool, id, { now = new Date() } = {}) {
     if (isPlan && planChangeError(before, was, p.plan, p.months)) return { error: "not_allowed", payment: p };
     // Extra seats the renewal paid for stay, also when the period ended before it was confirmed.
     const paidSeats = Math.trunc(Number(p.detail?.extraSeats?.seats) || 0);
+    // A waiting upgrade is confirmed before a renewal: they are handled in order.
+    if (isPlan && was.source === "paid" && (await upgradeWaiting(client, p.agency_id))) return { error: "upgrade_first", payment: p };
     const over = before ? await seatsOver(client, before, was, p.plan, paidSeats) : null;
     if (over) return { ...over, payment: p };
-    const { rows: done } = await client.query("UPDATE payments SET status = 'confirmed', confirmed_at = $2 WHERE id = $1 RETURNING *", [id, now.toISOString()]);
+    const { rows: done } = await client.query("UPDATE payments SET status = 'confirmed', confirmed_at = $2, received_egp = $3 WHERE id = $1 RETURNING *", [id, now.toISOString(), got ? Number(got) : null]);
     if (isPlan || p.kind === "upgrade") await keepTerms(client, id, p.plan);
     let agency;
     let referral = null;
@@ -889,6 +908,92 @@ async function cancelPayment(db, id) {
   const { rows } = await db.query("UPDATE payments SET status = 'cancelled' WHERE id = $1 AND status = 'pending' RETURNING *", [id]);
   if (rows[0]) forgetPlanState(rows[0].agency_id);
   return rows[0] ? { ok: true, payment: rows[0] } : { error: "not_pending" };
+}
+
+// A request nobody answered or reported a transfer for is closed after 7 days; the owner can reopen it if the money turns up.
+const PAYMENT_VALID_MS = 7 * DAY;
+async function expirePayments(db, { agencyId = null, now = new Date() } = {}) {
+  const { rows } = await db.query(
+    `UPDATE payments SET status = 'cancelled', cancel_reason = 'expired'
+      WHERE kind IN ('plan', 'credit_bundle') AND status = 'pending' AND proof_at IS NULL AND created_at < $1 AND ($2::uuid IS NULL OR agency_id = $2::uuid) RETURNING agency_id`,
+    [new Date(now.getTime() - PAYMENT_VALID_MS).toISOString(), agencyId]
+  );
+  for (const r of rows) forgetPlanState(r.agency_id);
+  return rows.length;
+}
+
+/** The waiting payment of the manager's own agency that they may act on, or { error }. */
+async function ownPending(db, manager, id) {
+  if (!isManager(manager)) return { error: "forbidden" };
+  const { rows } = await db.query("SELECT * FROM payments WHERE id = $1 AND agency_id = $2 AND status = 'pending'", [Number(id) || 0, manager.agency_id]);
+  const p = rows[0];
+  if (!p) return { error: "not_pending" };
+  const agency = await agencyRow(db, manager.agency_id);
+  if (!isAgencyOwner(manager) && !(p.kind === "credit_bundle" ? agency.manager_can_buy_credits : agency.manager_can_renew_plan)) return { error: "owner_only" };
+  return { ok: true, payment: p, agency };
+}
+
+const PROOF_MIME = /^image\/(png|jpeg|webp)$/;
+
+/** "I've transferred": the bank or InstaPay reference and/or a screenshot. { ok, payment, agency } or { error }: forbidden, owner_only, not_pending, proof_missing. */
+async function submitProof(pool, manager, id, { reference = "", file = null } = {}) {
+  const ref = String(reference || "").trim().slice(0, 60);
+  const image = file && PROOF_MIME.test(file.mimetype) && file.buffer?.length ? file : null;
+  if (!ref && !image) return { error: "proof_missing" };
+  return withTransaction(pool, async (client) => {
+    const own = await ownPending(client, manager, id);
+    if (own.error) return own;
+    const { rows } = await client.query("UPDATE payments SET proof_ref = COALESCE(NULLIF($2, ''), proof_ref), proof_at = now() WHERE id = $1 RETURNING *", [own.payment.id, ref]);
+    if (image) {
+      await client.query(
+        "INSERT INTO payment_proofs (payment_id, mime, bytes) VALUES ($1, $2, $3) ON CONFLICT (payment_id) DO UPDATE SET mime = EXCLUDED.mime, bytes = EXCLUDED.bytes",
+        [own.payment.id, image.mimetype, image.buffer]
+      );
+    }
+    return { ok: true, payment: rows[0], agency: own.agency };
+  });
+}
+
+/** The payer takes a request back. */
+async function cancelOwn(db, manager, id) {
+  const own = await ownPending(db, manager, id);
+  if (own.error) return own;
+  const { rows } = await db.query("UPDATE payments SET status = 'cancelled', cancel_reason = 'payer' WHERE id = $1 AND status = 'pending' RETURNING *", [own.payment.id]);
+  if (!rows[0]) return { error: "not_pending" };
+  forgetPlanState(manager.agency_id);
+  return { ok: true, payment: rows[0] };
+}
+
+/** The platform owner refuses a transfer report, with the reason the payer is told. */
+async function rejectPayment(db, id, reason) {
+  const why = String(reason || "").trim().slice(0, 200);
+  if (!why) return { error: "reason_missing" };
+  const { rows } = await db.query("UPDATE payments SET status = 'cancelled', cancel_reason = 'rejected', reject_reason = $2 WHERE id = $1 AND status = 'pending' RETURNING *", [id, why]);
+  if (rows[0]) forgetPlanState(rows[0].agency_id);
+  return rows[0] ? { ok: true, payment: rows[0] } : { error: "not_pending" };
+}
+
+/** A late transfer: the owner puts an expired request back in the queue. */
+async function reopenPayment(db, id, { now = new Date() } = {}) {
+  const { rows } = await db.query("UPDATE payments SET status = 'pending', cancel_reason = NULL, created_at = $2 WHERE id = $1 AND status = 'cancelled' AND cancel_reason = 'expired' RETURNING *", [id, now.toISOString()]);
+  if (rows[0]) forgetPlanState(rows[0].agency_id);
+  return rows[0] ? { ok: true, payment: rows[0] } : { error: "not_expired" };
+}
+
+/** The screenshot sent with a payment: { mime, bytes } or null. */
+async function proofOf(db, id) {
+  const { rows } = await db.query("SELECT mime, bytes FROM payment_proofs WHERE payment_id = $1", [id]);
+  return rows[0] || null;
+}
+
+/** Requests that ran out in the last 60 days, for the owner to reopen. */
+async function expiredPayments(db, { now = new Date() } = {}) {
+  const { rows } = await db.query(
+    `SELECT p.*, a.name AS agency_name FROM payments p JOIN agencies a ON a.id = p.agency_id
+      WHERE p.status = 'cancelled' AND p.cancel_reason = 'expired' AND NOT a.is_test AND p.created_at >= $1 ORDER BY p.created_at DESC LIMIT 20`,
+    [new Date(now.getTime() - 60 * DAY).toISOString()]
+  );
+  return rows;
 }
 
 // Days before the end of the period when managers and the owner are reminded: the trial (day 11 and day 13 of 14),
@@ -1077,6 +1182,13 @@ module.exports = {
   setPriceLock,
   priceChange,
   planIdOf,
+  expirePayments,
+  submitProof,
+  cancelOwn,
+  rejectPayment,
+  reopenPayment,
+  proofOf,
+  expiredPayments,
   quoteUpgrade,
   upgradeQuotes,
   addExtraSeats,

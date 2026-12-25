@@ -2151,6 +2151,13 @@
       "setPriceLock": ["db", "owner", "agencyId", "on", "params"],
       "priceChange": ["db", "agencyId", "params"],
       "planIdOf": ["agency", "now"],
+      "expirePayments": ["db", "params"],
+      "submitProof": ["pool", "manager", "id", "params"],
+      "cancelOwn": ["db", "manager", "id"],
+      "rejectPayment": ["db", "id", "reason"],
+      "reopenPayment": ["db", "id", "params"],
+      "proofOf": ["db", "id"],
+      "expiredPayments": ["db", "params"],
       "quoteUpgrade": ["agency", "planId", "now"],
       "upgradeQuotes": ["agency", "now"],
       "addExtraSeats": ["pool", "owner", "agencyId", "seats", "params"],
@@ -2168,6 +2175,8 @@
       "REMINDER_DAYS": "Object"
     },
     "services/billingNotices.js": {
+      "paymentReported": ["payment", "agency", "pool"],
+      "paymentRejected": ["pool", "payment", "params"],
       "paymentKeyboard": ["payment"],
       "paymentRequested": ["payment", "agency", "manager", "pool"],
       "signupRequested": ["agency", "broker", "referrer", "pool"],

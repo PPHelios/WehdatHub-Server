@@ -1143,6 +1143,13 @@ CREATE TABLE IF NOT EXISTS public.app_settings (
   updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.payment_proofs (
+  payment_id bigint NOT NULL,
+  mime text NOT NULL,
+  bytes bytea NOT NULL,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.payments (
   id bigint DEFAULT nextval('payments_id_seq'::regclass) NOT NULL,
   agency_id uuid NOT NULL,
@@ -1159,6 +1166,11 @@ CREATE TABLE IF NOT EXISTS public.payments (
   seats smallint,
   detail jsonb,
   terms jsonb,
+  proof_ref text,
+  proof_at timestamp with time zone,
+  received_egp integer,
+  cancel_reason text,
+  reject_reason text,
   gift boolean DEFAULT false NOT NULL,
   period_start timestamp with time zone,
   period_end timestamp with time zone

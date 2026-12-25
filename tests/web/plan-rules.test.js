@@ -155,12 +155,12 @@ describe("5. upgrade payment (request and confirm)", () => {
     expect(await request({ kind: "upgrade", plan: "office" })).toEqual({ error: "upgrade_pending" });
   });
 
-  test("a renewal waits for a pending upgrade while the period runs, and is open again once it ended", async () => {
+  test("a renewal may wait beside a pending upgrade, which is confirmed first", async () => {
     await setPaid("solo", 6, 90);
     const up = await request({ kind: "upgrade", plan: "team" });
-    expect(await request({ kind: "plan", plan: "solo", months: 6 })).toEqual({ error: "upgrade_pending" });
-    await h.query("UPDATE agencies SET paid_until = $2 WHERE id = $1", [h.AGENCY_A, days(-1).toISOString()]);
-    expect(await request({ kind: "plan", plan: "solo", months: 6 })).toMatchObject({ ok: true });
+    const renew = await request({ kind: "plan", plan: "solo", months: 6 });
+    expect(renew).toMatchObject({ ok: true });
+    expect(await Billing.confirmPayment(h.pool, renew.payment.id, { now: NOW })).toMatchObject({ error: "upgrade_first" });
     expect((await h.query("SELECT status FROM payments WHERE id = $1", [up.payment.id]))[0].status).toBe("pending");
   });
 
@@ -168,7 +168,9 @@ describe("5. upgrade payment (request and confirm)", () => {
     await setPaid("solo", 6, 90);
     const renew = await request({ kind: "plan", plan: "solo", months: 6 });
     const up = await request({ kind: "upgrade", plan: "team" });
-    expect((await Billing.confirmPayment(h.pool, renew.payment.id, { now: NOW })).ok).toBe(true);
+    // The period grows meanwhile (the owner extends it), so the upgrade's price no longer covers it.
+    await h.query("UPDATE agencies SET paid_until = paid_until + interval '6 months' WHERE id = $1", [h.AGENCY_A]);
+    await Billing.cancelPayment(h.pool, renew.payment.id);
     expect(await Billing.confirmPayment(h.pool, up.payment.id, { now: NOW })).toMatchObject({ error: "upgrade_stale" });
     expect((await agencyRow()).plan).toBe("solo");
     await Billing.cancelPayment(h.pool, up.payment.id);

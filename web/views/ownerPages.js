@@ -87,7 +87,9 @@ function pendingCard(items, lang, { name = "" } = {}) {
   return UI.card({ title: T(lang, "pending"), id: "payments", body: items.length ? UI.table({ head: [...(name ? heads.slice(1) : heads), ""], body: items.map((p) => html`<tr data-payment="${p.reference || p.id}">
     ${name ? "" : html`<td class="primary"><a href="${agencyHref(p.agencyId)}">${p.agencyName}</a></td>`}<td${name ? html` class="primary"` : html` data-label="${heads[1]}"`}>${paymentWhat(p, lang)}${p.reference ? html` <span class="muted ui-small" dir="ltr">${p.reference}</span>` : ""}</td>
     <td class="num" data-label="${heads[2]}">${egp(lang, p.amountEgp)}</td><td data-label="${heads[3]}">${dayText(lang, p.at)}</td>
-    <td class="row acts"><form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${ask(p, "confirmPayAsk", "confirmPayBody")}">${Kit.button({ icon: "check", size: "sm", label: T(lang, "confirmPay") })}</form>
+    <td class="row acts">${p.reported ? html`<a href="/app/owner/payments/${p.id}/proof" target="_blank" rel="noopener" data-proof-link>${L(lang, "صورة التحويل", "Screenshot")}</a>${p.proofRef ? html` <span class="muted" dir="ltr">${p.proofRef}</span>` : ""}` : ""}
+    <form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${ask(p, "confirmPayAsk", "confirmPayBody")}" class="row"><input name="received" type="number" min="0" value="${p.amountEgp}" aria-label="${L(lang, "المبلغ اللي وصل", "Amount received")}" dir="ltr" size="6">${Kit.button({ icon: "check", size: "sm", label: T(lang, "confirmPay") })}</form>
+    <form method="post" action="/app/owner/payments/${p.id}/reject" class="row"><input name="reason" maxlength="200" required aria-label="${L(lang, "سبب الرفض", "Reason")}" placeholder="${L(lang, "سبب الرفض", "Reason")}">${Kit.button({ variant: "quiet", size: "sm", label: L(lang, "ارفض", "Reject") })}</form>
     <form method="post" action="/app/owner/payments/${p.id}/cancel" data-confirm="${ask(p, "cancelPayAsk", "cancelPayBody")}">${Kit.button({ variant: "quiet", size: "sm", label: T(lang, "cancelPay") })}</form></td></tr>`) }) : muted(T(lang, "noPending")) });
 }
 

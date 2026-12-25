@@ -465,13 +465,16 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
 
   web.post("/owner/payments/:id/confirm", ownerOnly(async (req, res, lang) => {
     const id = idParam(req);
-    const r = id ? await Billing.confirmPayment(pool, id) : { error: "not_found" };
+    const r = id ? await Billing.confirmPayment(pool, id, { received: req.body.received }) : { error: "not_found" };
+    if (r.error === "upgrade_first") return ownerView(req, res, bad(L(lang, "فيه ترقية مستنية للشركة دي. أكّدها أو الغيها الأول.", "An upgrade is waiting for this agency. Confirm or cancel it first.")), 409);
+    if (r.error === "invalid_amount") return ownerView(req, res, bad(L(lang, "اكتب المبلغ اللي وصل أرقام بس.", "Enter the amount received as a number.")), 422);
     if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة أو الفترة أو السعر اتغيروا). الغيه أو كلّم الشركة.", "This payment can no longer be confirmed (the plan, period or price changed). Cancel it or contact the agency.")), 409);
     if (r.error === "seats_over") return ownerView(req, res, bad(L(lang, `الفريق فيه ${r.used} مستخدمين شغالين والباقة بتاخد ${r.limit}. مالك الشركة لازم يوقف ${r.remove} الأول، وبعدين أكّد الدفع.`, `The team has ${r.used} active people and the plan holds ${r.limit}. The agency owner must remove ${r.remove} first, then confirm the payment.`)), 409);
     if (r.error === "account_closed") return ownerView(req, res, bad(L(lang, "الحساب ده مقفول أو طلب حذفه اتأكد. الغي الدفع.", "This account is closed or its deletion was confirmed. Cancel the payment.")), 409);
     if (r.error) return ownerView(req, res, bad(L(lang, "الدفع ده مش مستني.", "That payment isn't waiting.")), 400);
     await BillingNotices.paymentConfirmed(pool, r).catch((e) => console.warn("Payment notice failed:", e.message));
-    return ownerView(req, res, ok(L(lang, `${r.payment.reference} اتأكد.`, `${r.payment.reference} confirmed.`)));
+    const off = r.payment.received_egp != null && r.payment.received_egp !== r.payment.amount_egp ? r.payment.received_egp - r.payment.amount_egp : 0;
+    return ownerView(req, res, ok(L(lang, `${r.payment.reference} اتأكد.`, `${r.payment.reference} confirmed.`) + (off ? L(lang, off > 0 ? ` وصل ${off} ج.م زيادة.` : ` وصل ${-off} ج.م أقل.`, off > 0 ? ` ${off} EGP more than asked.` : ` ${-off} EGP less than asked.`) : "")));
   }));
 
   web.post("/owner/payment-channels", ownerOnly(async (req, res) => {
@@ -483,6 +486,27 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const id = idParam(req);
     const r = id ? await Billing.cancelPayment(pool, id) : { error: "not_pending" };
     return r.error ? ownerView(req, res, bad(L(lang, "الدفع ده مش مستني.", "That payment isn't waiting.")), 400) : ownerView(req, res, ok(L(lang, `${r.payment.reference} اتلغى.`, `${r.payment.reference} cancelled.`)));
+  }));
+
+  web.post("/owner/payments/:id/reject", ownerOnly(async (req, res, lang) => {
+    const id = idParam(req);
+    const r = id ? await Billing.rejectPayment(pool, id, req.body.reason) : { error: "not_pending" };
+    if (r.error) return ownerView(req, res, bad(r.error === "reason_missing" ? L(lang, "اكتب سبب الرفض.", "Write the reason.") : L(lang, "الدفع ده مش مستني.", "That payment isn't waiting.")), 400);
+    await BillingNotices.paymentRejected(pool, r.payment).catch((e) => console.warn("Payment notice failed:", e.message));
+    return ownerView(req, res, ok(L(lang, `${r.payment.reference} اترفض.`, `${r.payment.reference} rejected.`)));
+  }));
+
+  web.post("/owner/payments/:id/reopen", ownerOnly(async (req, res, lang) => {
+    const id = idParam(req);
+    const r = id ? await Billing.reopenPayment(pool, id) : { error: "not_expired" };
+    return r.error ? ownerView(req, res, bad(L(lang, "الطلب ده مش منتهي.", "That request hasn't expired.")), 400) : ownerView(req, res, ok(L(lang, `${r.payment.reference} رجع للانتظار.`, `${r.payment.reference} is waiting again.`)));
+  }));
+
+  web.get("/owner/payments/:id/proof", ownerOnly(async (req, res) => {
+    const id = idParam(req);
+    const proof = id ? await Billing.proofOf(pool, id) : null;
+    if (!proof) return res.status(404).type("text/plain").send("Not found");
+    return res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).type(proof.mime).send(proof.bytes);
   }));
 
   web.post("/owner/trials/:id/extend", ownerOnly(async (req, res, lang) => {
