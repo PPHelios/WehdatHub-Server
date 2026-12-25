@@ -77,7 +77,7 @@ function captureSuggestion(rawFilters, kind, lang) {
 
 const ROOM_KEYS = ["bedrooms_min", "bedrooms_max"];
 /** The rooms a form shows, as text; a side that was not asked is left out. */
-const roomsOfForm = (form) => Object.fromEntries(ROOM_KEYS.filter((k) => form[k] !== "").map((k) => [k, String(form[k])]));
+const roomsOfForm = (form) => Object.fromEntries(ROOM_KEYS.filter((k) => Number(form[k]) > 0).map((k) => [k, String(form[k])]));
 
 /** A saved request as the app's short form shows it: place, types, rooms, budget and its currency. */
 function editableCriteria(filters, lang = "ar") {

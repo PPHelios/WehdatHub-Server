@@ -694,7 +694,7 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
   const requestCriteriaOf = (b = {}) => {
     const raw = b.request_type;
     const arr = Array.isArray(raw) ? raw.filter(Boolean) : (raw ? [raw] : []);
-    return { place: b.request_place, type: arr[0] || "", ...(arr.length > 1 ? { types: arr } : {}), budget: b.request_budget, currency: b.request_currency };
+    return { place: b.request_place, type: arr[0] || "", ...(arr.length > 1 ? { types: arr } : {}), budget: b.request_budget, currency: b.request_currency, bedrooms_min: b.request_bedrooms_min, bedrooms_max: b.request_bedrooms_max };
   };
   const missingAlertMsg = (missing, lang) => {
     if (missing.includes("location")) return L(lang, "اختار الكمبوند أو المنطقة الفرعية عشان نفعّل التنبيهات.", "Choose a compound or subarea to turn on alerts.");
@@ -754,10 +754,10 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
         const known = Stages.SOURCES.find(([en, ar]) => [en.toLowerCase(), ar].includes(ex.source.toLowerCase()));
         values.source = known ? known[0] : ex.source;
       }
-      const suggestion = !values.request && !values.request_place && !values.request_type && !values.request_budget
+      const suggestion = !values.request && !values.request_place && !values.request_type && !values.request_budget && !values.request_bedrooms_min && !values.request_bedrooms_max
         ? LeadRequests.captureSuggestion(ex.request, values.kind || "buyer", lang) : null;
       if (suggestion) {
-        Object.assign(values, { request_place: suggestion.place, request_type: suggestion.types || suggestion.type, request_budget: suggestion.budget, request_currency: suggestion.currency });
+        Object.assign(values, { request_place: suggestion.place, request_type: suggestion.types || suggestion.type, request_budget: suggestion.budget, request_currency: suggestion.currency, request_bedrooms_min: suggestion.bedrooms_min, request_bedrooms_max: suggestion.bedrooms_max });
       }
       if (ex.note && !values.notes) values.notes = [ex.note, ex.request ? `${Card.requestSummary(ex.request, lang)}` : ""].filter(Boolean).join("\n");
       else if (ex.request && !values.notes) values.notes = `${Card.requestSummary(ex.request, lang)}`;

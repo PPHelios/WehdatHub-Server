@@ -7,6 +7,7 @@ jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
 jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
 
 const request = require("supertest");
+const { signIn } = require("../harness/web");
 const { createHarness, closeHarness } = require("../harness/app");
 const WebAuth = require("../../lib/webAuth");
 const AdText = require("../../domain/adText");
@@ -55,4 +56,15 @@ test("the app's language decides server texts, and the account's language is not
   const me = await request(h.app.app).get("/api/v1/me").set({ Authorization: `Bearer ${res.body.token}`, "X-App-Lang": "ar" });
   expect(me.body.broker.lang).toBe("ar");
   expect((await h.query("SELECT preferred_lang FROM brokers WHERE id = $1", [b.id]))[0].preferred_lang).toBe("en");
+});
+
+test("rooms: 3 to 3 stays exact, a saved 0 is not shown to the app, and the add form keeps them", async () => {
+  expect(Requests.captureFilters({ type: "apartment", bedrooms_min: "3", bedrooms_max: "3" }, "buyer").filters).toMatchObject({ bedrooms_min: 3, bedrooms_max: 3 });
+  expect(Requests.captureFilters({ type: "studio", bedrooms_min: "1", bedrooms_max: "1" }, "buyer").filters.bedrooms_max).toBe(1);
+  const zero = { property_types: ["apartment"], bedrooms_min: 0 };
+  expect(Requests.editableCriteria(zero).bedrooms_min).toBeUndefined();
+  expect(Requests.editFromCriteria(zero, Requests.editableCriteria(zero), "buyer").error).toBeUndefined();
+  const { agent, csrf } = await signIn(h, "broker");
+  await agent.post("/app/leads/new").type("form").send({ _csrf: csrf, name: "Sara", phone1: "0101 234 5678", kind: "buyer", lawful_basis: "consent", request_type: "apartment", request_bedrooms_min: "3", request_bedrooms_max: "3" });
+  expect((await h.query("SELECT filters FROM saved_searches"))[0].filters).toMatchObject({ bedrooms_min: 3, bedrooms_max: 3 });
 });
