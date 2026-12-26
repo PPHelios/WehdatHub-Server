@@ -40,7 +40,7 @@ const SHOTS = [
   S("record-deal--step-2", "manager", "deals/new"),
   S("record-deal--step-3", "manager", "deals/{deal}"),
   S("record-deal--step-4", "manager", "deals/{deal}", ["تصحيح (للمدير)", "Correction (manager)"]),
-  S("record-deal--step-5", "manager", "deals/cash"),
+  S("record-deal--step-5", "manager", "deals/cash?metric=received"),
   S("today-follow-ups--step-1", "broker", ""),
   S("today-follow-ups--step-2", "manager", "leads"),
   S("today-follow-ups--step-3", "broker", "leads/{lead}"),
