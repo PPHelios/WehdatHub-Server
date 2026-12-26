@@ -14,6 +14,9 @@ const Signup = require("../services/signup");
 const Credits = require("../services/credits");
 const Referrals = require("../services/referrals");
 const Billing = require("../services/billing");
+const Switches = require("../services/platformSwitches");
+const Backups = require("../services/backupStatus");
+const Audit = require("../services/audit");
 const BillingNotices = require("../services/billingNotices");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -115,6 +118,14 @@ function register(api, { pool }) {
   });
   onPayment("undo", (id, owner) => OwnerAgencies.undoPayment(pool, owner, id));
   onPayment("reopen", (id) => Billing.reopenPayment(pool, id));
+
+  onAgency("message", async (id, body, owner) => OwnerAgencies.announce(pool, owner, { title: body.title, body: body.body, agencyId: id }));
+  api.get("/platform/service", platform, async (_req, res) => res.json({ ...(await Switches.state(pool)), backup: await Backups.lastBackup() }));
+  api.post("/platform/service", platform, async (req, res) => {
+    const { id, agency_id } = req.session.broker;
+    await Audit.record(pool, { agencyId: agency_id, brokerId: id, action: "platform_switches", payload: req.body || {} });
+    return answer(res, await Switches.save(pool, req.body || {}));
+  });
 
   api.post("/platform/agencies/:id/source", platform, async (req, res) => {
     if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);

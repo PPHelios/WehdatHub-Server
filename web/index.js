@@ -103,6 +103,8 @@ function mountWeb(app, { pool, config }) {
   const pages = require("./routes");
   web.use(Session.loadSession(pool));
   web.use(Audit.withClient);
+  web.use(require("../services/platformSwitches").pause(pool, require("../services/dashboards").isOwner, (_req, res, message) =>
+    res.status(503).type("html").send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wehdat Hub</title><p dir="auto" style="font:18px system-ui;margin:20vh auto;max-width:30em;padding:0 1em;text-align:center">${String(message).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</p>`)));
   // P7: ?lang=ar|en on any page switches the language: a cookie before sign-in, the broker's preferred_lang after.
   web.use(async (req, res, next) => {
     try {

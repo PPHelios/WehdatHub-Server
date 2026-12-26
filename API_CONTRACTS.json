@@ -2111,6 +2111,8 @@
       "parseBankSms": ["text"]
     },
     "services/billing.js": {
+      "voidPayment": ["pool", "id"],
+      "undoable": ["db", "agencyId"],
       "CLOSED_SQL": "String",
       "GRACE_EXTEND_DAYS": "Array",
       "LADDER": "Object",
@@ -2819,6 +2821,10 @@
       "summary": ["pool", "viewer", "params"]
     },
     "services/ownerAgencies.js": {
+      "LEAVE_REASONS": "Array",
+      "addMonths": ["date", "n"],
+      "undoPayment": ["pool", "owner", "id"],
+      "setLeaveReason": ["pool", "owner", "agencyId", "reason"],
       "logChanges": ["pool", "owner", "type", "before", "after"],
       "setPriceLock": ["pool", "owner", "agencyId", "on"],
       "ACTIONS": "Array",
@@ -3794,6 +3800,7 @@
       "controls": ["a", "lang", "founding"]
     },
     "web/views/ownerSections.js": {
+      "serviceSection": ["s", "backup", "lang"],
       "newAgencySection": ["lang"],
       "forwardingSection": ["f", "lang"],
       "appFixesSection": ["state", "lang"],

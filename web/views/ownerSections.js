@@ -110,6 +110,22 @@ function photoSortSection(on, lang) {
   return Kit.card({ id: "photo-sort", title: L(lang, "ترتيب الصور بالذكاء الاصطناعي", "AI photo sorting"), body });
 }
 
+/** The maintenance pause, the oldest app version served and the last database backup. */
+function serviceSection(s, backup, lang) {
+  const when = backup.at ? new Date(backup.at).toLocaleString("en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }) : "";
+  const last = !backup.setUp ? L(lang, "لسه مش متظبط على السيرفر.", "Not set up on the server yet.")
+    : !backup.ok ? L(lang, "مقدرناش نقرا مخزن النسخ.", "The backup bucket could not be read.")
+      : !backup.at ? L(lang, "مفيش ولا نسخة.", "No backup found.")
+        : `${when}${backup.stale ? L(lang, " (قديمة)", " (old)") : ""}`;
+  const body = html`<form method="post" action="/app/owner/service" class="stack" data-confirm="${L(lang, "تحفظ إعدادات الخدمة؟", "Save the service settings?")}">
+    ${switchField({ name: "maintenance", value: "1", on: s.maintenance, lang, id: "maintenance-switch", label: L(lang, "وقف للصيانة", "Maintenance pause"), sentence: L(lang, "كل المستخدمين يشوفوا الرسالة، وانت تفضل شغال.", "Everyone else sees the message; you keep working.") })}
+    <label>${L(lang, "رسالة الصيانة (اختياري)", "Maintenance message (optional)")}<input name="message" maxlength="300" value="${s.message}"></label>
+    <label>${L(lang, "أقدم نسخة تطبيق مسموحة", "Oldest app version allowed")}<input name="minAppVersion" dir="ltr" placeholder="1.0.0" value="${s.minAppVersion === "0.0.0" ? "" : s.minAppVersion}"></label>
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ", "Save") })}
+  </form><p data-last-backup><b>${L(lang, "آخر نسخة احتياطية", "Last database backup")}:</b> ${last}</p>`;
+  return Kit.card({ id: "service", title: L(lang, "الخدمة", "Service"), body });
+}
+
 /** The sign-up switch and the two trials' length and credits. */
 function signupSettingsSection(signup, lang) {
   return html`<section class="ui-card" id="signup-settings">
@@ -503,7 +519,7 @@ function deliverySection(dv, lang) {
 }
 
 module.exports = {
-  newAgencySection, forwardingSection, appFixesSection, photoSortSection, whatsappAuthSection, signupSettingsSection, signupSections, paymentSettingsSection,
+  serviceSection, newAgencySection, forwardingSection, appFixesSection, photoSortSection, whatsappAuthSection, signupSettingsSection, signupSections, paymentSettingsSection,
   readingSection, intakeBanner, intakeSection, referralsSection, stuckSection, creditRequestsSection, creditsSection, announceSection, demosSection,
   deletionsSection, legacyTrialsSection, jobsSection, deliverySection
 };

@@ -62,6 +62,13 @@ function controls(a, lang, founding) {
     ${Kit.select({ name: "reason", label: T(lang, "leaveWhy"), value: a.leave_reason || "", options: [["", "—"], ...LEAVE_REASONS.map((r) => [r, word(lang, "why", r)])] })}${save()}
   </form>
 </section>
+<section class="ui-card stack" id="message"><h2>${L(lang, "رسالة للمديرين", "Message its managers")}</h2>
+  <form method="post" action="/app/owner/agencies/${a.id}/message" class="stack" data-confirm="${L(lang, `تبعت الرسالة لمديرين ${a.name}؟`, `Send this to ${a.name}'s managers?`)}">
+    <label>${L(lang, "العنوان", "Title")}<input name="title" required maxlength="120"></label>
+    <label>${L(lang, "التفاصيل (اختياري)", "Details (optional)")}<textarea name="body" rows="3" maxlength="600"></textarea></label>
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "ابعت", "Send") })}
+  </form>
+</section>
 <section class="ui-card stack" id="plan"><h2>${T(lang, "changePlan")}</h2>
   <form method="post" action="/app/owner/agencies/${a.id}/plan" class="stack" data-confirm="${T(lang, "planAsk", { a: a.name })}">
     <div class="pills">${Plans.plansFor(a.plan).map((p) => Kit.choice({ name: "plan", value: p.id, checked: p.id === a.plan, text: Plans.planName(p, lang) }))}</div>

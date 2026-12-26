@@ -37,6 +37,8 @@ const PlaceReview = require("../../services/placeReview");
 const PriceReading = require("../../services/priceReading");
 const Referrals = require("../../services/referrals");
 const Signup = require("../../services/signup");
+const Switches = require("../../services/platformSwitches");
+const Backups = require("../../services/backupStatus");
 const WaIntake = require("../../services/waIntake");
 const WaUsage = require("../../services/waUsage");
 const Phone = require("../../domain/phone");
@@ -124,6 +126,7 @@ function register(web, { pool, page }) {
     referrals: ({ part, lang }) => [part("referrals", async () => Sections.referralsSection(await Referrals.overview(pool), lang))],
     announce: ({ part, lang, req }) => [part("announce", async () => Sections.announceSection(slice(req, "log", await OwnerAgencies.auditLog(pool), "owner-log", lang), lang))],
     settings: ({ part, lang, targets }) => [
+      part("service", async () => Sections.serviceSection(await Switches.state(pool), await Backups.lastBackup(), lang)),
       part("signup", async () => Sections.signupSettingsSection(await Signup.trialSettings(pool), lang)),
       part("payment-settings", async () => { const [channels, payTo] = await Promise.all([Billing.paymentChannels(pool), Billing.payTo(pool)]); return Sections.paymentSettingsSection({ channels, payTo }, lang); }),
       part("targets", async () => Pages.targetsCard(await OwnerToday.targets(pool), lang, targets)),
@@ -377,6 +380,21 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
   web.post("/owner/announce", ownerOnly(async (req, res, lang) => {
     const r = await OwnerAgencies.announce(pool, req.session.broker, { title: req.body.title, body: req.body.body });
     return ownerView(req, res, r.ok ? ok(L(lang, `الإعلان اتبعت لـ ${r.sent} مدير.`, `Sent to ${r.sent} managers.`) + (r.failed ? L(lang, ` ${r.failed} ما وصلتلهمش.`, ` ${r.failed} did not get it.`) : "")) : bad(L(lang, "اكتب عنوان.", "Type a title.")), r.ok ? 200 : 422);
+  }));
+
+  web.post("/owner/agencies/:id/message", ownerOnly(async (req, res, lang) => {
+    const id = uuidParam(req);
+    const r = id ? await OwnerAgencies.announce(pool, req.session.broker, { title: req.body.title, body: req.body.body, agencyId: id }) : { error: "not_found" };
+    if (r.error === "not_found") return notFound(req, res, page);
+    return agencyView(req, res, lang, r.ok ? ok(L(lang, `الرسالة اتبعتت لـ ${r.sent} مدير.`, `Sent to ${r.sent} managers.`)) : bad(L(lang, "اكتب عنوان.", "Write a title.")), r.ok ? 200 : 422);
+  }));
+
+  web.post("/owner/service", ownerOnly(async (req, res, lang) => {
+    const { id, agency_id } = req.session.broker;
+    const input = { maintenance: req.body.maintenance === "1", message: req.body.message, minAppVersion: req.body.minAppVersion };
+    await Audit.recordStrict(pool, { agencyId: agency_id, brokerId: id, action: "platform_switches", payload: input });
+    const r = await Switches.save(pool, input);
+    return ownerView(req, res, r.error ? bad(L(lang, "النسخة لازم تكون زي 1.2.0.", "The version must look like 1.2.0.")) : ok(L(lang, "اتحفظ.", "Saved.")), r.error ? 422 : 200, { tab: "more", section: "settings" });
   }));
 
   web.post("/owner/signup", ownerOnly(async (req, res, lang) => {

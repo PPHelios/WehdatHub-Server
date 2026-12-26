@@ -87,3 +87,28 @@ test("months typed on a plan are calendar months", () => {
   expect(OwnerAgencies.addMonths(new Date("2027-01-31T10:00:00Z"), 1).toISOString()).toBe("2027-02-28T10:00:00.000Z");
   expect(OwnerAgencies.addMonths(new Date("2027-01-15T10:00:00Z"), 12).toISOString()).toBe("2028-01-15T10:00:00.000Z");
 });
+
+test("maintenance pauses everyone but the owner, and one agency can be messaged", async () => {
+  const request = require("supertest");
+  const Switches = require("../../services/platformSwitches");
+  const broker = await signIn(h, "broker");
+  const owner = await signIn(h, "admin");
+  const sent = await owner.agent.post(`/app/owner/agencies/${h.AGENCY_A}/message`).type("form").send({ _csrf: owner.csrf, title: "Hello" });
+  expect(sent.status).toBe(200);
+  expect((await Switches.save(h.pool, { maintenance: true, message: "Back soon", minAppVersion: "9.0.0" })).ok).toBe(true);
+  const paused = await broker.agent.get("/app/");
+  expect([paused.status, paused.text.includes("Back soon")]).toEqual([503, true]);
+  expect((await owner.agent.get("/app/owner?tab=more&section=settings")).status).toBe(200);
+  expect((await request(h.app.app).get("/api/v1/config")).body.minAppVersion).toBe("9.0.0");
+  await Switches.save(h.pool, {});
+  expect((await broker.agent.get("/app/")).status).not.toBe(503);
+});
+
+test("the last backup is the newest file in the bucket", async () => {
+  const { lastBackup } = require("../../services/backupStatus");
+  const env = { BACKUP_R2_ENDPOINT: "https://x.test", BACKUP_R2_BUCKET: "b", BACKUP_R2_ACCESS_KEY_ID: "k", BACKUP_R2_SECRET_ACCESS_KEY: "s" };
+  const xml = "<Contents><LastModified>2027-01-01T03:00:00Z</LastModified><Size>5</Size></Contents><Contents><LastModified>2027-01-02T03:00:00Z</LastModified><Size>7</Size></Contents>";
+  const r = await lastBackup({ env, fetcher: async () => ({ ok: true, text: async () => xml }), now: new Date("2027-01-02T10:00:00Z") });
+  expect(r).toEqual({ setUp: true, ok: true, at: "2027-01-02T03:00:00.000Z", size: 7, stale: false });
+  expect(await lastBackup({ env: {} })).toEqual({ setUp: false });
+});

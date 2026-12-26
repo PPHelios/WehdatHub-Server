@@ -222,11 +222,13 @@ async function resume(pool, owner, agencyId) {
 }
 
 /** An announcement to every active manager (inbox, plus Telegram/WhatsApp by their settings). */
-async function announce(pool, owner, { title, body = "", now = new Date() } = {}) {
+async function announce(pool, owner, { title, body = "", agencyId = null, now = new Date() } = {}) {
   const t = String(title || "").trim().slice(0, 120);
   if (!t) return { error: "invalid", field: "title" };
   const b = String(body || "").trim().slice(0, 600);
-  const { rows: agencies } = await pool.query("SELECT id FROM agencies WHERE approval = 'approved'");
+  // One agency's managers when the owner picked one, else every approved agency's.
+  const { rows: agencies } = await pool.query("SELECT id FROM agencies WHERE approval = 'approved' AND ($1::uuid IS NULL OR id = $1)", [agencyId]);
+  if (agencyId && !agencies.length) return { error: "not_found" };
   const key = `announce:${now.getTime()}`;
   let sent = 0;
   let failed = 0;
@@ -235,7 +237,7 @@ async function announce(pool, owner, { title, body = "", now = new Date() } = {}
       await Notifications.notifyBroker(pool, m, { kind: "manager_alert", dedupeKey: key, title: `📢 ${t}`, body: b, url: "/app/notifications", now }).then(() => { sent += 1; }, (e) => { failed += 1; console.warn("Announcement failed:", e.message); });
     }
   }
-  logOperation(pool, { agency_id: null, broker_id: owner.id, operation_type: "owner_announcement", status: "success", metadata: { title: t, sent, failed } });
+  logOperation(pool, { agency_id: agencyId, broker_id: owner.id, operation_type: "owner_announcement", status: "success", metadata: { title: t, sent, failed } });
   return { ok: true, sent, failed };
 }
 
