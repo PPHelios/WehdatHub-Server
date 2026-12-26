@@ -19,7 +19,9 @@ jobs:
       - run: |
           npm run manual-shots > shots.log 2>&1 || { grep -E '●|Error' shots.log | head -60; tail -n 40 shots.log; exit 1; }
           cat manual-shots/problems.txt
+      - run: npm run feature-screens > screens.log 2>&1 || { grep -E '●|Error' screens.log | head -40; exit 1; }
+      - run: cat web/static/landing/screens/problems.txt; rm -f web/static/landing/screens/problems.txt
       - name: Put the pictures on this temporary branch
         run: |
           git config user.name "manual-shots"; git config user.email "noreply@github.com"
-          git add -f manual-shots && git commit -qm "Manual screenshots [skip ci]" && git push -q origin HEAD:claude/guide-shots
+          git add -f manual-shots web/static/landing/screens && git commit -qm "Manual screenshots [skip ci]" && git push -q origin HEAD:claude/guide-shots

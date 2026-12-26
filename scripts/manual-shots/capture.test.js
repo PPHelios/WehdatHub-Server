@@ -34,15 +34,15 @@ const SHOTS = [
   S("work-cold-calls--step-4", "manager", "cold-calls/{sheet}/review"),
   S("work-cold-calls--step-6", "manager", "cold-calls/{sheet}/results"),
   S("track-commissions--step-1", "manager", "commissions"),
-  S("track-commissions--step-3", "manager", "commissions", ["شروط عمولة المطور", "Developer commission terms"]),
+  S("track-commissions--step-3", "manager", "commissions/developers/{developer}", ["شروط عمولة المطور", "Developer commission terms"]),
   S("track-commissions--step-4", "manager", "commissions/{commission}"),
   S("record-deal--step-1", "manager", "deals"),
   S("record-deal--step-2", "manager", "deals/new"),
   S("record-deal--step-3", "manager", "deals/{deal}"),
-  S("record-deal--step-4", "manager", "deals/{deal}", ["تصحيح (للمدير)", "Correction (manager)"]),
+  S("record-deal--step-4", "manager", "deals/{deal}", ["تصحيح (للمدير)", "Correct (managers)"]),
   S("record-deal--step-5", "manager", "deals/cash?metric=received&from=2026-12-01&to=2026-12-26"),
   S("today-follow-ups--step-1", "broker", ""),
-  S("today-follow-ups--step-2", "manager", "leads"),
+  S("today-follow-ups--step-2", "broker", "", ["ليدز جديدة تكلمها", "New leads to contact"]),
   S("today-follow-ups--step-3", "broker", "leads/{lead}"),
   S("today-follow-ups--step-4", "manager", "", ["ليدز مستنية بروكر", "Leads waiting for a broker"]),
   S("today-follow-ups--step-5", "broker", "", ["مواعيدي النهارده", "My agenda today"]),
@@ -53,10 +53,10 @@ const SHOTS = [
   S("portal-enquiries--step-1", "manager", "leads?tab=portal"),
   S("portal-enquiries--step-2", "manager", "leads?tab=portal", ["البروكر (اختياري)", "Broker (optional)"]),
   S("manage-leases--step-1", "manager", "leases"),
-  S("manage-leases--step-2", "manager", "leases", ["من غير مسؤول", "Unassigned"]),
-  S("manage-leases--step-3", "manager", "leases", ["حدد المسؤولين للمختار", "Assign the selected to"]),
-  S("manage-leases--step-4", "manager", "units/{lease}"),
-  S("manage-leases--step-5", "manager", "units/{lease}", ["جدّد العقد", "Extend the lease"]),
+  S("manage-leases--step-2", "manager", "leases?unassigned=1"),
+  S("manage-leases--step-3", "manager", "leases?unassigned=1", ["المسؤول", "Assign the selected to"]),
+  S("manage-leases--step-4", "manager", "units/{lease}", ["tap:عقد الإيجار والتذكير بالتجديد", "tap:Lease and renewal reminders"]),
+  S("manage-leases--step-5", "manager", "units/{lease}", ["tap:عقد الإيجار والتذكير بالتجديد", "tap:Lease and renewal reminders"], ["جدّد العقد", "Extend the lease"]),
   S("use-map--step-1", "broker", "map"),
   S("use-map--step-2", "broker", "units"),
   S("manage-owners--step-1", "manager", "owners"),
@@ -74,7 +74,7 @@ const SHOTS = [
   S("manage-settings--step-3", "manager", "settings", ["tap:الإشعارات", "tap:Notifications"]),
   S("manage-settings--step-5", "manager", "settings", ["tap:إعدادات الشركة", "tap:Agency settings"]),
   S("manage-team--step-1", "manager", "team"),
-  S("manage-team--step-2", "manager", "team", ["tap:قواعد الليدز", "tap:Lead rules"], ["مين ياخد الليدز الجديدة", "Who gets new leads"]),
+  S("manage-team--step-2", "manager", "team", ["tap:توزيع الليدز والقواعد", "tap:Lead rules"], ["مين ياخد الليدز الجديدة", "Who gets new leads"]),
   S("owner-confirm--step-1", "manager", "units/confirm"),
   S("owner-confirm--step-2", "manager", "units/{unit}/ask-owner"),
   S("owner-confirm--step-3", "manager", "units/confirm", ["محتاجة تأكيد", "Due"]),
@@ -105,6 +105,11 @@ test("retake the manual screenshots", async () => {
   await require("../seed-staging-extras").seedExtras(h.pool, agencyId, { now, selfPhones: [`2${data.people.find((p) => p.key === "b1").phone}`] });
   await require("../../services/commissions").syncAgency(h.pool, agencyId);
 
+  // A few leases nobody follows, and a lead that just arrived, so those steps have something to show.
+  await q("UPDATE leases SET broker_id = NULL WHERE listing_id IN (SELECT listing_id FROM leases WHERE agency_id = $1 ORDER BY id LIMIT 3)", [agencyId]);
+  const b1 = (await q("SELECT * FROM brokers WHERE agency_id = $1 AND phone_normalized = $2", [agencyId, `2${data.people.find((p) => p.key === "b1").phone}`]))[0];
+  await require("../../services/leads").captureLead(h.pool, b1, { phones: ["01055550111"], name: "Salma Adel" });
+
   const one = async (label, sql, args = [agencyId]) => {
     try { return Object.values((await q(sql, args))[0] || {})[0] ?? ""; } catch (e) { problems.push(`id ${label}: ${e.message}`); return ""; }
   };
@@ -116,7 +121,8 @@ test("retake the manual screenshots", async () => {
   const ids = {
     project: await one("project", "SELECT p.id FROM projects p LEFT JOIN project_plans pl ON pl.project_id = p.id WHERE p.agency_id = $1 ORDER BY pl.id NULLS LAST LIMIT 1"),
     unit: await one("unit", "SELECT code FROM listings WHERE agency_id = $1 AND status = 'active' AND listing_type = 'sale' ORDER BY code_norm LIMIT 1"),
-    lease: await one("lease", "SELECT code FROM listings WHERE agency_id = $1 AND listing_type = 'rent' AND status = 'sold' ORDER BY code_norm LIMIT 1"),
+    lease: await one("lease", "SELECT u.code FROM leases z JOIN listings u ON u.id = z.listing_id WHERE z.agency_id = $1 ORDER BY z.id DESC LIMIT 1"),
+    developer: await one("developer", "SELECT developer_id FROM commissions WHERE agency_id = $1 AND developer_id IS NOT NULL LIMIT 1"),
     lead: await one("lead", "SELECT 'L-' || lpad(ref::text, 4, '0') FROM leads WHERE agency_id = $1 AND assigned_broker_id = $2 AND stage NOT IN ('won','lost','junk') ORDER BY ref LIMIT 1", [agencyId, people.broker.id]),
     codes: await one("codes", "SELECT string_agg(code, ',') FROM (SELECT code FROM listings WHERE agency_id = $1 AND status = 'active' AND listing_type = 'sale' ORDER BY code_norm LIMIT 3) x"),
     sheet: await one("sheet", "SELECT sheet_id FROM cold_call_rows WHERE agency_id = $1 LIMIT 1"),
@@ -136,7 +142,7 @@ test("retake the manual screenshots", async () => {
       const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
       await ctx.addCookies([{ name: "aq_sid", value: sid, domain: "127.0.0.1", path: "/" }]);
       const pg = await ctx.newPage();
-      for (const shot of SHOTS.filter((s) => s.who === who && /^(search-units--step-3|record-deal--step-5)/.test(s.name))) {
+      for (const shot of SHOTS.filter((s) => s.who === who && /^(track-commissions--step-3|record-deal--step-4|manage-leases--step-[2-5]|manage-team--step-2|today-follow-ups--step-2)$/.test(s.name))) {
         const name = `${shot.name}.${lang}`;
         try {
           const path = shot.path.replace(/\{(\w+)\}/g, (_, k) => ids[k]);
