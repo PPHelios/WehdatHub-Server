@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "feature-screens": "node --experimental-vm-modules node_modules/jest/bin/jest.js --forceExit --rootDir . --testMatch \"**/scripts/feature-screens/capture.test.js\"",
+    "manual-shots": "node --experimental-vm-modules node_modules/jest/bin/jest.js --forceExit --rootDir . --testMatch \"**/scripts/manual-shots/capture.test.js\"",
     "qa:seed": "node --env-file=.env scripts/seed-assistant-qa.js seed",
     "qa:assistant": "node --env-file=.env scripts/assistant-eval.js",
     "start": "node server.js",
