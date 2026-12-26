@@ -163,12 +163,20 @@ function signupSections(b, lang) {
 }
 
 /** How payments are checked, and where agencies send the money. */
-function paymentSettingsSection({ channels, payTo }, lang) {
+function paymentSettingsSection({ channels, notifyChannels = { app: true, email: false, telegram: false }, payTo }, lang) {
   return html`<section class="ui-card stack" id="payment-settings">
   <h2>${L(lang, "الدفع", "Payments")}</h2>
   <form method="post" action="/app/owner/payment-channels" class="stack">
     ${switchField({ name: "sms", value: "1", on: channels.sms, lang, label: L(lang, "تأكيد الدفع برسايل البنك", "Confirm payments by bank SMS") })}
     ${switchField({ name: "telegram", value: "1", on: channels.telegram, lang, label: L(lang, "الموافقة بإيدك في تيليجرام", "Approve by hand on Telegram") })}
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ", "Save") })}
+  </form>
+  <form method="post" action="/app/owner/billing-notify-channels" class="stack">
+    <h3>${L(lang, "قنوات تنبيهات الاشتراك والدفع والتجديد", "Billing, top-up & reminder channels")}</h3>
+    <p class="muted ui-note">${L(lang, "بتحدد إشعارات الدفع والرصيد وانتهاء الباقة توصل لمديري الشركات منين.", "Choose where agency managers receive payment, credit top-up, and expiry notices.")}</p>
+    ${switchField({ name: "app", value: "1", on: notifyChannels.app !== false, lang, label: L(lang, "التطبيق والموقع (إشعارات + صندوق الرسائل)", "App & website (push + inbox)") })}
+    ${switchField({ name: "email", value: "1", on: notifyChannels.email === true, lang, label: L(lang, "الإيميل (لو متسجّل ومفعّل)", "Email (when provided & configured)") })}
+    ${switchField({ name: "telegram", value: "1", on: notifyChannels.telegram === true, lang, label: L(lang, "تيليجرام (لو الحساب مربوط)", "Telegram (when linked)") })}
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ", "Save") })}
   </form>
   <form method="post" action="/app/owner/pay-to" class="stack">

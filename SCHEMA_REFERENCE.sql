@@ -612,7 +612,8 @@ CREATE TABLE IF NOT EXISTS public.brokers (
   commission_rate_pct numeric(5,2),
   can_record_money boolean DEFAULT false NOT NULL,
   former_phone text,
-  prior_broker_id uuid
+  prior_broker_id uuid,
+  email text
 );
 
 CREATE TABLE IF NOT EXISTS public.listings (
@@ -2105,7 +2106,8 @@ CREATE TABLE IF NOT EXISTS public.trial_signups (
   code_expires_at timestamp with time zone,
   code_attempts smallint DEFAULT 0 NOT NULL,
   fail_reason text,
-  source text
+  source text,
+  email text
 );
 
 CREATE TABLE IF NOT EXISTS public.chat_import_decisions (

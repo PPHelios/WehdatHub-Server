@@ -450,6 +450,16 @@ async function paymentChannels(db) {
   return { sms: value?.sms === true, telegram: value?.telegram === true };
 }
 
+/** Platform-wide channels for agency billing, credit top-up, and expiry notices (CRM owner controls). */
+async function billingNotifyChannels(db) {
+  const value = await getSetting(db, "billing_notify_channels", {});
+  return {
+    app: value?.app !== false,
+    email: value?.email === true,
+    telegram: value?.telegram === true
+  };
+}
+
 async function savePayTo(db, { instapay, bank }) {
   await setSetting(db, "pay_to", { instapay: String(instapay || "").trim().slice(0, 120), bank: String(bank || "").trim().slice(0, 300) });
 }
@@ -1371,6 +1381,7 @@ module.exports = { CLOSED_SQL,
   getSetting,
   setSetting,
   paymentChannels,
+  billingNotifyChannels,
   payTo,
   savePayTo,
   priceOf,
