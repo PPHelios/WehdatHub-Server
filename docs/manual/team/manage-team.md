@@ -26,8 +26,6 @@ updated: 2026-12-20
 
 **لو عضو مشي:** دوس «إيقاف العضو». ليدزه المفتوحة بتستنى حد يستلمها، فدوس «وزّعهم دلوقتي». وتقدر ترجّعه ومعاه الليدز اللي لسه محدش استلمها.
 
-▶️ فيديو قصير: ![فيديو الفريق](../_assets/manage-team.ar.gif)
-
 **اللي بيحصل بعد كده:** كل ليد جديد بيتوزع حسب القواعد دي، والموظف الموقوف مش بيستلم ليدز جديدة.
 
 **لو حصلت مشكلة**
@@ -53,8 +51,6 @@ At the end your team is set up and incoming leads follow the distribution rules 
    ![Team settings](../_assets/manage-team--step-1.en.webp)
 
 **If someone leaves:** tap "Deactivate member". Their open leads wait for a new broker, so tap "Assign them now". You can restore the member with any leads nobody has taken.
-
-▶️ Short video: ![Team video](../_assets/manage-team.en.gif)
 
 **What happens after:** New leads follow these rules, and deactivated members stop receiving new leads.
 

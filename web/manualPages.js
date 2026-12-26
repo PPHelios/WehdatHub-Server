@@ -26,10 +26,12 @@ const LABELS = {
   "track-commissions": ["العمولات", "Commissions"],
   "manage-owners": ["المُلّاك", "Owners"],
   "browse-catalogue": ["المشاريع والكتالوج", "Catalogue & projects"],
+  "payment-plans": ["أنظمة وعروض السداد", "Payment plans & offers"],
   "prepare-ad": ["الإعلانات", "Ads & branding"],
   "import-excel-and-chat": ["تحميل إكسيل وواتساب", "Excel & chat import"],
   "manage-team": ["الفريق والقواعد", "Team & lead rules"],
   "use-map": ["الخريطة", "Map"],
+  "alerts-inbox": ["صندوق التنبيهات", "Alerts inbox"],
   "manage-settings": ["الإعدادات", "Settings"],
 };
 
@@ -182,10 +184,13 @@ function loadManualPages() {
 const PAGES = loadManualPages();
 const BY_SLUG = new Map(PAGES.map((p) => [p.slug, p]));
 
-function manualArticle(slug, lang, assets) {
+// A block between <!-- if:name --> and <!-- endif --> shows only while that switch is on.
+const applyFlags = (text, flags) => text.replace(/<!-- if:(\w+) -->\r?\n([\s\S]*?)<!-- endif -->\r?\n?/g, (_, name, block) => (flags[name] ? block : ""));
+
+function manualArticle(slug, lang, assets, flags = {}) {
   const p = BY_SLUG.get(slug);
   if (!p) return null;
-  const body = lang === "en" ? p.en : p.ar;
+  const body = applyFlags(lang === "en" ? p.en : p.ar, flags);
   return html`<article class="manual-article">${renderMarkdown(body, assets)}</article>`;
 }
 

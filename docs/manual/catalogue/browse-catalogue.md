@@ -22,7 +22,9 @@ updated: 2026-12-20
 5. دوس «ابعت للعميل» عشان تجهّز رسالة منظمة ومناسبة للعميل.
    ![ابعت للعميل](../_assets/browse-catalogue--step-2.ar.webp)
 
-▶️ فيديو قصير: ![فيديو الكتالوج](../_assets/browse-catalogue.ar.gif)
+<!-- if:photo_sort -->
+**ترتيب صور المشروع بالذكاء الاصطناعي (للمدير):** في «صور المشروع» ارفع الصور أو ملف PDF، علّم «افرز بالذكاء الاصطناعي»، ودوس «رفع». بيحدد المنظور والخدمات والمخططات، وتقدر تغيّر أي دور.
+<!-- endif -->
 
 **اللي بيحصل بعد كده:** الرسالة بتكون جاهزة تبعتها للعميل على واتساب.
 
@@ -46,7 +48,9 @@ At the end you can view project details, calculate payment plans, and send a cle
 5. Tap "Send to client" to prepare a ready-to-share message.
    ![Send to client](../_assets/browse-catalogue--step-1.en.webp)
 
-▶️ Short video: ![Catalogue video](../_assets/browse-catalogue.en.gif)
+<!-- if:photo_sort -->
+**Sort project photos with AI (manager):** in "Project gallery" upload photos or a PDF, tick "Sort with AI", and tap "Upload". It marks renders, amenities and layouts, and you can change any of them.
+<!-- endif -->
 
 **What happens after:** Your message is ready to send to the client on WhatsApp.
 
