@@ -38,7 +38,7 @@ function refuse(req, res, status, key, mb) {
  * Express middleware for a set of file fields: [{ name, maxCount, maxMb, accept: RegExp }].
  * Files land in req.files[name] as buffers; a refused or oversized file answers 413/415.
  */
-function uploads(fields, { maxMb = 10, fieldSizeKb = 256, pool = "files" } = {}) {
+function uploads(fields, { maxMb = 10, fieldSizeKb = 256, pool = "files", onRefuse = null } = {}) {
   const slot = POOLS[pool];
   const accept = Object.fromEntries(fields.map((f) => [f.name, f.accept]));
   const mw = multer({
@@ -77,6 +77,7 @@ function uploads(fields, { maxMb = 10, fieldSizeKb = 256, pool = "files" } = {})
       free();
       const status = err.code === "UNSUPPORTED_TYPE" ? 415 : err.code === "LIMIT_FILE_SIZE" || err.code === "LIMIT_FILE_COUNT" ? 413 : 400;
       const key = status === 415 ? "wrong_type" : err.code === "LIMIT_FILE_SIZE" ? "too_large" : err.code === "LIMIT_FILE_COUNT" ? "too_many_files" : "upload_failed";
+      if (onRefuse) return onRefuse(req, res, { status, key, mb: maxMb });
       return refuse(req, res, status, key, maxMb);
     });
   };

@@ -38,15 +38,32 @@ const one = async (id) => (await h.query("SELECT * FROM payments WHERE id = $1",
 test("the payer reports a transfer with a screenshot from the web page; the owner sees it and records the amount", async () => {
   const { payment } = await request({ kind: "plan", plan: "team", months: 1 });
   const o = await signIn(h, "owner");
+  // Invalid proof file type redirects back inside the app with a styled error banner.
+  const badRes = await o.agent.post(`/app/plan/payments/${payment.id}/proof`).field("_csrf", o.csrf).field("from", "billing").attach("proof", Buffer.from("not-an-image"), { filename: "proof.txt", contentType: "text/plain" }).redirects(0);
+  expect(badRes.status).toBe(303);
+  expect(badRes.headers.location).toBe("/app/billing?err=proof_type#plan");
+  expect((await o.agent.get("/app/billing?err=proof_type")).text).toContain('data-plan-error="proof_type"');
+  // Valid proof upload succeeds, then confirm checks short_amount.
   const res = await o.agent.post(`/app/plan/payments/${payment.id}/proof`).field("_csrf", o.csrf).field("reference", "TX1").attach("proof", Buffer.from("png-bytes"), { filename: "t.png", contentType: "image/png" }).redirects(0);
   expect(res.status).toBe(303);
   expect((await one(payment.id)).proof_ref).toBe("TX1");
   expect((await Billing.proofOf(h.pool, payment.id)).mime).toBe("image/png");
-  // Once proof is submitted, the payer cannot self-cancel.
-  expect(await Billing.cancelOwn(h.pool, h.BROKERS.owner, payment.id)).toEqual({ error: "proof_sent" });
   expect(await Billing.confirmPayment(h.pool, payment.id, { received: "100" })).toEqual({ error: "short_amount" });
   const r = await Billing.confirmPayment(h.pool, payment.id, { received: "100", allowShort: true });
   expect(r.payment.received_egp).toBe(100);
+});
+
+test("cancelling after proof upload succeeds and marks hadProof for owner notification", async () => {
+  const { payment } = await request({ kind: "plan", plan: "team", months: 1 });
+  const o = await signIn(h, "owner");
+  await Billing.submitProof(h.pool, h.BROKERS.owner, payment.id, { reference: "TX-CANCEL" });
+  const cancelRes = await o.agent.post(`/app/plan/payments/${payment.id}/cancel`).type("form").send({ _csrf: o.csrf, from: "billing" }).redirects(0);
+  expect(cancelRes.status).toBe(303);
+  expect(cancelRes.headers.location).toBe("/app/billing?ok=cancelled#plan");
+  const row = await one(payment.id);
+  expect(row.status).toBe("cancelled");
+  expect(row.cancel_reason).toBe("payer");
+  expect(row.proof_at).toBeTruthy();
 });
 
 test("reporting needs a reference or an image, and only the own agency's waiting payment", async () => {

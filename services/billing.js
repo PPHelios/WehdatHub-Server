@@ -1100,19 +1100,15 @@ async function submitProof(pool, manager, id, { reference = "", file = null } = 
   });
 }
 
-/** The payer takes a request back (only before reporting a transfer). */
+/** The payer takes a pending request back (also allowed after reporting a transfer; caller notifies the owner if proof was sent). */
 async function cancelOwn(db, manager, id) {
   const own = await ownPending(db, manager, id);
   if (own.error) return own;
-  if (own.payment.proof_at) return { error: "proof_sent" };
-  const { rows } = await db.query("UPDATE payments SET status = 'cancelled', cancel_reason = 'payer' WHERE id = $1 AND status = 'pending' AND proof_at IS NULL RETURNING *", [own.payment.id]);
-  if (!rows[0]) {
-    const check = await db.query("SELECT proof_at FROM payments WHERE id = $1", [own.payment.id]);
-    return { error: check.rows[0]?.proof_at ? "proof_sent" : "not_pending" };
-  }
+  const { rows } = await db.query("UPDATE payments SET status = 'cancelled', cancel_reason = 'payer' WHERE id = $1 AND status = 'pending' RETURNING *", [own.payment.id]);
+  if (!rows[0]) return { error: "not_pending" };
   forgetPlanState(manager.agency_id);
-  logBilling("billing.request_cancelled", { agencyId: manager.agency_id, role: manager.role, kind: rows[0].kind, paymentId: rows[0].id });
-  return { ok: true, payment: rows[0] };
+  logBilling("billing.request_cancelled", { agencyId: manager.agency_id, role: manager.role, kind: rows[0].kind, paymentId: rows[0].id, hadProof: Boolean(rows[0].proof_at) });
+  return { ok: true, payment: rows[0], hadProof: Boolean(rows[0].proof_at), agency: own.agency };
 }
 
 /** The platform owner refuses a transfer report, with the reason the payer is told. */

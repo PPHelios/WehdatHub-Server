@@ -48,6 +48,11 @@ function paymentReported(payment, agency, pool = null) {
   return ErrorReports.alertOwner([`💸 Transfer reported ${payment.reference}`, `${agency.name} · ${payment.amount_egp} EGP${payment.proof_ref ? ` · ref ${payment.proof_ref}` : ""}`, "Check the account, then confirm or reject on /app/owner."].join("\n"), { category: "payments", pool }).catch(() => {});
 }
 
+/** The payer cancelled a request after reporting a transfer: tell the owner so they don't chase it. */
+function paymentCancelled(payment, agency, pool = null) {
+  return ErrorReports.alertOwner([`🚫 Payment cancelled after proof ${payment.reference}`, `${agency.name} · ${payment.amount_egp} EGP${payment.proof_ref ? ` · ref ${payment.proof_ref}` : ""}`, "The agency cancelled this pending request after sending proof."].join("\n"), { category: "payments", pool }).catch(() => {});
+}
+
 function paymentRejected(pool, payment, { now = new Date() } = {}) {
   return toManagers(pool, payment.agency_id, {
     dedupeKey: `payment_rejected:${payment.id}`,
@@ -250,4 +255,4 @@ const reminderJob = () => ({
   run: async ({ pool, now }) => ({ counts: { upgrades_expired: await Billing.expireUpgrades(pool, { now }), ...(await remindEnding(pool, { now })), lapsed: (await remindLapsed(pool, { now })).sent, units: (await warnUnits(pool, { now })).sent } })
 });
 
-module.exports = { referralApproved, paymentReported, paymentRejected, creditRequestDecided, paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };
+module.exports = { referralApproved, paymentReported, paymentCancelled, paymentRejected, creditRequestDecided, paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };

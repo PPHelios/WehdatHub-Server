@@ -108,13 +108,17 @@ describe("strict integer parsing, free credit request cap, and owner decision no
 });
 
 describe("money tab short payment, extend idempotency, and upgrade form isolation", () => {
-  test("short_amount 422 preserves typed received amount in pendingCard", async () => {
+  test("short_amount 422 preserves typed received amount in pendingCard and exposes data-confirm-amount", async () => {
     await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = $2 WHERE id = $1", [h.AGENCY_A, new Date(Date.now() + 20 * DAY).toISOString()]);
     const { payment } = await Billing.requestPayment(h.pool, h.BROKERS.owner, { kind: "plan", plan: "solo", months: 1 });
     const boss = await signIn(h, "admin");
     const res = await boss.agent.post(`/app/owner/payments/${payment.id}/confirm`).type("form").send({ _csrf: boss.csrf, received: "150" });
     expect(res.status).toBe(422);
     expect(res.text).toContain('name="received" type="number" min="0" value="150"');
+    expect(res.text).toContain(`data-confirm-amount="${payment.amount_egp.toLocaleString("en-US")}"`);
+    const okRes = await boss.agent.post(`/app/owner/payments/${payment.id}/confirm`).type("form").send({ _csrf: boss.csrf, received: "150", short: "1" });
+    expect(okRes.status).toBe(200);
+    expect((await h.query("SELECT received_egp FROM payments WHERE id = $1", [payment.id]))[0].received_egp).toBe(150);
   });
 
   test("extendPaid redirects 303 and deduplicates identical extension within 30 seconds", async () => {
@@ -129,15 +133,19 @@ describe("money tab short payment, extend idempotency, and upgrade form isolatio
     expect(r2.payment.id).toBe(r1.payment.id);
   });
 
-  test("billing page renders proof-sent notice with collapsed update form and no cancel button", async () => {
+  test("billing page renders proof-sent notice with update form and cancel button, plus polish checks", async () => {
     await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = $2 WHERE id = $1", [h.AGENCY_A, new Date(Date.now() + 20 * DAY).toISOString()]);
     const { payment } = await Billing.requestPayment(h.pool, h.BROKERS.owner, { kind: "plan", plan: "solo", months: 1 });
     await Billing.submitProof(h.pool, h.BROKERS.owner, payment.id, { reference: "INSTA-99" });
     const o = await signIn(h, "owner");
+    await h.query("UPDATE credit_plans SET seats = 1 WHERE id = 'solo'");
+    await Credits.refresh(h.pool);
     const page = await o.agent.get("/app/billing?lang=en");
     expect(page.text).toContain("data-proof-sent");
     expect(page.text).toContain("<details><summary>Update transfer reference or screenshot</summary>");
-    expect(page.text).not.toContain(`/app/plan/payments/${payment.id}/cancel`);
+    expect(page.text).toContain(`/app/plan/payments/${payment.id}/cancel`);
+    expect(page.text).toContain("1 user</li>");
+    expect(page.text).toContain('data-label="Credit top-up"');
     expect(page.text).not.toContain("data-credit-request");
   });
 });

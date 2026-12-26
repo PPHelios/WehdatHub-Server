@@ -51,10 +51,22 @@ function canonicalSource(v) {
 }
 
 /** Header text → column key (or null). */
-function columnFor(header) {
+function columnOf(header) {
   const h = normalizeSearch(header);
   if (!h) return null;
   for (const [key, re] of COLUMNS) if (re.test(h)) return key;
+  return null;
+}
+
+/**
+ * Header text → column key (or null). Tries the full header first, then each side of a bilingual header
+ * ("Name / الاسم", "Phone / الموبايل") just like domain/sheetImport.js.
+ */
+function columnFor(header) {
+  const whole = columnOf(header);
+  if (whole) return whole;
+  const parts = String(header ?? "").split(/\s*[/|]\s*/);
+  if (parts.length > 1) for (const part of parts) { const key = columnOf(part); if (key) return key; }
   return null;
 }
 
