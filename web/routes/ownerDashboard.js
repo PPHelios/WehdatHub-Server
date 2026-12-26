@@ -565,7 +565,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     if (!p) return notFound(req, res, page);
     const rows = [[L(lang, "المرجع", "Reference"), p.reference], [L(lang, "الشركة", "Agency"), p.agency_name], [L(lang, "البيان", "For"), Pages.paymentWhat(p, lang)],
       [L(lang, "المبلغ (ج.م)", "Amount (EGP)"), String(p.received_egp ?? p.amount_egp)], [L(lang, "التاريخ", "Date"), new Date(p.confirmed_at).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" })]];
-    return page(req, res, { title: L(lang, "إيصال دفع", "Payment receipt"), body: html`<section class="ui-card"><h1>${L(lang, "إيصال دفع — وحدات هب", "Payment receipt — Wehdat Hub")}</h1><table>${rows.map(([k, v]) => html`<tr><th>${k}</th><td dir="auto">${v}</td></tr>`)}</table><p class="muted">${L(lang, "ده مش فاتورة ضريبية.", "This is not a tax invoice.")}</p></section>` });
+    return page(req, res, { title: L(lang, "إيصال دفع", "Payment receipt"), body: html`<section class="ui-card"><h2>${L(lang, "إيصال دفع — وحدات هب", "Payment receipt — Wehdat Hub")}</h2><table>${rows.map(([k, v]) => html`<tr><th>${k}</th><td dir="auto">${v}</td></tr>`)}</table><p class="muted">${L(lang, "ده مش فاتورة ضريبية.", "This is not a tax invoice.")}</p></section>` });
   }));
 
   web.post("/owner/agencies/:id/people/:person/sign-out", ownerOnly(async (req, res) => {
@@ -742,7 +742,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const { id, agency_id } = req.session.broker;
     const change = await Billing.savePayTo(pool, { instapay: req.body.instapay, bank: req.body.bank });
     await Audit.record(pool, { agencyId: agency_id, brokerId: id, action: "pay_to_changed", payload: change });
-    ErrorReports.alertOwner("⚠️ The payment details agencies transfer to were changed. If this was not you, check them now.", { category: "security", pool }).catch(() => {});
+    ErrorReports.alertOwner("Warning: the payment details agencies transfer to were changed. If this was not you, check them now.", { category: "security", pool }).catch(() => {});
     return ownerView(req, res, ok(L(lang, "اتحفظ.", "Saved.")));
   }));
 }

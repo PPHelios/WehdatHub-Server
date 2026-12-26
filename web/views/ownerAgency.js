@@ -47,7 +47,7 @@ function teamCard(team, people, lang, agencyId) {
   const role = (r) => word(lang, "role", r === "admin" ? "manager" : r);
   return UI.card({ title: T(lang, "team"), id: "team", cls: "list", body: team.length ? html`<ul class="rows">${team.map((b) => html`<li class="listrow">${b.name} <span class="muted ui-small">${role(b.role)}</span>${!b.is_active ? Kit.tag({ text: L(lang, "مقفول", "Off"), tone: "bad" }) : people ? html`<b class="muted ui-small">${seen.get(b.id) ? T(lang, "lastSeen", { d: dayText(lang, seen.get(b.id)) }) : T(lang, "neverActive")}</b>` : ""}${b.is_active ? html`<details><summary>${L(lang, "دعم", "Support")}</summary>
     <form method="post" action="/app/owner/agencies/${agencyId}/people/${b.id}/sign-out">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: T(lang, "signOutBtn") })}</form>
-    <form method="post" action="/app/owner/agencies/${agencyId}/people/${b.id}/phone" class="row" data-confirm="${T(lang, "phoneBtn")}؟"><input name="phone" type="tel" required aria-label="${T(lang, "phoneNew")}" placeholder="01xxxxxxxxx">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: T(lang, "phoneBtn") })}</form></details>` : ""}</li>`)}</ul>` : html`<p class="muted">${T(lang, "noPeople")}</p>` });
+    <form method="post" action="/app/owner/agencies/${agencyId}/people/${b.id}/phone" class="row" data-confirm="${T(lang, "phoneBtn")}؟"><input name="phone" inputmode="tel" required aria-label="${T(lang, "phoneNew")}" placeholder="01xxxxxxxxx">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: T(lang, "phoneBtn") })}</form></details>` : ""}</li>`)}</ul>` : html`<p class="muted">${T(lang, "noPeople")}</p>` });
 }
 
 /** What the owner can change. `a` = services/ownerAgencies.js get(). */

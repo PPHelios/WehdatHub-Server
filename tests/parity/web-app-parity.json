@@ -97,6 +97,8 @@
  "/owner/agencies/:id": "api:/platform/agencies/:id",
  "/owner/board": "web-only: platform owner tools",
  "/owner/analytics/:table": "web-only: platform owner CSV export of the market analytics tables",
+  "/owner/payments.csv": "web-only: a sheet for the accountant",
+  "/owner/payments/:id/receipt": "web-only: a page to print",
   "/owner/renewals.csv": "web-only: platform owner CSV export of coming renewals",
   "/owner/payments/:id/proof": "web-only: platform owner views the transfer screenshot; the app shows the reference",
  "/market": "api:/market",

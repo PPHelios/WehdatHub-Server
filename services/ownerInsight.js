@@ -159,6 +159,8 @@ async function insight(pool, agencyId, { now = new Date() } = {}) {
     ...publicRow(row),
     undoId: undo ? String(undo.id) : null,
     leaveReason: row.record.leave_reason || null,
+    founding: Boolean(row.record.founding_partner),
+    priceLocked: Boolean(row.record.price_lock_manual && new Date(row.record.lock_until) > now),
     people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, lastActive: iso(p.last_active) })),
     actions: UsageLog.KEY_ACTIONS.map(([id]) => ({ id, week: actBy.get(UsageLog.DID + id)?.week || 0, prevWeek: actBy.get(UsageLog.DID + id)?.prev || 0 })),
     days: Array.from({ length: 14 }, (_, i) => Stages.cairoDay(Stages.cairoDayAt(now, i - 13, 12))).map((day) => ({ day, n: dayBy.get(day) || 0 })),
