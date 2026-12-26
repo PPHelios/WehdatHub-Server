@@ -4,7 +4,10 @@
 
 jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
 jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
-jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
+jest.mock("../../lib/supabase", () => ({
+  ...require("../harness/fake-supabase"),
+  imageType: jest.requireActual("../../lib/supabase").imageType
+}));
 
 const { createHarness, closeHarness } = require("../harness/app");
 const { signIn } = require("../harness/web");
@@ -44,13 +47,20 @@ test("the payer reports a transfer with a screenshot from the web page; the owne
   expect(badRes.headers.location).toBe("/app/billing?err=proof_type#plan");
   expect((await o.agent.get("/app/billing?err=proof_type")).text).toContain('data-plan-error="proof_type"');
   // Valid proof upload succeeds, then confirm checks short_amount.
-  const res = await o.agent.post(`/app/plan/payments/${payment.id}/proof`).field("_csrf", o.csrf).field("reference", "TX1").attach("proof", Buffer.from("png-bytes"), { filename: "t.png", contentType: "image/png" }).redirects(0);
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const res = await o.agent.post(`/app/plan/payments/${payment.id}/proof`).field("_csrf", o.csrf).field("reference", "TX1").attach("proof", png, { filename: "t.png", contentType: "image/png" }).redirects(0);
   expect(res.status).toBe(303);
   expect((await one(payment.id)).proof_ref).toBe("TX1");
   expect((await Billing.proofOf(h.pool, payment.id)).mime).toBe("image/png");
-  expect(await Billing.confirmPayment(h.pool, payment.id, { received: "100" })).toEqual({ error: "short_amount" });
+  expect(await Billing.confirmPayment(h.pool, payment.id, { received: "100" })).toMatchObject({ error: "short_amount" });
   const r = await Billing.confirmPayment(h.pool, payment.id, { received: "100", allowShort: true });
   expect(r.payment.received_egp).toBe(100);
+});
+
+test("submitProof rejects fake bytes spoofed as image/png", async () => {
+  const { payment } = await request({ kind: "plan", plan: "team", months: 1 });
+  expect(await Billing.submitProof(h.pool, h.BROKERS.owner, payment.id, { file: { mimetype: "image/png", buffer: Buffer.from("not-really-a-png") } })).toEqual({ error: "proof_type" });
+  expect(await Billing.proofOf(h.pool, payment.id)).toBeNull();
 });
 
 test("cancelling after proof upload succeeds and marks hadProof for owner notification", async () => {
@@ -64,6 +74,25 @@ test("cancelling after proof upload succeeds and marks hadProof for owner notifi
   expect(row.status).toBe("cancelled");
   expect(row.cancel_reason).toBe("payer");
   expect(row.proof_at).toBeTruthy();
+});
+
+test("API POST /plan/payments/:id/cancel after proof notifies owner via billingNotices.paymentCancelled", async () => {
+  const http = require("supertest");
+  const WebAuth = require("../../lib/webAuth");
+  const Notices = require("../../services/billingNotices");
+  const spy = jest.spyOn(Notices, "paymentCancelled").mockImplementation(() => {});
+  try {
+    const { payment } = await request({ kind: "plan", plan: "team", months: 1 });
+    await Billing.submitProof(h.pool, h.BROKERS.owner, payment.id, { reference: "TX-API-CANCEL" });
+    const b = h.BROKERS.owner;
+    const code = await WebAuth.issueLoginCode(h.pool, { id: b.id, agency_id: b.agency_id });
+    const tok = (await http(h.app.app).post("/api/v1/auth/code/verify").send({ phone: b.phone, code })).body.token;
+    const res = await http(h.app.app).post(`/api/v1/plan/payments/${payment.id}/cancel`).set("Authorization", `Bearer ${tok}`);
+    expect(res.status).toBe(200);
+    expect(spy).toHaveBeenCalledTimes(1);
+  } finally {
+    spy.mockRestore();
+  }
 });
 
 test("reporting needs a reference or an image, and only the own agency's waiting payment", async () => {

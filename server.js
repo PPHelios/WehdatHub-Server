@@ -354,6 +354,7 @@ async function start() {
           "All in-flight turns completed. Closing PostgreSQL pool..."
         );
         await Flyer.stopFlyerWorker().catch(() => {});
+        await require("./lib/schedulePdf").stopSchedulePdfWorker().catch(() => {});
         await require("./lib/opsDaily").flush(pool).catch(() => {});
         await pool.end().catch(() => {});
         console.log("Graceful shutdown complete.");

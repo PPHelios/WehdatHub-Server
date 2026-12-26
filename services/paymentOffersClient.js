@@ -12,6 +12,9 @@ const Notifications = require("../lib/notifications");
 const PublicUnit = require("../domain/publicUnit");
 const { hidesAvatar } = require("../domain/avatars");
 const Stages = require("../domain/leadStages");
+const { readCapped } = require("../lib/util");
+
+const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 
 const sha256 = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 const day = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
@@ -54,11 +57,12 @@ async function resolveByToken(pool, slug, token, { now = new Date() } = {}) {
     unavailable = !u.rows[0] || Boolean(Share.unshareable(u.rows[0]));
   }
   const revoked = offer.status === "revoked";
+  const hidden = revoked || unavailable;
   const { photo_keys = [], listed_price: _listed, ...snapshot } = offer.snapshot;
   return {
     offer: { id: offer.id, kind: offer.kind, lang: offer.lang, client_name: offer.client_name },
-    snapshot: revoked ? null : snapshot,
-    photos: revoked ? [] : photo_keys.map((k) => Storage.photoUrl(k)),
+    snapshot: hidden ? null : snapshot,
+    photos: hidden ? [] : photo_keys.map((k) => Storage.photoUrl(k)),
     agency,
     contact: contactWithPhoto(broker?.is_active ? broker : null, agency),
     revoked,
@@ -122,9 +126,11 @@ async function pictureData(value, shape, format = "png") {
   const url = value ? Storage.photoUrl(value) : null;
   if (!url) return null;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
     if (!res.ok) return null;
-    const image = shape(require("../lib/images").openImage(Buffer.from(await res.arrayBuffer()), { failOn: "none" }).rotate());
+    const body = await readCapped(res, MAX_PICTURE_BYTES);
+    if (!body) return null;
+    const image = shape(require("../lib/images").openImage(body, { failOn: "none" }).rotate());
     const buffer = await (format === "jpeg" ? image.jpeg({ quality: 90 }) : image.png()).toBuffer();
     return `data:image/${format};base64,${buffer.toString("base64")}`;
   } catch {

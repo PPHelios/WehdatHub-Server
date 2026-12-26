@@ -97,12 +97,27 @@ async function usedThisMonth(db, agencyId, { now = new Date(), brokerId = null, 
   return rows[0].ai + rows[0].pages * (c.page ?? 0) + rows[0].helper;
 }
 
-function cairoMonthStart(now = new Date()) {
-  const [y, m] = monthKey(now).split("-").map(Number);
-  const guess = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0));
+function cairoYmd(d) {
+  const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(d)).split("-").map(Number);
+  return { year, month, day };
+}
+function cairoMidnight(year, month, day) {
+  const guess = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(guess).map((p) => [p.type, p.value]));
   const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour) % 24, Number(parts.minute));
   return new Date(guess.getTime() - (asUtc - guess.getTime()));
+}
+function cairoMonthStart(now = new Date()) {
+  const { year, month } = cairoYmd(now);
+  return cairoMidnight(year, month, 1);
+}
+function nextCycleMidnight(cycleStart) {
+  const cur = cairoYmd(cycleStart);
+  const total = cur.year * 12 + (cur.month - 1) + 1;
+  const year = Math.floor(total / 12);
+  const month = (total % 12) + 1;
+  const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return cairoMidnight(year, month, Math.min(cur.day, maxDay));
 }
 
 /**
@@ -123,9 +138,12 @@ async function poolFor(db, agencyId, planId, { now = new Date(), baseCredits, cy
       ORDER BY p.confirmed_at`,
     [agencyId, since, now.toISOString()]
   );
-  const { rows: g } = await db.query("SELECT COALESCE(sum(credits), 0)::int AS n FROM credit_grants WHERE agency_id = $1 AND month = $2", [agencyId, monthKey(now)]);
-  const grants = g[0].n;
   const effectiveStart = cycleStart ? new Date(cycleStart) : cairoMonthStart(now);
+  const nextCycleStart = cycleStart ? nextCycleMidnight(effectiveStart) : null;
+  const { rows: g } = cycleStart
+    ? await db.query("SELECT COALESCE(sum(credits), 0)::int AS n FROM credit_grants WHERE agency_id = $1 AND created_at >= $2 AND created_at < $3", [agencyId, effectiveStart.toISOString(), nextCycleStart.toISOString()])
+    : await db.query("SELECT COALESCE(sum(credits), 0)::int AS n FROM credit_grants WHERE agency_id = $1 AND month = $2", [agencyId, monthKey(now)]);
+  const grants = g[0].n;
   let priorSum = 0;
   let currentSum = 0;
   for (const r of rows) {
@@ -138,7 +156,9 @@ async function poolFor(db, agencyId, planId, { now = new Date(), baseCredits, cy
     const prevStart = prevCycleStart ? new Date(prevCycleStart) : cairoMonthStart(new Date(effectiveStart.getTime() - 1));
     const [used, past] = await Promise.all([
       usedThisMonth(db, agencyId, { now: new Date(prevEnd.getTime() - 1), since: prevStart, until: prevEnd }),
-      db.query("SELECT COALESCE(sum(credits), 0)::int AS n FROM credit_grants WHERE agency_id = $1 AND month = $2", [agencyId, monthKey(prevStart)])
+      cycleStart
+        ? db.query("SELECT COALESCE(sum(credits), 0)::int AS n FROM credit_grants WHERE agency_id = $1 AND created_at >= $2 AND created_at < $3", [agencyId, prevStart.toISOString(), prevEnd.toISOString()])
+        : db.query("SELECT COALESCE(sum(credits), 0)::int AS n FROM credit_grants WHERE agency_id = $1 AND month = $2", [agencyId, monthKey(prevStart)])
     ]);
     bundles += Math.max(0, priorSum - Math.max(0, used - base - past.rows[0].n));
   }

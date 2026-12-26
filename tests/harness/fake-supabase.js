@@ -9,6 +9,7 @@ const pathOf = (urlOrPath) => String(urlOrPath || "").replace(BASE, "").replace(
 module.exports = {
   // --- lib/supabase.js API ---
   supabase: null,
+  imageType: (...args) => jest.requireActual("../../lib/supabase").imageType(...args),
   uploadListingImage: async (agencyId, storagePath, buffer) => {
     if (!buffer || !storagePath) return null;
     objects.set(pathOf(storagePath), buffer);

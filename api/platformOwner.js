@@ -13,6 +13,7 @@ const Dash = require("../services/dashboards");
 const Signup = require("../services/signup");
 const Credits = require("../services/credits");
 const Referrals = require("../services/referrals");
+const Billing = require("../services/billing");
 const BillingNotices = require("../services/billingNotices");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -80,6 +81,13 @@ function register(api, { pool }) {
     if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);
     const r = await OwnerAgencies.addExtraSeats(pool, req.session.broker, req.params.id, req.body?.seats);
     return r.error ? answer(res, r) : res.json({ ok: true, extraSeats: r.extraSeats, amountEgp: r.payment.amount_egp });
+  });
+
+  api.get("/platform/payments/:id/proof", platform, async (req, res) => {
+    if (!/^\d{1,12}$/.test(req.params.id)) return res.status(404).json(NOT_FOUND);
+    const proof = await Billing.proofOf(pool, Number(req.params.id));
+    if (!proof) return res.status(404).json(NOT_FOUND);
+    return res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).type(proof.mime).send(proof.bytes);
   });
 
   api.post("/platform/agencies/:id/source", platform, async (req, res) => {

@@ -3,7 +3,10 @@
 "use strict";
 
 const Offers = require("../services/paymentOffers");
+const RateLimit = require("../lib/rateLimit");
 
+const PDF_BROKER = { limit: 25, windowSec: 3600 };
+const PDF_IP = { limit: 30, windowSec: 3600 };
 const STATUS = { not_found: 404, lead_not_found: 404, forbidden: 403, needs_approval: 403, declined: 403, revoked: 403, plan_readonly: 402, not_waiting: 409 };
 
 function register(api, { pool }) {
@@ -31,7 +34,19 @@ function register(api, { pool }) {
   route("post", "/payment/offers/:id/revoke", (me, req) => Offers.revoke(pool, me, req.params.id));
   route("post", "/payment/offers/:id/send", (me, req) => Offers.send(pool, me, req.params.id, { commission: req.body?.commission, commission_currency: req.body?.commission_currency }));
   route("get", "/payment/offers/:id/pdf", async (me, req, res) => {
-    const out = await Offers.pdf(pool, me, req.params.id);
+    if (!(await RateLimit.apiGate(pool, res, `pdf:broker:${me.id}`, PDF_BROKER))) return {};
+    if (!(await RateLimit.apiGate(pool, res, `pdf:ip:${req.ip}`, PDF_IP))) return {};
+    let out;
+    try {
+      out = await Offers.pdf(pool, me, req.params.id);
+    } catch (err) {
+      if (err?.code === "QUEUE_FULL") {
+        res.status(503).set("Retry-After", "5").json({ error: "busy" });
+        return {};
+      }
+      if (err?.code === "PDF_TOO_LARGE") return { error: "pdf_too_large" };
+      throw err;
+    }
     if (!out.error) res.set({ "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${out.filename}"` }).send(out.pdf);
     return out;
   });

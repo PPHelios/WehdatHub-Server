@@ -11,6 +11,7 @@ const Leads = require("../../services/leads");
 const Card = require("../../domain/leadCard");
 const Describe = require("../../domain/describe");
 const Vis = require("../../lib/visibility");
+const RateLimit = require("../../lib/rateLimit");
 const { rowLabel } = require("../../domain/paymentRows");
 const { disclaimer } = require("../../domain/paymentOfferText");
 const { L } = require("../../lib/copy");
@@ -19,6 +20,8 @@ const { icon } = require("../icons");
 
 const MAX_OPTIONS = 3;
 const PAGE = 20;
+const PDF_BROKER = { limit: 25, windowSec: 3600 };
+const PDF_IP = { limit: 30, windowSec: 3600 };
 // The calculator's fields of one option: the address carries them with the option's number (dp0, dp1, …), plus fee0, fee1.
 const FIELDS = ["k", "dp", "da", "y", "f", "dl", "ds", "mp", "md", "ms", "msp"];
 // What makes a chosen plan "edited".
@@ -558,7 +561,23 @@ function register(web, { pool, page, assets }) {
   });
 
   web.get("/payment/offers/:id/pdf", async (req, res) => {
-    const out = await Offers.pdf(pool, me(req), req.params.id);
+    const lang = langOf(req);
+    const byBroker = await RateLimit.hit(pool, `pdf:broker:${me(req).id}`, PDF_BROKER);
+    if (!byBroker.allowed) return res.status(429).set("Retry-After", String(byBroker.retryAfterSec)).send(L(lang, "طلبات كتير؛ جرب بعد شوية.", "Too many requests; try again later."));
+    const byIp = await RateLimit.hit(pool, `pdf:ip:${req.ip}`, PDF_IP);
+    if (!byIp.allowed) return res.status(429).set("Retry-After", String(byIp.retryAfterSec)).send(L(lang, "طلبات كتير؛ جرب بعد شوية.", "Too many requests; try again later."));
+    let out;
+    try {
+      out = await Offers.pdf(pool, me(req), req.params.id);
+    } catch (err) {
+      if (err?.code === "QUEUE_FULL") {
+        return res.status(503).set("Retry-After", "5").send(L(lang, "السيرفر مشغول دلوقتي؛ جرب كمان ثواني.", "Server is busy right now; please try again in a few seconds."));
+      }
+      if (err?.code === "PDF_TOO_LARGE") {
+        return res.status(422).send(L(lang, "العرض كبير أوي على ملف PDF واحد.", "This offer is too large for a single PDF."));
+      }
+      throw err;
+    }
     if (out.error) return fail(req, res, out);
     return res.set({ "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${out.filename}"` }).send(out.pdf);
   });

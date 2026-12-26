@@ -3,7 +3,10 @@
 
 jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
 jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
-jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
+jest.mock("../../lib/supabase", () => ({
+  ...require("../harness/fake-supabase"),
+  imageType: jest.requireActual("../../lib/supabase").imageType
+}));
 
 const { createHarness, closeHarness } = require("../harness/app");
 const { signIn } = require("../harness/web");
@@ -147,5 +150,67 @@ describe("money tab short payment, extend idempotency, and upgrade form isolatio
     expect(page.text).toContain("1 user</li>");
     expect(page.text).toContain('data-label="Credit top-up"');
     expect(page.text).not.toContain("data-credit-request");
+  });
+});
+
+describe("billing readiness fixes (BILL-01..04, BILL-07)", () => {
+  test("confirmPayment rejects non-numeric/missing id cleanly and checks short_amount inside the transaction", async () => {
+    expect(await Billing.confirmPayment(h.pool, "not-a-number")).toEqual({ error: "not_found" });
+    expect(await Billing.confirmPayment(h.pool, 999999)).toEqual({ error: "not_found" });
+    await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = $2 WHERE id = $1", [h.AGENCY_A, new Date(Date.now() + 20 * DAY).toISOString()]);
+    const { payment } = await Billing.requestPayment(h.pool, h.BROKERS.owner, { kind: "plan", plan: "solo", months: 1 });
+    const res = await Billing.confirmPayment(h.pool, payment.id, { received: "50" });
+    expect(res).toMatchObject({ error: "short_amount", payment: { id: payment.id } });
+    expect((await h.query("SELECT status FROM payments WHERE id = $1", [payment.id]))[0].status).toBe("pending");
+  });
+
+  test("OwnerAgencies.list reports received_egp for short-confirmed payments", async () => {
+    await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = $2 WHERE id = $1", [h.AGENCY_A, new Date(Date.now() + 20 * DAY).toISOString()]);
+    const { payment } = await Billing.requestPayment(h.pool, h.BROKERS.owner, { kind: "plan", plan: "solo", months: 1 });
+    await Billing.confirmPayment(h.pool, payment.id, { received: "123", allowShort: true });
+    const row = (await OwnerAgencies.list(h.pool)).find((a) => a.id === h.AGENCY_A);
+    expect(row.paid_egp).toBe(123);
+  });
+
+  test("credit_grants follow the subscription cycle anniversary instead of calendar month", async () => {
+    const agency = h.AGENCY_A;
+    await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = '2026-12-15T12:00:00Z' WHERE id = $1", [agency]);
+    await h.query("INSERT INTO credit_grants (agency_id, month, credits, note, created_at) VALUES ($1, '2026-11', 200, 'mid-cycle', '2026-11-28T10:00:00Z')", [agency]);
+    // Dec 5 (still inside Nov 15 - Dec 15 cycle): grant is counted.
+    const dec5 = new Date("2026-12-05T10:00:00Z");
+    const cycleNov = Billing.creditCycleStart({ pilot: false, plan: "solo", paid_until: "2026-12-15T12:00:00Z" }, dec5);
+    expect((await Credits.poolFor(h.pool, agency, "solo", { now: dec5, cycleStart: cycleNov })).grants).toBe(200);
+    // Dec 15 (new cycle Dec 15 - Jan 15): grant drops cleanly.
+    const dec15 = new Date("2026-12-15T13:00:00Z");
+    const cycleDec = Billing.creditCycleStart({ pilot: false, plan: "solo", paid_until: "2027-01-15T12:00:00Z" }, dec15);
+    expect((await Credits.poolFor(h.pool, agency, "solo", { now: dec15, cycleStart: cycleDec })).grants).toBe(0);
+  });
+
+  test("GET /api/v1/platform/payments/:id/proof guards access and sends nosniff + no-store", async () => {
+    const http = require("supertest");
+    const WebAuth = require("../../lib/webAuth");
+    const tokenFor = async (who) => {
+      const b = h.BROKERS[who];
+      const code = await WebAuth.issueLoginCode(h.pool, { id: b.id, agency_id: b.agency_id });
+      const res = await http(h.app.app).post("/api/v1/auth/code/verify").send({ phone: b.phone, code });
+      return res.body.token;
+    };
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = $2 WHERE id = $1", [h.AGENCY_A, new Date(Date.now() + 20 * DAY).toISOString()]);
+    const { payment } = await Billing.requestPayment(h.pool, h.BROKERS.owner, { kind: "plan", plan: "solo", months: 1 });
+    await Billing.submitProof(h.pool, h.BROKERS.owner, payment.id, { file: { mimetype: "image/png", buffer: png } });
+    // Unauthenticated -> 401
+    expect((await http(h.app.app).get(`/api/v1/platform/payments/${payment.id}/proof`)).status).toBe(401);
+    // Non-platform-owner -> 404 (matches platform middleware)
+    const brokerTok = await tokenFor("broker");
+    expect((await http(h.app.app).get(`/api/v1/platform/payments/${payment.id}/proof`).set("Authorization", `Bearer ${brokerTok}`)).status).toBe(404);
+    // Platform owner -> 200 with nosniff and private, no-store
+    const ownerTok = await tokenFor("admin");
+    const ok = await http(h.app.app).get(`/api/v1/platform/payments/${payment.id}/proof`).set("Authorization", `Bearer ${ownerTok}`);
+    expect(ok.status).toBe(200);
+    expect(ok.headers["x-content-type-options"]).toBe("nosniff");
+    expect(ok.headers["cache-control"]).toBe("private, no-store");
+    expect(ok.headers["content-type"]).toContain("image/png");
+    expect(Buffer.from(ok.body)).toEqual(png);
   });
 });

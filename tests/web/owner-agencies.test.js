@@ -94,7 +94,8 @@ test("Extend adds months to the end (or to today when it lapsed) and records the
   expect(await value()).toBeNull();
   const old = new Date((await agencyB()).paid_until);
   const ok = await extend({ months: "2", amount: "300" });
-  expect(ok.status).toBe(200);
+  expect(ok.status).toBe(303);
+  expect(ok.headers.location).toContain(`/app/owner/agencies/${h.AGENCY_B}?saved=1&extended=`);
   const [end] = await h.query("SELECT $1::timestamptz + interval '2 months' AS at", [old.toISOString()]);
   expect(new Date((await agencyB()).paid_until)).toEqual(new Date(end.at));
   expect((await h.query("SELECT kind, status, months, amount_egp, gift, period_start FROM payments WHERE agency_id = $1", [h.AGENCY_B]))[0]).toEqual({ kind: "plan", status: "confirmed", months: 2, amount_egp: 300, gift: false, period_start: old });
@@ -102,7 +103,7 @@ test("Extend adds months to the end (or to today when it lapsed) and records the
   // Lapsed: from today. A gift is recorded as 0 and is not revenue, and it does not change the length the agency renews for.
   await h.query("DELETE FROM payments WHERE agency_id = $1", [h.AGENCY_B]);
   await setB("paid_until = now() - interval '30 days'");
-  expect((await extend({ months: "1", gift: "1" })).status).toBe(200);
+  expect((await extend({ months: "1", gift: "1" })).status).toBe(303);
   const days = (new Date((await agencyB()).paid_until) - Date.now()) / DAY;
   expect(days).toBeGreaterThan(27);
   expect(days).toBeLessThan(32);

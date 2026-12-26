@@ -3814,6 +3814,8 @@ CREATE INDEX idx_operation_logs_agency_type_created ON public.operation_logs USI
 CREATE INDEX idx_operation_logs_broker_created ON public.operation_logs USING btree (broker_id, created_at DESC);
 CREATE INDEX idx_operation_logs_created ON public.operation_logs USING btree (created_at);
 CREATE INDEX idx_operation_logs_wa_outbound ON public.operation_logs USING btree (created_at, agency_id, broker_id) WHERE (operation_type = 'wa_outbound'::text);
+CREATE INDEX operation_logs_agency_model_success_idx ON public.operation_logs USING btree (agency_id, created_at) WHERE ((status = 'success'::text) AND (model_used IS NOT NULL));
+CREATE INDEX operation_logs_model_created_idx ON public.operation_logs USING btree (created_at) INCLUDE (agency_id, estimated_cost_usd) WHERE (model_used IS NOT NULL);
 CREATE INDEX "ota_bundle_patches_byBase" ON public.ota_bundle_patches USING btree (base_bundle_id, bundle_id, id);
 CREATE INDEX "ota_bundle_patches_byBundle" ON public.ota_bundle_patches USING btree (bundle_id, order_index, id);
 CREATE UNIQUE INDEX ota_bundle_patches_pair ON public.ota_bundle_patches USING btree (bundle_id, base_bundle_id);
@@ -3839,6 +3841,8 @@ CREATE UNIQUE INDEX owner_change_requests_one_pending ON public.owner_change_req
 CREATE INDEX owner_change_requests_open ON public.owner_change_requests USING btree (agency_id, status, created_at DESC);
 CREATE INDEX owner_confirm_links_unit ON public.owner_confirm_links USING btree (agency_id, listing_id, created_at DESC);
 CREATE INDEX idx_passkey_challenges_expiry ON public.passkey_challenges USING btree (expires_at);
+CREATE INDEX payment_offers_agency_created_idx ON public.payment_offers USING btree (agency_id, created_at DESC, id);
+CREATE INDEX payment_offers_agency_project_idx ON public.payment_offers USING btree (agency_id, project_id) WHERE (project_id IS NOT NULL);
 CREATE INDEX payment_offers_broker_idx ON public.payment_offers USING btree (agency_id, broker_id, created_at DESC);
 CREATE INDEX payment_offers_lead_idx ON public.payment_offers USING btree (agency_id, lead_id);
 CREATE INDEX payment_offers_status_idx ON public.payment_offers USING btree (agency_id, status);

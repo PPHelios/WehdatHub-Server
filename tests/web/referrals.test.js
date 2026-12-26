@@ -102,7 +102,8 @@ test("sign-up with an invite code; the first payment gives both agencies a free 
   expect(owner.text).toContain(`data-referral-row="${nile.id}"`);
   expect(owner.text).toContain("First payment received");
 
-  // A second payment by the invited agency earns nothing more.
+  // A second payment by the invited agency (once its period advances into the 1-month renewal window) earns nothing more.
+  await h.query("UPDATE agencies SET paid_until = NOW() + interval '15 days' WHERE id = $1", [nile.id]);
   const before = await daysLeft(nile.id);
   const second = await pay(mona, 1);
   await Billing.confirmPayment(h.pool, second.id);

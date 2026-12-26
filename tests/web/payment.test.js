@@ -123,6 +123,48 @@ describe("payment offer", () => {
     expect(gone.text).not.toContain("10,000,000");
   });
 
+  test("an offer for a unit that became private hides price, specs and photos, returns 404 on PDF, and refuses POST", async () => {
+    const { agent, csrf } = await signIn(h, "broker");
+    await h.query("INSERT INTO listing_images (agency_id, listing_id, url, position) VALUES ($1, (SELECT id FROM listings WHERE code = 'PAY-1'), 'units/pay-1.jpg', 0)", [h.AGENCY_A]);
+    const state = stateOf((await agent.get("/app/payment?unit=PAY-1")).text);
+    const made = await agent.post("/app/payment/offers").type("form").send({ _csrf: csrf, state, client_name: "منى", lang: "ar" });
+    const at = made.headers.location.split("?")[0];
+    const sent = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf });
+    const path = new URL(sent.text.match(/data-share-url dir="ltr">([^<]+)</)[1]).pathname;
+    const client = request(h.app.app);
+    await h.query("UPDATE listings SET is_private = true WHERE code = 'PAY-1'");
+
+    const page = await client.get(path).set("User-Agent", PHONE_UA);
+    expect(page.status).toBe(410);
+    expect(page.text).toContain('data-offer-unavailable="true"');
+    expect(page.text).not.toContain("10,000,000");
+    expect(page.text).not.toContain("PAY-1");
+    expect(page.text).not.toContain("pay-1.jpg");
+    expect(page.text).not.toContain("carousel.js");
+    expect(page.text).not.toContain('id="interest"');
+    expect((await client.get(`${path}/schedule.pdf`).set("User-Agent", PHONE_UA)).status).toBe(404);
+    expect((await client.post(path).set("User-Agent", PHONE_UA).type("form").send({ name: "منى", phone: "01012345678" })).status).toBe(410);
+    expect(await h.query("SELECT id FROM leads")).toHaveLength(0);
+  });
+
+  test("returns 503 Retry-After: 5 when the PDF queue is full", async () => {
+    const { agent, csrf } = await signIn(h, "broker");
+    const state = stateOf((await agent.get("/app/payment?unit=PAY-1")).text);
+    const made = await agent.post("/app/payment/offers").type("form").send({ _csrf: csrf, state, client_name: "منى", lang: "ar" });
+    const at = made.headers.location.split("?")[0];
+    const sent = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf });
+    const path = new URL(sent.text.match(/data-share-url dir="ltr">([^<]+)</)[1]).pathname;
+    const Offers = require("../../services/paymentOffers");
+    const spy = jest.spyOn(Offers, "renderPdf").mockRejectedValueOnce(Object.assign(new Error("QUEUE_FULL"), { code: "QUEUE_FULL" }));
+    try {
+      const res = await request(h.app.app).get(`${path}/schedule.pdf`).set("User-Agent", PHONE_UA);
+      expect(res.status).toBe(503);
+      expect(res.headers["retry-after"]).toBe("5");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   test("outside the limits waits for a manager, who sees it and approves", async () => {
     const { agent, csrf } = await signIn(h, "broker");
     const state = new URLSearchParams(stateOf((await agent.get("/app/payment?unit=PAY-1")).text));

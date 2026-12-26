@@ -68,13 +68,21 @@ function offerBody(resolved, { lang, base, interest, team }) {
     ${contactCard(contact || (agency.phone ? { name: agency.name, phone: agency.phone } : null), agency, lang, "")}
   </article>`;
   }
-  const project = o.project;
   // A role that shows no photo (domain/avatars) gets no initial either, as on the PDF.
   const faceless = hidesAvatar(resolved.row.broker?.role);
+  if (resolved.unavailable) {
+    return html`<article class="ui-card stack" data-public-offer="${offer.id}" data-offer-unavailable="true">
+    ${header(agency)}
+    ${Kit.pageHeading({ title: L(lang, "الوحدة دي مبقتش متاحة", "This unit is no longer available"), glyph: "card" })}
+    ${Kit.notice({ tone: "warn", data: { "offer-unavailable": true }, text: L(lang, "الوحدة دي مبقتش متاحة. اسألنا عن وحدات مشابهة.", "This unit is no longer available. Ask us about similar units.") })}
+    ${contactCard(contact || (agency.phone ? { name: agency.name, phone: agency.phone } : null), agency, lang, "", { faceless })}
+    ${team ? html`<p class="muted ui-small" data-team-view>${L(lang, "فتحة من حساب الشركة: مش بتتحسب.", "Opened by your own team: not counted.")}</p>` : ""}
+  </article>`;
+  }
+  const project = o.project;
   return html`<article class="ui-card stack" data-public-offer="${offer.id}">
   ${header(agency)}
   ${Kit.pageHeading({ title: o.title, description: offer.client_name ? L(lang, `عرض سداد لـ ${offer.client_name}`, `Payment offer for ${offer.client_name}`) : s.offer })}
-  ${resolved.unavailable ? Kit.notice({ tone: "warn", data: { "offer-unavailable": true }, text: L(lang, "الوحدة دي مبقتش متاحة. اسألنا عن وحدات مشابهة.", "This unit is no longer available. Ask us about similar units.") }) : ""}
   ${carousel(resolved.photos, lang)}
   <p class="price"><strong>${V.money(o.price, lang, o.currency)}</strong></p>
   <p class="muted ui-small">${V.fill(s.priceAt, { d: V.day(o.price_date) })}</p>
@@ -121,19 +129,20 @@ function mountPublic(app, { pool, assets }) {
 
   function render(req, res, { resolved, lang, base }, interest = {}, status = null) {
     const team = req.session?.agency?.id === resolved.row.agency_id;
-    const form = !team && !resolved.revoked && resolved.contact
+    const hidden = resolved.revoked || resolved.unavailable;
+    const form = !team && !hidden && resolved.contact
       ? {
           action: `${base}#interest`,
           words: { title: L(lang, "احجز معاينة", "Book a showing"), button: L(lang, "احجز معاينة", "Book a showing"), sent: L(lang, "هنكلمك قريب نحدد ميعاد المعاينة.", "We'll call you soon to set a time."), consent: resolved.row.listing_id ? "" : L(lang, "لما تبعت، بتوافق إن الشركة تتواصل معاك بخصوص العرض ده وتحفظ اسمك ورقمك عشان المتابعة.", "By sending, you agree the agency may contact you about this offer and keep your name and number for that.") },
           ...interest
         }
       : null;
-    const title = resolved.revoked ? V.t(lang).offer : `${V.t(lang).offer}: ${resolved.snapshot.title}`;
-    return send(res, status || (resolved.revoked ? 410 : 200), {
+    const title = hidden ? V.t(lang).offer : `${V.t(lang).offer}: ${resolved.snapshot.title}`;
+    return send(res, status || (hidden ? 410 : 200), {
       lang,
       title,
       // Only the carousel script, as on the unit page.
-      head: html`<script src="${assets.url("carousel.js")}" defer></script>`,
+      head: hidden ? null : html`<script src="${assets.url("carousel.js")}" defer></script>`,
       body: offerBody(resolved, { lang, base, interest: form, team })
     });
   }
@@ -142,10 +151,17 @@ function mountPublic(app, { pool, assets }) {
     if (skip(req)) return next();
     const ctx = await load(req, res);
     if (!ctx) return undefined;
-    if (ctx.resolved.revoked) return notFound(res);
+    if (ctx.resolved.revoked || ctx.resolved.unavailable) return notFound(res);
     const gate = await RateLimit.hit(pool, `pdf:ip:${req.ip}`, PDF_IP);
     if (!gate.allowed) return tooMany(res, gate);
-    const { filename, pdf } = await Offers.renderPdf(pool, ctx.resolved.row);
+    let rendered;
+    try {
+      rendered = await Offers.renderPdf(pool, ctx.resolved.row);
+    } catch (err) {
+      if (err?.code === "QUEUE_FULL") return res.status(503).set("Retry-After", "5").send("PDF generator is busy, please try again shortly");
+      throw err;
+    }
+    const { filename, pdf } = rendered;
     await Offers.recordPdf(pool, ctx.resolved, visitOf(req)).catch((e) => console.warn("Offer PDF record failed:", e.message));
     return res.set({ "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${filename}"` }).send(pdf);
   });
@@ -206,7 +222,7 @@ function mountPublic(app, { pool, assets }) {
     const ctx = await load(req, res);
     if (!ctx) return undefined;
     const { resolved, lang, base } = ctx;
-    if (resolved.revoked) return render(req, res, ctx);
+    if (resolved.revoked || resolved.unavailable) return render(req, res, ctx);
     const body = req.body || {};
     const values = { name: String(body.name || "").trim().slice(0, 60), phone: String(body.phone || "").trim().slice(0, 20), message: String(body.message || "").trim().slice(0, 500) };
     const done = () => res.redirect(303, `${base}?sent=1#interest`);

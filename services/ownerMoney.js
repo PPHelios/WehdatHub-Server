@@ -86,21 +86,30 @@ async function load(pool, { now = new Date(), rows = null } = {}) {
   const monthStart = Stages.cairoMonthStart(now).toISOString();
   const kept = await months(pool, data, { since: shiftMonth(month, -11), now });
   const since30 = new Date(now.getTime() - 30 * DAY).toISOString();
-  const [line, { rows: ai }, { rows: [cost] }, pending, { rows: paid }] = await Promise.all([
+  const [line, { rows: [cost] }, pending, { rows: paid }] = await Promise.all([
     trend(pool, kept, { now }),
     pool.query(
-      `SELECT a.id, a.name, sum(o.estimated_cost_usd)::float AS usd FROM operation_logs o JOIN agencies a ON a.id = o.agency_id
-        WHERE o.model_used IS NOT NULL AND o.created_at >= $1 AND o.created_at <= $2 AND NOT a.is_test GROUP BY a.id, a.name HAVING sum(o.estimated_cost_usd) > 0 ORDER BY usd DESC, a.name LIMIT 20`,
-      [since30, now.toISOString()]
-    ),
-    pool.query(
-      `SELECT (SELECT coalesce(sum(estimated_cost_usd), 0)::float FROM operation_logs WHERE model_used IS NOT NULL AND created_at >= $1 AND created_at <= $2 AND ${notTest("operation_logs.agency_id")}) AS ai_usd,
-              (SELECT coalesce(sum(amount_egp), 0)::float FROM fixed_costs WHERE month = $3::date) AS fixed`,
-      [monthStart, now.toISOString(), `${month}-01`]
+      `WITH ai AS (
+         SELECT o.agency_id AS id, a.name,
+                sum(o.estimated_cost_usd) FILTER (WHERE o.created_at >= $1) AS usd_30,
+                sum(o.estimated_cost_usd) FILTER (WHERE o.created_at >= $2) AS usd_month
+           FROM operation_logs o
+           LEFT JOIN agencies a ON a.id = o.agency_id
+          WHERE o.model_used IS NOT NULL
+            AND o.created_at >= LEAST($1::timestamptz, $2::timestamptz)
+            AND o.created_at <= $3
+            AND NOT COALESCE(a.is_test, false)
+          GROUP BY o.agency_id, a.name
+       )
+       SELECT coalesce((SELECT sum(usd_month) FROM ai), 0)::float AS ai_usd,
+              (SELECT coalesce(sum(amount_egp), 0)::float FROM fixed_costs WHERE month = $4::date) AS fixed,
+              coalesce((SELECT json_agg(t ORDER BY t.usd DESC, t.name) FROM (SELECT id, name, usd_30::float AS usd FROM ai WHERE id IS NOT NULL AND name IS NOT NULL AND usd_30 > 0 ORDER BY usd_30 DESC, name LIMIT 20) t), '[]'::json) AS top`,
+      [since30, monthStart, now.toISOString(), `${month}-01`]
     ),
     Billing.pendingPayments(pool),
     pool.query(`SELECT agency_id, sum(COALESCE(received_egp, amount_egp))::int AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND ${notTest("payments.agency_id")} GROUP BY 1`, [since30])
   ]);
+  const ai = cost.top;
   const now_ = kept.get(month);
   const collected = line[line.length - 1].collected;
   const aiEgp = Math.round(cost.ai_usd * usdToEgp());

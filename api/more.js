@@ -218,6 +218,7 @@ function register(api, { pool }) {
   api.post("/plan/payments/:id/cancel", async (req, res) => {
     const r = await Billing.cancelOwn(pool, req.session.broker, req.params.id);
     if (r.error) return fail(res, r, r.error === "forbidden" || r.error === "owner_only" ? 403 : 400);
+    if (r.hadProof) require("../services/billingNotices").paymentCancelled(r.payment, r.agency, pool);
     return res.json({ ok: true });
   });
 

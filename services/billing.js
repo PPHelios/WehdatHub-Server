@@ -19,6 +19,7 @@ const crypto = require("crypto");
 const Plans = require("../domain/plans");
 const Credits = require("./credits");
 const { withTransaction, logStdout } = require("../lib/db");
+const { imageType } = require("../lib/supabase");
 const { MANAGER_ROLES, isAgencyOwner } = require("../lib/authz");
 const Referrals = require("./referrals");
 const Vis = require("../lib/visibility");
@@ -957,19 +958,21 @@ async function pendingPayments(db) {
  * @returns {Promise<{ ok, payment, agency, referral } | { error }>}
  */
 async function confirmPayment(pool, id, { now = new Date(), received = null, allowShort = false } = {}) {
+  const pid = /^\d{1,12}$/.test(String(id ?? "").trim()) ? Number(String(id).trim()) : null;
+  if (!pid) return { error: "not_found" };
   const got = String(received ?? "").trim();
   if (got && !/^[1-9]\d{0,7}$/.test(got)) return { error: "invalid_amount" };
-  if (got && !allowShort) {
-    const { rows: asked } = await pool.query("SELECT amount_egp FROM payments WHERE id::text = $1 AND status = 'pending'", [String(id)]);
-    if (asked[0] && Number(got) < Number(asked[0].amount_egp)) return { error: "short_amount" };
-  }
+  const { rows: meta } = await pool.query("SELECT agency_id FROM payments WHERE id = $1", [pid]);
+  if (!meta[0]) return { error: "not_found" };
   const out = await withTransaction(pool, async (client) => {
-    const { rows } = await client.query("SELECT * FROM payments WHERE id = $1 FOR UPDATE", [id]);
+    // Lock order matches requestPayment / addExtraSeats / extendPaid: agencies -> payments.
+    await client.query("SELECT 1 FROM agencies WHERE id = $1 FOR UPDATE", [meta[0].agency_id]);
+    const { rows } = await client.query("SELECT * FROM payments WHERE id = $1 AND agency_id = $2 FOR UPDATE", [pid, meta[0].agency_id]);
     const p = rows[0];
     if (!p) return { error: "not_found" };
     if (p.status !== "pending") return { error: "not_pending", payment: p };
+    if (got && !allowShort && Number(got) < Number(p.amount_egp)) return { error: "short_amount", payment: p };
     // Where the agency stood before this payment (the row is read while the payment is still pending, as the agency saw it).
-    await client.query("SELECT 1 FROM agencies WHERE id = $1 FOR UPDATE", [p.agency_id]);
     const isPlan = p.kind === "plan";
     const before = isPlan || p.kind === "upgrade" ? await agencyRow(client, p.agency_id) : null;
     const was = before ? effectivePlan(before, now) : null;
@@ -1078,12 +1081,15 @@ async function ownPending(db, manager, id) {
   return { ok: true, payment: p, agency };
 }
 
-const PROOF_MIME = /^image\/(png|jpeg|webp)$/;
-
-/** "I've transferred": the bank or InstaPay reference and/or a screenshot. { ok, payment, agency } or { error }: forbidden, owner_only, not_pending, proof_missing. */
+/** "I've transferred": the bank or InstaPay reference and/or a screenshot. { ok, payment, agency } or { error }: forbidden, owner_only, not_pending, proof_type, proof_missing. */
 async function submitProof(pool, manager, id, { reference = "", file = null } = {}) {
   const ref = String(reference || "").trim().slice(0, 60);
-  const image = file && PROOF_MIME.test(file.mimetype) && file.buffer?.length ? file : null;
+  let image = null;
+  if (file) {
+    const mime = file.buffer?.length ? imageType(file.buffer) : null;
+    if (!mime) return { error: "proof_type" };
+    image = { mime, buffer: file.buffer };
+  }
   if (!ref && !image) return { error: "proof_missing" };
   return withTransaction(pool, async (client) => {
     const own = await ownPending(client, manager, id);
@@ -1092,7 +1098,7 @@ async function submitProof(pool, manager, id, { reference = "", file = null } = 
     if (image) {
       await client.query(
         "INSERT INTO payment_proofs (payment_id, mime, bytes) VALUES ($1, $2, $3) ON CONFLICT (payment_id) DO UPDATE SET mime = EXCLUDED.mime, bytes = EXCLUDED.bytes",
-        [own.payment.id, image.mimetype, image.buffer]
+        [own.payment.id, image.mime, image.buffer]
       );
     }
     logBilling("billing.proof_uploaded", { agencyId: manager.agency_id, role: manager.role, kind: own.payment.kind, paymentId: own.payment.id, hasImage: Boolean(image), hasRef: Boolean(ref) });

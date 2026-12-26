@@ -1616,10 +1616,13 @@
     },
     "lib/schedulePdf.js": {
       "renderSchedulePdf": ["data"],
+      "renderSchedulePdfInProcess": ["data"],
+      "stopSchedulePdfWorker": [],
       "renderPages": ["data"],
       "imagePdf": ["images"],
       "pages": ["data"],
       "segments": ["str", "rtl"],
+      "MAX_PAGES": "Number",
       "COVER": "Object",
       "PAGE": "Object"
     },
@@ -1708,6 +1711,7 @@
       "listFiles": ["prefix", "token"],
       "objectInfo": ["keyOrUrl"],
       "copyImage": ["from", "to", "maxBytes"],
+      "imageType": ["head"],
       "IMAGE_TYPE": "Object",
       "downloadListingImage": ["keyOrUrl"],
       "uploadListingImage": ["agencyId", "storagePath", "buffer", "timings"],

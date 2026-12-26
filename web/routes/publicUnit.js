@@ -492,16 +492,23 @@ function mountPublic(app, { pool, assets }) {
       pictureData(first, (i) => i.resize(SchedulePdf.COVER.width, SchedulePdf.COVER.height, { fit: "cover", position: "attention" }), "jpeg"),
       pictureData(hideAvatar ? null : sender?.avatar_path, (i) => i.resize(184, 184, { fit: "cover" }))
     ]);
-    const pdf = await SchedulePdf.renderSchedulePdf({
-      lang: ctx.lang,
-      agency: { name: unit.agency.name, logo },
-      photo: cover,
-      facts: coverFacts({ specs: unit.facts }),
-      unit: { code: unit.code, headline: unit.headline },
-      schedule,
-      contact: { ...unit.contact, photo: face, hideAvatar },
-      today: Stages.toCairoLocal(new Date()).slice(0, 10)
-    });
+    let pdf;
+    try {
+      pdf = await SchedulePdf.renderSchedulePdf({
+        lang: ctx.lang,
+        agency: { name: unit.agency.name, logo },
+        photo: cover,
+        facts: coverFacts({ specs: unit.facts }),
+        unit: { code: unit.code, headline: unit.headline },
+        schedule,
+        contact: { ...unit.contact, photo: face, hideAvatar },
+        today: Stages.toCairoLocal(new Date()).slice(0, 10)
+      });
+    } catch (err) {
+      if (err?.code === "QUEUE_FULL") return res.set("Retry-After", "5").status(503).type("text/plain").send(ctx.lang === "en" ? "Server is busy, try again in a few seconds." : "السيرفر مشغول لحظة، جرّب تاني بعد ثواني.");
+      if (err?.code === "PDF_TOO_LARGE") return res.status(422).type("text/plain").send(ctx.lang === "en" ? "This schedule is too long to export as a PDF." : "الجدول ده طويل أوي على ملف PDF.");
+      throw err;
+    }
     return res
       .set({ "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${listing.code.replace(/[^A-Za-z0-9_-]/g, "")}-schedule.pdf"` })
       .send(pdf);

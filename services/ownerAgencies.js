@@ -34,7 +34,7 @@ async function list(db, { now = new Date() } = {}) {
             (SELECT max(o.created_at) FROM operation_logs o WHERE o.agency_id = a.id) AS last_seen
        FROM agencies a
        -- The plan payment behind the running period; one from before periods were kept, else the latest.
-       LEFT JOIN LATERAL (SELECT p.amount_egp, p.months, p.confirmed_at FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed'
+       LEFT JOIN LATERAL (SELECT COALESCE(p.received_egp, p.amount_egp) AS amount_egp, p.months, p.confirmed_at FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed'
                            ORDER BY (p.period_start <= $1::timestamptz AND p.period_end > $1::timestamptz) IS TRUE DESC, p.period_end IS NULL DESC, p.confirmed_at DESC NULLS LAST LIMIT 1) pay ON true
       WHERE a.approval <> 'rejected' ORDER BY a.name, a.id`,
     [now.toISOString()]
