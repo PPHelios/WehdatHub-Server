@@ -5,7 +5,8 @@
 const Plans = require("../domain/plans");
 const { MANAGER_ROLES, isAgencyOwner } = require("../lib/authz");
 const ErrorReports = require("../lib/errorReports");
-const { withTransaction } = require("../lib/db");
+const { withTransaction, logStdout } = require("../lib/db");
+const logBilling = (event, meta = {}) => logStdout("info", event, meta);
 
 const FX_KEY = "planning_fx_egp_per_usd";
 const FX_DEFAULT = 60;
@@ -96,31 +97,50 @@ async function usedThisMonth(db, agencyId, { now = new Date(), brokerId = null, 
   return rows[0].ai + rows[0].pages * (c.page ?? 0) + rows[0].helper;
 }
 
+function cairoMonthStart(now = new Date()) {
+  const [y, m] = monthKey(now).split("-").map(Number);
+  const guess = new Date(Date.UTC(y, m - 1, 1, 0, 0, 0));
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(guess).map((p) => [p.type, p.value]));
+  const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour) % 24, Number(parts.minute));
+  return new Date(guess.getTime() - (asUtc - guess.getTime()));
+}
+
 /**
- * The month's pool for an agency: its plan's credits, the credits left in bundles bought and confirmed within the last
- * 30 days, and owner grants. A bundle lasts 30 days from its confirmation, so one bought late in a month carries into the
- * next, less what the agency used above its plan's credits in the month it was bought.
+ * The cycle's pool for an agency: its plan's credits, the credits left in bundles bought and confirmed within the last
+ * 30 days, and owner grants. A bundle lasts 30 days from its confirmation, so one bought before the current cycle carries
+ * in, less what the agency used above its plan's credits in the previous cycle (never double-deducted on trials).
  */
-async function poolFor(db, agencyId, planId, { now = new Date(), baseCredits } = {}) {
+async function poolFor(db, agencyId, planId, { now = new Date(), baseCredits, cycleStart = null, prevCycleStart = null, isTrial = false } = {}) {
   const plan = (await planById(db, planId)) || (await planById(db, "free"));
-  // Each extra seat the platform owner added (agencies.extra_seats) brings its own credits to the monthly pool.
+  // Each extra seat the platform owner added (agencies.extra_seats) brings its own credits to the pool.
   const { rows: ex } = await db.query("SELECT extra_seats FROM agencies WHERE id = $1", [agencyId]);
   const base = (baseCredits ?? plan?.credits ?? 0) + Plans.EXTRA_SEAT.credits * Number(ex[0]?.extra_seats || 0);
   const since = new Date(now.getTime() - 30 * 86400000).toISOString();
   const { rows } = await db.query(
-    `SELECT COALESCE(sum(COALESCE((p.detail->>'credits')::int, b.credits)), 0)::int AS credits, min(p.confirmed_at) AS first
-       FROM payments p JOIN credit_bundles b ON b.id = p.bundle_id
-      WHERE p.agency_id = $1 AND p.kind = 'credit_bundle' AND p.status = 'confirmed' AND p.confirmed_at >= $2 AND p.confirmed_at <= $3`,
+    `SELECT COALESCE((p.detail->>'credits')::int, b.credits, 0)::int AS credits, p.confirmed_at
+       FROM payments p LEFT JOIN credit_bundles b ON b.id = p.bundle_id
+      WHERE p.agency_id = $1 AND p.kind = 'credit_bundle' AND p.status = 'confirmed' AND p.confirmed_at >= $2 AND p.confirmed_at <= $3
+      ORDER BY p.confirmed_at`,
     [agencyId, since, now.toISOString()]
   );
   const { rows: g } = await db.query("SELECT COALESCE(sum(credits), 0)::int AS n FROM credit_grants WHERE agency_id = $1 AND month = $2", [agencyId, monthKey(now)]);
   const grants = g[0].n;
-  let bundles = rows[0].credits;
-  // This month's use is counted against the pool as usual; only an earlier month's use above its pool eats into the bundle.
-  if (bundles > 0 && monthKey(new Date(rows[0].first)) !== monthKey(now)) {
-    const first = new Date(rows[0].first);
-    const [used, past] = await Promise.all([usedThisMonth(db, agencyId, { now: first }), db.query("SELECT COALESCE(sum(credits), 0)::int AS n FROM credit_grants WHERE agency_id = $1 AND month = $2", [agencyId, monthKey(first)])]);
-    bundles = Math.max(0, bundles - Math.max(0, used - base - past.rows[0].n));
+  const effectiveStart = cycleStart ? new Date(cycleStart) : cairoMonthStart(now);
+  let priorSum = 0;
+  let currentSum = 0;
+  for (const r of rows) {
+    if (!isTrial && new Date(r.confirmed_at) < effectiveStart) priorSum += r.credits;
+    else currentSum += r.credits;
+  }
+  let bundles = currentSum;
+  if (priorSum > 0) {
+    const prevEnd = effectiveStart;
+    const prevStart = prevCycleStart ? new Date(prevCycleStart) : cairoMonthStart(new Date(effectiveStart.getTime() - 1));
+    const [used, past] = await Promise.all([
+      usedThisMonth(db, agencyId, { now: new Date(prevEnd.getTime() - 1), since: prevStart, until: prevEnd }),
+      db.query("SELECT COALESCE(sum(credits), 0)::int AS n FROM credit_grants WHERE agency_id = $1 AND month = $2", [agencyId, monthKey(prevStart)])
+    ]);
+    bundles += Math.max(0, priorSum - Math.max(0, used - base - past.rows[0].n));
   }
   return { plan: base, bundles, grants, total: base + bundles + grants };
 }
@@ -131,16 +151,17 @@ const monthKey = (now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZo
 async function requestMore(db, manager, { credits, note = "" } = {}) {
   if (!isAgencyOwner(manager)) return { error: "forbidden" };
   const n = Math.round(Number(credits));
-  if (!Number.isFinite(n) || n < 1 || n > 100000) return { error: "credits" };
+  if (!Number.isFinite(n) || n < 1 || n > 10000) return { error: "credits" };
   // Extra credits need an active plan: not in grace, read-only or blocked.
   const Billing = require("./billing");
   if (Billing.LAPSED.includes(Billing.effectivePlan(await Billing.agencyRow(db, manager.agency_id)).source)) return { error: "lapsed" };
   const { rows: open } = await db.query("SELECT count(*)::int AS n FROM credit_requests WHERE agency_id = $1 AND status = 'pending'", [manager.agency_id]);
-  if (open[0].n >= 3) return { error: "too_many" };
+  if (open[0].n >= 1) return { error: "too_many" };
   const { rows } = await db.query(
     "INSERT INTO credit_requests (agency_id, broker_id, credits, note) VALUES ($1, $2, $3, $4) RETURNING *",
     [manager.agency_id, manager.id, n, String(note || "").slice(0, 300) || null]
   );
+  logBilling("billing.credit_request_created", { agencyId: manager.agency_id, role: manager.role, credits: n, requestId: rows[0].id });
   const { rows: ag } = await db.query("SELECT name FROM agencies WHERE id = $1", [manager.agency_id]);
   ErrorReports.alertOwner([`🔔 Credit request: ${ag[0]?.name || ""}`, `${manager.name || ""} asks for ${n} credits`, note ? String(note).slice(0, 300) : "", "Answer on /app/owner"].filter(Boolean).join("\n"), { category: "credits", pool: db }).catch(() => {});
   return { ok: true, request: rows[0] };
@@ -181,7 +202,9 @@ async function decideRequest(db, id, { approve, credits = null, now = new Date()
       if (g.error) return g;
     }
     await client.query("UPDATE credit_requests SET status = $2, decided_at = $3 WHERE id = $1", [id, approve ? "approved" : "declined", now.toISOString()]);
-    return { ok: true, request: { ...r, status: approve ? "approved" : "declined" } };
+    const granted = approve ? Number(credits || r.credits) : 0;
+    logBilling("billing.credit_request_decided", { agencyId: r.agency_id, requestId: id, approved: Boolean(approve), credits: granted });
+    return { ok: true, request: { ...r, status: approve ? "approved" : "declined", granted_credits: granted } };
   });
 }
 
@@ -192,8 +215,10 @@ const COST_KEY = "credit_cost_usd";
 const COST_DEFAULT = 0.0026;
 const ID_RE = /^[a-z][a-z0-9_]{1,19}$/;
 const intIn = (v, min, max) => {
-  const n = parseInt(String(v ?? "").replace(/[^0-9]/g, ""), 10);
-  return Number.isInteger(n) && n >= min && n <= max ? n : null;
+  const s = String(v ?? "").trim();
+  if (!/^\d+$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isSafeInteger(n) && n >= min && n <= max ? n : null;
 };
 const text = (v, max = 40) => String(v ?? "").trim().slice(0, max);
 

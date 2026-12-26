@@ -161,11 +161,11 @@ function register(web, { pool, page }) {
       const cut = slice(req, "ag", items, "agencies", lang);
       return Pages.agencies({ items: cut.rows, counts, total: items.length, pager: cut.foot, founding: await OwnerAgencies.foundingCount(pool), mix: OwnerCharts.planMix(data.filter((r) => r.approval === "approved").map((r) => r.record), lang) }, { filter, q }, lang);
     })],
-    money: ({ part, lang }) => {
+    money: ({ part, lang, receivedById = {} }) => {
       const data = shared(OwnerMoney.load(pool));
       return [
         OwnerBar.subRow(lang, "money", "now"),
-        part("payments", async () => Pages.pendingCard((await data).pending, lang)),
+        part("payments", async () => Pages.pendingCard((await data).pending, lang, { receivedById })),
         part("credit-requests", async () => { const list = await Credits.pendingRequests(pool); return list.length ? Sections.creditRequestsSection(list, lang) : ""; }),
         part("money", async () => Pages.money(await data, lang)),
         part("renewals", async () => Pages.renewalsCard(await Billing.renewalsDue(pool), lang)),
@@ -190,11 +190,11 @@ function register(web, { pool, page }) {
     more: (ctx) => (ctx.section ? SECTIONS[ctx.section](ctx) : [Pages.moreList(ctx.lang)])
   };
 
-  /** A tab of the owner page, or the More section a form is in. `place` = { tab, section, targets } (default: from the form's path). */
+  /** A tab of the owner page, or the More section a form is in. `place` = { tab, section, targets, receivedById } (default: from the form's path). */
   const ownerView = async (req, res, notice = null, status = 200, place = {}) => {
     const lang = langOf(req);
-    const { tab, section = "", targets } = { ...(place.section && !place.tab ? { tab: "more" } : placeOfForm(req.path)), ...place };
-    const body = await Promise.all(VIEWS[tab]({ req, lang, section, targets, part: parts(req, lang) }));
+    const { tab, section = "", targets, receivedById = {} } = { ...(place.section && !place.tab ? { tab: "more" } : placeOfForm(req.path)), ...place };
+    const body = await Promise.all(VIEWS[tab]({ req, lang, section, targets, receivedById, part: parts(req, lang) }));
     const title = section ? Pages.moreTitle(section, lang) : OwnerBar.tabTitle(lang, tab);
     const back = section ? { href: "/app/owner?tab=more", label: OwnerBar.tabTitle(lang, "more") } : null;
     return page(req, res, { title, nav: "owner", body: frame(lang, { tab, title, back, notice: notice || savedNotice(req, lang), body }) }, status);
@@ -310,7 +310,7 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
       return agencyView(req, res, lang, bad(msg), r.error === "forbidden" ? 403 : 422);
     }
     const until = new Date(r.agency.paid_until).toISOString().slice(0, 10);
-    return agencyView(req, res, lang, ok(r.payment.gift ? L(lang, `اتمدّت هدية لحد ${until}.`, `Extended as a gift until ${until}.`) : L(lang, `اتمدّت لحد ${until}. الدفعة ${r.payment.reference}: ${r.payment.amount_egp} ج.م.`, `Extended until ${until}. Payment ${r.payment.reference}: ${r.payment.amount_egp} EGP.`)));
+    return res.redirect(303, `/app/owner/agencies/${req.params.id}?saved=1&extended=${encodeURIComponent(until)}#control`);
   }));
   web.post("/owner/deletions/:id/done", ownerOnly(async (req, res, lang) => {
     const id = uuidParam(req);
@@ -477,8 +477,8 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const id = idParam(req);
     const r = id ? await Billing.confirmPayment(pool, id, { received: req.body.received, allowShort: req.body.short === "1" }) : { error: "not_found" };
     if (r.error === "upgrade_first") return ownerView(req, res, bad(L(lang, "فيه ترقية مستنية للشركة دي. أكّدها أو الغيها الأول.", "An upgrade is waiting for this agency. Confirm or cancel it first.")), 409);
-    if (r.error === "short_amount") return ownerView(req, res, bad(L(lang, "المبلغ أقل من المطلوب. علّم «اقبل أقل» وأكّد تاني لو عايز تفعّل.", "The amount is less than asked. Tick \"Accept less\" and confirm again to activate.")), 422);
-    if (r.error === "invalid_amount") return ownerView(req, res, bad(L(lang, "اكتب المبلغ اللي وصل أرقام بس.", "Enter the amount received as a number.")), 422);
+    if (r.error === "short_amount") return ownerView(req, res, bad(L(lang, "المبلغ أقل من المطلوب. علّم «اقبل أقل» وأكّد تاني لو عايز تفعّل.", "The amount is less than asked. Tick \"Accept less\" and confirm again to activate.")), 422, { receivedById: { [id]: req.body.received } });
+    if (r.error === "invalid_amount") return ownerView(req, res, bad(L(lang, "اكتب المبلغ اللي وصل أرقام بس.", "Enter the amount received as a number.")), 422, { receivedById: { [id]: req.body.received } });
     if (r.error === "lock_gone") return ownerView(req, res, bad(errorText("lock_gone", lang)), 409);
     if (r.error === "upgrade_stale" || r.error === "not_allowed") return ownerView(req, res, bad(L(lang, "الدفع ده مبقاش ينفع يتأكد (الباقة أو الفترة أو السعر اتغيروا). لو الفلوس وصلت: ارفض الطلب وسجّل المبلغ من «مدّد الاشتراك».", "This payment can no longer be confirmed (the plan, period or price changed). If the money arrived, reject it and record the amount with Extend.")), 409);
     if (r.error === "seats_over") return ownerView(req, res, bad(L(lang, `الفريق فيه ${r.used} مستخدمين شغالين والباقة بتاخد ${r.limit}. مالك الشركة لازم يوقف ${r.remove} الأول، وبعدين أكّد الدفع.`, `The team has ${r.used} active people and the plan holds ${r.limit}. The agency owner must remove ${r.remove} first, then confirm the payment.`)), 409);
@@ -604,6 +604,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const id = parseInt(req.params.id, 10);
     const approve = req.body.decision === "approve";
     const r = Number.isInteger(id) ? await Credits.decideRequest(pool, id, { approve, credits: parseInt(req.body.credits, 10) || null }) : { error: "not_pending" };
+    if (r.ok) await BillingNotices.creditRequestDecided(pool, r.request).catch((e) => console.warn("Credit request notice failed:", e.message));
     return creditsDone(req, res, lang, r, approve ? L(lang, "اتوافق، والرصيد اتضاف.", "Approved, credits added.") : L(lang, "اترفض.", "Declined."), L(lang, "الطلب مش موجود أو اتقرر فيه قبل كده.", "That request is gone or already decided."));
   }));
 

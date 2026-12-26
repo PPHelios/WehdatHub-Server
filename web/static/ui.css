@@ -1681,6 +1681,15 @@ article.unit-detail > :is(p, details, details[data-price-history]) { margin-bloc
 .plan-billing button[type="submit"] { justify-self: start; }
 .plan-billing #referral-link { flex: 1 1 12rem; min-inline-size: 0; max-inline-size: 100%; }
 .plan-payments .ui-table { min-inline-size: 28rem; }
+.ui-table td.pay-acts { display: flex; flex-direction: column; gap: var(--ui-2); align-items: stretch; min-inline-size: 16rem; }
+.pay-acts .pay-proof, .pay-acts .pay-act-row, .pay-acts form.pay-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-2); margin: 0; }
+.pay-acts form.pay-act input[type="number"] { inline-size: 6.5rem; min-inline-size: 0; margin: 0; }
+.pay-acts form.pay-act input[name="reason"] { inline-size: 10rem; flex: 1 1 8rem; min-inline-size: 0; margin: 0; }
+.pay-acts .pay-short { display: inline-flex; align-items: center; gap: var(--ui-1); white-space: nowrap; }
+.pay-acts .pay-short input[type="checkbox"] { inline-size: auto; margin: 0; }
+@media (max-width: 720px) {
+  .ui-table td.pay-acts { grid-column: 1 / -1; min-inline-size: 0; }
+}
 
 /* Project discovery and assistant workspaces */
 .ui-page-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--ui-3); margin-block-end: var(--ui-4); }

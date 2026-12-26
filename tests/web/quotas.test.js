@@ -26,7 +26,7 @@ test("the manager dashboard links to the limits; brokers can't open it; the guid
   const plan = await (await signIn(h, "owner")).agent.get("/app/usage?lang=en"); // the credit request is the agency owner's
   for (const k of ["seats", "units", "credits"]) expect(plan.text).toContain(`data-meter="${k}"`);
   expect(plan.text).toContain("data-credit-table");
-  expect(plan.text).toContain("data-credit-request");
+  expect(plan.text).not.toContain("data-credit-request");
   const guide = await agent.get("/app/guide?lang=en");
   expect(guide.text).toContain('id="limits"');
   const b = await signIn(h, "broker");

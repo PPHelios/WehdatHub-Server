@@ -134,12 +134,13 @@ test("a manager announces a payment, the owner confirms it and the paid period s
   const page = await o.agent.get("/app/usage?lang=en");
   expect(page.status).toBe(200);
   expect(page.text).toContain('data-source="pilot"');
-  const pay = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", plan: "agency", months: "6" });
-  expect(pay.status).toBe(200);
-  const ref = (pay.text.match(/data-payment="(WH-[A-Z0-9]{6})"/) || [])[1];
+  const pay = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", plan: "agency", months: "6" }).redirects(0);
+  expect(pay.status).toBe(303);
+  const payPage = await o.agent.get(pay.headers.location);
+  const ref = (payPage.text.match(/data-payment="(WH-[A-Z0-9]{6})"/) || [])[1];
   expect(ref).toBeDefined();
-  expect(pay.text).toContain("16,146 EGP");
-  expect(pay.text).toContain("wehdat@instapay");
+  expect(payPage.text).toContain("16,146 EGP");
+  expect(payPage.text).toContain("wehdat@instapay");
   expect((await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", plan: "gold", months: "6" })).status).toBe(400);
   // A period the plan doesn't offer (Agency has no monthly or 3-month price) is refused.
   expect((await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", plan: "agency", months: "1" })).status).toBe(400);
@@ -166,14 +167,10 @@ test("a manager announces a payment, the owner confirms it and the paid period s
   expect(Number(vp.amount_egp)).toBe(229);
   await Billing.confirmPayment(h.pool, vp.id);
   expect((await Billing.allowance(h.pool, h.AGENCY_A)).credits).toMatchObject({ plan: 10000, bundles: 500, limit: 10500 });
-  // A manager asks for more credits; the owner approves and the grant joins this month's pool.
+  // The free credit request form is removed from the website; owner grants still join the pool.
   const usage = await o.agent.get("/app/usage?lang=en");
-  expect(usage.text).toContain('<option value="medium">500 credits · 229 EGP</option>');
-  expect((await o.agent.post("/app/plan/credit-request").type("form").send({ _csrf: o.csrf, bundle: "unknown", credits: "300" })).status).toBe(400);
-  expect((await o.agent.post("/app/plan/credit-request").type("form").send({ _csrf: o.csrf, bundle: "medium", note: "busy month" })).status).toBe(200);
-  const [rq] = await h.query("SELECT id, status, credits FROM credit_requests");
-  expect(rq).toMatchObject({ status: "pending", credits: 500 });
-  expect(await Credits.decideRequest(h.pool, rq.id, { approve: true })).toMatchObject({ ok: true });
+  expect(usage.text).not.toContain("data-credit-request");
+  expect((await Credits.grant(h.pool, h.AGENCY_A, 500, { note: "bonus" })).ok).toBe(true);
   expect((await Billing.allowance(h.pool, h.AGENCY_A)).credits).toMatchObject({ grants: 500, limit: 11000 });
   // Owner controls are 404 for everyone else.
   expect((await b.agent.post(`/app/owner/payments/${p.id}/cancel`).type("form").send({ _csrf: b.csrf })).status).toBe(404);
@@ -311,9 +308,10 @@ test("period prices come from the explicit table: priceOf, MONTHS and the plan p
   expect(card("agency")).toContain("~2,691/mo");
   expect(page).not.toContain('data-plan-card="trial"');
   expect(page).not.toContain('data-plan-card="enterprise"');
-  // One choice posts plan and period together.
-  const pay = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "team:12" });
-  expect(pay.text).toContain("5,990 EGP");
+  // One choice posts plan and period together (PRG 303).
+  const pay = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "team:12" }).redirects(0);
+  expect(pay.status).toBe(303);
+  expect((await o.agent.get(pay.headers.location)).text).toContain("5,990 EGP");
 });
 
 test("the trial plan is 1 seat, 50 units, 80 credits, price 0 and is not purchasable", async () => {
@@ -351,8 +349,8 @@ test("/app/billing is dedicated to owners/managers, shows FAQs and keeps open pe
 
   await h.seedBroker("owner");
   const o = await signIn(h, "owner");
-  const created = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "team:1" }); // Solo has one seat, the team is bigger
-  expect(created.status).toBe(200);
+  const created = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "team:1" }).redirects(0);
+  expect(created.status).toBe(303);
   const [p] = await h.query("SELECT reference FROM payments WHERE agency_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1", [h.AGENCY_A]);
 
   const page = await o.agent.get("/app/billing?lang=en");
@@ -366,8 +364,10 @@ test("/app/billing is dedicated to owners/managers, shows FAQs and keeps open pe
   expect(page.text).toContain(`data-payment="${p.reference}"`);
   expect(page.text).toContain('name="from" value="billing"');
 
+  // A second pending plan payment is refused (prevents accidental duplicates).
   const fromBilling = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "team:1", from: "billing" });
-  expect(fromBilling.status).toBe(200);
+  expect(fromBilling.status).toBe(400);
+  expect(fromBilling.text).toContain('data-plan-error="plan_pending"');
   expect(fromBilling.text).toContain("Billing &amp; credits");
 
   // Blocked account can still open /app/billing to renew.

@@ -381,8 +381,7 @@ describe("the central guard (web, API, bot, links)", () => {
       ["/app/leads/new", { name: "X", phone1: "01155550101" }],
       ["/app/import/excel", {}],
       ["/app/compare", { codes: "RO-1,RO-2" }],
-      ["/app/search/voice", {}],
-      ["/app/plan/credit-request", { credits: "100" }]
+      ["/app/search/voice", {}]
     ]) {
       const r = await o.agent.post(path).type("form").send({ _csrf: o.csrf, ...body });
       expect([path, r.status]).toEqual([path, 402]);
@@ -392,8 +391,8 @@ describe("the central guard (web, API, bot, links)", () => {
     expect(usage.status).toBe(200);
     expect(usage.text).toContain('data-source="readonly"');
     expect(usage.text).not.toContain("data-bundles"); // top-ups need an active plan
-    const payRes = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "solo:1" });
-    expect(payRes.status).toBe(200);
+    const payRes = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "solo:1" }).redirects(0);
+    expect(payRes.status).toBe(303);
     const bundle = await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "credit_bundle", bundle: "small" });
     expect(bundle.status).toBe(400);
   });
@@ -427,7 +426,7 @@ describe("the central guard (web, API, bot, links)", () => {
     expect(usage.text).toContain('data-plan-banner="blocked"');
     expect((await o.agent.get("/app/units-export.xlsx")).status).toBe(200);
     expect((await o.agent.post("/app/leads/new").type("form").send({ _csrf: o.csrf, name: "X" })).status).toBe(402);
-    expect((await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "solo:1" })).status).toBe(200);
+    expect((await o.agent.post("/app/plan/pay").type("form").send({ _csrf: o.csrf, kind: "plan", choice: "solo:1" }).redirects(0)).status).toBe(303);
     const r = await b.agent.get("/app/units?lang=en");
     expect(r.status).toBe(403);
     expect(r.text).toContain('data-plan-ended="blocked"');
