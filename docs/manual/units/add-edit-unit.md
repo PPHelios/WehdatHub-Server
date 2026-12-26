@@ -12,17 +12,17 @@ updated: 2026-12-20
 في الآخر الوحدة بتتحفظ في قايمتك وبتاخد كود قصير زي `NH-V12` وتظهر في البحث على طول.
 
 1. افتح «إضافة وحدة» من زرار «إضافة».
-   ![المكان والمواصفات](../../images/add-edit-unit/add-unit-01-place-features.png)
+   ![المكان والمواصفات](../_assets/add-edit-unit--step-1.ar.webp)
 2. اختار نوع العرض ونوع الوحدة، واكتب اسم الكمبوند أو المنطقة، ودوس «التالي».
-   ![كمبوند جديد](../../images/add-edit-unit/add-unit-01b-new-compound.png)
+   ![كمبوند جديد](../_assets/add-edit-unit--step-2.ar.webp)
 3. اكتب المساحة، الغرف، الحمامات، الدور، التشطيب، والسعر، ودوس «التالي».
-   ![المساحة والسعر](../../images/add-edit-unit/add-unit-02-size-price.png)
+   ![المساحة والسعر](../_assets/add-edit-unit--step-3.ar.webp)
 4. اختار «استلام فوري» أو سنة الاستلام واكتب تفاصيل الدفع، ودوس «التالي».
-   ![الاستلام ونظام السداد](../../images/add-edit-unit/add-unit-03-delivery-payment.png)
+   ![الاستلام ونظام السداد](../_assets/add-edit-unit--step-4.ar.webp)
 5. اكتب بيانات المالك، ضيف الصور (لحد 15 صورة)، ودوس «مراجعة قبل الحفظ».
-   ![المالك والصور](../../images/add-edit-unit/add-unit-04-owner.png)
+   ![المالك والصور](../_assets/add-edit-unit--step-5.ar.webp)
 6. راجع البيانات ودوس «حفظ».
-   ![المراجعة والحفظ](../../images/add-edit-unit/add-unit-05-photos-review.png)
+   ![المراجعة والحفظ](../_assets/add-edit-unit--step-6.ar.webp)
 
 **لتعديل وحدة:** افتح الوحدة ودوس «تعديل»، غيّر الجزء اللي عايزه، واحفظ.
 
@@ -35,17 +35,17 @@ updated: 2026-12-20
 At the end the unit is saved in your list with a short code like `NH-V12` and appears in search right away.
 
 1. Open "Add a unit" from the Add button.
-   ![Place and features](../../images/add-edit-unit/add-unit-01-place-features.png)
+   ![Place and features](../_assets/add-edit-unit--step-1.en.webp)
 2. Pick the offer type and unit type, type the compound or area, and tap "Next".
-   ![New compound](../../images/add-edit-unit/add-unit-01b-new-compound.png)
+   ![New compound](../_assets/add-edit-unit--step-2.en.webp)
 3. Enter area, bedrooms, bathrooms, floor, finishing, and price, then tap "Next".
-   ![Size and price](../../images/add-edit-unit/add-unit-02-size-price.png)
+   ![Size and price](../_assets/add-edit-unit--step-3.en.webp)
 4. Choose "Ready to move" or delivery year and payment terms, then tap "Next".
-   ![Delivery and payment](../../images/add-edit-unit/add-unit-03-delivery-payment.png)
+   ![Delivery and payment](../_assets/add-edit-unit--step-4.en.webp)
 5. Enter owner details, add up to 15 photos, and tap review before saving.
-   ![Owner and photos](../../images/add-edit-unit/add-unit-04-owner.png)
+   ![Owner and photos](../_assets/add-edit-unit--step-5.en.webp)
 6. Check the summary and tap "Save".
-   ![Review and save](../../images/add-edit-unit/add-unit-05-photos-review.png)
+   ![Review and save](../_assets/add-edit-unit--step-6.en.webp)
 
 **To edit a unit:** open the unit, tap "Edit", change what you need, and save.
 

@@ -24,8 +24,6 @@ updated: 2026-12-20
 6. بص على «محتاج متابعة» و«الأداء» عشان تتابع الليدز والمبيعات وعقود الإيجار.
    ![الأولويات والأداء](../_assets/today-follow-ups--step-6.ar.webp)
 
-▶️ فيديو قصير: ![فيديو صفحة اليوم](../_assets/today-follow-ups.ar.gif)
-
 **اللي بيحصل بعد كده:** لو المدير مشغّل التحويل التلقائي والبروكر مكلمش الليد قبل ما العداد يخلص، الليد بيتحول لزميل تاني.
 
 **لو حصلت مشكلة**
@@ -49,8 +47,6 @@ At the end you'll see new leads waiting for a call, today's agenda, and key numb
    ![My agenda today](../_assets/today-follow-ups--step-3.en.webp)
 6. Check "What needs attention" and "Performance" to track leads, sales, and signed leases.
    ![Priorities and performance](../_assets/today-follow-ups--step-6.en.webp)
-
-▶️ Short video: ![Today video](../_assets/today-follow-ups.en.gif)
 
 **What happens after:** If your manager turned automatic reassignment on and a new lead is not contacted before the timer ends, it moves to a colleague.
 

@@ -289,11 +289,12 @@ function renderCmp(){
   [L('الفريق','Team'),[[L('صفحة الفريق والوحدات الخاصة','Team page + private units'),fl(2)],[L('تسليم الليدز ورؤية الكل','Assign leads, see all'),fl(2)]]],
   [L('الإدارة','Management'),[[L('التوزيع بالدور وقواعد الليدز','Round robin + lead rules'),fl(15)],[L('المصادر وتكلفة الإعلان','Sources & ad cost'),fl(15)],[L('دور قائد الفريق','Team lead role'),fl(15)],[L('دور مدخل البيانات','Data entry role'),fl(15)],[L('تحليل الصفقات اللي اتقفلت وما تمتش','Win / loss'),fl(15)]]]];
  if(cmpSel<0||cmpSel>=ps.length)cmpSel=0;
- const price=p=>{const v=p.prices[period];return v!=null?N(v)+' '+EGP():p.prices[1]!=null?N(p.prices[1])+' '+EGP()+' '+L('شهري','monthly'):L('مش متاحة','Not offered')};
+ const priceParts=p=>{const v=p.prices[period];if(v!=null)return[N(v)+' '+EGP(),PER(period)];if(p.prices[1]!=null)return[N(p.prices[1])+' '+EGP(),L('شهري بس','Monthly only')];return[L('مش متاحة','Not offered'),'']};
  const mk=v=>v===true?'<span class="mk y" role="img" aria-label="'+L('أيوه','Yes')+'">'+ic('check')+'</span>':v===false?'<span class="mk n" role="img" aria-label="'+L('لأ','No')+'">—</span>':'<b class="nv">'+v+'</b>';
- $('#cmp').innerHTML='<thead><tr><th></th>'+ps.map(p=>'<th><b>'+PNM(p)+'</b><small>'+price(p)+'</small><em>'+PER(period)+'</em></th>').join('')+'</tr></thead>'+G.map(g=>'<tbody><tr class="cg"><th colspan="'+(ps.length+1)+'">'+g[0]+'</th></tr>'+g[1].map(r=>'<tr><th scope="row">'+r[0]+'</th>'+r[1].map(v=>'<td>'+mk(v)+'</td>').join('')+'</tr>').join('')+'</tbody>').join('');
+ $('#cmp').innerHTML='<thead><tr><th></th>'+ps.map(p=>{const [pr,pu]=priceParts(p);return '<th><b>'+PNM(p)+'</b><small>'+pr+'</small>'+(pu?'<em>'+pu+'</em>':'')+'</th>'}).join('')+'</tr></thead>'+G.map(g=>'<tbody><tr class="cg"><th colspan="'+(ps.length+1)+'">'+g[0]+'</th></tr>'+g[1].map(r=>'<tr><th scope="row">'+r[0]+'</th>'+r[1].map(v=>'<td>'+mk(v)+'</td>').join('')+'</tr>').join('')+'</tbody>').join('');
  const c=cmpSel;
- $('#cmpL').innerHTML='<div class="seg cmp-seg" role="tablist">'+ps.map((p,k)=>'<button type="button" role="tab" data-c="'+k+'" aria-selected="'+(k===cmpSel)+'">'+PNM(p)+'</button>').join('')+'</div><div class="cl-p"><div class="cl-hd"><b>'+PNM(ps[c])+'</b><span>'+price(ps[c])+' <em>'+PER(period)+'</em></span></div>'+G.map(g=>'<h5>'+g[0]+'</h5><ul>'+g[1].map(r=>'<li><span>'+r[0]+'</span>'+mk(r[1][c])+'</li>').join('')+'</ul>').join('')+'</div>';
+ const [cPr,cPu]=priceParts(ps[c]);
+ $('#cmpL').innerHTML='<div class="seg cmp-seg" role="tablist">'+ps.map((p,k)=>'<button type="button" role="tab" data-c="'+k+'" aria-selected="'+(k===cmpSel)+'">'+PNM(p)+'</button>').join('')+'</div><div class="cl-p"><div class="cl-hd"><b>'+PNM(ps[c])+'</b><span>'+cPr+(cPu?' <em>'+cPu+'</em>':'')+'</span></div>'+G.map(g=>'<h5>'+g[0]+'</h5><ul>'+g[1].map(r=>'<li><span>'+r[0]+'</span>'+mk(r[1][c])+'</li>').join('')+'</ul>').join('')+'</div>';
 }
 /* ---------- forms ---------- */
 function initForm(){
