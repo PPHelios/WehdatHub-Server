@@ -151,7 +151,7 @@ test("public feature guides have localized links, canonical URLs and sitemap ent
   const sitemap = (await web.get("/sitemap.xml").expect(200)).text;
   expect((await web.get("/robots.txt")).text).toContain("Sitemap:");
   const paths = new Set(Array.from(home.matchAll(/href="(\/features\/[a-z-]+)"/g), m => m[1]));
-  expect(paths.size).toBe(20);
+  expect(paths.size).toBe(23);
   expect(home).not.toContain('id="feature-guides"');
   expect(home.match(/class="feature-menu"/g)).toHaveLength(2);
   expect(home.match(/class="scenario-result"/g)).toHaveLength(6);
@@ -180,8 +180,8 @@ test("public feature guides have localized links, canonical URLs and sitemap ent
       titles.add(page.match(/<title>(.*?)<\/title>/)[1]);
     }
   }
-  expect(titles.size).toBe(40);
-  expect(images.size).toBe(40);
+  expect(titles.size).toBe(46);
+  expect(images.size).toBe(46);
 });
 
 test("search and sharing: English home has its own head, icons and preview card are served, public pages are in the sitemap", async () => {

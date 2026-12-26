@@ -25,6 +25,21 @@ const screens = {
     ["calendar", "المبلغ المتبقي|Remaining amount", "قبل مصاريف الصيانة والاستلام|Before maintenance and handover fees", "٧٬٢٠٠٬٠٠٠ ج.م.|EGP 7,200,000"],
     ["spreadsheet", "جدول الدفعات|Payment schedule", "تنزيل جدول الدفعات إكسيل|Download the schedule to Excel", "Excel"]
   ]],
+  "payment-offers": ["calculator", "عروض السداد والبحث بالميزانية|Payment offers & budget search", "مقدم ٨٠٠٬٠٠٠ ج.م.، قسط ١٠٠٬٠٠٠ ج.م. شهريًا|Down EGP 800k, installment EGP 100k/mo", [
+    ["link", "لينك عرض للعميل|Client offer link", "برايمري أو ريسيل، جاهز على واتساب|Primary or resale, ready for WhatsApp", "جاهز|Ready"],
+    ["spreadsheet", "جدول سداد PDF|Branded schedule PDF", "بلوجو شركتك ومع العمولة لو حابب|With your logo and optional commission", "PDF"],
+    ["search-check", "بحث بالميزانية|Budget search", "وحدات تناسب المقدم والقسط|Units matching down & monthly", "٣ وحدات|3 units"]
+  ]],
+  "branded-ads": ["photos", "إعلان جاهز بلوجو شركتك|Branded ad preparation", "فيسبوك · إنستجرام · واتساب|Facebook · Instagram · WhatsApp", [
+    ["photos", "صور بلوجو شركتك|Logo-stamped photos", "اللوجو بيتطبع مباشرة على الصور|Logo placed straight on unit photos", "جاهز|Ready"],
+    ["edit", "نص إعلان قابل للتعديل|Editable ad copy", "اختار جمل الجذب واحتفظ بتعديلاتك|Toggle hooks and keep your edits", "فيسبوك|Facebook"],
+    ["clipboard", "نسخ ونشر فوري|Copy & post", "من غير برامج تصميم إضافية|No extra design app needed", "خطوة واحدة|1 step"]
+  ]],
+  "notifications-inbox": ["bell", "صندوق الإشعارات والتنبيهات الخاصة|Notifications inbox & private alerts", "مجمّعة باليوم · فلتر غير المقروء|Day-grouped · unread filter", [
+    ["bell", "اليوم · ليد جديد|Today · New lead", "اضغط تفتح ملف العميل مباشرة|Tap to open the lead straight away", "غير مقروء|Unread", "warn"],
+    ["lock", "تنبيه مكالمة خاص|Private cold-call alert", "بدون إظهار بيانات العميل على القفل|Client info hidden on lock screen", "محمي|Private"],
+    ["calendar", "تذكير متابعة|Follow-up reminder", "موعد مكالمة الساعة ٣:٣٠ م|Call scheduled at 3:30 pm", "اليوم|Today"]
+  ]],
   "lead-follow-up": ["phone", "متابعات العملاء|Client follow-ups", "المتابعات المتأخرة واللي معادها النهارده|Overdue and due today", [
     ["phone", "ندى سامي|Nada Samy", "عايزة تشوف بديل في دور أعلى|Wants to see an alternative on a higher floor", "متأخرة|Overdue", "warn"],
     ["chat", "مروان فؤاد|Marwan Fouad", "تأكيد الميزانية قبل ترشيح وحدات|Confirm budget before shortlisting", "النهارده|Today"]

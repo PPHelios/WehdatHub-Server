@@ -224,7 +224,7 @@ DEFS.map={
   S.sel=null;S.rooms=0;S.pt='';u();await c.wait(1000);
  }};
 /* ---------- feature marquee ---------- */
-const FEAT=[['أوامر صوتية','Voice commands'],['استيراد من واتساب','WhatsApp import'],['استيراد Excel','Excel import'],['ليدز فيسبوك','Facebook leads'],['عداد الليد الجديد','New-lead timer'],['الخطوة الجاية','Next actions'],['متابعة تلقائية','Auto follow-up'],['تنبيهات على الموبايل والموقع','Alerts on phone and web'],['طلبات العملاء والمطابقة','Client requests that match units'],['سعر السوق للمنطقة','Market prices by area'],['إعلانات جاهزة','Ready ads'],['لينك للعميل','Client link'],['قوايم مكالمات','Call lists'],['لوحة الليدز','Lead board'],['الخريطة','Map'],['مقارنة الوحدات','Compare units'],['ترشيحات العميل','Client shortlist'],['تأكيد المالك','Owner confirmation'],['المطلوب أول سنة','First-year cash'],['مراجعة رسايل واتساب','WhatsApp review list'],['برايمري','Primary'],['جداول السداد','Payment schedules'],['الصفقات والعمولات','Deals and commissions'],['أهداف الشهر','Monthly targets'],['عقود الإيجار','Leases'],['توزيع الليدز بالدور','Round robin','agency'],['تكلفة الليد','Cost per lead','agency'],['صلاحيات الفريق','Team roles','agency'],['سجل النشاط','Activity log'],['تطبيق تليجرام المصغّر','Telegram mini app']];
+const FEAT=[['أوامر صوتية','Voice commands'],['استيراد من واتساب','WhatsApp import'],['استيراد Excel','Excel import'],['ليدز فيسبوك','Facebook leads'],['عداد الليد الجديد','New-lead timer'],['الخطوة الجاية','Next actions'],['متابعة تلقائية','Auto follow-up'],['تنبيهات على الموبايل والموقع','Alerts on phone and web'],['طلبات العملاء والمطابقة','Client requests that match units'],['سعر السوق للمنطقة','Market prices by area'],['إعلانات جاهزة','Ready ads'],['لينك للعميل','Client link'],['قوايم مكالمات','Call lists'],['لوحة الليدز','Lead board'],['الخريطة','Map'],['مقارنة الوحدات','Compare units'],['ترشيحات العميل','Client shortlist'],['تأكيد المالك','Owner confirmation'],['المطلوب أول سنة','First-year cash'],['مراجعة رسايل واتساب','WhatsApp review list'],['برايمري','Primary'],['جداول السداد','Payment schedules'],['الصفقات والعمولات','Deals and commissions'],['أهداف الشهر','Monthly targets'],['عقود الإيجار','Leases'],['توزيع الليدز بالدور','Round robin','agency'],['تكلفة الليد','Cost per lead','agency'],['صلاحيات الفريق','Team roles','agency'],['سجل النشاط','Activity log']];
 function buildMarquee(){
  $$('.mq').forEach(r=>{const set=FEAT.filter((_,i)=>i%2===+r.dataset.row).map(f=>`<span class="mc"${f[2]?' data-only="agency"':''}>${lang==='ar'?f[0]:f[1]}</span>`).join('');
   r.innerHTML=`<div class="track">${set+set}<span class="mq-dup" aria-hidden="true">${set+set}</span></div>`});
@@ -274,7 +274,7 @@ function renderPlans(){
   const mOnly=v==null&&p.prices[1]!=null&&!p.prices[6]&&!p.prices[12];
   const price=mOnly?`<s class="was gh">&nbsp;</s><div class="pr"><b>${N(p.prices[1])}</b><small>${EGP()}</small></div><div class="pu">${PER(1)}</div><div class="eq">${L('شهري بس','Monthly only')}</div><span class="save gh">&nbsp;</span>`:v==null?`<div class="na">${L('مش متاحة بالمدة دي','Not offered for this period')}<small>${L('متاحة: ','Available: ')}${have}</small></div>`:`${f?`<s class="was">${N(f)} ${EGP()}</s>`:'<s class="was gh">&nbsp;</s>'}<div class="pr"><b>${N(v)}</b><small>${EGP()}</small></div><div class="pu">${PER(period)}</div>${period>1?`<div class="eq">${L(`يعني ${N(Math.round(v/period))} ج.م في الشهر`,`That is ${N(Math.round(v/period))} EGP a month`)}</div>`:'<div class="eq"></div>'}${f?`<span class="save">${L('وفّر','Save')} ${N(f-v)} ${EGP()}</span>`:'<span class="save gh">&nbsp;</span>'}`;
   const tierOpen=p.id==='solo'?(!t.solo||t.solo.enabled!==false):p.id==='team'?(!t.team||t.team.enabled!==false):false;
-  const cta=!DATA.signupOpen||ag||!tierOpen?`<a class="btn btn-o" href="#book">${L('احجز عرض','Book a demo')}</a>`:`<a class="btn btn-p" href="/app/signup?lang=${lang}">${L('جرّب ببلاش','Start free trial')}</a>`;
+  const cta=!DATA.signupOpen||ag||!tierOpen?`<a class="btn btn-p" href="#book">${L('احجز عرض','Book a demo')}</a>`:`<a class="btn btn-p" href="/app/signup?lang=${lang}">${L('جرّب ببلاش','Start free trial')}</a>`;
   const li=(i,x)=>`<li><span class="ci">${ic(i)}</span>${x}</li>`;
   return `<div class="pl"><h3>${PNM(p)}</h3><div class="pp">${price}</div><ul>${li('users',USR(p.seats))}${li('home',p.units==='unlimited'?L('وحدات بلا حدود','Unlimited units'):N(p.units)+' '+L('وحدة','units'))}${li('spark',N(p.credits)+' '+L('رصيد الذكاء الاصطناعي في الشهر','AI credits a month'))}${PXI(p).map(k=>li('check',X[k])).join('')}</ul>${cta}</div>`}).join('');
  $('#aiUse').innerHTML=[[L('أوامر صوتية','Voice commands'),3],[L('طلب مكتوب','A typed request'),1]].map(u=>`<li><span>${u[0]}</span><b>${N(u[1])} ${L('رصيد',u[1]===1?'credit':'credits')}</b></li>`).join('');
@@ -302,6 +302,9 @@ function initForm(){
  if(!DATA.signupOpen){
   document.documentElement.classList.add('no-signup');
   $$('a[href="#book"]').forEach(el=>el.removeAttribute('data-only'));
+ }
+ if(!DATA.signupOpen||(DATA.trial&&DATA.trial.team&&DATA.trial.team.enabled===false)){
+  $$('.agency-trial').forEach(el=>el.hidden=true);
  }
  // The install page links to #try when a store link is unavailable.
  if(!DATA.signupOpen||location.hash==='#try'||DATA.sent||DATA.err){
@@ -473,7 +476,7 @@ const GTX=()=>({
  xl:[L('إكسيل؟ ارفعه من الموقع','Got Excel? Upload it on the website'),L('اسحب الملف، وصّل الأعمدة، واستورد','Drop the file, match the columns, import')],
  pask:[L('اسأل بكلامك: المقدم والسنين والمساحة','Ask in your own words: down payment, years, size'),L('«١٢٠ متر في التجمع، مقدم ١٠٪ على ٨ سنين» وشوف إيه المناسب من مشاريع مكتبك','"120m in New Cairo, 10% down over 8 years" searches your agency’s saved projects')],
  pinfo:[L('المشروع كله قدامك وإنت على التليفون','The whole project in front of you, mid-call'),L('المساحة والسعر والمقدم والتقسيط والمميزات المسجلة، وسابقة أعمال المطور في صفحته. ضيفه من المكتبة أو اكتبه بنفسك، وحدّثه في أي وقت','Size, price, down payment, term and saved features; the developer\'s past projects are on their page. Add it from the library or type it in, and update it any time')],
- pplan:[L('جدول سداد للعميل','A payment schedule for your client'),L('لوحدة متسجلة على المشروع بسعرها: اختار المقدم والسنين وحمّل الجدول بالتواريخ إكسيل','For a unit saved on the project with its price: pick down payment and years, then download the dated schedule as Excel')],
+ pplan:[L('عرض سداد جاهز للعميل بـ PDF ولينك','Client-ready payment offer link & branded PDF'),L('احسب خطة السداد (برايمري أو ريسيل) وابعت للعميل لينك عرض مرتّب وجدول سداد PDF بلوجو شركتك، مع العمولة لو حابب','Calculate primary or resale plans and send your client a clean offer link and branded schedule PDF — with optional commission')],
  pfiles:[L('ابعت الملفات من غير ما تدوّر في فولدرات','Send files without digging through folders'),L('علّم على البروشور والماستر بلان وابعتهم في رسالة واتساب واحدة','Tick the brochure and master plan and send them in one WhatsApp message')],
  home:[L('مين مستني رد؟ مين متأخر؟ التطبيق بيقولك','Who\'s waiting? Who\'s late? The app tells you.'),L('أولويات النهارده والفلوس وأهداف الشهر قدامك','Today\'s priorities, money and the month\'s targets in front of you')],
  leads:[L('ليدز فيسبوك والمنصات تدخل لقايمتك','Facebook and portal leads land in your list'),L('والرقم تكتبه مرة واحدة بس','And you type the number only once')],
@@ -599,6 +602,8 @@ function boot(){
   showTour(link.hash.slice(1));
   if(link.matches('.voice-query,#matches'))gAct($('#g1')._g,0);
  });
+ const fxMore=$('#fxMore'),fxGrid=$('#features .fx');
+ if(fxMore&&fxGrid)fxMore.addEventListener('click',()=>{fxGrid.classList.add('fx-open');fxMore.setAttribute('aria-expanded','true')});
  $('#mqP').addEventListener('click',e=>{const b=e.currentTarget,p=$('.mqs').classList.toggle('paused');b.setAttribute('aria-pressed',p);b.setAttribute('aria-label',p?L('شغّل الحركة','Play motion'):L('إيقاف الحركة','Pause motion'));b.firstElementChild.innerHTML=p?'<path d="M7 5l12 7-12 7z"/>':'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'});
  $('#stPk').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)pickStory(b.dataset.s)});
  const nav=$('.nav'),tourBar=$('#tour');

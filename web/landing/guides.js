@@ -43,10 +43,33 @@ module.exports = [
     ]),
   page("payment-plans", "broker", ["أنظمة السداد", "Payment plans"],
     ["العميل بيسأل عن القسط؟ الإجابة عندك", "Buyer asking about installments? You have it"],
-    ["أنظمة سداد كل مشروع متسجّلة: المقدم والمدة والسعر.", "Each project’s plans are recorded: down payment, years and price."],
-    [["متعتمدش على الذاكرة", "Don’t rely on memory"], ["كل الفريق بيقول للعميل نفس الأرقام.", "The whole team quotes the same numbers."]],
-    "project-questions", [
+    ["أنظمة سداد كل مشروع متسجّلة: المقدم والمدة والسعر، ووحدات الريسيل جوه المشروع بتحتفظ بخطة سدادها مع سحب الأرقام من الوصف.", "Each project’s plans are recorded: down payment, years and price — and resale units inside a project keep their own payment plan with numbers pulled from pasted descriptions."],
+    [["متعتمدش على الذاكرة", "Don’t rely on memory"], ["كل الفريق بيقول للعميل نفس الأرقام، برايمري أو ريسيل.", "The whole team quotes the same numbers, primary or resale."]],
+    "payment-offers", [
       step(["المشروع", "Project"], ["افتح المشروع", "Open the project"], ["المقدم وسنين التقسيط لكل مساحة.", "Down payment and years for each size."], "catalogue/projects/{project}", { ar: "tap:text=أنظمة السداد", en: "tap:text=Payment plans" })
+    ]),
+  page("payment-offers", "broker", ["عروض السداد والبحث بالميزانية", "Payment offers & budget search"],
+    ["ابعت للعميل عرض سداد PDF بلوجو شركتك", "Send your client a branded payment offer & PDF"],
+    ["احسب خطة السداد (برايمري أو ريسيل)، واحفظ العرض وابعته للعميل في صفحة مرتّبة وجدول سداد PDF مع العمولة لو حابب (جنيه، دولار، أو يورو)، أو دوّر باللي يقدر يدفعه مقدم وقسط.", "Calculate primary or resale payment plans, save and send a clean client offer page plus a branded schedule PDF (with optional commission in EGP, USD or EUR), and search units by what the buyer can pay upfront or monthly."],
+    [["شكل احترافي من أول رسالة", "Look sharp from the first message"], ["العميل يستلم عرض واضح بالتواريخ والمبالغ، وإنت توفّر وقت الحسابات والتصميم.", "Your client gets a clear dated offer and schedule, and you skip manual math and formatting."]],
+    "project-questions", [
+      step(["الحاسبة", "Calculator"], ["احسب خطة السداد", "Calculate the payment plan"], ["اختار المقدم والسنين ودورية القسط وراجع المبالغ بالتواريخ.", "Pick down payment, years and frequency, and check every dated installment."], "payment?unit=A1061"),
+      step(["العروض", "Offers"], ["احفظ وابعت العرض والـ PDF", "Save and send the offer & PDF"], ["تابع العروض المحفوظة وابعت لينك العميل أو جدول السداد PDF بلوجو شركتك.", "Track saved offers and share the client link or branded schedule PDF."], "payment/offers"),
+      step(["بالميزانية", "By budget"], ["دوّر باللي يقدر يدفعه العميل", "Search by buyer budget"], ["دخل المقدم والقسط المناسبين وشوف الوحدات اللي ماشية معاهم.", "Enter the down payment and installment to find units that fit."], "payment/fit?down=800000&installment=100000&frequency=monthly")
+    ]),
+  page("branded-ads", "broker", ["إعلانات جاهزة بلوجو شركتك", "Branded ad preparation"],
+    ["جهّز إعلانك بلوجو شركتك في خطوة واحدة", "Ready-to-post ads with your logo in one step"],
+    ["اكتب نص الإعلان، اختار جمل الجذب، عدّل براحتك، واطبع لوجو شركتك مباشرة على صور الوحدة قبل ما تنشر.", "Prepare ad copy, toggle hooks, keep your edits, and stamp your agency logo straight onto listing photos in one flow."],
+    [["وفّر وقت التصميم والتنسيق", "Skip manual design and formatting"], ["من غير برامج تصميم أو قص ولصق على واتساب — جاهز لفيسبوك وإنستجرام.", "No Canva or WhatsApp juggling — ready for Facebook, Instagram and WhatsApp."]],
+    "client-sharing", [
+      step(["الإعلان", "Ad studio"], ["اختار المنصة واللوجو وجمل الجذب", "Pick platform, logo and hooks"], ["جهّز النص والصور بلوجو شركتك وعدّل أي سطر قبل النسخ.", "Build copy and logo-stamped photos and tweak any line before posting."], "units/A1061/ad")
+    ]),
+  page("notifications-inbox", "broker", ["صندوق الإشعارات والتنبيهات الخاصة", "Notifications inbox & private alerts"],
+    ["كل تنبيهاتك مترتّبة باليوم ومن غير كشف بيانات", "Day-grouped alerts that protect client privacy"],
+    ["صندوق إشعارات مجمّع باليوم مع فلتر للي ما اتقراش، تدوس على التنبيه يفتحلك الليد أو الوحدة على طول، وتنبيهات مكالمات الكولد كول بتوصل من غير تفاصيل حساسة على شاشة القفل.", "A day-grouped inbox with an unread filter, one-tap opening straight to the lead or unit, and privacy-safe cold-call push alerts that hide client details on lock screens."],
+    [["رد أسرع وأمان أعلى", "Faster replies, better privacy"], ["ولا تنبيه مهم يضيع في الزحمة، وبيانات عملائك محمية على شاشة الموبايل.", "Important alerts never get buried, and client details stay private on locked phones."]],
+    "waiting-leads", [
+      step(["الإشعارات", "Inbox"], ["مجمّعة باليوم وبفلتر غير المقروء", "Grouped by day with unread filter"], ["دوس على أي إشعار يوديك مباشرة للعميل أو الوحدة المطلوبة.", "Tap any alert to jump straight to the exact client or listing."], "notifications")
     ]),
   page("lead-follow-up", "broker", ["متابعة العملاء", "Follow-up"],
     ["ولا عميل يتنسي", "No client gets forgotten"],
@@ -56,12 +79,12 @@ module.exports = [
       step(["العملاء", "Clients"], ["كل عملائك", "All your clients"], ["بالمرحلة والخطوة الجاية.", "With stage and next step."], "leads"),
       step(["الملف", "File"], ["حدّد المتابعة الجاية", "Set the next follow-up"], ["مكالمة أو معاينة، ويوصلك تذكير.", "A call or a viewing, with a reminder."], "leads/{nada}")
     ]),
-  page("viewing-calendar", "broker", ["مواعيد المعاينات", "Viewings"],
-    ["معايناتك كلها في جدول واحد", "All your viewings in one calendar"],
-    ["شوف مين هيعاين إيه وإمتى، وسجّل الميعاد من ملف العميل.", "See who is viewing what and when, and book from the client’s file."],
-    [["مواعيد من غير تضارب", "No clashing appointments"], ["النهارده والأيام الجاية قدامك.", "Today and the days ahead at a glance."]],
+  page("viewing-calendar", "broker", ["المعاينات ومكالمات المتابعة", "Viewings & follow-up calls"],
+    ["معايناتك ومكالمات المتابعة في جدول واحد", "Viewings and follow-up calls in one calendar"],
+    ["شوف المعاينات ومكالمات المتابعة بالترتيب في نفس التقويم، مع إلغاء سريع وتراجع لو غيّرت رأيك.", "See viewings and follow-up calls together in order on the same calendar, with quick cancel and undo."],
+    [["مواعيد من غير تضارب", "No clashing appointments"], ["النهارده والأيام الجاية — مكالمات ومعاينات — قدامك في شاشة واحدة.", "Today and the days ahead — both calls and viewings — on one screen."]],
     "after-viewing", [
-      step(["الجدول", "Calendar"], ["مواعيدك", "Your schedule"], ["المعاينات والمكالمات بالترتيب.", "Viewings and calls in order."], "calendar"),
+      step(["الجدول", "Calendar"], ["المعاينات والمكالمات مع بعض", "Viewings and calls together"], ["كل مواعيدك بالترتيب، وتقدر تلغي وتعمل تراجع بسهولة.", "Every appointment in order, with quick cancel and undo."], "calendar"),
       step(["المعاينة", "Viewing"], ["من ملف العميل", "From the client’s file"], ["الوحدة والميعاد وحالة التأكيد.", "The unit, the time and whether it is confirmed."], "leads/{mariam}", "tap:label[for=lt-showing]")
     ]),
   page("lead-distribution", "admin", ["توزيع الليدز", "Lead distribution"],
@@ -112,8 +135,8 @@ module.exports = [
     ]),
   page("primary-resale", "broker", ["مشروعات وريسيل", "Primary and resale"],
     ["برايمري وريسيل من نفس المكان", "Primary and resale in one place"],
-    ["دوّر في وحدات الريسيل وفي مشروعات المطوّرين من غير ما تغيّر التطبيق.", "Search resale units and developer projects without switching apps."],
-    [["اختيارات أكتر للعميل", "More options for your buyer"], ["لو مفيش ريسيل مناسب، اعرض مشروع.", "No resale that fits? Offer a project."]],
+    ["دوّر في وحدات الريسيل وفي مشروعات المطوّرين من غير ما تغيّر التطبيق، ووحدات الريسيل جوه أي مشروع بتحتفظ بخطة سدادها وتسحب الأرقام من الوصف.", "Search resale units and developer projects without switching apps — and resale units inside developer projects keep their own payment plan, with numbers pulled straight from pasted descriptions."],
+    [["اختيارات أكتر للعميل", "More options for your buyer"], ["لو مفيش ريسيل مناسب، اعرض مشروع — وبنفس دقة الأرقام.", "No resale that fits? Offer a project — with accurate plans for both."]],
     "payment-plans", [
       step(["ريسيل", "Resale"], ["دوّر في الوحدات", "Search units"], ["بكلامك العادي أو بالفلاتر.", "In plain words or with filters."], "search"),
       step(["برايمري", "Primary"], ["شوف المشروعات", "Browse projects"], ["بأنظمة السداد المسجّلة.", "With their recorded payment plans."], "catalogue", 'a[href*="/catalogue/projects/"]')

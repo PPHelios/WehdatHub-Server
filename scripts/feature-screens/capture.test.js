@@ -86,6 +86,17 @@ test("capture", async () => {
     await h.query("INSERT INTO project_offers (agency_id, project_id, area, bedrooms, price, down, years) VALUES ($1,$2,145,3,8000000,800000,6)", [h.AGENCY_A, pid]);
     await h.query("INSERT INTO project_plans (agency_id, project_id, name, down_payment_pct, years, frequency, position) VALUES ($1,$2,'مقدم ١٠٪ على ٦ سنين',10,6,'quarterly',0)", [h.AGENCY_A, pid]);
   });
+  await tryIt("payment plans & offers", async () => {
+    const plan = (name, down_payment_pct, years, frequency) => JSON.stringify({ plans: [{ name, down_payment_pct, years, frequency }] });
+    await h.query("UPDATE listings SET payment_terms = $1::jsonb WHERE code = 'A1061'", [plan("مقدم ١٠٪ على ٦ سنين", 10, 6, "monthly")]);
+    await h.query("UPDATE listings SET payment_terms = $1::jsonb WHERE code = 'A1062'", [plan("مقدم ١٠٪ على ٦ سنين", 10, 6, "monthly")]);
+    await h.query("UPDATE listings SET payment_terms = $1::jsonb WHERE code = 'A1063'", [plan("مقدم ١٥٪ على ٦ سنين", 15, 6, "monthly")]);
+    const Offers = require("../../services/paymentOffers");
+    const b = await row("broker");
+    const o1 = await Offers.create(h.pool, b, { unit: "A1061", lead: leads.mariam.ref, lang: "ar", options: [{ title: "مقدم ١٠٪ على ٦ سنين", key: "u0", plan: { down_payment_pct: 10, years: 6, frequency: "monthly" } }] });
+    if (o1?.offer?.id) await Offers.send(h.pool, b, o1.offer.id, { commission: "2.5%" });
+    await Offers.create(h.pool, b, { unit: "A1062", lead: leads.nada.ref, lang: "ar", options: [{ title: "مقدم ١٠٪ على ٦ سنين", key: "u0", plan: { down_payment_pct: 10, years: 6, frequency: "monthly" } }] });
+  });
 
   const ref = leads.mariam && leads.mariam.ref;
   const fill = (path) => path.replace("{mariam}", ref).replace("{nada}", leads.nada && leads.nada.ref).replace("{project}", pid);

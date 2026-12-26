@@ -12,7 +12,7 @@ const photo = "data:image/webp;base64," + fs.readFileSync("web/static/landing/in
 const build = (slug, lang, theme, shot) => `<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>${cssTokens()}${fontFaces}${css} *{box-sizing:border-box}body{margin:0;font-family:Readex,system-ui}.gv{border:0; padding:12px} ${shot ? "html{font-size:22px}.gv{min-block-size:630px;border-radius:0;padding:24px 68px}" : ""}</style></head><body>${visual(slug,lang === "en").replace("/app/static/landing/interior.webp",photo)}</body></html>`;
 (async () => {
-  assert.equal(VISUAL_SLUGS.length,20);
+  assert.equal(VISUAL_SLUGS.length,23);
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   try {
@@ -33,5 +33,5 @@ const build = (slug, lang, theme, shot) => `<!doctype html><html data-theme="${t
   } finally {
     await browser.close();
   }
-  console.log("Verified 40 WebP crops at 1200×630 and 40 narrow dark-theme previews");
+  console.log("Verified 46 WebP crops at 1200×630 and 46 narrow dark-theme previews");
 })().catch(e => { console.error(e); process.exitCode = 1; });

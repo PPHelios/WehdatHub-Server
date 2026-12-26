@@ -36,7 +36,6 @@ const label = (tag, [ar, en]) => html`<${raw(tag)} data-en="${en}">${ar}</${raw(
 function scenarios(assets) {
   return String(html`<section id="smart-demos" aria-labelledby="scenario-heading">
     <header class="scenario-heading">
-      <p class="eb" data-en="Interactive examples with sample data">أمثلة تفاعلية ببيانات للتجربة</p>
       <h2 class="gx-t" id="scenario-heading" data-en="Ask the AI assistant. See what needs attention.">اسأل المساعد الذكي وشوف إيه محتاج متابعة</h2>
       <p class="st-p" data-en="Pick a situation to see how you’d handle it in Wehdat Hub.">اختار موقف من يوم شغلك وشوف هتتصرف فيه إزاي على وحدات هب.</p>
     </header>

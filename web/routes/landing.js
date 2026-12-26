@@ -65,8 +65,8 @@ const { scenarios } = require("../landing/scenarios");
 const { story } = require("../landing/story");
 const groups = [
   ["الذكاء الاصطناعي والأولويات", "AI and priorities", ["ai-assistant", "project-questions", "client-search", "voice-search", "daily-priorities"]],
-  ["الوحدات والمشاريع", "Inventory and projects", ["property-inventory", "primary-resale", "payment-plans", "stale-inventory", "client-sharing"]],
-  ["العملاء والمعاينات", "Clients and viewings", ["buyer-matching", "lead-follow-up", "waiting-leads", "viewing-calendar", "after-viewing"]],
+  ["الوحدات والمشاريع", "Inventory and projects", ["property-inventory", "primary-resale", "payment-plans", "payment-offers", "branded-ads", "stale-inventory", "client-sharing"]],
+  ["العملاء والمعاينات", "Clients and viewings", ["buyer-matching", "lead-follow-up", "waiting-leads", "viewing-calendar", "after-viewing", "notifications-inbox"]],
   ["الإدارة والمبيعات", "Management and sales", ["lead-distribution", "team-bottlenecks", "campaign-tracking", "deals-commissions", "target-pace"]]
 ];
 const bySlug = new Map(guides.map(g => [g.slug, g]));
