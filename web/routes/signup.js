@@ -10,6 +10,7 @@ const Referrals = require("../../services/referrals");
 const Qr = require("../../lib/qr");
 const { getConfig } = require("../../config");
 const { html, raw } = require("../html");
+const { publicSecurityHeaders } = require("../security");
 const { icon } = require("../icons");
 
 const { L } = require("../../lib/copy");
@@ -79,7 +80,7 @@ function installPage(lang, { android, ios, ref, platform, tiers, ch }) {
     <p class="muted">${L(lang, "نظّم وحداتك وعملاءك ومتابعاتك من مكان واحد. ابدأ من غير فيزا أو أي التزام.", "Organize your units, leads and follow-ups in one place. Start with no credit card and no commitment.")}</p>
     ${matchedCard
       ? html`<div class="row" data-hero-download>
-      ${Kit.button({ href: platform === "desktop" ? "#install" : matchedCard[1], label: platform === "desktop" ? L(lang, "نزّل التطبيق وابدأ تجربتك", "Download the app to start") : L(lang, `نزّل من ${buttonLabel(lang, matchedCard[0], matchedCard[1])}`, `Get it on ${buttonLabel(lang, matchedCard[0], matchedCard[1])}`), attrs: platform === "desktop" ? {} : { rel: "noopener" } })}
+      ${Kit.button({ href: platform === "desktop" ? "#install" : matchedCard[1], label: platform === "desktop" ? L(lang, "نزّل التطبيق وابدأ تجربتك", "Download the app to start") : L(lang, `نزّل من ${buttonLabel(lang, matchedCard[0], matchedCard[1])}`, `Get it on ${buttonLabel(lang, matchedCard[0], matchedCard[1])}`), data: platform === "desktop" ? {} : { store: matchedCard[0] }, attrs: platform === "desktop" ? {} : { rel: "noopener" } })}
       ${Kit.button({ href: "/app/login?next=%2Fapp%2Fbilling", variant: "quiet", label: L(lang, "تسجيل الدخول", "Sign in") })}
     </div>`
       : ""}
@@ -114,7 +115,7 @@ function installPage(lang, { android, ios, ref, platform, tiers, ch }) {
 </div>`;
 }
 
-function register(web, { pool, page }) {
+function register(web, { pool, page, assets }) {
   const title = (lang) => L(lang, "نزّل التطبيق وابدأ تجربتك", "Get the app & start your trial");
 
   // The old web form is gone: a stale POST gets a clean 404, not the login 401.
@@ -122,17 +123,19 @@ function register(web, { pool, page }) {
 
   web.get("/open", (req, res) => page(req, res, { title: L(req.lang, "افتح التطبيق", "Open the app"), langSwitch: true, body: openPage(req.lang) }));
 
-  web.get("/signup", async (req, res) => {
+  // The one /app page with ad tracking: visits and store-button clicks (web/static/landing/tags.js).
+  web.get("/signup", publicSecurityHeaders, async (req, res) => {
     const lang = req.lang;
+    const show = (body) => page(req, res, { title: title(lang), langSwitch: true, head: html`<script defer src="${assets.url("landing/tags.js")}"></script>`, body });
     const { enabled, tiers } = await Signup.trialSettings(pool);
-    if (!enabled || !Object.values(tiers).some((tier) => tier.enabled)) return page(req, res, { title: title(lang), langSwitch: true, body: closedPage(lang) });
+    if (!enabled || !Object.values(tiers).some((tier) => tier.enabled)) return show(closedPage(lang));
     const cfg = getConfig();
     const ch = await require("../../services/signinChannels").channels(pool);
-    if (!ch.any) return page(req, res, { title: title(lang), langSwitch: true, body: pausedPage(lang) });
+    if (!ch.any) return show(pausedPage(lang));
     const ua = req.get("user-agent") || "";
     const platform = /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) ? "ios" : "desktop";
     res.set("Vary", "User-Agent");
-    return page(req, res, { title: title(lang), langSwitch: true, body: installPage(lang, { ...cfg.appInstall, ref: Referrals.normalize(req.query.ref), platform, tiers, ch }) });
+    return show(installPage(lang, { ...cfg.appInstall, ref: Referrals.normalize(req.query.ref), platform, tiers, ch }));
   });
 }
 
