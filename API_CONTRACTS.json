@@ -1159,6 +1159,10 @@
       "withCodeLock": ["pool", "agencyId", "code", "fn"],
       "FIELD_LABELS": "Object"
     },
+    "lib/email.js": {
+      "parseOptionalEmail": ["raw"],
+      "send": ["params"]
+    },
     "lib/entitlements.js": {
       "PATHS": "Object",
       "featuresOf": ["surface", "path"],
@@ -2146,6 +2150,7 @@
       "getSetting": ["db", "key", "fallback"],
       "setSetting": ["db", "key", "value"],
       "paymentChannels": ["db"],
+      "billingNotifyChannels": ["db"],
       "payTo": ["db"],
       "savePayTo": ["db", "params"],
       "priceOf": ["params", "agency"],
@@ -4058,7 +4063,8 @@
     "lib/mySettings.js": {
       "pickLang": ["v"],
       "setLanguage": ["pool", "broker", "value"],
-      "setQuietLine": ["pool", "broker", "on"]
+      "setQuietLine": ["pool", "broker", "on"],
+      "setEmail": ["pool", "broker", "raw"]
     },
     "lib/peopleGrid.js": {
       "validateTabsPayload": ["tabsIn"],
