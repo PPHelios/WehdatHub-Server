@@ -4650,6 +4650,15 @@
       "disclaimerText": ["lang"],
       "statusPills": ["o", "lang"],
       "offerRow": ["o", "lang"]
+    },
+    "services/platformSwitches.js": {
+      "state": ["pool"],
+      "save": ["pool", "input"],
+      "pause": ["pool", "isOwner", "send"]
+    },
+    "services/backupStatus.js": {
+      "lastBackup": ["params"],
+      "STALE_HOURS": "Number"
     }
   },
   "invariant_variable_names": {

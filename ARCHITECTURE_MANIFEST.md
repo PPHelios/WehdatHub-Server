@@ -194,6 +194,7 @@
 | `238_payment_proofs.sql` | `payments.proof_ref`, `proof_at`, `received_egp`, `cancel_reason`, `reject_reason`; `payment_proofs` (transfer screenshots, private). |
 | `239_referral_approval.sql` | `referral_rewards` statuses `waiting` and `declined`. |
 | `240_readiness_indexes.sql` | Composite and partial indexes for `payment_offers` listings (`(agency_id, created_at DESC, id)`, `(agency_id, project_id) WHERE project_id IS NOT NULL`) and `operation_logs` AI cost scans (`(created_at) INCLUDE (agency_id, estimated_cost_usd) WHERE model_used IS NOT NULL`, `(agency_id, created_at) WHERE status = 'success' AND model_used IS NOT NULL`). |
+| `241_agency_leave_reason.sql` | `agencies.leave_reason`: why an agency stopped paying, noted by the platform owner. |
 | `205_owner_confirm.sql` | "Ask the owner" links: the owner's answer and the agency's decision (`services/ownerConfirm.js`, `web/routes/ownerConfirm.js`, `api/ownerConfirm.js`). |
   | `206_team_invites.sql` | `team_invites`: an invite to a number with its own live account waits for consent. `brokers.prior_broker_id`: the account reopened when the person leaves the team. |
   | `207_review_items.sql` | `review_items` and `review_shares`: what a broker shared into the app and has not saved yet (private to them, kept 30 days). `unit_photo_uploads.review_item_id`: photos the item holds past the 24-hour clean-up. |

@@ -574,11 +574,11 @@ CREATE TABLE IF NOT EXISTS public.agencies (
   data_entry_cold_call_upload boolean DEFAULT false NOT NULL,
   is_test boolean DEFAULT false NOT NULL,
   signup_source text,
-  leave_reason text,
   next_plan text,
   next_plan_from timestamp with time zone,
   price_lock_manual boolean DEFAULT false NOT NULL,
-  lock_before jsonb
+  lock_before jsonb,
+  leave_reason text
 );
 
 CREATE TABLE IF NOT EXISTS public.brokers (
