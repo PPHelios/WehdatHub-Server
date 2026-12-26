@@ -233,6 +233,17 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
   // Quick app fixes: the phones' update server. Before the website, whose public pages answer any other two-part address.
   require("./services/appFixes").mountAppFixes(app, { pool });
 
+  // For the outside check: scheduled jobs that stopped finishing. Apart from /health, which restarts the server when it fails.
+  app.get("/health/jobs", async (_req, res) => {
+    try {
+      const { rows } = await pool.query("SELECT max(last_finished_at) AS last FROM crm_jobs");
+      const stale = !rows[0].last || Date.now() - new Date(rows[0].last).getTime() > 30 * 60 * 1000;
+      return res.status(stale ? 503 : 200).json({ status: stale ? "stopped" : "running" });
+    } catch {
+      return res.status(503).json({ status: "unknown" });
+    }
+  });
+
   // Release 2: the broker web app (/app/) and the public pages, after /webhook and /health.
   mountWeb(app, { pool, config });
   // The mobile app's JSON API (/api/v1), same sessions and rules as the website.

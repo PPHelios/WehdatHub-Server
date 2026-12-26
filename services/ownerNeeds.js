@@ -3,9 +3,12 @@
 // agency (under 14 days) is never dormant, and AI cost is judged only for an agency that paid in the same 30 days.
 "use strict";
 
+const Credits = require("./credits");
 const Review = require("./searchReview");
 const Overview = require("./ownerOverview");
 const PlaceReview = require("./placeReview");
+const Switches = require("./platformSwitches");
+const BackupStatus = require("./backupStatus");
 const { notTest } = require("../lib/testAgencies");
 
 const DAY = 24 * 3600 * 1000;
@@ -34,8 +37,14 @@ function aiHighCount(aiRows, paidEgp, fx) {
   }).length;
 }
 
+/** Approved agencies near the end of this month's credits: the same ones the Agencies list shows under low_credits. */
+async function quotaCount(pool, agencies, now) {
+  const approved = new Set(agencies.filter((a) => a.approval === "approved").map((a) => a.id));
+  return (await Credits.nearLimit(pool, { now })).filter((a) => approved.has(a.id)).length;
+}
+
 /** The inbox order: money, then the agency, then what is broken, then content. Only counts above zero. */
-const ORDER = ["payments", "creditRequests", "endingSoon", "lapsed", "aiHigh", "signups", "deletions", "dormant", "newErrors", "failedJobs", "stuck", "fbDown", "places", "searches", "reports"];
+const ORDER = ["maintenance", "payments", "creditRequests", "endingSoon", "lapsed", "quota", "aiHigh", "signups", "deletions", "dormant", "newErrors", "backup", "failedJobs", "stuck", "fbDown", "places", "searches", "reports"];
 function inboxRows(counts) {
   return ORDER.map((id) => ({ id, count: Number(counts[id]) || 0 })).filter((r) => r.count > 0);
 }
@@ -44,7 +53,7 @@ function inboxRows(counts) {
  * Everything the owner page needs for the tiles and the inbox. The inputs are the lists the page already loaded (`d` is the
  * ownerDashboard result, `credits` the credits overview); the queries here are four small counts and one sum per agency.
  */
-async function collect(pool, { now = new Date(), period, agencies, ai, trials, lapsed, signups, payments, credits, intakes, delivery, jobs }) {
+async function collect(pool, { now = new Date(), period, agencies, ai, trials, lapsed, signups, payments, credits, intakes, delivery, jobs, worth = new Map(), listed = {} }) {
   const one = (sql, args) => pool.query(sql, args).then((r) => r.rows[0]);
   const since1 = new Date(now.getTime() - DAY).toISOString();
   const since30 = new Date(now.getTime() - 30 * DAY).toISOString();
@@ -62,6 +71,10 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
     one("SELECT count(*)::int AS n FROM account_deletion_requests WHERE handled_at IS NULL AND confirmed_at IS NOT NULL")
   ]);
   const t = trialStats(trials, now);
+  const [switches, backup] = await Promise.all([Switches.state(pool), BackupStatus.cachedBackup()]);
+  // The longest wait among what the owner has to approve.
+  const oldest = (list) => list.filter((x) => !x.is_test && x.created_at).map((x) => new Date(x.created_at).toISOString()).sort()[0] || null;
+  const since = { payments: oldest(payments), creditRequests: oldest(credits.requests) };
   const lastActive = new Map(ai.filter((a) => a.id).map((a) => [a.id, a.lastActive]));
   const paidEgp = new Map(paid.map((p) => [p.agency_id, p.egp]));
   const counts = {
@@ -69,9 +82,13 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
     creditRequests: credits.requests.filter((r) => !r.is_test).length,
     endingSoon: t.endingSoon,
     lapsed: lapsed.length,
-    aiHigh: aiHighCount(ai, paidEgp, credits.fx),
+    // A yearly payer is judged by what it is worth a month, not only by money in the last 30 days.
+    aiHigh: aiHighCount(ai, new Map([...paidEgp, ...worth]), credits.fx),
     signups: signups.length,
     deletions: deletions.n,
+    quota: await quotaCount(pool, agencies, now),
+    maintenance: switches.maintenance ? 1 : 0,
+    backup: backup.setUp && (!backup.ok || backup.stale) ? 1 : 0,
     dormant: Overview.dormant(agencies, now, lastActive).count,
     newErrors: errs.new_errors,
     failedJobs: Overview.overdueJobs(jobs, now, Overview.everyMsByName()).count,
@@ -79,9 +96,11 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
     fbDown: intakes.summary.disconnected,
     places: places.total,
     searches: search.words + search.reports + search.audit,
-    reports: errs.reports
+    reports: errs.reports,
+    // Counts that open a list of agencies are that list's own counts.
+    ...listed
   };
-  return { trial: { ...t, renewed: renewed.n }, rows: inboxRows(counts) };
+  return { trial: { ...t, renewed: renewed.n }, rows: inboxRows(counts).map((r) => (since[r.id] ? { ...r, oldestAt: since[r.id] } : r)) };
 }
 
 module.exports = { trialStats, aiHighCount, inboxRows, collect, ORDER };

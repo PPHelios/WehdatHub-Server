@@ -161,6 +161,7 @@ ${TG_COPY.trialUsedEn}${Links.siteOrigin()}/#plans`;
         if (id.startsWith("pay_ok:")) {
           const res = await Billing.confirmPayment(pool, paymentId);
           if (res.ok) {
+            await require("../services/audit").record(pool, { agencyId: broker.agency_id, brokerId: broker.id, action: "telegram.payment_confirm", payload: { paymentId, reference: res.payment.reference } });
             await require("../services/billingNotices").paymentConfirmed(pool, res).catch(() => {});
             answer("✅ تم تأكيد الدفع وتفعيل الباقة");
             if (norm.messageId) {

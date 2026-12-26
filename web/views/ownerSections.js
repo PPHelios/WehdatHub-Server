@@ -110,6 +110,22 @@ function photoSortSection(on, lang) {
   return Kit.card({ id: "photo-sort", title: L(lang, "ترتيب الصور بالذكاء الاصطناعي", "AI photo sorting"), body });
 }
 
+/** The maintenance pause, the oldest app version served and the last database backup. */
+function serviceSection(s, backup, lang) {
+  const when = backup.at ? new Date(backup.at).toLocaleString("en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }) : "";
+  const last = !backup.setUp ? L(lang, "لسه مش متظبط على السيرفر.", "Not set up on the server yet.")
+    : !backup.ok ? L(lang, "مقدرناش نقرا مخزن النسخ.", "The backup bucket could not be read.")
+      : !backup.at ? L(lang, "مفيش ولا نسخة.", "No backup found.")
+        : `${when}${backup.stale ? L(lang, " (قديمة)", " (old)") : ""}`;
+  const body = html`<form method="post" action="/app/owner/service" class="stack" data-confirm="${L(lang, "تحفظ إعدادات الخدمة؟", "Save the service settings?")}">
+    ${switchField({ name: "maintenance", value: "1", on: s.maintenance, lang, id: "maintenance-switch", label: L(lang, "وقف للصيانة", "Maintenance pause"), sentence: L(lang, "كل المستخدمين يشوفوا الرسالة، وانت تفضل شغال.", "Everyone else sees the message; you keep working.") })}
+    <label>${L(lang, "رسالة الصيانة (اختياري)", "Maintenance message (optional)")}<input name="message" maxlength="300" value="${s.message}"></label>
+    <label>${L(lang, "أقدم نسخة تطبيق مسموحة", "Oldest app version allowed")}<input name="minAppVersion" dir="ltr" placeholder="1.0.0" value="${s.minAppVersion === "0.0.0" ? "" : s.minAppVersion}"></label>
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ", "Save") })}
+  </form><p data-last-backup><b>${L(lang, "آخر نسخة احتياطية", "Last database backup")}:</b> ${last}</p>`;
+  return Kit.card({ id: "service", title: L(lang, "الخدمة", "Service"), body });
+}
+
 /** The sign-up switch and the two trials' length and credits. */
 function signupSettingsSection(signup, lang) {
   return html`<section class="ui-card" id="signup-settings">
@@ -417,7 +433,7 @@ function deletionsSection(list, lang, now = new Date()) {
   return html`<section class="ui-card list" id="deletions"><h2>${L(lang, "طلبات حذف الحساب", "Account deletions")}</h2>
   <p class="muted">${L(lang, "امسح البيانات وابعت للشخص تأكيد خلال 30 يوم من تأكيد الطلب، وبعدين دوس «اتمسح».", "Erase the data and confirm to the person within 30 days of the confirmed request, then press Done.")}</p>
   ${list.length ? html`<ul class="rows">${list.map((r) => html`<li class="listrow" data-deletion="${r.id}"><span>${line(r)} ${due(r)}</span>
-    <form method="post" action="/app/owner/deletions/${r.id}/done" data-confirm="${r.dueAt ? L(lang, "البيانات اتمسحت فعلاً؟", "Is the data really erased?") : L(lang, "تقفل الطلب ده من غير مسح؟", "Close this request without erasing?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: r.dueAt ? L(lang, "اتمسح", "Done") : L(lang, "اقفل الطلب", "Close") })}</form></li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش طلبات.", "No requests.")}</p>`}
+    <form method="post" action="/app/owner/deletions/${r.id}/done" data-confirm="${r.dueAt ? L(lang, "تمسح بيانات الحساب ده نهائياً؟ مفيش رجوع.", "Erase this account's data for good? This cannot be undone.") : L(lang, "تقفل الطلب ده من غير مسح؟", "Close this request without erasing?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: r.dueAt ? L(lang, "اتمسح", "Done") : L(lang, "اقفل الطلب", "Close") })}</form></li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش طلبات.", "No requests.")}</p>`}
 </section>`;
 }
 
@@ -503,7 +519,7 @@ function deliverySection(dv, lang) {
 }
 
 module.exports = {
-  newAgencySection, forwardingSection, appFixesSection, photoSortSection, whatsappAuthSection, signupSettingsSection, signupSections, paymentSettingsSection,
+  serviceSection, newAgencySection, forwardingSection, appFixesSection, photoSortSection, whatsappAuthSection, signupSettingsSection, signupSections, paymentSettingsSection,
   readingSection, intakeBanner, intakeSection, referralsSection, stuckSection, creditRequestsSection, creditsSection, announceSection, demosSection,
   deletionsSection, legacyTrialsSection, jobsSection, deliverySection
 };

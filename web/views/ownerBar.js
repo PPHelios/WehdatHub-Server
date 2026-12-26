@@ -9,9 +9,9 @@ const TABS = [
   ["today", "النهارده", "Today", "/app/owner"],
   ["agencies", "الشركات", "Agencies", "/app/owner?tab=agencies"],
   ["money", "الفلوس", "Money", "/app/owner?tab=money"],
-  ["problems", "المشاكل", "Problems", "/app/owner?tab=problems"],
+  ["problems", "الوارد", "Inbox", "/app/owner?tab=problems"],
   ["growth", "النمو", "Growth", "/app/owner?tab=growth"],
-  ["quality", "الجودة", "Quality", "/app/owner?tab=quality"],
+  ["quality", "الجودة", "Quality", "/app/owner?tab=quality"], // under Growth: not on the bar
   ["more", "المزيد", "More", "/app/owner?tab=more"]
 ];
 const tabTitle = (lang, tab) => { const [, ar, en] = TABS.find(([key]) => key === tab); return L(lang, ar, en); };
@@ -26,7 +26,10 @@ const SUBS = {
 };
 
 /** The bar with `active` highlighted. */
-const ownerBar = (lang, active) => UI.tabBar(L(lang, "التبويبات", "Tabs"), TABS.map(([key, ar, en, href]) => [href, L(lang, ar, en), key === active, { "owner-tab": key }]), { cls: "hub-tabs" });
+const ownerBar = (lang, active) => UI.tabBar(L(lang, "التبويبات", "Tabs"), TABS.filter(([key]) => key !== "quality").map(([key, ar, en, href]) => [href, L(lang, ar, en), key === (active === "quality" ? "growth" : active), { "owner-tab": key }]), { cls: "hub-tabs" });
+
+/** Growth's two pages. */
+const growthRow = (lang, tab) => UI.seg(L(lang, "الأقسام", "Sections"), ["growth", "quality"].map((key) => [`/app/owner?tab=${key}`, tabTitle(lang, key), key === tab, { "owner-tab": key }]));
 
 /** Where a board tab sits: [owner tab, sub key]. */
 const homeOf = (board) => Object.entries(SUBS).flatMap(([tab, subs]) => subs.filter((s) => s[3] === board).map((s) => [tab, s[0]]))[0];
@@ -36,4 +39,4 @@ function subRow(lang, tab, sub, days = 7, agency = "") {
   return UI.subTabs(L(lang, "الأقسام", "Sections"), SUBS[tab].map(([key, ar, en, board]) => [board ? boardLink(board, days, agency) : `/app/owner?tab=${tab}`, L(lang, ar, en), key === sub, { sub: key }]));
 }
 
-module.exports = { TABS, SUBS, tabTitle, ownerBar, homeOf, subRow, boardLink };
+module.exports = { TABS, SUBS, tabTitle, ownerBar, homeOf, growthRow, subRow, boardLink };

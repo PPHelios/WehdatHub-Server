@@ -107,11 +107,19 @@ function mountApi(app, { pool, config }) {
   // Raise APP_MIN_VERSION (e.g. 1.2.0) on Render when an API change breaks old apps. Public, no sign-in.
   // "firebase": the phone's public Firebase identifiers (not secrets), set once on Render as FIREBASE_CLIENT_CONFIG
   // ({"android":{apiKey,appId,projectId,messagingSenderId},"ios":{...}}) so alerts and crash reports switch on without a new app build.
-  api.get("/config", (_req, res) =>
-    res.json({ distributeBatch: require("../services/leads").DISTRIBUTE_BATCH, minAppVersion: /^\d+\.\d+\.\d+$/.test(process.env.APP_MIN_VERSION || "") ? process.env.APP_MIN_VERSION : "0.0.0", storeUrl: { android: process.env.APP_STORE_URL_ANDROID || null, ios: process.env.APP_STORE_URL_IOS || null }, firebase: firebaseClientConfig() })
+  const Switches = require("../services/platformSwitches");
+  api.get("/config", async (_req, res) =>
+    res.json({ distributeBatch: require("../services/leads").DISTRIBUTE_BATCH, minAppVersion: (await Switches.state(pool)).minAppVersion, storeUrl: { android: process.env.APP_STORE_URL_ANDROID || null, ios: process.env.APP_STORE_URL_IOS || null }, firebase: firebaseClientConfig() })
   );
   api.use(withMessages());
   api.use(loadBearer(pool));
+  // Every change the platform owner makes from the app is written down, as the website's are.
+  api.use("/platform", async (req, _res, next) => {
+    const b = req.session?.broker;
+    if (req.method === "POST" && b && require("../services/dashboards").isOwner(b)) await require("../services/audit").record(pool, { agencyId: b.agency_id, brokerId: b.id, action: `app.platform${req.path}`.slice(0, 120), payload: req.body || {} });
+    next();
+  });
+  api.use(Switches.pause(pool, require("../services/dashboards").isOwner, (_req, res, message) => res.status(503).json({ error: "maintenance", message })));
   // Whether this phone may look for a quick fix (services/appFixes.js). Works signed out too: a fix may be for the sign-in screen.
   api.get("/app-fixes", async (req, res, next) => {
     try {

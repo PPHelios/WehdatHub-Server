@@ -2111,6 +2111,8 @@
       "parseBankSms": ["text"]
     },
     "services/billing.js": {
+      "voidPayment": ["pool", "id"],
+      "undoable": ["db", "agencyId"],
       "CLOSED_SQL": "String",
       "GRACE_EXTEND_DAYS": "Array",
       "LADDER": "Object",
@@ -2336,6 +2338,7 @@
       "suggest": ["db", "typed", "limit"]
     },
     "services/credits.js": {
+      "nearLimit": ["db", "params"],
       "OLD_FLYER_CREDITS": "Number",
       "parsePrices": ["v"],
       "pricesText": ["prices"],
@@ -2819,6 +2822,10 @@
       "summary": ["pool", "viewer", "params"]
     },
     "services/ownerAgencies.js": {
+      "LEAVE_REASONS": "Array",
+      "addMonths": ["date", "n"],
+      "undoPayment": ["pool", "owner", "id"],
+      "setLeaveReason": ["pool", "owner", "agencyId", "reason"],
       "logChanges": ["pool", "owner", "type", "before", "after"],
       "setPriceLock": ["pool", "owner", "agencyId", "on"],
       "ACTIONS": "Array",
@@ -3786,14 +3793,17 @@
       "quality": ["d", "lang"],
       "moreList": ["lang"],
       "moreTitle": ["key", "lang"],
+      "tabOf": ["key"],
+      "tabTools": ["lang", "tab"],
       "targetsCard": ["targets", "lang", "params"]
     },
     "web/views/ownerAgency.js": {
       "insightSections": ["a", "lang"],
-      "teamCard": ["team", "people", "lang"],
+      "teamCard": ["team", "people", "lang", "agencyId"],
       "controls": ["a", "lang", "founding"]
     },
     "web/views/ownerSections.js": {
+      "serviceSection": ["s", "backup", "lang"],
       "newAgencySection": ["lang"],
       "forwardingSection": ["f", "lang"],
       "appFixesSection": ["state", "lang"],
@@ -4254,6 +4264,7 @@
       "tabTitle": ["lang", "tab"],
       "ownerBar": ["lang", "active"],
       "homeOf": ["board"],
+      "growthRow": ["lang", "tab"],
       "subRow": ["lang", "tab", "sub", "days", "agency"],
       "boardLink": ["tab", "days", "agency"]
     },
@@ -4647,6 +4658,23 @@
       "disclaimerText": ["lang"],
       "statusPills": ["o", "lang"],
       "offerRow": ["o", "lang"]
+    },
+    "services/platformSwitches.js": {
+      "state": ["pool"],
+      "save": ["pool", "input"],
+      "pause": ["pool", "isOwner", "send"]
+    },
+    "services/backupStatus.js": {
+      "cachedBackup": [],
+      "lastBackup": ["params"],
+      "STALE_HOURS": "Number"
+    },
+    "services/ownerSupport.js": {
+      "signOut": ["pool", "owner", "agencyId", "brokerId"],
+      "setPhone": ["pool", "owner", "agencyId", "brokerId", "phone"],
+      "refund": ["pool", "owner", "id"],
+      "paymentsCsv": ["pool"],
+      "receipt": ["pool", "id"]
     }
   },
   "invariant_variable_names": {

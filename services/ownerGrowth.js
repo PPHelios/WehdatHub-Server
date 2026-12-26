@@ -62,6 +62,7 @@ async function sources(pool, now) {
 function lost(kept, rows, now) {
   const month = Money.monthOf(now);
   const seen = new Map(rows.map((r) => [r.id, r.lastSeen]));
+  const why = new Map(rows.map((r) => [r.id, r.record?.leave_reason]));
   const done = new Set(kept.get(month).map((a) => a.id));
   const out = [];
   for (let i = 0; i < MONTHS; i++) {
@@ -70,7 +71,7 @@ function lost(kept, rows, now) {
     for (const a of left) {
       if (done.has(a.id)) continue;
       done.add(a.id);
-      out.push({ id: a.id, name: a.name, month: key, egp: a.egp, lastSeen: seen.get(a.id) || null });
+      out.push({ id: a.id, name: a.name, month: key, egp: a.egp, lastSeen: seen.get(a.id) || null, reason: why.get(a.id) || null });
     }
   }
   return out;

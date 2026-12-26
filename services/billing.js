@@ -451,7 +451,10 @@ async function paymentChannels(db) {
 }
 
 async function savePayTo(db, { instapay, bank }) {
-  await setSetting(db, "pay_to", { instapay: String(instapay || "").trim().slice(0, 120), bank: String(bank || "").trim().slice(0, 300) });
+  const before = await payTo(db);
+  const after = { instapay: String(instapay || "").trim().slice(0, 120), bank: String(bank || "").trim().slice(0, 300) };
+  await setSetting(db, "pay_to", after);
+  return { before, after };
 }
 
 // --- payments -------------------------------------------------------------------------------------------------------
@@ -760,6 +763,47 @@ async function updateBillingPermissions(db, owner, agencyId, { managerCanRenewPl
  * not beyond 4 extra seats in all, and not while a renewal waits (it was priced without them). { ok, payment, extraSeats } or { error }:
  * forbidden | invalid | not_found | pilot | lapsed | not_paid | limit | renewal_pending.
  */
+// What an owner can undo: the agency's plan fields just before and after a confirmed payment, kept on the payment itself.
+const UNDO_COLS = "plan, paid_until, next_plan, next_plan_from, extra_seats, pilot, grace_extra_until, locked_prices, lock_until, lock_before, price_lock_manual";
+const snapshot = async (db, agencyId) => (await db.query(`SELECT to_jsonb(x) AS s FROM (SELECT ${UNDO_COLS} FROM agencies WHERE id = $1) x`, [agencyId])).rows[0]?.s;
+const keepUndo = async (db, paymentId, agencyId, before) =>
+  db.query("UPDATE payments SET detail = coalesce(detail, '{}'::jsonb) || jsonb_build_object('undo', jsonb_build_object('before', $2::jsonb, 'after', $3::jsonb)) WHERE id = $1",
+    [paymentId, JSON.stringify(before), JSON.stringify(await snapshot(db, agencyId))]);
+
+/** The one payment of an agency that can still be undone: its last confirmed one, when it kept what was there before. */
+async function undoable(db, agencyId) {
+  const { rows } = await db.query("SELECT id, detail->'undo' AS undo FROM payments WHERE agency_id = $1 AND status = 'confirmed' ORDER BY confirmed_at DESC NULLS LAST, id DESC LIMIT 1", [agencyId]);
+  return rows[0]?.undo ? rows[0] : null;
+}
+
+/** The platform owner undoes a payment confirmed by mistake: it stops counting and the agency goes back to what it had before. */
+async function voidPayment(pool, id) {
+  const pid = /^\d{1,12}$/.test(String(id ?? "")) ? Number(id) : null;
+  if (!pid) return { error: "not_found" };
+  const { rows: meta } = await pool.query("SELECT agency_id FROM payments WHERE id = $1", [pid]);
+  if (!meta[0]) return { error: "not_found" };
+  const agencyId = meta[0].agency_id;
+  const out = await withTransaction(pool, async (client) => {
+    await client.query("SELECT 1 FROM agencies WHERE id = $1 FOR UPDATE", [agencyId]);
+    const last = await undoable(client, agencyId);
+    if (!last || Number(last.id) !== pid) return { error: "not_undoable" };
+    const same = await client.query(
+      `SELECT 1 FROM agencies a, jsonb_populate_record(NULL::agencies, $2::jsonb) w WHERE a.id = $1
+          AND (a.plan, a.paid_until, a.extra_seats, a.next_plan) IS NOT DISTINCT FROM (w.plan, w.paid_until, w.extra_seats, w.next_plan)`,
+      [agencyId, JSON.stringify(last.undo.after)]
+    );
+    if (!same.rows[0]) return { error: "not_undoable" };
+    await client.query(
+      `UPDATE agencies SET (${UNDO_COLS}) = (SELECT ${UNDO_COLS} FROM jsonb_populate_record(NULL::agencies, $2::jsonb)), updated_at = NOW() WHERE id = $1`,
+      [agencyId, JSON.stringify(last.undo.before)]
+    );
+    const { rows } = await client.query("UPDATE payments SET status = 'cancelled', cancel_reason = 'voided' WHERE id = $1 RETURNING *", [pid]);
+    return { ok: true, payment: rows[0] };
+  });
+  if (out.ok) forgetPlanState(agencyId);
+  return out;
+}
+
 async function addExtraSeats(pool, owner, agencyId, seats, { now = new Date() } = {}) {
   if (!require("./dashboards").isOwner(owner)) return { error: "forbidden" };
   const n = Number(seats);
@@ -777,6 +821,7 @@ async function addExtraSeats(pool, owner, agencyId, seats, { now = new Date() } 
     const monthsLeft = Math.min(60, Math.max(1, Math.ceil((new Date(agency.paid_until) - now) / DAY / 30)));
     const amount = Plans.EXTRA_SEAT.priceEgp * n * monthsLeft;
     const detail = JSON.stringify({ seats: n, perSeat: Plans.EXTRA_SEAT.priceEgp, monthsLeft, credits: Plans.EXTRA_SEAT.credits * n, before: Number(agency.extra_seats || 0), paid_until: agency.paid_until });
+    const before = await snapshot(client, agencyId);
     let payment = null;
     for (let i = 0; i < 5 && !payment; i++) {
       const { rows } = await client.query(
@@ -788,6 +833,7 @@ async function addExtraSeats(pool, owner, agencyId, seats, { now = new Date() } 
     }
     if (!payment) throw new Error("Could not allocate a payment reference");
     const { rows: a } = await client.query("UPDATE agencies SET extra_seats = extra_seats + $2, updated_at = NOW() WHERE id = $1 RETURNING extra_seats", [agencyId, n]);
+    await keepUndo(client, payment.id, agencyId, before);
     return { ok: true, payment, extraSeats: a[0].extra_seats };
   });
 }
@@ -913,6 +959,7 @@ async function extendPaid(pool, owner, agencyId, { months, amount, gift = false 
     // With a smaller plan paid and waiting, added months come after it starts: they are that plan's.
     const extended = agency.next_plan && new Date(agency.next_plan_from) > now ? agency.next_plan : planIdOf(agency, now);
     const start = new Date(Math.max(agency.paid_until ? new Date(agency.paid_until).getTime() : 0, now.getTime()));
+    const before = await snapshot(client, agencyId);
     const { rows: a } = await client.query(
       `UPDATE agencies SET paid_until = $2::timestamptz + make_interval(months => $3), grace_extra_until = NULL, updated_at = NOW()
         WHERE id = $1 RETURNING id, name, plan, paid_until`,
@@ -929,6 +976,7 @@ async function extendPaid(pool, owner, agencyId, { months, amount, gift = false 
     }
     if (!payment) throw new Error("Could not allocate a payment reference");
     await keepTerms(client, payment.id, extended);
+    await keepUndo(client, payment.id, agencyId, before);
     return { ok: true, payment, agency: a[0] };
   });
   if (out.ok) forgetPlanState(agencyId);
@@ -942,7 +990,9 @@ async function paymentsOf(db, agencyId, { limit = 20 } = {}) {
 
 async function pendingPayments(db) {
   const { rows } = await db.query(
-    `SELECT p.*, a.name AS agency_name, a.is_test, EXISTS (SELECT 1 FROM payment_proofs x WHERE x.payment_id = p.id) AS has_image FROM payments p JOIN agencies a ON a.id = p.agency_id
+    `SELECT p.*, a.name AS agency_name, a.is_test, EXISTS (SELECT 1 FROM payment_proofs x WHERE x.payment_id = p.id) AS has_image,
+            coalesce(p.proof_ref <> '' AND EXISTS (SELECT 1 FROM payments o WHERE o.id <> p.id AND o.proof_ref = p.proof_ref AND o.status IN ('pending', 'confirmed')), false) AS ref_used
+       FROM payments p JOIN agencies a ON a.id = p.agency_id
       WHERE p.status = 'pending' ORDER BY p.created_at`
   );
   return rows;
@@ -989,6 +1039,7 @@ async function confirmPayment(pool, id, { now = new Date(), received = null, all
     const over = before ? await seatsOver(client, before, was, p.plan, paidSeats) : null;
     if (over) return { ...over, payment: p };
     if (p.kind === "plan" && p.detail?.locked && !lockOf(before, now)) return { error: "lock_gone" };
+    const undo = await snapshot(client, p.agency_id);
     const { rows: done } = await client.query("UPDATE payments SET status = 'confirmed', confirmed_at = $2, received_egp = $3 WHERE id = $1 RETURNING *", [id, now.toISOString(), got ? Number(got) : null]);
     if (isPlan || p.kind === "upgrade") await keepTerms(client, id, p.plan);
     let agency;
@@ -1048,6 +1099,7 @@ async function confirmPayment(pool, id, { now = new Date(), received = null, all
     } else {
       agency = await agencyRow(client, p.agency_id);
     }
+    await keepUndo(client, done[0].id, p.agency_id, undo);
     return { ok: true, payment: done[0], agency, referral, restored };
   });
   if (out.ok) {
@@ -1338,7 +1390,7 @@ async function lapsedForNotices(db, { now = new Date() } = {}) {
   return agencyRows(db, rows.map((r) => r.id));
 }
 
-module.exports = { CLOSED_SQL,
+module.exports = { voidPayment, undoable, CLOSED_SQL,
   GRACE_EXTEND_DAYS,
   LADDER,
   LAPSED,

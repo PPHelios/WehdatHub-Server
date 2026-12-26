@@ -11,6 +11,7 @@ const { switchField } = require("./switches");
 const Phone = require("../../domain/phone");
 const Plans = require("../../domain/plans");
 const { SOURCES } = require("../../services/trialSignup");
+const { LEAVE_REASONS } = require("../../services/ownerAgencies");
 const { L } = require("../../lib/copy");
 const { T, word, num, egp, counted, dayText, shortDay, planName, reasonText } = require("./ownerText");
 
@@ -32,7 +33,7 @@ ${UI.card({ title: T(lang, "planMoney"), id: "plan-money", body: html`${UI.kv([
     [T(lang, "plan"), html`${planName(lang, a.plan)} · ${word(lang, "src", a.source)}${a.nextPlan ? html`<div class="ui-small muted" data-next-plan>${L(lang, `${planName(lang, a.nextPlan)} هتبدأ يوم ${day(a.nextPlanFrom)}`, `${planName(lang, a.nextPlan)} starts on ${day(a.nextPlanFrom)}`)}</div>` : ""}`],
     ...(a.until ? [[L(lang, "لحد", "Until"), dayText(lang, a.until)]] : []),
     [T(lang, "monthlyValue"), egp(lang, a.monthlyEgp)], [T(lang, "paid30"), egp(lang, a.paidEgp30)], [T(lang, "paidAll"), egp(lang, a.paidEgpAll)], [T(lang, "ai30"), egp(lang, a.aiEgp30)]
-  ])}${a.payments.length ? html`<details><summary>${T(lang, "payments")}</summary>${UI.table({ head: payHeads, body: a.payments.map((p) => html`<tr><td class="primary">${Pages.paymentWhat(p, lang)}</td><td class="num" data-label="${payHeads[1]}">${egp(lang, p.amountEgp)}</td><td data-label="${payHeads[2]}">${word(lang, "st", p.status)}</td><td data-label="${payHeads[3]}">${dayText(lang, p.at)}</td></tr>`) })}</details>` : ""}` })}
+  ])}${a.payments.length ? html`<details><summary>${T(lang, "payments")}</summary>${UI.table({ head: payHeads, body: a.payments.map((p) => html`<tr><td class="primary">${Pages.paymentWhat(p, lang)}</td><td class="num" data-label="${payHeads[1]}">${egp(lang, p.amountEgp)}</td><td data-label="${payHeads[2]}">${word(lang, "st", p.status)}</td><td data-label="${payHeads[3]}">${dayText(lang, p.at)}${p.status === "confirmed" ? html` <a href="/app/owner/payments/${p.id}/receipt" target="_blank" rel="noopener">${T(lang, "receipt")}</a><form method="post" action="/app/owner/payments/${p.id}/refund" data-confirm="${T(lang, "refundAsk")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: T(lang, "refundPay") })}</form>` : ""}</td></tr>`) })}</details>` : ""}${a.undoId ? html`<form method="post" action="/app/owner/payments/${a.undoId}/undo" data-confirm="${T(lang, "undoAsk")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: T(lang, "undoPay") })}</form>` : ""}` })}
 ${UI.card({ title: T(lang, "usage"), id: "usage", body: html`<p>${[T(lang, "people", { a: num(a.activeWeek), b: num(a.brokers) }), counted(lang, a.units, "unit"), T(lang, "leads30", { n: counted(lang, a.leads30, "lead") })].join(" · ")}</p>
   <p class="ui-chart-title">${T(lang, "days14")}</p>${a.days.some((d) => d.n) ? Charts.columns(a.days.map((d) => ({ day: shortDay(lang, d.day), n: d.n })), "n", { title: T(lang, "days14"), name: "agency-days", heads: [L(lang, "اليوم", "Day"), L(lang, "خطوات", "Actions")], lang }) : html`<p class="muted">${T(lang, "noUse")}</p>`}
   <details><summary>${T(lang, "byAction")}</summary>${UI.table({ head: useHeads, body: a.actions.map((x) => html`<tr data-action-count="${x.id}"><td class="primary">${word(lang, "act", x.id)}</td><td class="num" data-label="${useHeads[1]}">${num(x.week)}</td><td class="num" data-label="${useHeads[2]}">${num(x.prevWeek)}</td></tr>`) })}</details>` })}
@@ -41,10 +42,12 @@ ${a.errors.length ? html`<h2 id="errors">${T(lang, "errorsHit")}</h2><div class=
 }
 
 /** The people of the agency with their last visit (null when the numbers did not load). */
-function teamCard(team, people, lang) {
+function teamCard(team, people, lang, agencyId) {
   const seen = new Map((people || []).map((p) => [p.id, p.lastActive]));
   const role = (r) => word(lang, "role", r === "admin" ? "manager" : r);
-  return UI.card({ title: T(lang, "team"), id: "team", cls: "list", body: team.length ? html`<ul class="rows">${team.map((b) => html`<li class="listrow">${b.name} <span class="muted ui-small">${role(b.role)}</span>${!b.is_active ? Kit.tag({ text: L(lang, "مقفول", "Off"), tone: "bad" }) : people ? html`<b class="muted ui-small">${seen.get(b.id) ? T(lang, "lastSeen", { d: dayText(lang, seen.get(b.id)) }) : T(lang, "neverActive")}</b>` : ""}</li>`)}</ul>` : html`<p class="muted">${T(lang, "noPeople")}</p>` });
+  return UI.card({ title: T(lang, "team"), id: "team", cls: "list", body: team.length ? html`<ul class="rows">${team.map((b) => html`<li class="listrow">${b.name} <span class="muted ui-small">${role(b.role)}</span>${!b.is_active ? Kit.tag({ text: L(lang, "مقفول", "Off"), tone: "bad" }) : people ? html`<b class="muted ui-small">${seen.get(b.id) ? T(lang, "lastSeen", { d: dayText(lang, seen.get(b.id)) }) : T(lang, "neverActive")}</b>` : ""}${b.is_active ? html`<details><summary>${L(lang, "دعم", "Support")}</summary>
+    <form method="post" action="/app/owner/agencies/${agencyId}/people/${b.id}/sign-out">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: T(lang, "signOutBtn") })}</form>
+    <form method="post" action="/app/owner/agencies/${agencyId}/people/${b.id}/phone" class="row" data-confirm="${T(lang, "phoneBtn")}؟"><input name="phone" inputmode="tel" required aria-label="${T(lang, "phoneNew")}" placeholder="01xxxxxxxxx">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: T(lang, "phoneBtn") })}</form></details>` : ""}</li>`)}</ul>` : html`<p class="muted">${T(lang, "noPeople")}</p>` });
 }
 
 /** What the owner can change. `a` = services/ownerAgencies.js get(). */
@@ -56,6 +59,16 @@ function controls(a, lang, founding) {
   </form>
   <form method="post" action="/app/owner/agencies/${a.id}/source" class="stack">
     ${Kit.select({ name: "source", label: T(lang, "source"), value: a.signup_source || "", options: [["", word(lang, "so", "unknown")], ...SOURCES.map((s) => [s, word(lang, "so", s)])] })}${save()}
+  </form>
+  <form method="post" action="/app/owner/agencies/${a.id}/leave-reason" class="stack">
+    ${Kit.select({ name: "reason", label: T(lang, "leaveWhy"), value: a.leave_reason || "", options: [["", "—"], ...LEAVE_REASONS.map((r) => [r, word(lang, "why", r)])] })}${save()}
+  </form>
+</section>
+<section class="ui-card stack" id="message"><h2>${L(lang, "رسالة للمديرين", "Message its managers")}</h2>
+  <form method="post" action="/app/owner/agencies/${a.id}/message" class="stack" data-confirm="${L(lang, `تبعت الرسالة لمديرين ${a.name}؟`, `Send this to ${a.name}'s managers?`)}">
+    <label>${L(lang, "العنوان", "Title")}<input name="title" required maxlength="120"></label>
+    <label>${L(lang, "التفاصيل (اختياري)", "Details (optional)")}<textarea name="body" rows="3" maxlength="600"></textarea></label>
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "ابعت", "Send") })}
   </form>
 </section>
 <section class="ui-card stack" id="plan"><h2>${T(lang, "changePlan")}</h2>

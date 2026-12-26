@@ -207,6 +207,9 @@ async function pendingRequests(db) {
 async function grant(db, agencyId, credits, { note = null, now = new Date() } = {}) {
   const n = Math.round(Number(credits));
   if (!Number.isFinite(n) || n < 1 || n > 1000000) return { error: "credits" };
+  // The same grant twice within a minute is one press sent twice.
+  const { rows } = await db.query("SELECT 1 FROM credit_grants WHERE agency_id = $1 AND credits = $2 AND coalesce(note, '') = coalesce($3, '') AND created_at >= now() - interval '60 seconds' LIMIT 1", [agencyId, n, note]);
+  if (rows[0]) return { ok: true, duplicate: true };
   await db.query("INSERT INTO credit_grants (agency_id, month, credits, note) VALUES ($1, $2, $3, $4)", [agencyId, monthKey(now), n, note]);
   return { ok: true };
 }
@@ -446,4 +449,18 @@ function marginOf({ priceEgp, cost }) {
   return priceEgp > 0 ? Math.round((1 - cost / priceEgp) * 100) : null;
 }
 
-module.exports = { OLD_FLYER_CREDITS, parsePrices, pricesText, costOf, ownerOverview, savePlans, saveBundles, saveActionsAndRates, COST_KEY, COST_DEFAULT, requestMore, requestsOf, pendingRequests, grant, decideRequest, monthKey, refresh, ensureFresh, FX_DEFAULT, FX_KEY, planningRate, plans, planById, bundles, actions, actionMap, creditsFor, usedThisMonth, poolFor, marginOf };
+/** Agencies (not test ones) that used at least SYSTEM_ALERT_QUOTA_PCT of this month's credits. One pool read per agency. */
+async function nearLimit(db, { now = new Date(), pct = require("./systemAlerts").limits().quotaPct } = {}) {
+  const { rows } = await db.query("SELECT id, name, plan FROM agencies WHERE NOT is_test");
+  const out = [];
+  for (const a of rows) {
+    const total = (await poolFor(db, a.id, a.plan, { now })).total;
+    if (!(total > 0)) continue;
+    const used = await usedThisMonth(db, a.id, { now });
+    const share = Math.round((100 * used) / total);
+    if (share >= pct) out.push({ id: a.id, name: a.name, used, total, pct: share });
+  }
+  return out;
+}
+
+module.exports = { nearLimit, OLD_FLYER_CREDITS, parsePrices, pricesText, costOf, ownerOverview, savePlans, saveBundles, saveActionsAndRates, COST_KEY, COST_DEFAULT, requestMore, requestsOf, pendingRequests, grant, decideRequest, monthKey, refresh, ensureFresh, FX_DEFAULT, FX_KEY, planningRate, plans, planById, bundles, actions, actionMap, creditsFor, usedThisMonth, poolFor, marginOf };

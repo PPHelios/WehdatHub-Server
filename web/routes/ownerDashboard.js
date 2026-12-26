@@ -37,6 +37,10 @@ const PlaceReview = require("../../services/placeReview");
 const PriceReading = require("../../services/priceReading");
 const Referrals = require("../../services/referrals");
 const Signup = require("../../services/signup");
+const ErrorReports = require("../../lib/errorReports");
+const Switches = require("../../services/platformSwitches");
+const Support = require("../../services/ownerSupport");
+const Backups = require("../../services/backupStatus");
 const WaIntake = require("../../services/waIntake");
 const WaUsage = require("../../services/waUsage");
 const Phone = require("../../domain/phone");
@@ -124,6 +128,7 @@ function register(web, { pool, page }) {
     referrals: ({ part, lang }) => [part("referrals", async () => Sections.referralsSection(await Referrals.overview(pool), lang))],
     announce: ({ part, lang, req }) => [part("announce", async () => Sections.announceSection(slice(req, "log", await OwnerAgencies.auditLog(pool), "owner-log", lang), lang))],
     settings: ({ part, lang, targets }) => [
+      part("service", async () => Sections.serviceSection(await Switches.state(pool), await Backups.lastBackup(), lang)),
       part("signup", async () => Sections.signupSettingsSection(await Signup.trialSettings(pool), lang)),
       part("payment-settings", async () => { const [channels, payTo] = await Promise.all([Billing.paymentChannels(pool), Billing.payTo(pool)]); return Sections.paymentSettingsSection({ channels, payTo }, lang); }),
       part("targets", async () => Pages.targetsCard(await OwnerToday.targets(pool), lang, targets)),
@@ -177,8 +182,9 @@ function register(web, { pool, page }) {
       const state = req.query.state === "closed" ? "closed" : "open";
       return Pages.problems(await OwnerProblems.list(pool, { state, kind: kind || null }), { kind, state }, lang);
     })],
-    growth: ({ part, lang }) => [part("growth", async () => Pages.growth(await OwnerGrowth.load(pool), lang))],
+    growth: ({ part, lang }) => [OwnerBar.growthRow(lang, "growth"), part("growth", async () => Pages.growth(await OwnerGrowth.load(pool), lang))],
     quality: ({ part, lang }) => [
+      OwnerBar.growthRow(lang, "quality"),
       OwnerBar.subRow(lang, "quality", "now"),
       part("quality", async () => Pages.quality(await OwnerQuality.load(pool), lang)),
       part("jobs", async () => {
@@ -196,8 +202,11 @@ function register(web, { pool, page }) {
     const { tab, section = "", targets, receivedById = {} } = { ...(place.section && !place.tab ? { tab: "more" } : placeOfForm(req.path)), ...place };
     const body = await Promise.all(VIEWS[tab]({ req, lang, section, targets, receivedById, part: parts(req, lang) }));
     const title = section ? Pages.moreTitle(section, lang) : OwnerBar.tabTitle(lang, tab);
-    const back = section ? { href: "/app/owner?tab=more", label: OwnerBar.tabTitle(lang, "more") } : null;
-    return page(req, res, { title, nav: "owner", body: frame(lang, { tab, title, back, notice: notice || savedNotice(req, lang), body }) }, status);
+    // A section page sits under the tab that lists it.
+    const home = section ? Pages.tabOf(section) : tab;
+    const back = section ? { href: `/app/owner?tab=${home}`, label: OwnerBar.tabTitle(lang, home) } : null;
+    if (!section && ["agencies", "money", "problems", "growth"].includes(tab)) body.unshift(Pages.tabTools(lang, tab));
+    return page(req, res, { title, nav: "owner", body: frame(lang, { tab: home, title, back, notice: notice || savedNotice(req, lang), body }) }, status);
   };
   const ownerOnly = (handler) => async (req, res) => {
     if (!Dash.isOwner(req.session.broker)) return notFound(req, res, page);
@@ -261,7 +270,7 @@ function register(web, { pool, page }) {
     const insight = shared(OwnerInsight.insight(pool, id));
     const people = insight.then((x) => x.people, () => null);
     const body = html`${await part("agency", async () => AgencyView.insightSections(await insight, lang))}
-${AgencyView.teamCard(a.team, await people, lang)}
+${AgencyView.teamCard(a.team, await people, lang, a.id)}
 ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
     return page(req, res, { title: a.name, nav: "owner", body: frame(lang, { tab: "agencies", title: a.name, notice: notice || savedNotice(req, lang), body }) }, status);
   };
@@ -280,7 +289,7 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
   }));
   web.post("/owner/problems", ownerOnly(async (req, res, lang) => {
     const { key, state } = req.body;
-    const r = await OwnerProblems.setState(pool, req.session.broker, { key, state });
+    const r = await OwnerProblems.setState(pool, req.session.broker, { key, state, reply: req.body.reply });
     if (r.error) return ownerView(req, res, bad(r.error === "not_found" ? L(lang, "المشكلة دي مش موجودة.", "That problem is not there any more.") : L(lang, "اختار حالة صحيحة.", "Pick a valid status.")), r.error === "not_found" ? 404 : 422);
     const back = PROBLEM_BACK.test(req.body.back) ? req.body.back : "/app/owner?tab=problems";
     return res.redirect(303, `${back}${back.includes("?") ? "&" : "?"}saved=${state}`);
@@ -377,6 +386,21 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
   web.post("/owner/announce", ownerOnly(async (req, res, lang) => {
     const r = await OwnerAgencies.announce(pool, req.session.broker, { title: req.body.title, body: req.body.body });
     return ownerView(req, res, r.ok ? ok(L(lang, `الإعلان اتبعت لـ ${r.sent} مدير.`, `Sent to ${r.sent} managers.`) + (r.failed ? L(lang, ` ${r.failed} ما وصلتلهمش.`, ` ${r.failed} did not get it.`) : "")) : bad(L(lang, "اكتب عنوان.", "Type a title.")), r.ok ? 200 : 422);
+  }));
+
+  web.post("/owner/agencies/:id/message", ownerOnly(async (req, res, lang) => {
+    const id = uuidParam(req);
+    const r = id ? await OwnerAgencies.announce(pool, req.session.broker, { title: req.body.title, body: req.body.body, agencyId: id }) : { error: "not_found" };
+    if (r.error === "not_found") return notFound(req, res, page);
+    return agencyView(req, res, lang, r.ok ? ok(L(lang, `الرسالة اتبعتت لـ ${r.sent} مدير.`, `Sent to ${r.sent} managers.`)) : bad(L(lang, "اكتب عنوان.", "Write a title.")), r.ok ? 200 : 422);
+  }));
+
+  web.post("/owner/service", ownerOnly(async (req, res, lang) => {
+    const { id, agency_id } = req.session.broker;
+    const input = { maintenance: req.body.maintenance === "1", message: req.body.message, minAppVersion: req.body.minAppVersion };
+    await Audit.recordStrict(pool, { agencyId: agency_id, brokerId: id, action: "platform_switches", payload: input });
+    const r = await Switches.save(pool, input);
+    return ownerView(req, res, r.error ? bad(L(lang, "النسخة لازم تكون زي 1.2.0.", "The version must look like 1.2.0.")) : ok(L(lang, "اتحفظ.", "Saved.")), r.error ? 422 : 200, { tab: "more", section: "settings" });
   }));
 
   web.post("/owner/signup", ownerOnly(async (req, res, lang) => {
@@ -512,6 +536,54 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const id = idParam(req);
     const r = id ? await Billing.reopenPayment(pool, id) : { error: "not_expired" };
     return r.error ? ownerView(req, res, bad(["lock_gone", "account_closed", "plan_pending"].includes(r.error) ? errorText(r.error, lang) : L(lang, "الطلب ده مش منتهي.", "That request hasn't expired.")), 400) : ownerView(req, res, ok(L(lang, `${r.payment.reference} رجع للانتظار.`, `${r.payment.reference} is waiting again.`)));
+  }));
+
+  web.post("/owner/payments/:id/undo", ownerOnly(async (req, res, lang) => {
+    const id = idParam(req);
+    const r = id ? await OwnerAgencies.undoPayment(pool, req.session.broker, id) : { error: "not_found" };
+    if (r.error) return ownerView(req, res, bad(T(lang, "undoFail")), 409, { tab: "money" });
+    return res.redirect(303, `/app/owner/agencies/${r.payment.agency_id}?saved=1#plan-money`);
+  }));
+
+  web.post("/owner/agencies/:id/leave-reason", ownerOnly(async (req, res) => {
+    const id = uuidParam(req);
+    const r = id ? await OwnerAgencies.setLeaveReason(pool, req.session.broker, id, req.body.reason || null) : { error: "not_found" };
+    return r.error ? notFound(req, res, page) : res.redirect(303, `/app/owner/agencies/${id}?saved=1#control`);
+  }));
+
+  web.post("/owner/payments/:id/refund", ownerOnly(async (req, res, lang) => {
+    const id = idParam(req);
+    const r = id ? await Support.refund(pool, req.session.broker, id) : { error: "not_found" };
+    if (r.error) return notFound(req, res, page);
+    return res.redirect(303, `/app/owner/agencies/${r.payment.agency_id}?saved=1#plan-money`);
+  }));
+
+  web.get("/owner/payments.csv", ownerOnly(async (_req, res) => {
+    res.set({ "Content-Disposition": 'attachment; filename="payments.csv"', "Cache-Control": "private, no-store" }).type("text/csv; charset=utf-8");
+    return res.send(await Support.paymentsCsv(pool));
+  }));
+
+  web.get("/owner/payments/:id/receipt", ownerOnly(async (req, res, lang) => {
+    const id = idParam(req);
+    const p = id ? await Support.receipt(pool, id) : null;
+    if (!p) return notFound(req, res, page);
+    const rows = [[L(lang, "المرجع", "Reference"), p.reference], [L(lang, "الشركة", "Agency"), p.agency_name], [L(lang, "البيان", "For"), Pages.paymentWhat(p, lang)],
+      [L(lang, "المبلغ (ج.م)", "Amount (EGP)"), String(p.received_egp ?? p.amount_egp)], [L(lang, "التاريخ", "Date"), new Date(p.confirmed_at).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" })]];
+    return page(req, res, { title: L(lang, "إيصال دفع", "Payment receipt"), body: html`<section class="ui-card"><h2>${L(lang, "إيصال دفع — وحدات هب", "Payment receipt — Wehdat Hub")}</h2><table>${rows.map(([k, v]) => html`<tr><th>${k}</th><td dir="auto">${v}</td></tr>`)}</table><p class="muted">${L(lang, "ده مش فاتورة ضريبية.", "This is not a tax invoice.")}</p></section>` });
+  }));
+
+  web.post("/owner/agencies/:id/people/:person/sign-out", ownerOnly(async (req, res) => {
+    const id = uuidParam(req);
+    const r = id && UUID.test(req.params.person) ? await Support.signOut(pool, req.session.broker, id, req.params.person) : { error: "not_found" };
+    return r.error ? notFound(req, res, page) : res.redirect(303, `/app/owner/agencies/${id}?saved=1#team`);
+  }));
+
+  web.post("/owner/agencies/:id/people/:person/phone", ownerOnly(async (req, res, lang) => {
+    const id = uuidParam(req);
+    const r = id && UUID.test(req.params.person) ? await Support.setPhone(pool, req.session.broker, id, req.params.person, req.body.phone) : { error: "not_found" };
+    if (r.error === "not_found") return notFound(req, res, page);
+    if (r.error) return agencyView(req, res, lang, bad(T(lang, "phoneFail")), 422);
+    return res.redirect(303, `/app/owner/agencies/${id}?saved=1#team`);
   }));
 
   web.get("/owner/payments/:id/proof", ownerOnly(async (req, res) => {
@@ -667,7 +739,14 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
   }));
 
   web.post("/owner/pay-to", ownerOnly(async (req, res, lang) => {
-    await Billing.savePayTo(pool, { instapay: req.body.instapay, bank: req.body.bank });
+    // Where agencies send their money: only from a fresh sign-in, with the old and new value kept and the owner told.
+    if (Date.now() - new Date(req.session.signedInAt).getTime() > 30 * 60 * 1000) {
+      return ownerView(req, res, bad(L(lang, "لأمانك، اخرج وادخل تاني وبعدين غيّر بيانات الدفع.", "For your safety, sign out and in again, then change the payment details.")), 403, { tab: "more", section: "settings" });
+    }
+    const { id, agency_id } = req.session.broker;
+    const change = await Billing.savePayTo(pool, { instapay: req.body.instapay, bank: req.body.bank });
+    await Audit.record(pool, { agencyId: agency_id, brokerId: id, action: "pay_to_changed", payload: change });
+    ErrorReports.alertOwner("Warning: the payment details agencies transfer to were changed. If this was not you, check them now.", { category: "security", pool }).catch(() => {});
     return ownerView(req, res, ok(L(lang, "اتحفظ.", "Saved.")));
   }));
 }
