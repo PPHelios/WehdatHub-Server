@@ -281,8 +281,8 @@ circle.mp-mc{fill:var(--mp-mc);stroke:none}circle.mp-mf{fill:var(--mp-mf);stroke
 .mp-reset[hidden]{display:none}
 .mp-reset{min-height:38px}
 /* v7 plans */
-.bill{display:inline-flex;background:var(--card);border:1.5px solid var(--line-2);border-radius:18px;padding:5px;gap:4px;margin-block-end:30px;max-width:100%;box-shadow:0 10px 30px -18px var(--shd)}
-.bill button{min-height:48px;padding:6px 20px;border-radius:13px;font-size:15.5px;font-weight:600;color:var(--ink);display:inline-flex;gap:9px;align-items:center;justify-content:center;transition:background .25s var(--ease),color .2s,box-shadow .25s}
+.bill{display:inline-flex;align-items:stretch;overflow:hidden;background:var(--card);border:1.5px solid var(--line-2);border-radius:18px;padding:5px;gap:4px;margin-block-end:30px;max-width:100%;box-shadow:0 10px 30px -18px var(--shd)}
+.bill button{min-height:48px;padding:6px 20px;border-radius:13px;font-size:15.5px;font-weight:600;color:var(--ink);display:inline-flex;gap:9px;align-items:center;justify-content:center;white-space:nowrap;transition:background .25s var(--ease),color .2s,box-shadow .25s}
 .bill button[aria-selected=true]{background:var(--mint);color:var(--on-mint);box-shadow:0 8px 20px -8px color-mix(in srgb,var(--mint) 70%,transparent)}
 .dsc{font-style:normal;font-size:11.5px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:#F2C04E;color:#2b1d00;white-space:nowrap}
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:22px;max-width:1180px;padding-block-start:18px;align-items:stretch}
@@ -375,8 +375,8 @@ html[dir=rtl] .gt-bar i{--so:right center}
 /* unit card (app search results look) */
 /* client phone overlay inside the link demo */
 /* credit bundles: amount + price, no dot */
-.bun .bn{display:inline-flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:6px 8px 6px 14px;background:var(--card-2);font-variant-numeric:tabular-nums}
-.bn-c{font-size:14px;color:var(--muted)}
+.bun .bn{display:inline-flex;align-items:center;flex:none;max-width:100%;gap:12px;border:1px solid var(--line);border-radius:14px;padding:6px 8px 6px 14px;background:var(--card-2);font-variant-numeric:tabular-nums}
+.bn-c{font-size:14px;color:var(--muted);white-space:nowrap}
 .bn-p{font-size:14.5px;font-weight:700;padding:3px 12px;border-radius:999px;background:var(--mint);color:var(--on-mint);white-space:nowrap}
 /* nav fit */
 @media(max-width:980px){
