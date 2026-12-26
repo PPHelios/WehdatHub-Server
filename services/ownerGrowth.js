@@ -77,10 +77,55 @@ function lost(kept, rows, now) {
   return out;
 }
 
-async function load(pool, { now = new Date(), rows = null } = {}) {
-  const data = rows || (await Insight.rows(pool, { now }));
-  const [f, s, src, kept] = await Promise.all([funnel(pool, now), staying(pool, now), sources(pool, now), Money.months(pool, data, { since: Money.shiftMonth(Money.monthOf(now), -MONTHS), now })]);
-  return { funnel: f, staying: s, sources: src, lost: lost(kept, data, now) };
+/** New approved agencies (last 90 days) missing their first unit, first lead, or second teammate. */
+async function featureDropoff(pool, now) {
+  const { rows: [r] } = await pool.query(
+    `SELECT count(*)::int AS total,
+            count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM listings l WHERE l.agency_id = a.id AND l.deleted_at IS NULL))::int AS no_unit,
+            count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM leads x WHERE x.agency_id = a.id))::int AS no_lead,
+            count(*) FILTER (WHERE (SELECT count(*) FROM brokers b WHERE b.agency_id = a.id AND b.is_active) < 2)::int AS single_seat
+       FROM agencies a
+      WHERE a.approval = 'approved' AND NOT a.is_test
+        AND coalesce(a.signed_up_at, a.created_at) >= $1 AND coalesce(a.signed_up_at, a.created_at) <= $2`,
+    [new Date(now.getTime() - 90 * DAY).toISOString(), now.toISOString()]
+  );
+  const total = r?.total || 0;
+  const pct = (n) => (total ? Math.round((100 * n) / total) : 0);
+  return { total, noUnit: r?.no_unit || 0, noUnitPct: pct(r?.no_unit || 0), noLead: r?.no_lead || 0, noLeadPct: pct(r?.no_lead || 0), singleSeat: r?.single_seat || 0, singleSeatPct: pct(r?.single_seat || 0) };
 }
 
-module.exports = { funnel, staying, sources, lost, load };
+/** Counts of leave_reason across non-test agencies that recorded one. */
+async function churnReasons(pool) {
+  const { rows } = await pool.query(
+    `SELECT leave_reason AS reason, count(*)::int AS count
+       FROM agencies WHERE NOT is_test AND leave_reason IS NOT NULL
+      GROUP BY 1 ORDER BY count DESC, 1`
+  );
+  return rows;
+}
+
+/** Trial sign-ups and conversions to paid in the last 90 days, grouped by current plan. */
+async function trialByPlan(pool, now) {
+  const { rows } = await pool.query(
+    `SELECT a.plan, count(*)::int AS signups,
+            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND p.amount_egp > 0))::int AS paid
+       FROM agencies a
+      WHERE a.approval = 'approved' AND NOT a.is_test AND a.trial_ends_at IS NOT NULL
+        AND coalesce(a.signed_up_at, a.created_at) >= $1 AND coalesce(a.signed_up_at, a.created_at) <= $2
+      GROUP BY 1 ORDER BY signups DESC, 1`,
+    [new Date(now.getTime() - 90 * DAY).toISOString(), now.toISOString()]
+  );
+  return rows;
+}
+
+async function load(pool, { now = new Date(), rows = null } = {}) {
+  const data = rows || (await Insight.rows(pool, { now }));
+  const [f, s, src, kept, dropoff, reasons, byPlan] = await Promise.all([
+    funnel(pool, now), staying(pool, now), sources(pool, now),
+    Money.months(pool, data, { since: Money.shiftMonth(Money.monthOf(now), -MONTHS), now }),
+    featureDropoff(pool, now), churnReasons(pool), trialByPlan(pool, now)
+  ]);
+  return { funnel: f, staying: s, sources: src, lost: lost(kept, data, now), dropoff, churnReasons: reasons, trialByPlan: byPlan };
+}
+
+module.exports = { funnel, staying, sources, lost, featureDropoff, churnReasons, trialByPlan, load };

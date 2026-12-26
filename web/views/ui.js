@@ -41,9 +41,9 @@ function amountBar(label, value, peak) {
   return html`<span class="ui-amount">${label}${peak > 0 ? html`<progress aria-hidden="true" max="${peak}" value="${Math.max(0, value)}"></progress>` : ""}</span>`;
 }
 
-/** A table that turns into cards on a phone: head = column labels (rows put the same label in data-label on each non-primary td). */
+/** A table that turns into cards on a phone: head = column labels or { text, num } (rows put the same label in data-label on each non-primary td). */
 function table({ head = [], body, foot = "" }) {
-  return html`<div class="ui-table-wrap" tabindex="0"><table class="ui-table">${head.length ? html`<thead><tr>${head.map((h) => html`<th scope="col">${h}</th>`)}</tr></thead>` : ""}<tbody>${body}</tbody>${foot ? html`<tfoot>${foot}</tfoot>` : ""}</table></div>`;
+  return html`<div class="ui-table-wrap" tabindex="0"><table class="ui-table">${head.length ? html`<thead><tr>${head.map((h) => (h && typeof h === "object" && "text" in h ? html`<th scope="col"${h.num ? html` class="num"` : ""}>${h.text}</th>` : html`<th scope="col">${h}</th>`))}</tr></thead>` : ""}<tbody>${body}</tbody>${foot ? html`<tfoot>${foot}</tfoot>` : ""}</table></div>`;
 }
 
 /** Both chart builders are the owner board's (views/charts.js): role=img with the real values, a values table, "" below two points. */

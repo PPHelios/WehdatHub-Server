@@ -12,7 +12,7 @@ const { withTransaction, logOperation } = require("../lib/db");
 const Vis = require("../lib/visibility");
 
 const DAY = 86400000;
-const ACTIONS = ["owner_plan", "owner_extend", "owner_deletion", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_price_lock", "owner_prices", "owner_bundles", "owner_extra_seats", "owner_analytics", "owner_undo_payment", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
+const ACTIONS = ["owner_plan", "owner_extend", "owner_deletion", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_price_lock", "owner_prices", "owner_bundles", "owner_extra_seats", "owner_analytics", "owner_undo_payment", "owner_sign_out", "owner_phone", "owner_refund", "owner_leave_reason", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
 // The first agencies on the Founding Partner list (flag set here; the extras are operational: no setup fee, migration help).
 const FOUNDING_MAX = 20;
 // Why an agency stopped, as the owner heard it.
@@ -74,6 +74,7 @@ async function undoPayment(pool, owner, id) {
 async function setLeaveReason(pool, owner, agencyId, reason) {
   if (reason !== null && !LEAVE_REASONS.includes(reason)) return { error: "invalid", field: "reason" };
   const { rowCount } = await pool.query("UPDATE agencies SET leave_reason = $2, updated_at = now() WHERE id = $1", [agencyId, reason]);
+  if (rowCount) logOperation(pool, { agency_id: agencyId, broker_id: owner.id, operation_type: "owner_leave_reason", status: "success", metadata: { reason } });
   return rowCount ? { ok: true } : { error: "not_found" };
 }
 

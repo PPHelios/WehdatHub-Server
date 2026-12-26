@@ -137,7 +137,7 @@ async function list(pool, { filter = "all", q = "", now = new Date(), data = nul
   return { items, counts: Object.fromEntries(Object.keys(FILTERS).filter((f) => f !== "low_credits" || id === f).map((f) => [f, all.filter((r) => keeps(f, r)).length])) };
 }
 
-const paymentRow = (p) => ({ id: String(p.id), kind: p.kind, plan: p.plan || null, months: p.months, amountEgp: Number(p.received_egp ?? p.amount_egp), status: p.status, at: iso(p.confirmed_at || p.created_at), proofRef: p.proof_ref || null, reported: Boolean(p.proof_at) });
+const paymentRow = (p) => ({ id: String(p.id), kind: p.kind, plan: p.plan || null, months: p.months, amountEgp: Number(p.received_egp ?? p.amount_egp), status: p.status, gift: Boolean(p.gift), at: iso(p.confirmed_at || p.created_at), proofRef: p.proof_ref || null, reported: Boolean(p.proof_at) });
 
 /** One agency in depth (the agency page): its row plus people, main actions, 14 days, open errors, money and who to call. null when unknown. */
 async function insight(pool, agencyId, { now = new Date() } = {}) {

@@ -35,9 +35,12 @@ async function setPhone(pool, owner, agencyId, brokerId, phone) {
   return out;
 }
 
-/** The money of a confirmed payment was given back: it stops counting. The agency's plan is not changed. */
+/** The money of a confirmed non-gift payment was given back: it stops counting. The agency's plan is not changed. */
 async function refund(pool, owner, id) {
-  const { rows } = await pool.query("UPDATE payments SET status = 'cancelled', cancel_reason = 'refunded' WHERE id = $1 AND status = 'confirmed' RETURNING *", [id]);
+  const { rows: [cur] } = await pool.query("SELECT status, gift FROM payments WHERE id = $1", [id]);
+  if (!cur || cur.status !== "confirmed") return { error: "not_found" };
+  if (cur.gift) return { error: "gift" };
+  const { rows } = await pool.query("UPDATE payments SET status = 'cancelled', cancel_reason = 'refunded' WHERE id = $1 AND status = 'confirmed' AND NOT gift RETURNING *", [id]);
   if (!rows[0]) return { error: "not_found" };
   require("../lib/planGuard").forget(rows[0].agency_id);
   note(pool, owner, rows[0].agency_id, "owner_refund", { reference: rows[0].reference, amount_egp: rows[0].amount_egp });
