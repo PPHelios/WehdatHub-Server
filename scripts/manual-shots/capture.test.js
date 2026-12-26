@@ -40,7 +40,7 @@ const SHOTS = [
   S("record-deal--step-2", "manager", "deals/new"),
   S("record-deal--step-3", "manager", "deals/{deal}"),
   S("record-deal--step-4", "manager", "deals/{deal}", ["تصحيح (للمدير)", "Correction (manager)"]),
-  S("record-deal--step-5", "manager", "deals/cash?metric=received"),
+  S("record-deal--step-5", "manager", "deals/cash?metric=received&from=2026-12-01&to=2026-12-26"),
   S("today-follow-ups--step-1", "broker", ""),
   S("today-follow-ups--step-2", "manager", "leads"),
   S("today-follow-ups--step-3", "broker", "leads/{lead}"),
@@ -86,7 +86,7 @@ const SHOTS = [
   S("add-edit-unit--step-5", "manager", "units/{unit}/edit", ["المالك والصور", "Owner and photos"], ["تليفون المالك *", "Owner phone *"]),
   S("add-edit-unit--step-6", "manager", "units/{unit}/edit", ["حفظ التعديلات", "Save changes"]),
   S("search-units--step-2", "broker", "search?q=apartment"),
-  S("search-units--step-3", "broker", "search?q=apartment", ["tap:تعديل البحث", "tap:Refine search"]),
+  S("search-units--step-3", "broker", "search?q=apartment", ["tap:الفلاتر", "tap:Filters"]),
   S("to-review--step-2", "broker", "review"),
   S("to-review--step-4", "broker", "review", ["افصل أو ادمج", "Split or merge"])
 ];
@@ -136,7 +136,7 @@ test("retake the manual screenshots", async () => {
       const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 });
       await ctx.addCookies([{ name: "aq_sid", value: sid, domain: "127.0.0.1", path: "/" }]);
       const pg = await ctx.newPage();
-      for (const shot of SHOTS.filter((s) => s.who === who && /^(add-edit-unit|search-units|record-deal--step-5)/.test(s.name))) {
+      for (const shot of SHOTS.filter((s) => s.who === who && /^(search-units--step-3|record-deal--step-5)/.test(s.name))) {
         const name = `${shot.name}.${lang}`;
         try {
           const path = shot.path.replace(/\{(\w+)\}/g, (_, k) => ids[k]);
