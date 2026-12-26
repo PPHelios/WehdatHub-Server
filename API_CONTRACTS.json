@@ -3900,6 +3900,10 @@
     "web/views/searchHelp.js": {
       "searchHelpContent": ["lang", "broker"]
     },
+    "web/views/subscriptionGuide.js": {
+      "subscriptionGuide": ["lang", "trials"],
+      "openTrials": ["db"]
+    },
     "web/views/switches.js": {
       "switchField": ["params"],
       "choiceField": ["params"]
