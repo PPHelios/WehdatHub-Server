@@ -1,0 +1,42 @@
+id sheet: column "list_id" does not exist
+id owner: relation "owners" does not exist
+today-follow-ups--step-2.ar: no "ليدز جديدة تكلمها"
+prepare-ad--step-5.ar: no "جهّز إعلان"
+work-cold-calls--step-4.ar: HTTP 404 /app/cold-calls//review
+work-cold-calls--step-6.ar: HTTP 404 /app/cold-calls//results
+work-cold-calls--step-6.ar: same picture as an earlier step
+track-commissions--step-3.ar: no "شروط عمولة المطور"
+record-deal--step-3.ar: HTTP 404 /app/deals/1
+record-deal--step-4.ar: HTTP 404 /app/deals/1
+record-deal--step-4.ar: no "الحالة"
+record-deal--step-4.ar: same picture as an earlier step
+record-deal--step-5.ar: HTTP 403 /app/deals/cash
+manage-leases--step-2.ar: no "من غير مسؤول"
+manage-leases--step-3.ar: no "حدد المسؤولين للمختار"
+manage-leases--step-5.ar: no "تأكيد التمديد"
+use-map--step-2.ar: HTTP 404 /app/owner/map
+manage-settings--step-3.ar: no "تنبيهات ليا"
+manage-settings--step-5.ar: no "شعار الشركة"
+manage-team--step-2.ar: no "مين ياخد الليدز الجديدة"
+owner-confirm--step-2.ar: no "اسأل المالك"
+owner-confirm--step-4.ar: no "تأكيد المالك"
+today-follow-ups--step-2.en: no "New leads to contact"
+prepare-ad--step-5.en: no "Prepare ad"
+work-cold-calls--step-4.en: HTTP 404 /app/cold-calls//review
+work-cold-calls--step-6.en: HTTP 404 /app/cold-calls//results
+work-cold-calls--step-6.en: same picture as an earlier step
+track-commissions--step-3.en: no "Developer commission terms"
+record-deal--step-3.en: HTTP 404 /app/deals/1
+record-deal--step-4.en: HTTP 404 /app/deals/1
+record-deal--step-4.en: no "Status"
+record-deal--step-4.en: same picture as an earlier step
+record-deal--step-5.en: HTTP 403 /app/deals/cash
+manage-leases--step-2.en: no "Unassigned"
+manage-leases--step-5.en: no "Confirm extension"
+use-map--step-2.en: HTTP 404 /app/owner/map
+use-map--step-2.en: same picture as an earlier step
+manage-settings--step-3.en: no "Alerts to me"
+manage-settings--step-5.en: no "Agency logo"
+manage-team--step-2.en: no "Who gets new leads"
+owner-confirm--step-2.en: no "Ask the owner"
+owner-confirm--step-4.en: no "Owner confirmation"
