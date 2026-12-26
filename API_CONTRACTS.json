@@ -3560,7 +3560,7 @@
     "web/manualPages.js": {
       "PAGES": "Array",
       "BY_SLUG": "Map",
-      "manualArticle": ["slug", "lang", "assets"],
+      "manualArticle": ["slug", "lang", "assets", "flags"],
       "LABELS": "Object"
     },
     "web/routes/guide.js": {

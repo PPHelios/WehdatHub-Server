@@ -24,8 +24,6 @@ updated: 2026-12-20
 6. لو في رقم محتاج تعديل، المدير يقدر يعدّله من «تصحيح (للمدير)».
    ![تصحيح الصفقة](../_assets/record-deal--step-4.ar.webp)
 
-▶️ فيديو قصير: ![فيديو الصفقات](../_assets/record-deal.ar.gif)
-
 **اللي بيحصل بعد كده:** لو الصفقة محتاجة متابعة تحصيل أو صرف عمولة، بتظهرلك في صفحة «اليوم» تحت «متابعة التحصيل» أو «عمولة جاهزة للصرف».
 
 **لو حصلت مشكلة**
@@ -49,8 +47,6 @@ At the end the deal is saved under "Deals" so you can follow its status and comm
    ![Money this month](../_assets/record-deal--step-5.en.webp)
 6. If a figure needs a change, a manager can update it under "Correction (manager)".
    ![Manager correction](../_assets/record-deal--step-4.en.webp)
-
-▶️ Short video: ![Deals video](../_assets/record-deal.en.gif)
 
 **What happens after:** Deals that need collection follow-up or payout show on "Today" under "Collection follow-up" or "Payout ready".
 

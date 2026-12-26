@@ -26,8 +26,6 @@ updated: 2026-12-20
 6. عشان تمدّ العقد: اختار «عدد شهور التمديد» ودوس «تأكيد التمديد».
    ![تمديد العقد](../_assets/manage-leases--step-5.ar.webp)
 
-▶️ فيديو قصير: ![فيديو العقود](../_assets/manage-leases.ar.gif)
-
 **اللي بيحصل بعد كده:** لو اخترت «وقّف متابعة العقد»، تنبيهات العقد بتقف للكل بس العقد نفسه بيفضل محفوظ ومفيش حاجة بتتمسح.
 
 **لو حصلت مشكلة**
@@ -55,8 +53,6 @@ At the end you'll know who follows each lease, and you can extend or stop tracki
    ![Mobile lease actions](../_assets/manage-leases--step-5.en.webp)
 6. To extend a lease: pick the months and tap "Confirm extension".
    ![Extend lease](../_assets/manage-leases--step-5.en.webp)
-
-▶️ Short video: ![Leases video](../_assets/manage-leases.en.gif)
 
 **What happens after:** If you stop tracking a lease, reminders stop for everyone, but the lease stays saved and nothing gets deleted.
 

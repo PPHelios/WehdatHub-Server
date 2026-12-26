@@ -26,8 +26,6 @@ updated: 2026-12-20
 6. للاستفسارات المستنية رقم، اكتب الرقم ودوس «حوّل لليد».
    ![تحويل لليد](../_assets/portal-enquiries--step-2.ar.webp)
 
-▶️ فيديو قصير: ![فيديو استفسارات البوابات](../_assets/portal-enquiries.ar.gif)
-
 **اللي بيحصل بعد كده:** لو الرقم كان مسجّل قبل كده، الاستفسار بيتضاف لنفس الليد والبروكر بتاعه بيفضل معاه.
 
 **لو حصلت مشكلة**
@@ -55,8 +53,6 @@ At the end a Bayut, Dubizzle, or Nawy enquiry becomes a lead with the ad link sa
    ![Read message](../_assets/portal-enquiries--step-1.en.webp)
 6. For waiting rows, enter the phone and tap "Make a lead".
    ![Make a lead](../_assets/portal-enquiries--step-1.en.webp)
-
-▶️ Short video: ![Portal enquiries video](../_assets/portal-enquiries.en.gif)
 
 **What happens after:** If the phone already belongs to a lead, the enquiry is merged into it and its broker stays assigned.
 
