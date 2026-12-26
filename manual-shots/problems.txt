@@ -1,5 +1,4 @@
 track-commissions--step-3.ar: no "شروط عمولة المطور"
-record-deal--step-5.ar: HTTP 422 /app/deals/cash
 manage-leases--step-2.ar: no "من غير مسؤول"
 manage-leases--step-3.ar: no "حدد المسؤولين للمختار"
 manage-leases--step-5.ar: no "جدّد العقد"
@@ -7,7 +6,5 @@ manage-team--step-2.ar: no "قواعد الليدز"
 manage-team--step-2.ar: no "مين ياخد الليدز الجديدة"
 track-commissions--step-3.en: no "Developer commission terms"
 record-deal--step-4.en: no "Correction (manager)"
-record-deal--step-5.en: HTTP 422 /app/deals/cash
-record-deal--step-5.en: same picture as an earlier step
 manage-leases--step-2.en: no "Unassigned"
 manage-leases--step-5.en: no "Extend the lease"
