@@ -13,8 +13,10 @@ updated: 2026-12-25
 
 **وحدات المطوّر**
 1. المدير يفتح المشروع ويضيف كل نظام من «أنظمة السداد» (المطلوب الاسم والمقدم % بس).
+   ![أنظمة السداد](../_assets/payment-plans--step-1.ar.webp)
 2. أو يحمل ملف المطور، أو يدوس «اقرا الأنظمة من ملاحظات المشروع»، ويعلّم اللي صح قبل الحفظ.
 3. من الوحدة دوس «حاسبة السداد»، اختار النظام، ودوس «ابعت عرض سداد».
+   ![حاسبة السداد](../_assets/payment-plans--step-2.ar.webp)
 
 **وحدات الريسيل**
 1. خطة الريسيل ثابتة: افتح الوحدة ودوس «خطة السداد» تشوف «خطة السداد الحالية»: المدفوع والباقي والقسط وآخر قسط.
@@ -35,8 +37,10 @@ Work out installments and send the client a clear plan with every date.
 
 **Developer units**
 1. A manager opens the project and adds each plan under "Payment plans" (only the name and down payment % are required).
+   ![Payment plans](../_assets/payment-plans--step-1.en.webp)
 2. Or uploads the developer's file, or taps "Read the plans from the project notes", and ticks the right ones before saving.
 3. On a unit open "Payment calculator", pick a plan, then "Send payment offer".
+   ![Payment calculator](../_assets/payment-plans--step-2.en.webp)
 
 **Resale units**
 1. A resale plan is fixed: open "Payment plan" on the unit to see the "Current payment plan": paid, remaining, installment and last date.

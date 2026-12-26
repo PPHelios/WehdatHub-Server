@@ -25,8 +25,6 @@ updated: 2026-12-25
    ![جهّز إعلان](../_assets/prepare-ad--step-5.ar.webp)
 6. من «جهّز إعلان»، المدير يدوس «مكان وحجم اللوجو» يظبط اللوجو ويرجع لنفس الإعلان.
 
-▶️ فيديو قصير: ![فيديو الإعلانات](../_assets/prepare-ad.ar.gif)
-
 **اللي بيحصل بعد كده:** أي تعديل في «الإعلانات» بيظهر في «جهّز إعلان» لكل البروكرز في الشركة.
 
 **لو حصلت مشكلة**
@@ -52,8 +50,6 @@ At the end you get a ready-to-post ad with your agency logo on the photos.
 5. From any unit, open "Prepare ad" to copy your finished ad.
    ![Prepare ad](../_assets/prepare-ad--step-5.en.webp)
 6. On "Prepare ad", a manager taps "Logo place and size" to adjust the logo and return to the same ad.
-
-▶️ Short video: ![Ads video](../_assets/prepare-ad.en.gif)
 
 **What happens after:** Changes saved in "Ads" apply in "Prepare ad" for every broker in your agency.
 

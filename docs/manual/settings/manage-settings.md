@@ -22,8 +22,6 @@ updated: 2026-12-20
 5. لو إنت مدير أو مالك، تقدر تغيّر «شعار الشركة» وتشوف «باقتك» و«استهلاك الذكاء الاصطناعي».
    ![شعار الشركة والباقة](../_assets/manage-settings--step-5.ar.webp)
 
-▶️ فيديو قصير: ![فيديو الإعدادات](../_assets/manage-settings.ar.gif)
-
 **اللي بيحصل بعد كده:** اختيارك بيتحفظ على حسابك على طول.
 
 **لو حصلت مشكلة**
@@ -45,8 +43,6 @@ At the end the app uses your chosen language and theme, and only sends the alert
    ![Alerts](../_assets/manage-settings--step-1.en.webp)
 5. If you are a manager or owner, you can update "Agency logo", check "Your plan", and view "AI usage".
    ![Logo and plan](../_assets/manage-settings--step-5.en.webp)
-
-▶️ Short video: ![Settings video](../_assets/manage-settings.en.gif)
 
 **What happens after:** Your preferences save to your account right away.
 

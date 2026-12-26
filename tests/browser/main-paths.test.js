@@ -425,7 +425,8 @@ test("search: a typed search finds a unit of this agency and never another agenc
   await pg.route("https://storage.test/**", photo);
   await pg.goto(`${BASE}/app/?lang=en`, { waitUntil: "networkidle" });
   const workspace = pg.locator(".today-workspace");
-  expect(await workspace.evaluate((el) => getComputedStyle(el).display)).toBe("block");
+  // One column on a phone.
+  expect(await workspace.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(1);
   await pg.setViewportSize({ width: 1440, height: 900 });
   expect(await workspace.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await pg.setViewportSize({ width: 390, height: 844 });

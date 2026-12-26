@@ -26,8 +26,6 @@ updated: 2026-12-20
 6. تابع «النتايج» وشوف قائمة «ممنوع الاتصال» عشان متكلمش حد طلب توقف المكالمات.
    ![النتايج وممنوع الاتصال](../_assets/work-cold-calls--step-6.ar.webp)
 
-▶️ فيديو قصير: ![فيديو قوائم المكالمات](../_assets/work-cold-calls.ar.gif)
-
 **اللي بيحصل بعد كده:** أي معاودة اتصال بتظهرلك في صفحة «اليوم» تحت «معاودة اتصال (قوائم المكالمات)».
 
 **لو حصلت مشكلة**
@@ -53,8 +51,6 @@ At the end you can upload a call sheet, review numbers, start calling, and track
    ![Start calling](../_assets/work-cold-calls--step-1.en.webp)
 6. Open "Results" and check "Do not contact" so you skip numbers that opted out.
    ![Results and Do not contact](../_assets/work-cold-calls--step-6.en.webp)
-
-▶️ Short video: ![Cold calls video](../_assets/work-cold-calls.en.gif)
 
 **What happens after:** Scheduled callbacks show up on "Today" under "Cold call callbacks".
 
