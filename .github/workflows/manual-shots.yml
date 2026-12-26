@@ -3,7 +3,7 @@ on:
   push:
     branches: ["claude/guide-shots"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -19,8 +19,7 @@ jobs:
       - run: |
           npm run manual-shots > shots.log 2>&1 || { grep -E '●|Error' shots.log | head -60; tail -n 40 shots.log; exit 1; }
           cat manual-shots/problems.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: manual-shots
-          path: manual-shots/
-          retention-days: 3
+      - name: Put the pictures on this temporary branch
+        run: |
+          git config user.name "manual-shots"; git config user.email "noreply@github.com"
+          git add -f manual-shots && git commit -qm "Manual screenshots [skip ci]" && git push -q origin HEAD:claude/guide-shots
