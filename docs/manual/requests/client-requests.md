@@ -4,7 +4,7 @@ title_en: How to save a client request
 section: requests
 route: /app/requests
 order: 1
-updated: 2026-12-20
+updated: 2026-12-26
 ---
 
 # إزاي تحفظ طلب عميل وتلاقي له وحدات
@@ -25,6 +25,8 @@ updated: 2026-12-20
    ![الطلبات الحالية](../_assets/client-requests--step-6.ar.webp)
 
 ▶️ فيديو قصير: ![فيديو طلبات الليدز](../_assets/client-requests.ar.gif)
+
+**تعديل طلب محفوظ:** من صفحة الليد افتح «عدّل الطلب»، غيّر اللي عايزه، ودوس «حفظ التعديل».
 
 **اللي بيحصل بعد كده:** لو الطلب فيه مكان ونوع وحدة وميزانية، أول ما تنزل وحدة مناسبة أو سعرها ينزل، هيوصلك تنبيه.
 
@@ -51,6 +53,8 @@ At the end the request is saved under "Client requests" and you get an alert whe
    ![Pending requests](../_assets/client-requests--step-6.en.webp)
 
 ▶️ Short video: ![Client requests video](../_assets/client-requests.en.gif)
+
+**Editing a saved request:** on the client's page open "Edit request", change what you need, and tap "Save changes".
 
 **What happens after:** If the request has a place, a unit type and a budget, you get an alert as soon as a matching unit is added or drops its price.
 

@@ -9,6 +9,7 @@ const Authz = require("../../lib/authz");
 const { TEAM_WORDS } = require("../../lib/copy");
 const { panelTabs } = require("../views/tabs");
 const { searchHelpContent } = require("../views/searchHelp");
+const { subscriptionGuide, openTrials } = require("../views/subscriptionGuide");
 const { pageHeading } = require("../views/kit");
 
 const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
@@ -723,15 +724,19 @@ function telegramMinimalContent(lang) {
 
 const SECTIONS_TITLE = ["ابدأ من هنا", "Start here"];
 
-function guidePage(lang, broker, assets, activeTab = 6, activeSlug = null) {
+// The phone apps add app=1 to their guide links: they may not show prices or how to pay, so that page is left out there.
+function guidePage(lang, broker, assets, activeTab = 6, activeSlug = null, { fromApp = false, trials = [], flags = {} } = {}) {
   const Manual = require("../manualPages");
   const en = lang === "en";
-  const langParam = en ? "&lang=en" : "";
+  const appParam = fromApp ? "&app=1" : "";
+  const langParam = `${en ? "&lang=en" : ""}${appParam}`;
+  const home = `/app/guide${en ? "?lang=en" : ""}${fromApp ? `${en ? "&" : "?"}app=1` : ""}`;
   const sidebarNav = html`<aside class="manual-nav" aria-label="${T(lang, ["أقسام الدليل", "Guide sections"])}">
   <div class="manual-nav-group">
     <p class="manual-nav-title">${T(lang, ["الدليل", "Guide"])}</p>
-    <a class="manual-nav-link${!activeSlug && activeTab === 6 ? " on" : ""}" href="/app/guide${en ? "?lang=en" : ""}">${T(lang, SECTIONS_TITLE)}</a>
+    <a class="manual-nav-link${!activeSlug && activeTab === 6 ? " on" : ""}" href="${home}">${T(lang, SECTIONS_TITLE)}</a>
     <a class="manual-nav-link${!activeSlug && activeTab === 5 ? " on" : ""}" href="/app/guide?tab=questions${langParam}">${T(lang, ["أسئلة البحث", "Search questions"])}</a>
+    ${fromApp ? "" : html`<a class="manual-nav-link${activeSlug === "subscription" ? " on" : ""}" href="/app/guide?page=subscription${langParam}">${T(lang, ["الاشتراك والرصيد", "Subscription & credits"])}</a>`}
     ${Manual.PAGES.map((p) => html`<a class="manual-nav-link${activeSlug === p.slug ? " on" : ""}" href="/app/guide?page=${encodeURIComponent(p.slug)}${langParam}">${en ? p.label_en : p.label_ar}</a>`)}
   </div>
   <div class="manual-nav-group">
@@ -741,8 +746,10 @@ function guidePage(lang, broker, assets, activeTab = 6, activeSlug = null) {
 </aside>`;
 
   let content;
-  if (activeSlug) {
-    content = Manual.manualArticle(activeSlug, lang, assets);
+  if (activeSlug === "subscription") {
+    content = subscriptionGuide(lang, trials);
+  } else if (activeSlug) {
+    content = Manual.manualArticle(activeSlug, lang, assets, flags);
   } else if (activeTab === 6) {
     content = sectionsContent(lang, broker);
   } else if (activeTab === 5) {
@@ -774,7 +781,10 @@ async function reader(pool, req) {
 function register(web, { page, assets, pool }) {
   web.get("/guide", async (req, res) => {
     const Manual = require("../manualPages");
-    const slug = typeof req.query.page === "string" && Manual.BY_SLUG.has(req.query.page) ? req.query.page : null;
+    // The language link drops the query, so the page it was clicked on still counts.
+    const fromApp = req.query.app === "1" || /[?&]app=1(&|$)/.test(String(req.get("referer") || ""));
+    const known = (s) => Manual.BY_SLUG.has(s) || (s === "subscription" && !fromApp);
+    const slug = typeof req.query.page === "string" && known(req.query.page) ? req.query.page : null;
     let activeTab = 6;
     const t = req.query.tab;
     if (t === "bot" || t === "0") activeTab = 0;
@@ -785,9 +795,14 @@ function register(web, { page, assets, pool }) {
     else if (t === "questions" || t === "5") activeTab = 5;
 
     const p = slug ? Manual.BY_SLUG.get(slug) : null;
-    const title = p ? (req.lang === "en" ? p.title_en : p.title_ar) : T(req.lang, ["دليل سريع", "Quick guide"]);
+    const title = p ? (req.lang === "en" ? p.title_en : p.title_ar)
+      : slug ? T(req.lang, ["الاشتراك والرصيد", "Subscription & credits"]) : T(req.lang, ["دليل سريع", "Quick guide"]);
     const who = await reader(pool, req);
-    const body = html`<div class="guide-shell">${guidePage(req.lang, who, assets, activeTab, slug)}</div>`;
+    const trials = slug === "subscription" ? await openTrials(pool) : [];
+    // The photo sort text shows only while the switch is on: the platform's, and the reader's agency's when signed in.
+    const PhotoSort = require("../../services/photoSort");
+    const flags = { photo_sort: who?.agency_id ? await PhotoSort.available(pool, who.agency_id) : await PhotoSort.platformOn(pool) };
+    const body = html`<div class="guide-shell">${guidePage(req.lang, who, assets, activeTab, slug, { fromApp, trials, flags })}</div>`;
     // This page is public, so the request has not been marked yet: the menu around the guide needs it too.
     if (who?.workspace?.solo) req.session.solo = true;
     return page(req, res, {

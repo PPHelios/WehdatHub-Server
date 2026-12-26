@@ -164,3 +164,33 @@ test("R5: strict data sanitization audit verifies zero real phone numbers or cus
     expect(permittedNumbers.has(raw) || permittedNumbers.has("0" + raw.slice(2))).toBe(true);
   }
 });
+
+test("subscription page: live prices and bundles, and left out when the phone app opens the guide", async () => {
+  const Plans = require("../../domain/plans");
+  const get = (q) => request(h.app.app).get(`/app/guide?lang=en${q}`);
+  const page = (await get("&page=subscription")).text;
+  for (const p of Plans.PLANS) expect(page).toContain(`data-guide-plan="${p.id}"`);
+  for (const b of Plans.BUNDLES) expect(page).toContain(`data-guide-bundle="${b.id}"`);
+  const solo = Plans.planById("solo");
+  const before = solo.prices[1];
+  solo.prices[1] = 12345;
+  try {
+    expect((await get("&page=subscription")).text).toContain("12,345 EGP");
+  } finally {
+    solo.prices[1] = before;
+  }
+  const fromApp = (await get("&page=subscription&app=1")).text;
+  expect(fromApp).not.toContain("data-guide-plan");
+  expect(fromApp).not.toContain("page=subscription");
+  const afterLangSwitch = await request(h.app.app).get("/app/guide?lang=ar").set("Referer", "http://x/app/guide?lang=en&app=1");
+  expect(afterLangSwitch.text).not.toContain("page=subscription");
+});
+
+test("photo sort text shows only while the switch is on", async () => {
+  const PhotoSort = require("../../services/photoSort");
+  const get = async () => (await request(h.app.app).get("/app/guide?page=browse-catalogue&lang=en")).text;
+  expect(await get()).not.toContain("Sort project photos with AI");
+  await PhotoSort.setPlatform(h.pool, true, "test");
+  expect(await get()).toContain("Sort project photos with AI");
+  await PhotoSort.setPlatform(h.pool, false, "test");
+});
