@@ -1,6 +1,5 @@
 // tests/web/guide.test.js — Comprehensive verification of /app/guide
-// Verifies all 5 tabs (Telegram, Units, Excel Import, WhatsApp Intake, Leads/CRM),
-// bilingual rendering (Arabic & English), static asset resolution without broken links,
+// Verifies the start and Telegram pages, the subscription page, bilingual rendering,
 // role gates, and strict data sanitization against real Egyptian phone numbers and names.
 "use strict";
 
@@ -13,7 +12,6 @@ const path = require("path");
 const request = require("supertest");
 const { createHarness, closeHarness } = require("../harness/app");
 const Guide = require("../../web/routes/guide");
-const { loadAssets } = require("../../web/assets");
 
 jest.setTimeout(90000);
 
@@ -48,68 +46,12 @@ test("signed in, the guide shows each role only what it can use", async () => {
   expect((await request(h.app.app).get("/app/guide?lang=en")).text).toContain('id="start"');
 });
 
-test("R1-R4: GET /app/guide returns HTTP 200 across the reference tabs in Arabic and English", async () => {
-  const tabs = [
-    { key: "bot", arTerm: "تيليجرام (الدخول)", enTerm: "Telegram (sign-in)" },
-    { key: "units", arTerm: "إزاي تضيف وحدة جديدة", enTerm: "How to Add a New Unit" },
-    { key: "excel", arTerm: "رفع ملف الإكسيل", enTerm: "Excel Workbooks" },
-    { key: "chat", arTerm: "ملف الشات", enTerm: "WhatsApp Export Archives" },
-    { key: "leads", arTerm: "تسجيل الليد الجديد", enTerm: "New Lead Registration" }
-  ];
-
-  for (const { key, arTerm, enTerm } of tabs) {
-    // Arabic
-    const resAr = await request(h.app.app).get(`/app/guide?tab=${key}`);
-    expect(resAr.status).toBe(200);
-    expect(resAr.text).toContain('dir="rtl"');
-    expect(resAr.text).toContain(arTerm);
-
-    // English
-    const resEn = await request(h.app.app).get(`/app/guide?tab=${key}&lang=en`);
-    expect(resEn.status).toBe(200);
-    expect(resEn.text).toContain(enTerm);
-  }
-});
-
-test("R5: all static guide images resolve with HTTP 200 without broken links", async () => {
-  const assets = loadAssets();
-  let pages = "";
-  for (const tab of ["excel", "chat", "leads"]) pages += (await request(h.app.app).get(`/app/guide?tab=${tab}&lang=en`)).text;
-
-  // Extract all img src attributes
-  const imgMatches = [...pages.matchAll(/<img[^>]+src="([^">]+)"/g)].map((m) => m[1]);
-  expect(imgMatches.length).toBeGreaterThanOrEqual(16);
-
-  // Expected 16 new visual screenshots
-  const requiredImages = [
-    "guide/import-excel-01-upload-sheets.png",
-    "guide/import-excel-02-mapping-headers.png",
-    "guide/import-excel-03-diff-preview.png",
-    "guide/import-excel-04-rules-dedup.png",
-    "guide/import-chat-01-upload-filters.png",
-    "guide/import-chat-02-parse-extract.png",
-    "guide/import-chat-03-photos-matching.png",
-    "guide/import-chat-04-conflict-assign.png",
-    "guide/lead-intake-01-create-normalize.png",
-    "guide/lead-intake-02-duplicate-guard.png",
-    "guide/lead-intake-03-undo-stack.png",
-    "guide/lead-intake-04-team-lead-pod.png",
-    "guide/lead-manager-01-pipeline-board.png",
-    "guide/lead-manager-02-rules-schedule.png",
-    "guide/lead-manager-03-broker-away.png",
-    "guide/lead-manager-04-pdpl-governance.png"
-  ];
-
-  for (const rel of requiredImages) {
-    expect(assets.files[rel]).toBeDefined();
-    expect(assets.files[rel].body.length).toBeGreaterThan(1000);
-
-    const assetUrl = assets.url(rel);
-    const res = await request(h.app.app).get(assetUrl);
-    expect(res.status).toBe(200);
-    expect(res.header["content-type"]).toMatch(/image\/png/);
-    expect(res.body.length).toBeGreaterThan(1000);
-  }
+test("the Telegram page opens, and the old removed tabs show the start page", async () => {
+  const bot = await request(h.app.app).get("/app/guide?tab=bot&lang=en");
+  expect(bot.text).toContain("Telegram (sign-in)");
+  const old = await request(h.app.app).get("/app/guide?tab=leads&lang=en");
+  expect(old.status).toBe(200);
+  expect(old.text).toContain('id="start"');
 });
 
 test("R5: strict data sanitization audit verifies zero real phone numbers or customer names", async () => {
