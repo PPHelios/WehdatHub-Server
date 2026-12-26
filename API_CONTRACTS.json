@@ -2848,6 +2848,14 @@
       "readAlongside": ["text", "aiFields"],
       "logParserRead": ["pool", "params"]
     },
+    "services/mobileBiometric.js": {
+      "BIOMETRIC_TTL_DAYS": "Number",
+      "MAX_KEYS_PER_BROKER": "Number",
+      "register": ["pool", "broker", "params"],
+      "verify": ["pool", "biometricToken"],
+      "revoke": ["pool", "biometricToken", "brokerId"],
+      "revokeAll": ["pool", "brokerId"]
+    },
     "services/passkeys.js": {
       "CHALLENGE_MIN": "Number",
       "MAX_PER_BROKER": "Number",

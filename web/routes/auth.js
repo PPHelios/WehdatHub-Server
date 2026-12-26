@@ -50,16 +50,16 @@ function noCodeHelp(lang, ch) {
   </ul></details>`;
 }
 
-// One main way first (WhatsApp when it is on), the others under "More ways". Only channels that work right now are shown.
+// One main way first (WhatsApp when it is on, otherwise Telegram code), the others under "More ways". Only channels that work right now are shown.
 function loginForm({ pre, next, message = null, lang = "ar", ch }) {
   const bot = getConfig().telegram.botUsername;
   const wa = Kit.button({ type: "submit", label: L(lang, "ادخل بواتساب", "Sign in with WhatsApp"), attrs: { name: "mode", value: "whatsapp", "data-wa-login-btn": "" } });
+  const tgCode = (variant) => Kit.button({ type: "submit", ...(variant ? { variant } : {}), name: "mode", value: "code", label: L(lang, "ابعتلي كود على تيليجرام", "Send me a Telegram code") });
   const tgLink = (variant) => Kit.button({ type: "submit", ...(variant ? { variant } : {}), name: "mode", value: "link", label: L(lang, "ابعتلي لينك على تيليجرام", "Send me a Telegram link") });
-  const tgCode = Kit.button({ type: "submit", variant: "quiet", name: "mode", value: "code", label: L(lang, "ابعتلي كود على تيليجرام", "Send me a Telegram code") });
   const description = ch.whatsapp
     ? L(lang, "اكتب رقم الموبايل المسجل وأكّده على واتساب.", "Enter your registered mobile and confirm it on WhatsApp.")
     : ch.telegram
-      ? L(lang, "اكتب رقم الموبايل المسجل وهيوصلك لينك الدخول على تيليجرام.", "Enter your registered mobile and a sign-in link reaches you on Telegram.")
+      ? L(lang, "اكتب رقم الموبايل المسجل وهيوصلك كود الدخول على تيليجرام.", "Enter your registered mobile and a sign-in code reaches you on Telegram.")
       : L(lang, "الدخول بالرقم واقف مؤقتًا. جرّب كمان شوية.", "Signing in by number is paused. Try again soon.");
   return html`<div class="ui-card auth">
   <div class="auth-head">
@@ -71,10 +71,10 @@ function loginForm({ pre, next, message = null, lang = "ar", ch }) {
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="next" value="${next}">
     ${ch.any ? phoneField(lang, { name: "phone", label: L(lang, "رقم الموبايل", "Mobile number"), required: true }) : ""}
-    ${ch.whatsapp ? wa : ch.telegram ? tgLink() : ""}
+    ${ch.whatsapp ? wa : ch.telegram ? tgCode() : ""}
     ${ch.telegram ? html`<details data-more-ways><summary>${L(lang, "طرق دخول تانية", "More ways to sign in")}</summary><div class="stack">
-      ${ch.whatsapp ? tgLink("quiet") : ""}
-      ${tgCode}
+      ${ch.whatsapp ? tgCode("quiet") : ""}
+      ${tgLink("quiet")}
       ${Kit.button({ href: `https://t.me/${bot}`, variant: "quiet", icon: "send", label: L(lang, "افتح بوت وحدات هب", "Open the Wehdat Hub bot"), attrs: { rel: "noopener" } })}
     </div></details>` : ""}
   </form>
