@@ -83,7 +83,7 @@ test.each([["en", 1440, true], ["ar", 375, false]])("landing tour, audience and 
     const features = pg.locator(width < 980 ? "#menu .feature-menu" : ".links .feature-menu");
     await features.locator(":scope > summary").click();
     if (width < 980) await features.locator("details summary").first().click();
-    expect(await features.locator("a").count()).toBe(20);
+    expect(await features.locator("a").count()).toBe(23);
     expect(await features.locator("a").first().isVisible()).toBe(true);
     await pg.keyboard.press("Escape");
     for (const option of await pg.locator(".scenario-options button").all()) {
