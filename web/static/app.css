@@ -34,9 +34,9 @@ html, body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-s
   --mint-ink: var(--c-mint-ink);
 }
 :root[dir="rtl"] { --wash-start: 100%; }
-:root[data-theme="dark"] { --workspace-wash: none; --header-fill: var(--glass); --action-fill: var(--brand-grad); --mint-ink: var(--brand-ink); --ui-btn-raise: none; --btn-glow: none; }
+:root[data-theme="dark"] { --workspace-wash: none; --header-fill: var(--card); --action-fill: var(--brand-grad); --mint-ink: var(--brand-ink); --ui-btn-raise: none; --btn-glow: none; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --workspace-wash: none; --header-fill: var(--glass); --action-fill: var(--brand-grad); --mint-ink: var(--brand-ink); --ui-btn-raise: none; --btn-glow: none; }
+  :root:not([data-theme="light"]) { --workspace-wash: none; --header-fill: var(--card); --action-fill: var(--brand-grad); --mint-ink: var(--brand-ink); --ui-btn-raise: none; --btn-glow: none; }
 }
 body { background-image: var(--workspace-wash); background-size: 100% 100vh; background-repeat: no-repeat; min-height: 100vh; }
 body.has-tabbar > .top { background: var(--header-fill); }
