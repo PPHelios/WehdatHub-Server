@@ -514,6 +514,19 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     return r.error ? ownerView(req, res, bad(["lock_gone", "account_closed", "plan_pending"].includes(r.error) ? errorText(r.error, lang) : L(lang, "الطلب ده مش منتهي.", "That request hasn't expired.")), 400) : ownerView(req, res, ok(L(lang, `${r.payment.reference} رجع للانتظار.`, `${r.payment.reference} is waiting again.`)));
   }));
 
+  web.post("/owner/payments/:id/undo", ownerOnly(async (req, res, lang) => {
+    const id = idParam(req);
+    const r = id ? await OwnerAgencies.undoPayment(pool, req.session.broker, id) : { error: "not_found" };
+    if (r.error) return ownerView(req, res, bad(T(lang, "undoFail")), 409, { tab: "money" });
+    return res.redirect(303, `/app/owner/agencies/${r.payment.agency_id}?saved=1#plan-money`);
+  }));
+
+  web.post("/owner/agencies/:id/leave-reason", ownerOnly(async (req, res) => {
+    const id = uuidParam(req);
+    const r = id ? await OwnerAgencies.setLeaveReason(pool, req.session.broker, id, req.body.reason || null) : { error: "not_found" };
+    return r.error ? notFound(req, res, page) : res.redirect(303, `/app/owner/agencies/${id}?saved=1#control`);
+  }));
+
   web.get("/owner/payments/:id/proof", ownerOnly(async (req, res) => {
     const id = idParam(req);
     const proof = id ? await Billing.proofOf(pool, id) : null;

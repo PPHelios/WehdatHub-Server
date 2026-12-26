@@ -44,7 +44,7 @@ function inboxRows(counts) {
  * Everything the owner page needs for the tiles and the inbox. The inputs are the lists the page already loaded (`d` is the
  * ownerDashboard result, `credits` the credits overview); the queries here are four small counts and one sum per agency.
  */
-async function collect(pool, { now = new Date(), period, agencies, ai, trials, lapsed, signups, payments, credits, intakes, delivery, jobs }) {
+async function collect(pool, { now = new Date(), period, agencies, ai, trials, lapsed, signups, payments, credits, intakes, delivery, jobs, worth = new Map(), listed = {} }) {
   const one = (sql, args) => pool.query(sql, args).then((r) => r.rows[0]);
   const since1 = new Date(now.getTime() - DAY).toISOString();
   const since30 = new Date(now.getTime() - 30 * DAY).toISOString();
@@ -69,7 +69,8 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
     creditRequests: credits.requests.filter((r) => !r.is_test).length,
     endingSoon: t.endingSoon,
     lapsed: lapsed.length,
-    aiHigh: aiHighCount(ai, paidEgp, credits.fx),
+    // A yearly payer is judged by what it is worth a month, not only by money in the last 30 days.
+    aiHigh: aiHighCount(ai, new Map([...paidEgp, ...worth]), credits.fx),
     signups: signups.length,
     deletions: deletions.n,
     dormant: Overview.dormant(agencies, now, lastActive).count,
@@ -79,7 +80,9 @@ async function collect(pool, { now = new Date(), period, agencies, ai, trials, l
     fbDown: intakes.summary.disconnected,
     places: places.total,
     searches: search.words + search.reports + search.audit,
-    reports: errs.reports
+    reports: errs.reports,
+    // Counts that open a list of agencies are that list's own counts.
+    ...listed
   };
   return { trial: { ...t, renewed: renewed.n }, rows: inboxRows(counts) };
 }

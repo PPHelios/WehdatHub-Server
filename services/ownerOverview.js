@@ -3,6 +3,8 @@
 // Numbers only: no client names or phones.
 "use strict";
 
+const Plans = require("../domain/plans");
+
 const DAY = 24 * 3600 * 1000;
 const MIN = Object.freeze({ agencyAgeDays: 14, quietDays: 7, trialEndsDays: 14 });
 
@@ -19,7 +21,7 @@ function dormant(agencies, now = new Date(), lastActive = new Map()) {
   const out = [];
   let fresh = 0;
   for (const a of agencies) {
-    if (a.approval !== "approved" || a.is_test) continue;
+    if (a.approval !== "approved" || a.is_test || a.closed) continue;
     if (t - ts(a.created_at) < MIN.agencyAgeDays * DAY) {
       fresh += 1;
       continue;
@@ -56,7 +58,9 @@ function monthlyValue(agencies) {
     if (egp === null) continue;
     paying += 1;
     total += egp;
-    const { id, name } = a.effective.plan; // a price bucket, not a tier test
+    // The bucket of the plan that was paid: a plan set by hand since does not move the money to another one.
+    const paid = !(Number(a.upgrade_egp) > 0) && a.paid_plan ? Plans.planById(a.paid_plan) : null;
+    const { id, name } = paid || a.effective.plan; // a price bucket, not a tier test
     const row = byPlan.get(id) || { id, name, count: 0, egp: 0 };
     row.count += 1;
     row.egp += egp;

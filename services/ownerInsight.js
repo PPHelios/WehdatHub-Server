@@ -38,7 +38,7 @@ function judge(a, use, now = new Date()) {
   const eff = a.effective;
   const source = sourceOf(a);
   const ended = Billing.LAPSED.includes(eff.source) && (eff.source === "grace" || t - ms(eff.end) <= LIMITS.lapsedDays * DAY);
-  if (a.approval !== "approved" || a.is_test || a.suspended_at) return { health: "none", reasons: [] };
+  if (a.approval !== "approved" || a.is_test || a.suspended_at || a.closed) return { health: "none", reasons: [] };
   if (source === "free" && !ended) return { health: age < LIMITS.newDays ? "new" : "none", reasons: [] };
   const reasons = [];
   const idle = use.lastSeen ? Math.floor((t - ms(use.lastSeen)) / DAY) : null;
@@ -58,6 +58,7 @@ const FILTERS = {
   all: () => true,
   paying: (r) => r.monthlyEgp > 0,
   trial: (r) => r.source === "trial",
+  ending: (r) => r.isEnding,
   risk: (r) => r.health === "risk",
   quiet: (r) => r.reasons.some((x) => x.id === "quiet"),
   new: (r) => r.isNew,
@@ -71,7 +72,7 @@ const FILTERS = {
 const keeps = (id, r) => (id === "all" || id === "test" || !r.isTest) && FILTERS[id](r);
 
 /** The JSON of a row (the working fields stay here). */
-const publicRow = ({ approval, isNew, lost, lapsed, peopleErrors, errors, week, prevWeek, record, ...r }) => r; // eslint-disable-line no-unused-vars
+const publicRow = ({ approval, isEnding, isNew, lost, lapsed, peopleErrors, errors, week, prevWeek, record, ...r }) => r; // eslint-disable-line no-unused-vars
 
 /** Every approved or waiting agency with its use, value and health. Working fields: approval, isNew, lost, peopleErrors, errors, week, prevWeek, record (the list row). */
 async function rows(pool, { now = new Date() } = {}) {
@@ -104,7 +105,7 @@ async function rows(pool, { now = new Date() } = {}) {
       brokers: a.brokers, activeWeek: active.get(a.id)?.people || 0, units: a.units, leads30: a.leads30, lastSeen: iso(lastSeen), ...judge(a, use, now),
       canExtend: Plans.tierOf(a.plan) >= 0, nextPlan: a.next_plan || null, nextPlanFrom: a.next_plan ? iso(a.next_plan_from) : null,
       isTest: a.is_test, suspended: Boolean(a.suspended_at), signupSource: a.signup_source || null,
-      approval: a.approval, isNew: now.getTime() - ms(a.signed_up_at || a.created_at) < LIMITS.newListDays * DAY,
+      approval: a.approval, isEnding: source === "trial" && ms(a.effective.until) - now.getTime() <= LIMITS.trialEndingDays * DAY, isNew: now.getTime() - ms(a.signed_up_at || a.created_at) < LIMITS.newListDays * DAY,
       lost: source === "free" && (Number(a.last_months) > 0 || (Boolean(a.paid_until) && !a.guided_pilot)),
       // Paid and past the end: in grace, read-only or blocked (what "lapsed" counts on the home card).
       lapsed: Billing.LAPSED.includes(a.effective.source) && Boolean(a.paid_until),
@@ -136,7 +137,7 @@ async function insight(pool, agencyId, { now = new Date() } = {}) {
   const owners = ownerIds();
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
   const from14 = Stages.cairoDayAt(now, -13, 0);
-  const [people, acts, days, errors, [money], payments, pending, contacts] = await Promise.all([
+  const [people, acts, days, errors, [money], payments, pending, contacts, undo] = await Promise.all([
     q(`SELECT b.id, b.name, b.role, ${lastUseSql("b.id", "$2", "broker_id")} AS last_active FROM brokers b WHERE b.agency_id = $1 AND b.is_active ORDER BY b.role, b.name`, [agencyId, owners]),
     q("SELECT event, count(*) FILTER (WHERE created_at >= $3)::int AS week, count(*) FILTER (WHERE created_at < $3)::int AS prev FROM usage_events WHERE agency_id = $1 AND event LIKE 'did\\_%' AND created_at >= $2 AND NOT (broker_id = ANY($4::uuid[])) GROUP BY event", [agencyId, back(14), back(7), owners]),
     q("SELECT to_char(created_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') AS day, count(*)::int AS n FROM usage_events WHERE agency_id = $1 AND event LIKE 'did\\_%' AND created_at >= $2 AND NOT (broker_id = ANY($3::uuid[])) GROUP BY 1", [agencyId, from14.toISOString(), owners]),
@@ -146,12 +147,15 @@ async function insight(pool, agencyId, { now = new Date() } = {}) {
               (SELECT coalesce(sum(COALESCE(received_egp, amount_egp)), 0)::int FROM payments WHERE agency_id = $1 AND status = 'confirmed') AS paid_all`, [agencyId, back(30)]),
     Billing.paymentsOf(pool, agencyId, { limit: 10 }),
     q("SELECT * FROM payments WHERE agency_id = $1 AND status = 'pending' ORDER BY created_at", [agencyId]),
-    q("SELECT name, phone_normalized FROM brokers WHERE agency_id = $1 AND role = 'owner' AND phone_normalized <> '' ORDER BY is_active DESC, created_at LIMIT 1", [agencyId])
+    q("SELECT name, phone_normalized FROM brokers WHERE agency_id = $1 AND role = 'owner' AND phone_normalized <> '' ORDER BY is_active DESC, created_at LIMIT 1", [agencyId]),
+    Billing.undoable(pool, agencyId)
   ]);
   const actBy = new Map(acts.map((r) => [r.event, r]));
   const dayBy = new Map(days.map((r) => [r.day, r.n]));
   return {
     ...publicRow(row),
+    undoId: undo ? String(undo.id) : null,
+    leaveReason: row.record.leave_reason || null,
     people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, lastActive: iso(p.last_active) })),
     actions: UsageLog.KEY_ACTIONS.map(([id]) => ({ id, week: actBy.get(UsageLog.DID + id)?.week || 0, prevWeek: actBy.get(UsageLog.DID + id)?.prev || 0 })),
     days: Array.from({ length: 14 }, (_, i) => Stages.cairoDay(Stages.cairoDayAt(now, i - 13, 12))).map((day) => ({ day, n: dayBy.get(day) || 0 })),

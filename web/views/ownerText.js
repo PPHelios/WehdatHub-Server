@@ -57,6 +57,7 @@ const WORDS = {
   f_risk: ["في خطر", "At risk"],
   f_paying: ["بتدفع", "Paying"],
   f_trial: ["تجربة", "Trial"],
+  f_ending: ["تجربة بتخلص", "Trial ending"],
   f_quiet: ["هادية", "Quiet"],
   f_new: ["جديدة", "New"],
   f_lapsed: ["مدتهم خلصت", "Lapsed"],
@@ -235,7 +236,23 @@ const WORDS = {
   lastSeenHead: ["آخر ظهور", "Last seen"],
   sec: ["{n} ث", "{n} s"],
   noUse: ["مفيش استخدام في آخر 14 يوم.", "No use in the last 14 days."],
-  byAction: ["بالتفصيل", "By action"]
+  byAction: ["بالتفصيل", "By action"],
+  saved: ["اتحفظ.", "Saved."],
+  undoPay: ["الغي الدفعة دي (غلط)", "Undo this payment (mistake)"],
+  undoAsk: ["تلغي الدفعة دي؟ باقة الشركة ومدتها هيرجعوا زي ما كانوا قبلها.", "Undo this payment? The agency's plan and dates go back to what they were before it."],
+  undoDone: ["الدفعة اتلغت.", "Payment undone."],
+  undoFail: ["مينفعش تتلغي: لازم تكون آخر دفعة والباقة ما اتغيرتش بعدها.", "It can't be undone: it must be the last payment, with the plan unchanged since."],
+  monthlyProfit: ["ربح الشهر التقديري", "Estimated monthly profit"],
+  worth: ["قيمة الشهر", "Monthly value"],
+  leaveWhy: ["مشيت ليه؟", "Why did they leave?"],
+  why_price: ["السعر", "Price"],
+  why_missing_feature: ["ناقص حاجة محتاجينها", "A missing feature"],
+  why_hard_to_use: ["صعب في الاستخدام", "Hard to use"],
+  why_not_using: ["مش بيستخدموه", "Not using it"],
+  why_other_tool: ["راحوا لبرنامج تاني", "Moved to another tool"],
+  why_closed_business: ["الشركة قفلت", "Business closed"],
+  why_other: ["سبب تاني", "Other"],
+  leaveHead: ["السبب", "Reason"]
 };
 
 const pick = (lang, pair) => pair[lang === "en" ? 1 : 0];

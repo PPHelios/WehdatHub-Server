@@ -1,0 +1,89 @@
+// tests/web/owner-fixes.test.js — The owner dashboard fixes: a save lands on a page, the last payment can be undone, a yearly
+// payer's AI cost is judged, closed accounts are not "at risk", and an alert's count is its list's count.
+"use strict";
+
+jest.mock("../../lib/whatsapp", () => require("../harness/fake-whatsapp"));
+jest.mock("../../lib/ai", () => require("../harness/fake-ai"));
+jest.mock("../../lib/supabase", () => require("../harness/fake-supabase"));
+
+const { createHarness, closeHarness } = require("../harness/app");
+const { signIn } = require("../harness/web");
+const { resetConfig } = require("../../config");
+const Insight = require("../../services/ownerInsight");
+const Today = require("../../services/ownerToday");
+const OwnerAgencies = require("../../services/ownerAgencies");
+const Billing = require("../../services/billing");
+
+jest.setTimeout(120000);
+const DAY = 86400000;
+const at = (days) => new Date(Date.now() + days * DAY).toISOString();
+let h, phone = 7000000;
+
+beforeAll(async () => {
+  h = await createHarness();
+  process.env.OWNER_BROKER_IDS = h.BROKERS.admin.id;
+  resetConfig();
+});
+afterAll(async () => {
+  delete process.env.OWNER_BROKER_IDS;
+  resetConfig();
+  await closeHarness();
+});
+
+async function agency(name, { plan = "solo", paidUntil = null, trialEnds = null, active = true } = {}) {
+  const [a] = await h.query("INSERT INTO agencies (name, plan, pilot, approval, paid_until, trial_ends_at, signed_up_at, created_at) VALUES ($1, $2, false, 'approved', $3, $4, $5, $5) RETURNING id", [name, plan, paidUntil, trialEnds, at(-60)]);
+  await h.query("INSERT INTO brokers (agency_id, phone_number, name, role, is_active) VALUES ($1, $2, $3, 'owner', $4)", [a.id, `2010${phone++}`, name, active]);
+  return a.id;
+}
+const paidUntil = async (id) => (await h.query("SELECT paid_until FROM agencies WHERE id = $1", [id]))[0].paid_until;
+
+test("every save lands on a page, and the last payment can be undone", async () => {
+  const id = await agency("Undo Co", { paidUntil: at(10) });
+  const before = await paidUntil(id);
+  const o = await signIn(h, "admin");
+  const post = async (url, body) => {
+    const r = await o.agent.post(url).type("form").send({ _csrf: o.csrf, ...body });
+    expect(r.status).toBe(303);
+    expect((await o.agent.get(r.headers.location.split("#")[0])).status).toBe(200);
+  };
+  await post(`/app/owner/agencies/${id}/extend`, { months: "1", amount: "199" });
+  await post(`/app/owner/agencies/${id}/source`, { source: "" });
+  await post(`/app/owner/agencies/${id}/leave-reason`, { reason: "price" });
+  const undoId = (await Insight.insight(h.pool, id)).undoId;
+  expect(undoId).toBeTruthy();
+  await post(`/app/owner/payments/${undoId}/undo`, {});
+  expect(await paidUntil(id)).toEqual(before);
+  expect((await Insight.insight(h.pool, id)).paidEgpAll).toBe(0);
+  expect(await OwnerAgencies.undoPayment(h.pool, h.BROKERS.admin, undoId)).toEqual({ error: "not_undoable" });
+});
+
+test("a confirmed payment undoes too", async () => {
+  const id = await agency("Confirm Co", { paidUntil: at(5) });
+  const before = await paidUntil(id);
+  const [p] = await h.query("INSERT INTO payments (agency_id, kind, plan, months, amount_egp, reference, status) VALUES ($1, 'plan', 'solo', 1, 199, 'UNDO-1', 'pending') RETURNING id", [id]);
+  expect((await Billing.confirmPayment(h.pool, p.id)).ok).toBe(true);
+  expect((await Billing.voidPayment(h.pool, p.id)).ok).toBe(true);
+  expect(await paidUntil(id)).toEqual(before);
+});
+
+test("alerts: counts match their lists, closed accounts are not at risk, a yearly payer's AI cost is seen", async () => {
+  await agency("Ending Co", { plan: "trial", trialEnds: at(2) });
+  await agency("Later Co", { plan: "trial", trialEnds: at(10) });
+  const closed = await agency("Closed Co", { paidUntil: at(20), active: false });
+  const yearly = await agency("Yearly Co", { plan: "team", paidUntil: at(300) });
+  await h.query("INSERT INTO payments (agency_id, kind, plan, months, amount_egp, reference, status, confirmed_at, period_start, period_end) VALUES ($1, 'plan', 'team', 12, 5990, 'YEAR-1', 'confirmed', $2, $2, $3)", [yearly, at(-65), at(300)]);
+  await h.query("INSERT INTO operation_logs (agency_id, operation_type, status, model_used, estimated_cost_usd) VALUES ($1, 'search', 'success', 'm', 20)", [yearly]);
+  const rows = await Insight.rows(h.pool);
+  expect(rows.find((r) => r.id === closed).health).toBe("none");
+  const needs = Object.fromEntries((await Today.needs(h.pool, rows)).map((n) => [n.id, n]));
+  const { counts } = await Insight.list(h.pool, { data: rows });
+  expect(needs.endingSoon.count).toBe(counts.ending);
+  expect(needs.endingSoon.target.filter).toBe("ending");
+  expect(needs.dormant?.count || 0).toBe(counts.quiet);
+  expect(needs.aiHigh.count).toBeGreaterThanOrEqual(1);
+});
+
+test("months typed on a plan are calendar months", () => {
+  expect(OwnerAgencies.addMonths(new Date("2027-01-31T10:00:00Z"), 1).toISOString()).toBe("2027-02-28T10:00:00.000Z");
+  expect(OwnerAgencies.addMonths(new Date("2027-01-15T10:00:00Z"), 12).toISOString()).toBe("2028-01-15T10:00:00.000Z");
+});

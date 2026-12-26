@@ -56,7 +56,7 @@ const trendCard = (trend, lang) => UI.card({ title: T(lang, "trend"), id: "owner
 
 // Agencies
 
-const FILTERS = ["all", "risk", "paying", "trial", "quiet", "new", "lapsed", "lost", "active", "people_errors", "suspended", "test"];
+const FILTERS = ["all", "risk", "paying", "trial", "ending", "quiet", "new", "lapsed", "lost", "active", "people_errors", "suspended", "test"];
 
 function agencies({ items, counts, mix, pager, total, founding }, { filter, q }, lang) {
   const link = (f) => `/app/owner?${new URLSearchParams({ tab: "agencies", ...(f === "all" ? {} : { filter: f }), ...(q ? { q } : {}) })}`;
@@ -65,7 +65,8 @@ function agencies({ items, counts, mix, pager, total, founding }, { filter, q },
     <td data-label="${heads[1]}">${dots([planName(lang, a.plan), word(lang, "src", a.source), a.until ? T(lang, "until", { d: dayText(lang, a.until) }) : null, a.monthlyEgp > 0 ? T(lang, "perMonth", { n: egp(lang, a.monthlyEgp) }) : null])}</td>
     <td data-label="${heads[2]}">${dots([T(lang, "people", { a: num(a.activeWeek), b: num(a.brokers) }), counted(lang, a.units, "unit"), T(lang, "leads30", { n: counted(lang, a.leads30, "lead") })])}</td>
     <td data-label="${heads[3]}">${a.lastSeen ? dayText(lang, a.lastSeen) : T(lang, "neverSeen")}</td></tr>`;
-  return html`<form method="get" action="/app/owner" class="ui-filter" role="search"><input type="hidden" name="tab" value="agencies">${filter === "all" ? "" : html`<input type="hidden" name="filter" value="${filter}">`}
+  return html`<nav class="chipbar" data-agency-tools aria-label="${L(lang, "الشركات", "Agencies")}">${moreGroups(lang)[0][1].filter((i) => ["signups", "stuck", "referrals", "new"].includes(i.key)).map((i) => Kit.chip({ text: i.title, href: i.href }))}</nav>
+<form method="get" action="/app/owner" class="ui-filter" role="search"><input type="hidden" name="tab" value="agencies">${filter === "all" ? "" : html`<input type="hidden" name="filter" value="${filter}">`}
   ${UI.field(T(lang, "searchAgency"), html`<input type="search" name="q" value="${q}" maxlength="80">`)}${Kit.button({ label: L(lang, "ابحث", "Search"), variant: "quiet", icon: "search" })}</form>
 <nav class="chipbar" aria-label="${L(lang, "الفلاتر", "Filters")}">${FILTERS.map((f) => Kit.chip({ text: word(lang, "f", f), href: link(f), current: f === filter, count: num(counts[f]), data: { filter: f } }))}</nav>
 <section class="ui-card" id="agencies"><h2>${word(lang, "f", filter)} (${num(total)})</h2>
@@ -118,19 +119,20 @@ function money(d, lang) {
   const names = (list) => list.map((a, i) => html`${i ? L(lang, "، ", ", ") : ""}${agencyLink(a)} <span class="muted">(${egp(lang, a.egp)})</span>`);
   const move = (key) => [html`${word(lang, "mv", key)}${d.movement[key].items.length ? html`<div class="ui-small" data-move-names="${key}">${names(d.movement[key].items)}</div>` : ""}`, egp(lang, d.movement[key].egp)];
   const planHeads = [T(lang, "plan"), T(lang, "agencies"), T(lang, "monthlyValue")];
-  const costHeads = [T(lang, "agency"), T(lang, "aiCost"), L(lang, "دفعت", "Paid")];
+  const costHeads = [T(lang, "agency"), T(lang, "aiCost"), L(lang, "دفعت", "Paid"), T(lang, "worth")];
   return html`<div class="ui-kpis ui-kpis-wrap ui-metrics">
   ${tile("#movement", T(lang, "monthlyValue"), d.monthly, T(lang, "estimate"))}
   ${tile(board("money"), T(lang, "collectedMonth"), d.collected)}
   ${tile(board("ai"), T(lang, "aiCost"), d.aiEgp, T(lang, "thisMonth"))}
   ${tile(`${board("money")}#fixed-costs`, T(lang, "fixedCost"), d.fixedEgp, T(lang, "thisMonth"))}
   ${tile(board("money"), T(lang, "profit"), d.profit, T(lang, "thisMonth"))}
+  ${tile("#movement", T(lang, "monthlyProfit"), d.monthlyProfit, T(lang, "estimate"))}
 </div>
 <div class="ui-card-grid">
 ${UI.card({ title: T(lang, "movement"), id: "movement", body: UI.kv([[word(lang, "mv", "start"), egp(lang, d.movement.start)], ...["new", "upgraded", "downgraded", "lost"].map(move), [word(lang, "mv", "end"), egp(lang, d.movement.end)]]) })}
 ${UI.card({ title: T(lang, "byPlan"), id: "by-plan", body: d.byPlan.length ? UI.table({ head: planHeads, body: d.byPlan.map((p) => html`<tr data-plan="${p.id}"><td class="primary">${p.name[lang === "en" ? "en" : "ar"]}</td><td class="num" data-label="${planHeads[1]}">${num(p.count)}</td><td class="num" data-label="${planHeads[2]}">${egp(lang, p.egp)}</td></tr>`) }) : muted(T(lang, "noData")) })}
 </div>
-${UI.card({ title: T(lang, "costs"), id: "ai-agencies", body: d.costs.length ? UI.table({ head: costHeads, body: d.costs.map((a) => html`<tr data-cost="${a.id}"><td class="primary">${agencyLink(a)}</td><td class="num" data-label="${costHeads[1]}">${egp(lang, a.aiEgp)}</td><td class="num" data-label="${costHeads[2]}">${egp(lang, a.paidEgp)}</td></tr>`) }) : muted(T(lang, "noData")) })}`;
+${UI.card({ title: T(lang, "costs"), id: "ai-agencies", body: d.costs.length ? UI.table({ head: costHeads, body: d.costs.map((a) => html`<tr data-cost="${a.id}"><td class="primary">${agencyLink(a)}</td><td class="num" data-label="${costHeads[1]}">${egp(lang, a.aiEgp)}</td><td class="num" data-label="${costHeads[2]}">${egp(lang, a.paidEgp)}</td><td class="num" data-label="${costHeads[3]}">${egp(lang, a.monthlyEgp)}</td></tr>`) }) : muted(T(lang, "noData")) })}`;
 }
 
 // Problems
@@ -167,14 +169,14 @@ function growth(d, lang) {
   const none = muted(T(lang, "noData"));
   const stayHeads = [L(lang, "الشهر", "Month"), L(lang, "سجّلوا", "Signed up"), ...months.map(([, w]) => T(lang, "afterMonths", { n: T(lang, w) }))];
   const sourceHeads = [L(lang, "المصدر", "Source"), L(lang, "سجّلوا", "Signed up"), L(lang, "دفعوا", "Paid")];
-  const lostHeads = [T(lang, "agency"), L(lang, "الشهر", "Month"), T(lang, "monthlyValue"), T(lang, "lastSeenHead")];
+  const lostHeads = [T(lang, "agency"), L(lang, "الشهر", "Month"), T(lang, "monthlyValue"), T(lang, "lastSeenHead"), T(lang, "leaveHead")];
   return html`${UI.card({ title: T(lang, "funnel"), id: "owner-funnel", body: UI.hbars(d.funnel.map((f) => ({ label: word(lang, "fn", f.id), value: f.n, text: num(f.n) })), { title: T(lang, "funnel"), name: "funnel", heads: [L(lang, "الخطوة", "Step"), L(lang, "شركات", "Agencies")], lang }),
     actions: Kit.button({ href: `${OwnerBar.boardLink("health", 30)}#trial-funnel`, variant: "quiet", size: "sm", label: L(lang, "تفاصيل التجارب", "Trial details") }) })}
 <div class="ui-card-grid">
 ${UI.card({ title: T(lang, "staying"), sub: T(lang, "stayingHint"), id: "staying", body: d.staying.length ? UI.table({ head: stayHeads, body: d.staying.map((s) => html`<tr data-staying="${s.month}"><td class="primary">${monthText(lang, s.month)}</td><td class="num" data-label="${stayHeads[1]}">${num(s.size)}</td>${months.map(([k], i) => html`<td class="num" data-label="${stayHeads[i + 2]}">${s[k] === null ? "—" : num(s[k])}</td>`)}</tr>`) }) : none })}
 ${UI.card({ title: T(lang, "sources"), id: "sources", body: d.sources.length ? UI.table({ head: sourceHeads, body: d.sources.map((s) => html`<tr data-source="${s.id}"><td class="primary">${word(lang, "so", s.id)}</td><td class="num" data-label="${sourceHeads[1]}">${num(s.signups)}</td><td class="num" data-label="${sourceHeads[2]}">${num(s.paid)}</td></tr>`) }) : none })}
 </div>
-${UI.card({ title: T(lang, "lost"), id: "lost", body: d.lost.length ? UI.table({ head: lostHeads, body: d.lost.map((a) => html`<tr data-lost="${a.id}"><td class="primary">${agencyLink(a)}</td><td data-label="${lostHeads[1]}">${monthText(lang, a.month)}</td><td class="num" data-label="${lostHeads[2]}">${egp(lang, a.egp)}</td><td data-label="${lostHeads[3]}">${a.lastSeen ? dayText(lang, a.lastSeen) : T(lang, "neverSeen")}</td></tr>`) }) : muted(T(lang, "noLost")) })}`;
+${UI.card({ title: T(lang, "lost"), id: "lost", body: d.lost.length ? UI.table({ head: lostHeads, body: d.lost.map((a) => html`<tr data-lost="${a.id}"><td class="primary">${agencyLink(a)}</td><td data-label="${lostHeads[1]}">${monthText(lang, a.month)}</td><td class="num" data-label="${lostHeads[2]}">${egp(lang, a.egp)}</td><td data-label="${lostHeads[3]}">${a.lastSeen ? dayText(lang, a.lastSeen) : T(lang, "neverSeen")}</td><td data-label="${lostHeads[4]}">${a.reason ? word(lang, "why", a.reason) : "—"}</td></tr>`) }) : muted(T(lang, "noLost")) })}`;
 }
 
 // Quality

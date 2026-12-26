@@ -39,7 +39,7 @@ const web = (path) => ({ screen: "web", path });
 const NEED_TARGETS = {
   payments: { screen: "money" },
   creditRequests: web("/app/owner?tab=money"),
-  endingSoon: { screen: "agencies", filter: "trial" },
+  endingSoon: { screen: "agencies", filter: "ending" },
   lapsed: { screen: "agencies", filter: "lapsed" },
   aiHigh: { screen: "money" },
   signups: web("/app/owner?tab=more&section=signups"),
@@ -180,7 +180,9 @@ async function needs(pool, rows, { now = new Date() } = {}) {
   const usd = new Map(ai.map((a) => [a.id, a.usd]));
   const out = await Needs.collect(pool, {
     now, period: Period.parse(undefined, now), agencies: rows.map((r) => r.record), ai: rows.filter((r) => !r.isTest).map((r) => ({ id: r.id, usd: usd.get(r.id) || 0, lastActive: r.lastSeen })),
-    trials, lapsed, signups, payments, credits: { requests, fx }, intakes, delivery, jobs
+    trials, lapsed, signups, payments, credits: { requests, fx }, intakes, delivery, jobs,
+    worth: new Map(rows.filter((r) => r.monthlyEgp > 0).map((r) => [r.id, r.monthlyEgp])),
+    listed: await Insight.list(pool, { data: rows, now }).then(({ counts }) => ({ endingSoon: counts.ending, lapsed: counts.lapsed, dormant: counts.quiet }))
   });
   return out.rows.map((r) => ({ ...r, target: NEED_TARGETS[r.id] }));
 }
