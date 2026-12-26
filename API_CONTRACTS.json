@@ -3796,7 +3796,7 @@
     },
     "web/views/ownerAgency.js": {
       "insightSections": ["a", "lang"],
-      "teamCard": ["team", "people", "lang"],
+      "teamCard": ["team", "people", "lang", "agencyId"],
       "controls": ["a", "lang", "founding"]
     },
     "web/views/ownerSections.js": {
@@ -4659,6 +4659,13 @@
     "services/backupStatus.js": {
       "lastBackup": ["params"],
       "STALE_HOURS": "Number"
+    },
+    "services/ownerSupport.js": {
+      "signOut": ["pool", "owner", "agencyId", "brokerId"],
+      "setPhone": ["pool", "owner", "agencyId", "brokerId", "phone"],
+      "refund": ["pool", "owner", "id"],
+      "paymentsCsv": ["pool"],
+      "receipt": ["pool", "id"]
     }
   },
   "invariant_variable_names": {

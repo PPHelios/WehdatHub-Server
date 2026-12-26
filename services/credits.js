@@ -207,6 +207,9 @@ async function pendingRequests(db) {
 async function grant(db, agencyId, credits, { note = null, now = new Date() } = {}) {
   const n = Math.round(Number(credits));
   if (!Number.isFinite(n) || n < 1 || n > 1000000) return { error: "credits" };
+  // The same grant twice within a minute is one press sent twice.
+  const { rows } = await db.query("SELECT 1 FROM credit_grants WHERE agency_id = $1 AND credits = $2 AND coalesce(note, '') = coalesce($3, '') AND created_at >= now() - interval '60 seconds' LIMIT 1", [agencyId, n, note]);
+  if (rows[0]) return { ok: true, duplicate: true };
   await db.query("INSERT INTO credit_grants (agency_id, month, credits, note) VALUES ($1, $2, $3, $4)", [agencyId, monthKey(now), n, note]);
   return { ok: true };
 }

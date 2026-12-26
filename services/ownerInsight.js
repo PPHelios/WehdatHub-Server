@@ -120,8 +120,11 @@ async function list(pool, { filter = "all", q = "", now = new Date(), data = nul
   const all = (data || (await rows(pool, { now }))).filter((r) => r.approval === "approved");
   const id = Object.hasOwn(FILTERS, filter) ? filter : "all";
   const word = normalizeAr(String(q || "")).toLowerCase().trim();
+  // The search also finds an agency by one of its people: their name or phone number.
+  const digits = String(q || "").replace(/\D/g, "").replace(/^0/, "");
+  const byPerson = new Set(!word ? [] : (await pool.query("SELECT DISTINCT agency_id FROM brokers WHERE name ILIKE $1 OR ($2 <> '' AND phone_normalized LIKE '%' || $2 || '%')", [`%${String(q).trim().replace(/[\\%_]/g, "\\$&")}%`, digits.length >= 6 ? digits : ""])).rows.map((r) => r.agency_id));
   const items = all
-    .filter((r) => keeps(id, r) && (!word || normalizeAr(r.name).toLowerCase().includes(word)))
+    .filter((r) => keeps(id, r) && (!word || normalizeAr(r.name).toLowerCase().includes(word) || byPerson.has(r.id)))
     .sort((a, b) => (RANK[a.health] ?? 2) - (RANK[b.health] ?? 2) || a.name.localeCompare(b.name))
     .map(publicRow);
   return { items, counts: Object.fromEntries(Object.keys(FILTERS).map((f) => [f, all.filter((r) => keeps(f, r)).length])) };

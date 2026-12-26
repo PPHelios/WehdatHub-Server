@@ -990,7 +990,9 @@ async function paymentsOf(db, agencyId, { limit = 20 } = {}) {
 
 async function pendingPayments(db) {
   const { rows } = await db.query(
-    `SELECT p.*, a.name AS agency_name, a.is_test, EXISTS (SELECT 1 FROM payment_proofs x WHERE x.payment_id = p.id) AS has_image FROM payments p JOIN agencies a ON a.id = p.agency_id
+    `SELECT p.*, a.name AS agency_name, a.is_test, EXISTS (SELECT 1 FROM payment_proofs x WHERE x.payment_id = p.id) AS has_image,
+            coalesce(p.proof_ref <> '' AND EXISTS (SELECT 1 FROM payments o WHERE o.id <> p.id AND o.proof_ref = p.proof_ref AND o.status IN ('pending', 'confirmed')), false) AS ref_used
+       FROM payments p JOIN agencies a ON a.id = p.agency_id
       WHERE p.status = 'pending' ORDER BY p.created_at`
   );
   return rows;

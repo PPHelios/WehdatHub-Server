@@ -89,7 +89,7 @@ function pendingCard(items, lang, { name = "", receivedById = {} } = {}) {
   return UI.card({ title: T(lang, "pending"), id: "payments", body: items.length ? UI.table({ head: [...(name ? heads.slice(1) : heads), ""], body: items.map((p) => html`<tr data-payment="${p.reference || p.id}">
     ${name ? "" : html`<td class="primary"><a href="${agencyHref(p.agencyId)}">${p.agencyName}</a></td>`}<td${name ? html` class="primary"` : html` data-label="${heads[1]}"`}>${paymentWhat(p, lang)}${p.reference ? html` <span class="muted ui-small" dir="ltr">${p.reference}</span>` : ""}</td>
     <td class="num" data-label="${heads[2]}">${egp(lang, p.amountEgp)}</td><td data-label="${heads[3]}">${dayText(lang, p.at)}</td>
-    <td class="pay-acts">${p.reported ? html`<div class="pay-proof">${p.hasImage ? html`<a href="/app/owner/payments/${p.id}/proof" target="_blank" rel="noopener" data-proof-link>${L(lang, "صورة التحويل", "Screenshot")}</a>` : L(lang, "اتبلّغ التحويل", "Transfer reported")}${p.proofRef ? html` <span class="muted" dir="ltr">${p.proofRef}</span>` : ""}</div>` : ""}
+    <td class="pay-acts">${p.reported ? html`<div class="pay-proof">${p.hasImage ? html`<a href="/app/owner/payments/${p.id}/proof" target="_blank" rel="noopener" data-proof-link>${L(lang, "صورة التحويل", "Screenshot")}</a>` : L(lang, "اتبلّغ التحويل", "Transfer reported")}${p.proofRef ? html` <span class="muted" dir="ltr">${p.proofRef}</span>` : ""}${p.refUsed || p.ref_used ? Kit.tag({ text: T(lang, "refUsed"), tone: "bad", icon: "warn" }) : ""}</div>` : ""}
     <form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${ask(p, "confirmPayAsk", "confirmPayBody")}" data-confirm-amount="${num(p.amountEgp)}" class="pay-act"><input name="received" type="number" min="1" value="${val(p)}" aria-label="${L(lang, "المبلغ اللي وصل", "Amount received")}" dir="ltr"><label class="ui-small pay-short"><input type="checkbox" name="short" value="1"> ${L(lang, "اقبل أقل", "Accept less")}</label>${Kit.button({ icon: "check", size: "sm", label: T(lang, "confirmPay") })}</form>
     <div class="pay-act-row">
       <form method="post" action="/app/owner/payments/${p.id}/reject" class="pay-act"><input name="reason" maxlength="200" required aria-label="${L(lang, "سبب الرفض", "Reason")}" placeholder="${L(lang, "سبب الرفض", "Reason")}">${Kit.button({ variant: "quiet", size: "sm", label: L(lang, "ارفض", "Reject") })}</form>
@@ -103,7 +103,7 @@ function renewalsCard(list, lang, now = new Date()) {
   const total = (l) => egp(lang, l.reduce((n, r) => n + (r.egp || 0), 0));
   return UI.card({ title: L(lang, "تجديدات جاية", "Renewals coming"), id: "renewals", body: html`${UI.kv([30, 60].map((d) => [L(lang, `خلال ${d} يوم`, `In ${d} days`), `${num(within(d).length)} · ${total(within(d))}`]))}
     ${list.length ? html`${UI.table({ head: [T(lang, "agency"), T(lang, "plan"), L(lang, "ينتهي", "Ends"), T(lang, "amount")], body: list.map((r) => html`<tr data-renewal="${r.id}"><td class="primary"><a href="${agencyHref(r.id)}">${r.name}</a></td><td data-label="${T(lang, "plan")}">${planName(lang, r.plan)}</td><td data-label="${L(lang, "ينتهي", "Ends")}">${dayText(lang, r.until)}</td><td class="num" data-label="${T(lang, "amount")}">${r.egp === null ? "—" : egp(lang, r.egp)}</td></tr>`) })}
-    ${Kit.button({ href: "/app/owner/renewals.csv", variant: "quiet", size: "sm", label: L(lang, "نزّل الملف", "Download sheet") })}` : ""}` });
+    ${Kit.button({ href: "/app/owner/renewals.csv", variant: "quiet", size: "sm", label: L(lang, "نزّل الملف", "Download sheet") })}` : ""}${Kit.button({ href: "/app/owner/payments.csv", variant: "quiet", size: "sm", label: T(lang, "allPayments") })}` });
 }
 
 /** Transfer requests that ran out after 7 days with no proof; the owner can open one again. */
@@ -144,7 +144,7 @@ function problemCard(p, lang, back) {
   const when = (d) => UI.friendlyTime(d, lang);
   const act = (state, label, variant = "quiet") => Kit.button({ name: "state", value: state, label, variant, size: "sm" });
   const buttons = p.state !== "open" ? act("open", T(lang, "reopen"))
-    : report ? act("fixed", T(lang, "close"), "main") : html`${act("fixed", T(lang, "fixed"), "main")}${act("ignored", T(lang, "ignore"))}`;
+    : report ? html`<input name="reply" maxlength="500" aria-label="${T(lang, "replyField")}" placeholder="${T(lang, "replyField")}">${act("fixed", T(lang, "close"), "main")}` : html`${act("fixed", T(lang, "fixed"), "main")}${act("ignored", T(lang, "ignore"))}`;
   return UI.card({ as: "article", data: { problem: p.key }, body: html`<div class="row">${p.cameBack ? Kit.tag({ text: T(lang, "cameBack"), tone: "bad", icon: "undo" }) : ""}${p.state === "open" ? "" : Kit.tag({ text: word(lang, "state", p.state) })}${p.isTest ? Kit.tag({ text: T(lang, "test"), icon: "tag" }) : ""}${Kit.tag({ text: report ? T(lang, "report") : p.kind === "slow" ? T(lang, "slowPages") : p.source })}<span class="muted ui-small" dir="ltr">${report ? "#R" : "#E"}${p.lastId}</span></div>
   <p dir="auto"><b>${p.title}</b></p>
   <p class="muted ui-small">${report ? dots([who, when(p.lastAt)]) : dots([counted(lang, p.people, "person"), counted(lang, p.n, "time"), T(lang, "since", { d: dayText(lang, p.firstAt) }), T(lang, "last", { d: when(p.lastAt) })])}</p>

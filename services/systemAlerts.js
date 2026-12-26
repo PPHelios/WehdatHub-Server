@@ -56,6 +56,10 @@ async function due(pool, { now = new Date() } = {}) {
     });
   }
 
+  // Account deletions close to, or past, their 30 days.
+  const [d] = (await pool.query("SELECT count(*)::int AS n FROM account_deletion_requests WHERE handled_at IS NULL AND confirmed_at < $1", [since(25 * 24 * HOUR)])).rows;
+  if (d.n) out.push({ key: "deletions", category: "security", title: `🗑️ ${d.n} account deletion(s) due within 5 days or overdue`, body: "Open Account deletions.", url: "/app/owner?tab=more&section=deletions" });
+
   // 2. AI calls failing.
   const [a] = (await pool.query(
     `SELECT count(*)::int AS calls, count(*) FILTER (WHERE status = 'failed')::int AS failed

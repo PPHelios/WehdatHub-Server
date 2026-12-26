@@ -252,7 +252,17 @@ const WORDS = {
   why_other_tool: ["راحوا لبرنامج تاني", "Moved to another tool"],
   why_closed_business: ["الشركة قفلت", "Business closed"],
   why_other: ["سبب تاني", "Other"],
-  leaveHead: ["السبب", "Reason"]
+  leaveHead: ["السبب", "Reason"],
+  refUsed: ["رقم التحويل ده مستخدم قبل كده", "This bank reference was used before"],
+  replyField: ["رد يوصل لصاحب البلاغ (اختياري)", "Reply to the reporter (optional)"],
+  allPayments: ["كل المدفوعات (ملف)", "All payments (sheet)"],
+  refundPay: ["اترد المبلغ", "Refunded"],
+  refundAsk: ["تسجّل إن المبلغ اترد؟ مش هيتحسب في الدخل، والباقة مش هتتغير.", "Record that the money was given back? It stops counting; the plan stays as it is."],
+  receipt: ["إيصال", "Receipt"],
+  signOutBtn: ["خرّجه من كل الأجهزة", "Sign out everywhere"],
+  phoneBtn: ["غيّر الرقم", "Change number"],
+  phoneNew: ["الرقم الجديد", "New number"],
+  phoneFail: ["الرقم مش مظبوط أو مستخدم.", "That number is not valid or already in use."]
 };
 
 const pick = (lang, pair) => pair[lang === "en" ? 1 : 0];

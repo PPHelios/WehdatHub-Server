@@ -227,7 +227,7 @@ async function announce(pool, owner, { title, body = "", agencyId = null, now = 
   if (!t) return { error: "invalid", field: "title" };
   const b = String(body || "").trim().slice(0, 600);
   // One agency's managers when the owner picked one, else every approved agency's.
-  const { rows: agencies } = await pool.query("SELECT id FROM agencies WHERE approval = 'approved' AND ($1::uuid IS NULL OR id = $1)", [agencyId]);
+  const { rows: agencies } = await pool.query("SELECT id FROM agencies WHERE approval = 'approved' AND (id = $1 OR ($1::uuid IS NULL AND NOT is_test))", [agencyId]);
   if (agencyId && !agencies.length) return { error: "not_found" };
   const key = `announce:${now.getTime()}`;
   let sent = 0;

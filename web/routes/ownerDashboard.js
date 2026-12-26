@@ -39,6 +39,7 @@ const Referrals = require("../../services/referrals");
 const Signup = require("../../services/signup");
 const ErrorReports = require("../../lib/errorReports");
 const Switches = require("../../services/platformSwitches");
+const Support = require("../../services/ownerSupport");
 const Backups = require("../../services/backupStatus");
 const WaIntake = require("../../services/waIntake");
 const WaUsage = require("../../services/waUsage");
@@ -265,7 +266,7 @@ function register(web, { pool, page }) {
     const insight = shared(OwnerInsight.insight(pool, id));
     const people = insight.then((x) => x.people, () => null);
     const body = html`${await part("agency", async () => AgencyView.insightSections(await insight, lang))}
-${AgencyView.teamCard(a.team, await people, lang)}
+${AgencyView.teamCard(a.team, await people, lang, a.id)}
 ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
     return page(req, res, { title: a.name, nav: "owner", body: frame(lang, { tab: "agencies", title: a.name, notice: notice || savedNotice(req, lang), body }) }, status);
   };
@@ -284,7 +285,7 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
   }));
   web.post("/owner/problems", ownerOnly(async (req, res, lang) => {
     const { key, state } = req.body;
-    const r = await OwnerProblems.setState(pool, req.session.broker, { key, state });
+    const r = await OwnerProblems.setState(pool, req.session.broker, { key, state, reply: req.body.reply });
     if (r.error) return ownerView(req, res, bad(r.error === "not_found" ? L(lang, "المشكلة دي مش موجودة.", "That problem is not there any more.") : L(lang, "اختار حالة صحيحة.", "Pick a valid status.")), r.error === "not_found" ? 404 : 422);
     const back = PROBLEM_BACK.test(req.body.back) ? req.body.back : "/app/owner?tab=problems";
     return res.redirect(303, `${back}${back.includes("?") ? "&" : "?"}saved=${state}`);
@@ -544,6 +545,41 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const id = uuidParam(req);
     const r = id ? await OwnerAgencies.setLeaveReason(pool, req.session.broker, id, req.body.reason || null) : { error: "not_found" };
     return r.error ? notFound(req, res, page) : res.redirect(303, `/app/owner/agencies/${id}?saved=1#control`);
+  }));
+
+  web.post("/owner/payments/:id/refund", ownerOnly(async (req, res, lang) => {
+    const id = idParam(req);
+    const r = id ? await Support.refund(pool, req.session.broker, id) : { error: "not_found" };
+    if (r.error) return notFound(req, res, page);
+    return res.redirect(303, `/app/owner/agencies/${r.payment.agency_id}?saved=1#plan-money`);
+  }));
+
+  web.get("/owner/payments.csv", ownerOnly(async (_req, res) => {
+    res.set({ "Content-Disposition": 'attachment; filename="payments.csv"', "Cache-Control": "private, no-store" }).type("text/csv; charset=utf-8");
+    return res.send(await Support.paymentsCsv(pool));
+  }));
+
+  web.get("/owner/payments/:id/receipt", ownerOnly(async (req, res, lang) => {
+    const id = idParam(req);
+    const p = id ? await Support.receipt(pool, id) : null;
+    if (!p) return notFound(req, res, page);
+    const rows = [[L(lang, "المرجع", "Reference"), p.reference], [L(lang, "الشركة", "Agency"), p.agency_name], [L(lang, "البيان", "For"), Pages.paymentWhat(p, lang)],
+      [L(lang, "المبلغ (ج.م)", "Amount (EGP)"), String(p.received_egp ?? p.amount_egp)], [L(lang, "التاريخ", "Date"), new Date(p.confirmed_at).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" })]];
+    return page(req, res, { title: L(lang, "إيصال دفع", "Payment receipt"), body: html`<section class="ui-card"><h1>${L(lang, "إيصال دفع — وحدات هب", "Payment receipt — Wehdat Hub")}</h1><table>${rows.map(([k, v]) => html`<tr><th>${k}</th><td dir="auto">${v}</td></tr>`)}</table><p class="muted">${L(lang, "ده مش فاتورة ضريبية.", "This is not a tax invoice.")}</p></section>` });
+  }));
+
+  web.post("/owner/agencies/:id/people/:person/sign-out", ownerOnly(async (req, res) => {
+    const id = uuidParam(req);
+    const r = id && UUID.test(req.params.person) ? await Support.signOut(pool, req.session.broker, id, req.params.person) : { error: "not_found" };
+    return r.error ? notFound(req, res, page) : res.redirect(303, `/app/owner/agencies/${id}?saved=1#team`);
+  }));
+
+  web.post("/owner/agencies/:id/people/:person/phone", ownerOnly(async (req, res, lang) => {
+    const id = uuidParam(req);
+    const r = id && UUID.test(req.params.person) ? await Support.setPhone(pool, req.session.broker, id, req.params.person, req.body.phone) : { error: "not_found" };
+    if (r.error === "not_found") return notFound(req, res, page);
+    if (r.error) return agencyView(req, res, lang, bad(T(lang, "phoneFail")), 422);
+    return res.redirect(303, `/app/owner/agencies/${id}?saved=1#team`);
   }));
 
   web.get("/owner/payments/:id/proof", ownerOnly(async (req, res) => {

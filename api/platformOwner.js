@@ -15,6 +15,7 @@ const Credits = require("../services/credits");
 const Referrals = require("../services/referrals");
 const Billing = require("../services/billing");
 const Switches = require("../services/platformSwitches");
+const Support = require("../services/ownerSupport");
 const Backups = require("../services/backupStatus");
 const BillingNotices = require("../services/billingNotices");
 
@@ -44,7 +45,7 @@ function register(api, { pool }) {
     const kind = ["error", "report", "slow"].includes(req.query.kind) ? req.query.kind : null;
     res.json(await Problems.list(pool, { state: req.query.state === "closed" ? "closed" : "open", kind }));
   });
-  api.post("/platform/problems/state", platform, async (req, res) => answer(res, await Problems.setState(pool, req.session.broker, { key: req.body?.key, state: req.body?.state })));
+  api.post("/platform/problems/state", platform, async (req, res) => answer(res, await Problems.setState(pool, req.session.broker, { key: req.body?.key, state: req.body?.state, reply: req.body?.reply })));
 
   api.post("/platform/agencies/:id/test", platform, async (req, res) => {
     if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);
@@ -102,7 +103,8 @@ function register(api, { pool }) {
   // What the website's owner pages do that the app does too.
   const onAgency = (path, run) => api.post(`/platform/agencies/:id/${path}`, platform, async (req, res) => {
     if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);
-    const r = await run(req.params.id, req.body || {}, req.session.broker);
+    if (req.params.person !== undefined && !UUID.test(req.params.person)) return answer(res, NOT_FOUND);
+    const r = await run(req.params.id, { ...(req.body || {}), ...(req.params.person ? { person: req.params.person } : {}) }, req.session.broker);
     return r.error ? answer(res, r) : res.json({ ok: true });
   });
   onAgency("extend-trial", (id, body) => Billing.extendTrial(pool, id, body.days));
@@ -123,6 +125,10 @@ function register(api, { pool }) {
   api.post("/platform/service", platform, async (req, res) => {
     return answer(res, await Switches.save(pool, req.body || {}));
   });
+
+  onPayment("refund", (id, owner) => Support.refund(pool, owner, id));
+  onAgency("people/:person/sign-out", (id, body, owner) => Support.signOut(pool, owner, id, String(body.person || "")));
+  onAgency("people/:person/phone", (id, body, owner) => Support.setPhone(pool, owner, id, String(body.person || ""), body.phone));
 
   api.post("/platform/agencies/:id/source", platform, async (req, res) => {
     if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);

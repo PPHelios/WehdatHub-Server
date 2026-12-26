@@ -126,3 +126,22 @@ test("a confirmed agency deletion erases its data and keeps it closed; the money
   const rows = await require("../../services/ownerAgencies").list(h.pool);
   expect(rows.find((a) => a.id === id)).toMatchObject({ name: "Deleted agency", closed: true });
 });
+
+test("support: search by phone, sign out, change a number, refund, sheet, receipt and a one-press credit grant", async () => {
+  const Support = require("../../services/ownerSupport");
+  const Credits = require("../../services/credits");
+  const id = await agency("Support Co", { paidUntil: at(20) });
+  const [b] = await h.query("SELECT id, phone_number FROM brokers WHERE agency_id = $1", [id]);
+  const found = await Insight.list(h.pool, { q: `0${b.phone_number.slice(2)}` });
+  expect(found.items.map((r) => r.id)).toEqual([id]);
+  const [p] = await h.query("INSERT INTO payments (agency_id, kind, plan, months, amount_egp, reference, status, confirmed_at) VALUES ($1, 'plan', 'solo', 1, 199, 'REF-1', 'confirmed', now()) RETURNING id", [id]);
+  const o = await signIn(h, "admin");
+  for (const url of [`/app/owner/payments/${p.id}/receipt`, "/app/owner/payments.csv", `/app/owner/agencies/${id}`]) expect([url, (await o.agent.get(url)).status]).toEqual([url, 200]);
+  const post = (url, body = {}) => o.agent.post(url).type("form").send({ _csrf: o.csrf, ...body });
+  expect((await post(`/app/owner/agencies/${id}/people/${b.id}/phone`, { phone: "01066677788" })).status).toBe(303);
+  expect((await post(`/app/owner/agencies/${id}/people/${b.id}/sign-out`)).status).toBe(303);
+  expect((await post(`/app/owner/payments/${p.id}/refund`)).status).toBe(303);
+  expect(await Support.receipt(h.pool, p.id)).toBeNull();
+  await Credits.grant(h.pool, id, 25);
+  expect(await Credits.grant(h.pool, id, 25)).toEqual({ ok: true, duplicate: true });
+});
