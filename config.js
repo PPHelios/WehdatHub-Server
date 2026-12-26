@@ -200,6 +200,11 @@ function loadConfig(env = process.env) {
     },
     // Alerts to the mobile app (lib/channels/apppush.js): the Firebase service account JSON (FIREBASE_SERVICE_ACCOUNT). Empty = off.
     appPush: { serviceAccount: staging ? null : appPushAccount.account, unreadable: appPushAccount.unreadable },
+    // Optional transactional email (lib/email.js): Resend API key + sender address. Empty = off.
+    email: {
+      resendApiKey: staging ? "" : String(env.RESEND_API_KEY || "").trim(),
+      from: String(env.EMAIL_FROM || "").trim()
+    },
     // Error alerts to the owner (lib/errorReports.js): a Telegram message through the bot, to the owner's chat.
     alerts: {
       telegramToken: staging ? "" : env.TELEGRAM_BOT_TOKEN || "",
