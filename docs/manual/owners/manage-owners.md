@@ -33,8 +33,6 @@ updated: 2026-12-20
 6. لو في تعديلات أسماء مستنية موافقة، المدير يفتح «طلبات تعديل الأسماء» ويراجعها.
    ![طلبات تعديل الأسماء](../_assets/manage-owners--step-6.ar.webp)
 
-▶️ فيديو قصير: ![فيديو المُلّاك](../_assets/manage-owners.ar.gif)
-
 **اللي بيحصل بعد كده:** النقل بيتسجل في سجل المالك القديم والجديد، ومفيش بيانات بتتمسح.
 
 **لو حصلت مشكلة**
@@ -67,8 +65,6 @@ At the end you can find any owner, check their units, and move a unit to a new o
    ![Move unit](../_assets/manage-owners--step-5.en.webp)
 6. If name edits are waiting, a manager opens "Name requests" to review them.
    ![Name requests](../_assets/manage-owners--step-6.en.webp)
-
-▶️ Short video: ![Owners video](../_assets/manage-owners.en.gif)
 
 **What happens after:** Moving a unit is logged on both the old and new owner profiles, and nothing gets deleted.
 
