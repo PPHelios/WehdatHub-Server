@@ -66,8 +66,8 @@ const OLD_FLYER_CREDITS = 3;
 /**
  * Credits an agency used this Cairo month, charged once per user action: a voice note costs the voice credits (not a
  * text request on top), a typed search or client command is one text request (rows marked free, such as the AI calls
- * behind it, cost nothing: services/aiCharge.js), and each fresh document page is the page credits (the AI call behind a
- * page is not charged twice; a page another agency already read is free). With brokerId, only that person's use (their own allowance, services/aiUserLimits.js).
+ * behind it, cost nothing: services/aiCharge.js), and each document page (fresh or reused) is the page credits (the AI call behind a
+ * page is not charged twice). With brokerId, only that person's use (their own allowance, services/aiUserLimits.js).
  */
 async function usedThisMonth(db, agencyId, { now = new Date(), brokerId = null, since = null, until = null, includeReserved = false } = {}) {
   const c = await actionMap(db);

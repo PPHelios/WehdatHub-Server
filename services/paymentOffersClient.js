@@ -15,6 +15,20 @@ const Stages = require("../domain/leadStages");
 const { readCapped } = require("../lib/util");
 
 const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
+const SAMPLE_PICTURE = /^sample\/(units|people)\/[a-z0-9-]+\.webp$/;
+
+function isAllowedPictureUrl(value, url) {
+  if (typeof url !== "string" || !url || url.includes("..")) return false;
+  if (typeof value === "string" && SAMPLE_PICTURE.test(value)) {
+    return url.startsWith(`${require("../lib/links").siteOrigin()}/app/static/sample/`);
+  }
+  const site = require("../lib/links").siteOrigin();
+  if (site && url.startsWith(`${site}/app/static/sample/`)) return true;
+  const r2 = String(process.env.R2_PUBLIC_URL || "").trim().replace(/\/+$/, "");
+  if (r2 && url.startsWith(`${r2}/`)) return true;
+  const supa = String(process.env.SUPABASE_URL || (process.env.NODE_ENV === "production" ? "" : "https://placeholder-domain.supabase.co")).trim().replace(/\/+$/, "");
+  return Boolean(supa && url.startsWith(`${supa}/storage/v1/object/public/listing-images/`));
+}
 
 const sha256 = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 const day = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
@@ -124,7 +138,7 @@ const recordShowing = (pool, resolved, visit = {}) => count(pool, resolved, "sho
 /** A stored picture as a data URI, shrunk by `shape` for the PDF; null on any failure or after a few seconds. */
 async function pictureData(value, shape, format = "png") {
   const url = value ? Storage.photoUrl(value) : null;
-  if (!url) return null;
+  if (!isAllowedPictureUrl(value, url)) return null;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
     if (!res.ok) return null;

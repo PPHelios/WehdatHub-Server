@@ -133,29 +133,32 @@ async function readPages(pool, actor, projectId, list, { prompt, parse, operatio
       return { error: "ALLOWANCE", left: 0, needed: list.length };
     }
   }
-  const out = await inBatches(fresh, (p) => readPage(pool, actor, p, { prompt, parse, operationType }));
   const failed = [];
-  for (const [i, p] of fresh.entries()) {
-    if (out[i].error) {
-      failed.push(p.label);
-      continue;
+  try {
+    const out = await inBatches(fresh, (p) => readPage(pool, actor, p, { prompt, parse, operationType }));
+    for (const [i, p] of fresh.entries()) {
+      if (out[i].error) {
+        failed.push(p.label);
+        continue;
+      }
+      await pool.query("INSERT INTO price_page_reads (fingerprint, rows, model) VALUES ($1, $2::jsonb, $3) ON CONFLICT (fingerprint) DO NOTHING", [p.fingerprint, JSON.stringify(out[i].result), out[i].model]);
+      results.set(p.fingerprint, out[i].result);
     }
-    await pool.query("INSERT INTO price_page_reads (fingerprint, rows, model) VALUES ($1, $2::jsonb, $3) ON CONFLICT (fingerprint) DO NOTHING", [p.fingerprint, JSON.stringify(out[i].result), out[i].model]);
-    results.set(p.fingerprint, out[i].result);
+    const freshSet = new Set(fresh.map((p) => p.fingerprint));
+    for (const p of list) {
+      if (!results.has(p.fingerprint)) continue;
+      await pool.query("INSERT INTO price_read_log (agency_id, project_id, broker_id, fingerprint, reused, created_at) VALUES ($1, $2, $3, $4, $5, $6)", [
+        actor.agency_id,
+        projectId,
+        actor.id,
+        p.fingerprint,
+        !freshSet.has(p.fingerprint),
+        now.toISOString()
+      ]);
+    }
+  } finally {
+    if (hold) await HelperActions.releaseHold(pool, hold);
   }
-  const freshSet = new Set(fresh.map((p) => p.fingerprint));
-  for (const p of list) {
-    if (!results.has(p.fingerprint)) continue;
-    await pool.query("INSERT INTO price_read_log (agency_id, project_id, broker_id, fingerprint, reused, created_at) VALUES ($1, $2, $3, $4, $5, $6)", [
-      actor.agency_id,
-      projectId,
-      actor.id,
-      p.fingerprint,
-      !freshSet.has(p.fingerprint),
-      now.toISOString()
-    ]);
-  }
-  if (hold) await HelperActions.releaseHold(pool, hold);
   return { results, read: fresh.length - failed.length, failed, reused: list.length - fresh.length };
 }
 

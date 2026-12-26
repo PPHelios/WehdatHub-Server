@@ -155,6 +155,9 @@ ${TG_COPY.trialUsedEn}${Links.siteOrigin()}/#plans`;
           return answer("غير مسموح / Not authorized");
         }
         const paymentId = id.split(":")[1];
+        if (!/^\d{1,12}$/.test(String(paymentId || ""))) {
+          return answer(require("../lib/errorText").of("not_found", broker.preferred_lang) || "غير موجود");
+        }
         if (id.startsWith("pay_ok:")) {
           const res = await Billing.confirmPayment(pool, paymentId);
           if (res.ok) {

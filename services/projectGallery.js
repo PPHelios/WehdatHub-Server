@@ -22,8 +22,8 @@ async function projectOf(db, actor, projectId) {
   return rows[0] || null;
 }
 
-const projectUnits = async (db, projectId) =>
-  (await db.query("SELECT id, code, property_type, bedrooms, area_value, details, status FROM listings WHERE " + Vis.units("listings") + " AND project_id = $1 AND status <> 'deleted' ORDER BY code", [projectId])).rows;
+const projectUnits = async (db, projectId, agencyId) =>
+  (await db.query("SELECT id, code, property_type, bedrooms, area_value, details, status FROM listings WHERE " + Vis.units("listings") + " AND project_id = $1 AND agency_id = $2 AND status <> 'deleted' ORDER BY code", [projectId, agencyId])).rows;
 
 async function store(actor, project, data, mime) {
   const path = `${actor.agency_id}/projects/${project.id}/gallery/${crypto.randomBytes(12).toString("hex")}.${EXT[mime]}`;
@@ -60,7 +60,7 @@ async function upload(pool, actor, projectId, { files = [], pages = "", sort = f
     results = r.results;
     failed = r.failed;
   }
-  const units = await projectUnits(pool, project.id);
+  const units = await projectUnits(pool, project.id, actor.agency_id);
   const { rows: last } = await pool.query("SELECT coalesce(max(position), -1) AS n FROM project_images WHERE project_id = $1", [project.id]);
   let position = last[0].n + 1;
   const out = { ok: true, added: 0, shared: 0, layouts: 0, matched: 0, unsure: 0, hidden: 0, ai, failed };
@@ -91,7 +91,7 @@ async function list(db, actor, projectId) {
   const project = await projectOf(db, actor, projectId);
   if (!project) return null;
   const { rows } = await db.query("SELECT * FROM project_images WHERE project_id = $1 ORDER BY position", [project.id]);
-  return { project, images: rows, units: isManager(actor) ? await projectUnits(db, project.id) : [] };
+  return { project, images: rows, units: isManager(actor) ? await projectUnits(db, project.id, actor.agency_id) : [] };
 }
 
 async function imageOf(db, actor, projectId, imageId) {
@@ -110,7 +110,7 @@ async function update(db, actor, projectId, imageId, { role, listingIds } = {}) 
   const r = ["shared", "layout", "hidden"].includes(role) ? role : got.image.role;
   let ids = [];
   if (r === "layout") {
-    const allowed = new Set((await projectUnits(db, got.project.id)).map((u) => u.id));
+    const allowed = new Set((await projectUnits(db, got.project.id, actor.agency_id)).map((u) => u.id));
     ids = [].concat(listingIds ?? got.image.listing_ids ?? []).filter((id) => allowed.has(id));
   }
   const status = r !== "layout" ? null : listingIds !== undefined ? (ids.length ? "manual" : "unsure") : got.image.match_status || "unsure";

@@ -117,7 +117,7 @@ describe("money tab short payment, extend idempotency, and upgrade form isolatio
     const boss = await signIn(h, "admin");
     const res = await boss.agent.post(`/app/owner/payments/${payment.id}/confirm`).type("form").send({ _csrf: boss.csrf, received: "150" });
     expect(res.status).toBe(422);
-    expect(res.text).toContain('name="received" type="number" min="0" value="150"');
+    expect(res.text).toContain('name="received" type="number" min="1" value="150"');
     expect(res.text).toContain(`data-confirm-amount="${payment.amount_egp.toLocaleString("en-US")}"`);
     const okRes = await boss.agent.post(`/app/owner/payments/${payment.id}/confirm`).type("form").send({ _csrf: boss.csrf, received: "150", short: "1" });
     expect(okRes.status).toBe(200);
@@ -212,5 +212,64 @@ describe("billing readiness fixes (BILL-01..04, BILL-07)", () => {
     expect(ok.headers["cache-control"]).toBe("private, no-store");
     expect(ok.headers["content-type"]).toContain("image/png");
     expect(Buffer.from(ok.body)).toEqual(png);
+  });
+
+  test("BILL-10: reopenPayment rejects invalid ids and blocks a second pending plan payment", async () => {
+    await h.query("UPDATE agencies SET pilot = false, plan = 'solo', paid_until = $2 WHERE id = $1", [h.AGENCY_A, new Date(Date.now() + 20 * DAY).toISOString()]);
+    expect(await Billing.reopenPayment(h.pool, "bad-id")).toEqual({ error: "not_expired" });
+    const first = (await Billing.requestPayment(h.pool, h.BROKERS.owner, { kind: "plan", plan: "solo", months: 1 })).payment;
+    await Billing.expirePayments(h.pool, { agencyId: h.AGENCY_A, now: new Date(Date.now() + 8 * DAY) });
+    const second = (await Billing.requestPayment(h.pool, h.BROKERS.owner, { kind: "plan", plan: "solo", months: 1 })).payment;
+    expect(await Billing.reopenPayment(h.pool, first.id)).toEqual({ error: "plan_pending" });
+    await Billing.cancelPayment(h.pool, second.id);
+    expect(await Billing.reopenPayment(h.pool, first.id)).toMatchObject({ ok: true, payment: { status: "pending" } });
+  });
+
+  test("BILL-11: Referrals.link rejects circular referrals", async () => {
+    const Referrals = require("../../services/referrals");
+    const codeA = await Referrals.codeOf(h.pool, h.AGENCY_A);
+    const codeB = await Referrals.codeOf(h.pool, h.AGENCY_B);
+    await h.query("UPDATE agencies SET pilot = false WHERE id IN ($1, $2)", [h.AGENCY_A, h.AGENCY_B]);
+    expect(await Referrals.link(h.pool, h.AGENCY_B, codeA)).toMatchObject({ ok: true });
+    expect(await Referrals.link(h.pool, h.AGENCY_A, codeB)).toEqual({ error: "self" });
+  });
+
+  test("BILL-12 & T3-09: confirmPayment rejects expired lock_until and caps Founding Partner manual lock_before to first 12m payment", async () => {
+    const now = new Date();
+    await h.query(
+      "UPDATE agencies SET pilot = false, plan = 'team', paid_until = $2, founding_partner = true, locked_prices = $3::jsonb, lock_until = $4 WHERE id = $1",
+      [h.AGENCY_A, new Date(now.getTime() + 10 * DAY).toISOString(), JSON.stringify({ team: { 1: 400 } }), new Date(now.getTime() - DAY).toISOString()]
+    );
+    const { rows: [expiredLockPay] } = await h.pool.query(
+      "INSERT INTO payments (agency_id, kind, plan, months, amount_egp, reference, detail) VALUES ($1, 'plan', 'team', 1, 400, 'WH-LOCKEX', '{\"locked\":true}'::jsonb) RETURNING id",
+      [h.AGENCY_A]
+    );
+    expect(await Billing.confirmPayment(h.pool, expiredLockPay.id, { now })).toEqual({ error: "lock_gone" });
+    await h.query("DELETE FROM payments WHERE id = $1", [expiredLockPay.id]);
+
+    // First 12-month payment under active manual lock -> lock_before is 24 months.
+    await h.query("UPDATE agencies SET paid_until = $2, locked_prices = $3::jsonb, lock_until = $4, price_lock_manual = true WHERE id = $1", [
+      h.AGENCY_A,
+      new Date(now.getTime() + 10 * DAY).toISOString(),
+      JSON.stringify({ team: { 12: 4000 } }),
+      new Date(now.getTime() + 180 * DAY).toISOString()
+    ]);
+    await Billing.setPriceLock(h.pool, h.BROKERS.admin, h.AGENCY_A, true, { now });
+    const p1 = (await Billing.requestPayment(h.pool, h.BROKERS.owner, { kind: "plan", plan: "team", months: 12 }, { now })).payment;
+    await Billing.confirmPayment(h.pool, p1.id, { now });
+    const [a1] = await h.query("SELECT paid_until, lock_before FROM agencies WHERE id = $1", [h.AGENCY_A]);
+    const months1 = Math.round((new Date(a1.lock_before.until) - new Date(now.getTime() + 10 * DAY)) / (30.4375 * DAY));
+    expect(months1).toBeGreaterThanOrEqual(23);
+    expect(months1).toBeLessThanOrEqual(25);
+
+    // Second 12-month payment under active manual lock -> lock_before is 12 months (not 24).
+    const later = new Date(new Date(a1.paid_until).getTime() - 5 * DAY);
+    await h.query("UPDATE agencies SET lock_until = $2, price_lock_manual = true WHERE id = $1", [h.AGENCY_A, new Date(later.getTime() + 180 * DAY).toISOString()]);
+    const p2 = (await Billing.requestPayment(h.pool, h.BROKERS.owner, { kind: "plan", plan: "team", months: 12 }, { now: later })).payment;
+    await Billing.confirmPayment(h.pool, p2.id, { now: later });
+    const [a2] = await h.query("SELECT lock_before FROM agencies WHERE id = $1", [h.AGENCY_A]);
+    const months2 = Math.round((new Date(a2.lock_before.until) - new Date(a1.paid_until)) / (30.4375 * DAY));
+    expect(months2).toBeGreaterThanOrEqual(11);
+    expect(months2).toBeLessThanOrEqual(13);
   });
 });

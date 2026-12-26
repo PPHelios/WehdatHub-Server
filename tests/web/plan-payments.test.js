@@ -63,6 +63,20 @@ test("submitProof rejects fake bytes spoofed as image/png", async () => {
   expect(await Billing.proofOf(h.pool, payment.id)).toBeNull();
 });
 
+test("submitProof re-encodes screenshots larger than 200 KB to WebP", async () => {
+  const crypto = require("node:crypto");
+  const sharp = require("sharp");
+  const raw = crypto.randomBytes(600 * 600 * 3);
+  const bigPng = await sharp(raw, { raw: { width: 600, height: 600, channels: 3 } }).png().toBuffer();
+  expect(bigPng.length).toBeGreaterThan(200 * 1024);
+  const { payment } = await request({ kind: "plan", plan: "team", months: 1 });
+  const r = await Billing.submitProof(h.pool, h.BROKERS.owner, payment.id, { file: { mimetype: "image/png", buffer: bigPng } });
+  expect(r.ok).toBe(true);
+  const proof = await Billing.proofOf(h.pool, payment.id);
+  expect(proof.mime).toBe("image/webp");
+  expect(proof.bytes.length).toBeLessThan(bigPng.length);
+});
+
 test("cancelling after proof upload succeeds and marks hadProof for owner notification", async () => {
   const { payment } = await request({ kind: "plan", plan: "team", months: 1 });
   const o = await signIn(h, "owner");
@@ -101,6 +115,8 @@ test("reporting needs a reference or an image, and only the own agency's waiting
   expect(await Billing.submitProof(h.pool, h.BROKERS.owner, payment.id + 999, { reference: "x" })).toEqual({ error: "not_pending" });
   expect(await Billing.cancelOwn(h.pool, h.BROKERS.owner, payment.id)).toMatchObject({ ok: true });
   expect((await one(payment.id)).cancel_reason).toBe("payer");
+  expect(await Billing.submitProof(h.pool, h.BROKERS.owner, payment.id, { reference: "LATE" })).toEqual({ error: "not_pending" });
+  expect((await one(payment.id)).proof_at).toBeNull();
 });
 
 test("reject needs a reason; an unanswered request expires after 7 days and can be reopened", async () => {

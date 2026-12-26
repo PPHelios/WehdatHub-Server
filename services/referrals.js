@@ -48,18 +48,18 @@ async function codeOf(db, agencyId) {
 async function agencyByCode(db, code) {
   const c = normalize(code);
   if (!c) return null;
-  const { rows } = await db.query("SELECT id, name FROM agencies WHERE referral_code = $1 AND approval = 'approved'", [c]);
+  const { rows } = await db.query("SELECT id, name, referred_by FROM agencies WHERE referral_code = $1 AND approval = 'approved'", [c]);
   return rows[0] || null;
 }
 
 /**
- * Records who invited an agency: { ok, referrer } or { error } — referral (unknown code), self, already (has a
+ * Records who invited an agency: { ok, referrer } or { error } — referral (unknown code), self (or circular), already (has a
  * referrer or was already rewarded), paid (it has paid before, so the program no longer applies).
  */
 async function link(db, agencyId, code) {
   const referrer = await agencyByCode(db, code);
   if (!referrer) return { error: "referral" };
-  if (referrer.id === agencyId) return { error: "self" };
+  if (referrer.id === agencyId || referrer.referred_by === agencyId) return { error: "self" };
   const { rows: paid } = await db.query("SELECT 1 FROM payments WHERE agency_id = $1 AND kind = 'plan' AND status = 'confirmed' AND NOT gift LIMIT 1", [agencyId]);
   if (paid.length) return { error: "paid" };
   const { rows } = await db.query(

@@ -20,6 +20,8 @@ async function signOut(client, brokerId, now = new Date()) {
   await client.query("DELETE FROM web_login_tokens WHERE broker_id = $1", [broker.id]);
   await client.query("DELETE FROM device_tokens WHERE broker_id = $1", [broker.id]);
   await client.query("DELETE FROM push_subscriptions WHERE broker_id = $1", [broker.id]);
+  await client.query("DELETE FROM broker_passkeys WHERE broker_id = $1", [broker.id]);
+  await client.query("UPDATE brokers SET passkey_enabled = false WHERE id = $1", [broker.id]);
   return broker;
 }
 

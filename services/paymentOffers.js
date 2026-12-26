@@ -101,7 +101,7 @@ const from = () => `FROM payment_offers o
   LEFT JOIN leads ld ON ld.id = o.lead_id AND ld.agency_id = o.agency_id AND ${Vis.leads("ld")}
   LEFT JOIN brokers la ON la.id = ld.assigned_broker_id AND la.agency_id = o.agency_id
   LEFT JOIN listings u ON u.id = o.listing_id AND u.agency_id = o.agency_id AND ${Vis.units("u")}`;
-const COLS = "o.*, b.name AS by_name, ld.ref AS lead_ref, ld.name AS lead_name, ld.assigned_broker_id, la.team_lead_id AS assignee_team_lead_id, u.price_value AS unit_price, u.status AS unit_status";
+const COLS = "o.*, b.name AS by_name, ld.ref AS lead_ref, ld.name AS lead_name, ld.assigned_broker_id, la.team_lead_id AS assignee_team_lead_id, u.price_value AS unit_price, u.status AS unit_status, u.is_private AS unit_private, u.compound_state AS unit_compound_state";
 
 // As resolveByToken: an older link is dead, so it is not sent again.
 const LINK_DAYS = 180;
@@ -316,7 +316,10 @@ async function send(pool, actor, id, { commission, commission_currency: currency
   if (r.status !== "ready") return { error: r.status };
   if (now - new Date(r.created_at) >= LINK_DAYS * 86400000) return { error: "link_expired" };
   if (!offer.can_send) return { error: "forbidden" };
-  if (r.listing_id && r.unit_status !== "active") return { error: "not_active" };
+  if (r.listing_id) {
+    const blocked = Share.unshareable({ status: r.unit_status, is_private: r.unit_private, compound_state: r.unit_compound_state });
+    if (blocked) return { error: blocked };
+  }
   const refused = await planRefusal(pool, actor, { now, planState });
   if (refused) return refused;
   if (commission !== undefined) {

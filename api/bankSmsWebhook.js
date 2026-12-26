@@ -17,13 +17,14 @@ const trustedSender = (sender) => {
 function register(api, { pool }) {
   api.post("/webhooks/bank-sms", async (req, res) => {
     const secret = process.env.BANK_WEBHOOK_SECRET;
-    const channels = secret ? await Billing.paymentChannels(pool) : null;
-    if (!channels?.sms) return res.status(503).json({ error: "sms_disabled" });
+    if (!secret) return res.status(503).json({ error: "sms_disabled" });
     const provided = Buffer.from(req.get("x-bank-webhook-secret") || "");
     const expected = Buffer.from(secret);
     if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
       return res.status(401).json({ error: "unauthorized" });
     }
+    const channels = await Billing.paymentChannels(pool);
+    if (!channels?.sms) return res.status(503).json({ error: "sms_disabled" });
     const body = req.body || {};
     const text = body.message || body.text || body.body;
     if (typeof text !== "string" || !text.trim() || text.length > 3000) return res.status(422).json({ error: "invalid_message" });

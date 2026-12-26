@@ -73,3 +73,8 @@ test("over thousands of plans the contract rows sum to the price and all rows to
               }
   expect(n).toBeGreaterThan(3000);
 });
+
+test("rejects discount_pct below 0 or above 100 with over_100", () => {
+  expect(compute({ discount_pct: 120, years: 5 })).toEqual({ ok: false, error: "over_100" });
+  expect(compute({ discount_pct: -5, years: 5 })).toEqual({ ok: false, error: "over_100" });
+});

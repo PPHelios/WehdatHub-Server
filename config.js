@@ -246,6 +246,9 @@ function getConfig() {
   if (!cached) {
     cached = loadConfig();
     if (cached.appPush.unreadable) console.warn("FIREBASE_SERVICE_ACCOUNT is set but unreadable: app push is off");
+    if (String(process.env.DEMO_LOGIN_ENABLED || "").toLowerCase() === "true" && cached.owner.brokerIds.length > 0) {
+      console.warn("DEMO_LOGIN_ENABLED is true and OWNER_BROKER_IDS is non-empty: ensure the demo broker UUID is not listed in OWNER_BROKER_IDS");
+    }
   }
   return cached;
 }

@@ -511,7 +511,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
   web.post("/owner/payments/:id/reopen", ownerOnly(async (req, res, lang) => {
     const id = idParam(req);
     const r = id ? await Billing.reopenPayment(pool, id) : { error: "not_expired" };
-    return r.error ? ownerView(req, res, bad(r.error === "lock_gone" ? errorText("lock_gone", lang) : L(lang, "الطلب ده مش منتهي.", "That request hasn't expired.")), 400) : ownerView(req, res, ok(L(lang, `${r.payment.reference} رجع للانتظار.`, `${r.payment.reference} is waiting again.`)));
+    return r.error ? ownerView(req, res, bad(["lock_gone", "account_closed", "plan_pending"].includes(r.error) ? errorText(r.error, lang) : L(lang, "الطلب ده مش منتهي.", "That request hasn't expired.")), 400) : ownerView(req, res, ok(L(lang, `${r.payment.reference} رجع للانتظار.`, `${r.payment.reference} is waiting again.`)));
   }));
 
   web.get("/owner/payments/:id/proof", ownerOnly(async (req, res) => {

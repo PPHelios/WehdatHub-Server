@@ -53,6 +53,8 @@ const ERRORS = {
   proof_missing: ["اكتب رقم العملية أو ارفع صورة التحويل.", "Enter the reference number or add a screenshot."],
   proof_type: ["نوع الملف ده مش مدعوم. ارفع صورة PNG أو JPG أو WebP.", "Unsupported file type. Upload a PNG, JPG, or WebP screenshot."],
   proof_size: ["حجم الصورة أكبر من 3 ميجا. صغّرها وجرب تاني.", "The screenshot is larger than 3 MB. Make it smaller and try again."],
+  proof_count: ["ارفع صورة واحدة بس للتحويل.", "Upload only one transfer screenshot."],
+  proof_failed: ["الصورة مترفعتش. جرب تاني.", "The screenshot didn't upload. Try again."],
   proof_sent: ["مينفعش تلغي الطلب بعد ما بلّغت بالتحويل. استنى مراجعتنا أو كلّمنا لو في غلطة.", "You can't cancel after reporting a transfer. Wait for our review or contact us if there's a mistake."],
   not_pending: ["الطلب ده مبقاش مستني.", "That request isn't waiting any more."],
   downgrade_queued: ["عندك باقة أقل مدفوعة وهتبدأ بعد الفترة الحالية، فالترقية مش متاحة دلوقتي.", "A smaller plan is paid and starts after this period, so an upgrade isn't available now."],
@@ -362,9 +364,10 @@ ${planHtml}`
   web.get("/plan", (req, res) => res.redirect(303, "/app/billing"));
 
   Session.allowMultipart(/^\/plan\/payments\/\d+\/proof$/);
+  const PROOF_REFUSAL = { too_large: "proof_size", too_many_files: "proof_count", wrong_type: "proof_type", upload_failed: "proof_failed" };
   const uploadProof = uploads([{ name: "proof", maxCount: 1, accept: /^image\/(png|jpeg|webp)$/ }], {
     maxMb: 3,
-    onRefuse: (req, res, { key }) => res.redirect(303, `${targetOf(req)}?err=${key === "too_large" ? "proof_size" : "proof_type"}#plan`)
+    onRefuse: (req, res, { key }) => res.redirect(303, `${targetOf(req)}?err=${PROOF_REFUSAL[key] || "proof_failed"}#plan`)
   });
   const answer = (req, res, r, okKey) => {
     const lang = langOf(req);

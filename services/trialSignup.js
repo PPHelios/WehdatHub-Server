@@ -24,6 +24,8 @@ const WaOwnerOnly = require("../lib/waOwnerOnly");
 const RateLimit = require("../lib/rateLimit");
 const { normalizeDigits } = require("../lib/text");
 const Referrals = require("./referrals");
+const WebAuth = require("../lib/webAuth");
+const { isDemoBroker } = require("../lib/testRole");
 const { withTransaction } = require("../lib/db");
 const { getConfig } = require("../config");
 
@@ -266,7 +268,7 @@ async function checkCode(pool, table, pollToken, code, now) {
   );
   const row = rows[0];
   if (!row) return { error: (await statusOf(pool, table, pollToken, now)).status === "locked" ? "locked" : "expired" };
-  if (row.code_hash !== codeHash(row, normalizeDigits(String(code || "")).trim())) return { error: row.code_attempts >= MAX_ATTEMPTS ? "locked" : "wrong_code" };
+  if (!WebAuth.safeEqual(row.code_hash, codeHash(row, normalizeDigits(String(code || "")).trim()))) return { error: row.code_attempts >= MAX_ATTEMPTS ? "locked" : "wrong_code" };
   return { row };
 }
 
@@ -328,7 +330,7 @@ async function verifyWaLogin(pool, token, senderPhone, { now = new Date() } = {}
   const sender = await checkSender(pool, "wa_login_requests", r, r?.phone_normalized, senderPhone, now);
   if (sender.error) return sender;
   const broker = await activeBroker(pool, "phone_normalized", sender.phone);
-  if (!broker) {
+  if (!broker || isDemoBroker(process.env, broker)) {
     await setFail(pool, "wa_login_requests", r.id, "not_found");
     return { error: "not_found" };
   }

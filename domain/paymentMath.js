@@ -85,7 +85,9 @@ function computePlan(input, price) {
   const years = Number(plan.years ?? 0);
   if (!Number.isFinite(years) || years < 0 || years > MAX_YEARS) return { ok: false, error: "years" };
   const delivery = input.deliveryMonths === null || input.deliveryMonths === undefined ? null : monthOf(input.deliveryMonths);
-  const net = Math.round(price * (1 - positive(plan.discount_pct) / 100));
+  const discountPct = given(plan.discount_pct) ? num(plan.discount_pct) : 0;
+  if (discountPct < 0 || discountPct > 100) return { ok: false, error: "over_100" };
+  const net = Math.round(price * (1 - discountPct / 100));
   const share = (pct) => Math.round(net * (positive(pct) / 100));
   const frequency = frequencyOf(plan.frequency);
   const step = STEP_MONTHS[frequency];

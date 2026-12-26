@@ -31,6 +31,7 @@ const ERRORS = {
   not_found: ["مش لاقيين المطلوب.", "Not found."],
   rent: ["حاسبة السداد للبيع بس.", "The payment calculator is for sale units only."],
   not_active: ["الوحدة دي مش متاحة دلوقتي.", "This unit is not available now."],
+  held_back: ["الوحدة دي لسه مش جاهزة للمشاركة مع العميل.", "This unit can't be shared with a client right now."],
   lead_not_found: ["الليد ده مش موجود عندك.", "You have no such lead."],
   forbidden: ["مش مسموح لك بالخطوة دي.", "You are not allowed to do this."],
   plan_readonly: ["الاشتراك انتهى، فمينفعش تعمل أو تبعت عروض.", "The plan has ended, so offers cannot be made or sent."],

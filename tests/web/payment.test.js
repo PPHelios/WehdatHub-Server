@@ -147,6 +147,25 @@ describe("payment offer", () => {
     expect(await h.query("SELECT id FROM leads")).toHaveLength(0);
   });
 
+  test("send refuses an offer whose unit moved to compound_state needs_fix after creation", async () => {
+    const { agent, csrf } = await signIn(h, "admin");
+    await h.query("UPDATE listings SET broker_id = $1 WHERE code = 'PAY-1'", [h.BROKERS.admin.id]);
+    const state = stateOf((await agent.get("/app/payment?unit=PAY-1")).text);
+    const made = await agent.post("/app/payment/offers").type("form").send({ _csrf: csrf, state, client_name: "منى", lang: "ar" });
+    const at = made.headers.location.split("?")[0];
+    const offerId = at.split("/").pop();
+    await h.query("UPDATE listings SET compound_state = 'needs_fix' WHERE code = 'PAY-1'");
+
+    const Offers = require("../../services/paymentOffers");
+    const Vis = require("../../lib/visibility");
+    const admin = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.admin.id]))[0];
+    expect(await Vis.run(admin, () => Offers.send(h.pool, admin, offerId))).toEqual({ error: "held_back" });
+
+    const res = await agent.post(`${at}/send`).type("form").send({ _csrf: csrf });
+    expect(res.status).toBe(422);
+    expect(res.text).not.toContain("data-share-url");
+  });
+
   test("returns 503 Retry-After: 5 when the PDF queue is full", async () => {
     const { agent, csrf } = await signIn(h, "broker");
     const state = stateOf((await agent.get("/app/payment?unit=PAY-1")).text);

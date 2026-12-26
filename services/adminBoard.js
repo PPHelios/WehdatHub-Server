@@ -140,7 +140,7 @@ async function computeMoney(pool, since, now) {
   const paid = await paidIn(pool, since);
   const ai = await aiTotals(pool, since);
   // A month counts when it starts inside the period, and the running month always does: a 30 day view no longer adds two months.
-  const [fixed] = await rows(pool, "SELECT coalesce(sum(amount_egp), 0)::float AS egp FROM fixed_costs WHERE month <= $2::date AND (month >= $1::timestamptz::date OR month = date_trunc('month', $2::date)::date)", [since, now.toISOString().slice(0, 10)]);
+  const [fixed] = await rows(pool, "SELECT coalesce(sum(amount_egp), 0)::float AS egp FROM fixed_costs WHERE month <= $2::date AND (month >= $1::timestamptz::date OR month = date_trunc('month', $2::date)::date)", [since, Stages.cairoDay(now)]);
   const [pending] = await rows(pool, "SELECT count(*)::int AS n FROM payments WHERE status = 'pending' AND " + notTest("payments.agency_id"));
   const fixedEgp = round(fixed.egp);
   return {
