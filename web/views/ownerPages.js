@@ -81,16 +81,19 @@ ${mix ? UI.card({ title: T(lang, "byPlan"), id: "plan-mix", sub: L(lang, "كل �
 const paymentWhat = (p, lang) => dots([word(lang, "kind", p.kind), p.plan ? planName(lang, p.plan) : null, p.months ? counted(lang, p.months, "month") : null]);
 
 /** Payments waiting for the owner. Both answers ask first: confirming starts the plan or the credits at once. */
-function pendingCard(items, lang, { name = "" } = {}) {
+function pendingCard(items, lang, { name = "", receivedById = {} } = {}) {
   const heads = [T(lang, "agency"), T(lang, "payment"), T(lang, "amount"), L(lang, "التاريخ", "Date")];
   const ask = (p, key, body) => { const slots = { n: egp(lang, p.amountEgp), a: p.agencyName || name }; return `${T(lang, key, slots)}\n${T(lang, body)}`; };
+  const val = (p) => (Object.hasOwn(receivedById, p.id) ? String(receivedById[p.id] ?? "") : p.amountEgp);
   return UI.card({ title: T(lang, "pending"), id: "payments", body: items.length ? UI.table({ head: [...(name ? heads.slice(1) : heads), ""], body: items.map((p) => html`<tr data-payment="${p.reference || p.id}">
     ${name ? "" : html`<td class="primary"><a href="${agencyHref(p.agencyId)}">${p.agencyName}</a></td>`}<td${name ? html` class="primary"` : html` data-label="${heads[1]}"`}>${paymentWhat(p, lang)}${p.reference ? html` <span class="muted ui-small" dir="ltr">${p.reference}</span>` : ""}</td>
     <td class="num" data-label="${heads[2]}">${egp(lang, p.amountEgp)}</td><td data-label="${heads[3]}">${dayText(lang, p.at)}</td>
-    <td class="row acts">${p.reported ? html`${p.hasImage ? html`<a href="/app/owner/payments/${p.id}/proof" target="_blank" rel="noopener" data-proof-link>${L(lang, "صورة التحويل", "Screenshot")}</a>` : L(lang, "اتبلّغ التحويل", "Transfer reported")}${p.proofRef ? html` <span class="muted" dir="ltr">${p.proofRef}</span>` : ""}` : ""}
-    <form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${ask(p, "confirmPayAsk", "confirmPayBody")}" class="row"><input name="received" type="number" min="0" value="${p.amountEgp}" aria-label="${L(lang, "المبلغ اللي وصل", "Amount received")}" dir="ltr" size="6"><label class="ui-small"><input type="checkbox" name="short" value="1"> ${L(lang, "اقبل أقل", "Accept less")}</label>${Kit.button({ icon: "check", size: "sm", label: T(lang, "confirmPay") })}</form>
-    <form method="post" action="/app/owner/payments/${p.id}/reject" class="row"><input name="reason" maxlength="200" required aria-label="${L(lang, "سبب الرفض", "Reason")}" placeholder="${L(lang, "سبب الرفض", "Reason")}">${Kit.button({ variant: "quiet", size: "sm", label: L(lang, "ارفض", "Reject") })}</form>
-    <form method="post" action="/app/owner/payments/${p.id}/cancel" data-confirm="${ask(p, "cancelPayAsk", "cancelPayBody")}">${Kit.button({ variant: "quiet", size: "sm", label: T(lang, "cancelPay") })}</form></td></tr>`) }) : muted(T(lang, "noPending")) });
+    <td class="pay-acts">${p.reported ? html`<div class="pay-proof">${p.hasImage ? html`<a href="/app/owner/payments/${p.id}/proof" target="_blank" rel="noopener" data-proof-link>${L(lang, "صورة التحويل", "Screenshot")}</a>` : L(lang, "اتبلّغ التحويل", "Transfer reported")}${p.proofRef ? html` <span class="muted" dir="ltr">${p.proofRef}</span>` : ""}</div>` : ""}
+    <form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${ask(p, "confirmPayAsk", "confirmPayBody")}" class="pay-act"><input name="received" type="number" min="0" value="${val(p)}" aria-label="${L(lang, "المبلغ اللي وصل", "Amount received")}" dir="ltr"><label class="ui-small pay-short"><input type="checkbox" name="short" value="1"> ${L(lang, "اقبل أقل", "Accept less")}</label>${Kit.button({ icon: "check", size: "sm", label: T(lang, "confirmPay") })}</form>
+    <div class="pay-act-row">
+      <form method="post" action="/app/owner/payments/${p.id}/reject" class="pay-act"><input name="reason" maxlength="200" required aria-label="${L(lang, "سبب الرفض", "Reason")}" placeholder="${L(lang, "سبب الرفض", "Reason")}">${Kit.button({ variant: "quiet", size: "sm", label: L(lang, "ارفض", "Reject") })}</form>
+      <form method="post" action="/app/owner/payments/${p.id}/cancel" data-confirm="${ask(p, "cancelPayAsk", "cancelPayBody")}" class="pay-act">${Kit.button({ variant: "quiet", size: "sm", label: T(lang, "cancelPay") })}</form>
+    </div></td></tr>`) }) : muted(T(lang, "noPending")) });
 }
 
 /** Renewals coming in 30 and 60 days, with the money they would bring and a sheet to keep. */

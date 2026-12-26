@@ -57,6 +57,20 @@ function paymentRejected(pool, payment, { now = new Date() } = {}) {
   });
 }
 
+function creditRequestDecided(pool, request, { now = new Date() } = {}) {
+  const approved = request.status === "approved";
+  const amount = Number(request.granted_credits || request.credits || 0);
+  return toManagers(pool, request.agency_id, {
+    dedupeKey: `credit_req:${request.id}:${request.status}`,
+    url: "/app/billing#credits",
+    title: (m) =>
+      approved
+        ? L(m, `✅ اتوافق على طلب الرصيد: اتضافلك ${amount} رصيد ذكاء اصطناعي الشهر ده.`, `✅ Your credit request was approved: ${amount} AI credits were added this month.`)
+        : L(m, `❌ طلب الرصيد الإضافي (${Number(request.credits || 0)}) اترفض.`, `❌ Your extra credit request (${Number(request.credits || 0)}) was declined.`),
+    now
+  });
+}
+
 /** The inviting agency hears that its free month landed (on its paid period, or held for its next payment). */
 function referralApproved(pool, { agencyId, agencyName, referrer: r }, { now = new Date() } = {}) {
   const gift = r.days === undefined ? ["شهر مجاني", "a free month"] : [`${r.days} يوم مجاني`, `${r.days} free day(s)`];
@@ -236,4 +250,4 @@ const reminderJob = () => ({
   run: async ({ pool, now }) => ({ counts: { upgrades_expired: await Billing.expireUpgrades(pool, { now }), ...(await remindEnding(pool, { now })), lapsed: (await remindLapsed(pool, { now })).sent, units: (await warnUnits(pool, { now })).sent } })
 });
 
-module.exports = { referralApproved, paymentReported, paymentRejected, paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };
+module.exports = { referralApproved, paymentReported, paymentRejected, creditRequestDecided, paymentKeyboard, paymentRequested, signupRequested, paymentConfirmed, remindEnding, remindLapsed, restored, ladderText, warnUnits, reminderJob };

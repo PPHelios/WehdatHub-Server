@@ -60,7 +60,9 @@ function register(api, { pool }) {
   api.post("/platform/credit-requests/:id/:decision", platform, async (req, res) => {
     if (!/^\d{1,9}$/.test(req.params.id) || !decisions(req)) return answer(res, NOT_FOUND);
     const r = await Credits.decideRequest(pool, Number(req.params.id), { approve: req.params.decision === "approve" });
-    return r.error ? answer(res, r) : res.json({ ok: true });
+    if (r.error) return answer(res, r);
+    await BillingNotices.creditRequestDecided(pool, r.request).catch((e) => console.warn("Credit request notice failed:", e.message));
+    return res.json({ ok: true });
   });
   api.post("/platform/referrals/:id/:decision", platform, async (req, res) => {
     if (!UUID.test(req.params.id) || !decisions(req)) return answer(res, NOT_FOUND);
