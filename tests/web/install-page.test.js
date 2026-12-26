@@ -70,3 +70,28 @@ test("one good link alone stays coming soon (the apps launch together); the old 
   expect((await request(h.app.app).post("/app/signup").type("form").send({ agency: "X", name: "Y", phone: "01055556666" })).status).toBe(404);
   expect((await get(PIXEL, "&ref=ab12cd")).text).toContain('data-copy-src>AB12CD</b>');
 });
+
+test("ad tracking: allowed on this page, and a store button click sends only the platform", async () => {
+  setLinks(ANDROID, IOS);
+  const r = await get(PIXEL, "&ref=ABC123");
+  expect(r.headers["content-security-policy"]).toMatch(/script-src 'self' https:\/\/www\.googletagmanager\.com/);
+  expect(r.text).toMatch(/landing\/tags\.js/);
+  expect(r.text.match(/data-store="android"/g)).toHaveLength(2); // the top button and the Android card
+
+  const code = require("fs").readFileSync(require("path").join(__dirname, "../../web/static/landing/tags.js"), "utf8");
+  const run = (href) => {
+    const seen = { urls: [] };
+    const window = {};
+    const document = { createElement: () => ({}), head: { appendChild: () => {} }, addEventListener: (_type, fn) => (seen.click = fn) };
+    const history = { replaceState: (_state, _title, url) => seen.urls.push(url) };
+    require("vm").runInNewContext(code, { window, document, history, location: new URL(href), URL });
+    return { seen, window };
+  };
+
+  expect(run("https://staging.wehdathub.com/app/signup").seen.click).toBeUndefined();
+  const { seen, window } = run("https://wehdathub.com/app/signup?lang=en&ref=ABC123");
+  expect(seen.urls).toEqual(["/app/signup?lang=en"]);
+  seen.click({ target: { closest: () => ({ dataset: { store: "ios" } }) } });
+  expect(Array.from(window.dataLayer.at(-1))).toEqual(["event", "install_click", { platform: "ios" }]);
+  expect(Array.from(window.fbq.queue.at(-1))).toEqual(["trackCustom", "InstallClick", { platform: "ios" }]);
+});
