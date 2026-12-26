@@ -121,6 +121,9 @@
     var by = e.submitter && e.submitter.getAttribute && e.submitter.getAttribute("data-confirm");
     if (e.defaultPrevented && e.target && e.target.hasAttribute("hx-confirm")) return;
     var msg = by || (e.target && e.target.getAttribute && e.target.getAttribute("data-confirm"));
+    var amt = e.target && e.target.getAttribute && e.target.getAttribute("data-confirm-amount");
+    var rec = amt && e.target.querySelector && e.target.querySelector('input[name="received"]');
+    if (msg && amt && rec && String(rec.value || "").trim() !== "" && Number.isFinite(Number(rec.value))) msg = msg.replace(amt, Number(rec.value).toLocaleString("en-US"));
     if (msg && !window.confirm(msg)) e.preventDefault();
   });
   // Taps (call, WhatsApp, share) and how long the main pages take to show, counted on our server (web/routes/beacon.js).

@@ -51,6 +51,7 @@ describe("recognition by name", () => {
     expect(SheetImport.propertyType("شقة")).toBe("apartment");
     expect(SheetImport.propertyType("duplex")).toBe("duplex");
     expect(SheetImport.propertyType("something else entirely")).toBeNull();
+    expect(SheetImport.rowToDraft({ code: "RS-1", price_value: "3500000", area_value: "140", listing_type: "ريسيل" }).draft.listing_type).toBe("sale");
   });
 
   test("every new type is a term in the search vocabulary, so a search finds it", () => {
@@ -69,6 +70,8 @@ describe("the sheet's own wording (from the rejected-rows file)", () => {
     ["town house corner", "townhouse"],
     ["penthouse without roof", "penthouse"],
     ["studio with roof", "studio"],
+    ["ستوديو", "studio"],
+    ["ستديو", "studio"],
     ["apaerment(cleo)", "apartment"],
     ["apatrment with garden", "apartment"],
     ["douplex with garden", "duplex"],

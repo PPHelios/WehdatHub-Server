@@ -16,7 +16,7 @@ const TYPE_TERMS = {
   duplex: ["دوبلكس", "duplex"],
   penthouse: ["بنتهاوس", "penthouse"],
   chalet: ["شاليه", "شاليهات", "chalet"],
-  studio: ["استوديو", "استديو", "studio"],
+  studio: ["استوديو", "استديو", "ستوديو", "ستديو", "studio"],
   // i_villa and twin_villa are listed before villa: "i villa" and "twin villa" contain "villa".
   i_villa: ["i villa", "i-villa", "ivilla", "آي فيلا", "اي فيلا"],
   // "twin house" is a twin villa: there is no separate twin house type in search or import.

@@ -210,7 +210,7 @@ const furnishing = (v) => {
 };
 const listingType = (v) => {
   const t = normalizeSearch(v);
-  return /(rent|ايجار)/.test(t) ? "rent" : /(sale|بيع)/.test(t) ? "sale" : null;
+  return /(rent|ايجار)/.test(t) ? "rent" : /(sale|resale|بيع|ريسيل)/.test(t) ? "sale" : null;
 };
 const market = (v) => {
   const t = normalizeSearch(v);

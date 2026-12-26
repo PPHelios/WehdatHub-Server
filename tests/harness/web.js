@@ -18,7 +18,7 @@ async function signIn(h, who) {
   const confirm = await agent.get(`/app/login/confirm?t=${token}`);
   const res = await agent.post("/app/login/confirm").type("form").send({ t: token, _csrf: preOf(confirm.text) });
   if (res.status !== 303) throw new Error(`sign-in failed: ${res.status}`);
-  const home = await agent.get("/app/");
+  const home = await agent.get("/app/").redirects(1);
   return { agent, csrf: csrfOf(home.text), broker };
 }
 

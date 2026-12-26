@@ -119,8 +119,8 @@ img.ui-avatar { object-fit: cover; background: var(--ui-fill); }
   .ui-table-wrap { max-block-size: none; border: 0; background: none; overflow: visible; }
   .ui-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   .ui-table, .ui-table tbody, .ui-table tfoot { display: block; }
-  .ui-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 12px; margin-block-end: 8px; background: var(--card); border: var(--ui-hair); border-radius: var(--ui-r-lg); }
-  .ui-table td { display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; }
+  .ui-table tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; padding: 12px; margin-block-end: 8px; background: var(--card); border: var(--ui-hair); border-radius: var(--ui-r-lg); }
+  .ui-table td { display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; min-inline-size: 0; overflow-wrap: anywhere; }
   .ui-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: var(--t-caption); font-weight: 600; }
   .ui-table tr:has(> td.primary:first-child + td + td + td:last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ui-table td.primary, .ui-table td.acts { grid-column: 1 / -1; }
@@ -1680,7 +1680,7 @@ article.unit-detail > :is(p, details, details[data-price-history]) { margin-bloc
 .plan-bundles > form > div { display: grid; gap: 3px; min-inline-size: 0; }
 .plan-billing button[type="submit"] { justify-self: start; }
 .plan-billing #referral-link { flex: 1 1 12rem; min-inline-size: 0; max-inline-size: 100%; }
-.plan-payments .ui-table { min-inline-size: 28rem; }
+@media (min-width: 721px) { .plan-payments .ui-table { min-inline-size: 28rem; } }
 .ui-table td.pay-acts { display: flex; flex-direction: column; gap: var(--ui-2); align-items: stretch; min-inline-size: 16rem; }
 .pay-acts .pay-proof, .pay-acts .pay-act-row, .pay-acts form.pay-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-2); margin: 0; }
 .pay-acts form.pay-act input[type="number"] { inline-size: 6.5rem; min-inline-size: 0; margin: 0; }

@@ -2181,6 +2181,7 @@
     "services/billingNotices.js": {
       "referralApproved": ["pool", "params", "params"],
       "paymentReported": ["payment", "agency", "pool"],
+      "paymentCancelled": ["payment", "agency", "pool"],
       "paymentRejected": ["pool", "payment", "params"],
       "creditRequestDecided": ["pool", "request", "params"],
       "paymentKeyboard": ["payment"],

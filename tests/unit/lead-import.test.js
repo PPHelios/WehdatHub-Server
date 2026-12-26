@@ -92,4 +92,28 @@ describe("CSV", () => {
     const ok = "name,phone\n" + Array.from({ length: 5000 }, (_, i) => `n${i},010${String(i).padStart(8, "0")}`).join("\n");
     expect((await read(ok)).rows).toHaveLength(5000);
   });
+  test("official bilingual template headers map cleanly and never become data row 1", async () => {
+    const headers = [
+      "Name / الاسم", "Phone / الموبايل", "Second phone / رقم تاني", "Lead type / نوع الليد",
+      "Source / المصدر", "Budget / الميزانية", "Area or compound / المنطقة او الكمبوند",
+      "Property type / نوع الوحدة", "Bedrooms / الغرف", "Sale or rent / بيع او ايجار",
+      "Notes / ملاحظات", "Stage / المرحلة", "Assigned to / المسؤول", "Lawful basis / سبب حفظ الرقم (إذن الليد)"
+    ];
+    const clean = [
+      headers.join(","),
+      "أحمد علي,01012345678,01212345678,مشتري,فيسبوك,7-9 مليون,التجمع الخامس,شقة,3,بيع,ملاحظة,جديد,,موافقة",
+      "Sara Ali,+20 111 222 3333,,buyer,Instagram,5M,New Cairo,villa,4,sale,,interested,,consent"
+    ].join("\n");
+    const t = await read(clean);
+    expect(t.mapped).toEqual(["name", "phone", "phone2", "kind", "source", "budget", "location", "property_type", "bedrooms", "listing_type", "notes", "stage", "assigned", "lawful_basis"]);
+    expect(t.rows).toHaveLength(2);
+    expect(I.rowToLead(t.rows[0].cells)).toMatchObject({ name: "أحمد علي", source: "Facebook", phones: ["+201012345678", "+201212345678"], errors: [] });
+    expect(I.rowToLead(t.rows[1].cells)).toMatchObject({ name: "Sara Ali", source: "Instagram", phones: ["+201112223333"], errors: [] });
+
+    const buggy = [headers.join(","), ",bad-phone,,buyer,Facebook,abc,,شقة,2,sale,,unknown,,"].join("\n");
+    const bt = await read(buggy);
+    expect(bt.rows).toHaveLength(1);
+    expect(bt.rows[0].rowNumber).toBe(2);
+    expect(I.rowToLead(bt.rows[0].cells).errors).toEqual(["phone_invalid"]);
+  });
 });
