@@ -16,7 +16,6 @@ const Referrals = require("../services/referrals");
 const Billing = require("../services/billing");
 const Switches = require("../services/platformSwitches");
 const Backups = require("../services/backupStatus");
-const Audit = require("../services/audit");
 const BillingNotices = require("../services/billingNotices");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,8 +121,6 @@ function register(api, { pool }) {
   onAgency("message", async (id, body, owner) => OwnerAgencies.announce(pool, owner, { title: body.title, body: body.body, agencyId: id }));
   api.get("/platform/service", platform, async (_req, res) => res.json({ ...(await Switches.state(pool)), backup: await Backups.lastBackup() }));
   api.post("/platform/service", platform, async (req, res) => {
-    const { id, agency_id } = req.session.broker;
-    await Audit.record(pool, { agencyId: agency_id, brokerId: id, action: "platform_switches", payload: req.body || {} });
     return answer(res, await Switches.save(pool, req.body || {}));
   });
 

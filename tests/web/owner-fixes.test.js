@@ -112,3 +112,17 @@ test("the last backup is the newest file in the bucket", async () => {
   expect(r).toEqual({ setUp: true, ok: true, at: "2027-01-02T03:00:00.000Z", size: 7, stale: false });
   expect(await lastBackup({ env: {} })).toEqual({ setUp: false });
 });
+
+test("a confirmed agency deletion erases its data and keeps it closed; the money paid stays", async () => {
+  const Deletion = require("../../services/accountDeletion");
+  const id = await agency("Erase Co", { paidUntil: at(20) });
+  const [b] = await h.query("SELECT id FROM brokers WHERE agency_id = $1", [id]);
+  await h.query("INSERT INTO payments (agency_id, kind, plan, months, amount_egp, reference, status, confirmed_at) VALUES ($1, 'plan', 'solo', 1, 199, 'ERASE-1', 'confirmed', now())", [id]);
+  await h.query("INSERT INTO operation_logs (agency_id, broker_id, operation_type, status) VALUES ($1, $2, 'search', 'success')", [id, b.id]);
+  const [r] = await h.query("INSERT INTO account_deletion_requests (agency_id, broker_id, scope, source, confirmed_at) VALUES ($1, $2, 'agency', 'web', now()) RETURNING id", [id, b.id]);
+  expect(await Deletion.markHandled(h.pool, h.BROKERS.admin, r.id)).toEqual({ ok: true, erased: true });
+  expect((await h.query("SELECT count(*)::int AS n FROM brokers WHERE agency_id = $1", [id]))[0].n).toBe(0);
+  expect((await h.query("SELECT count(*)::int AS n FROM payments WHERE agency_id = $1", [id]))[0].n).toBe(1);
+  const rows = await require("../../services/ownerAgencies").list(h.pool);
+  expect(rows.find((a) => a.id === id)).toMatchObject({ name: "Deleted agency", closed: true });
+});

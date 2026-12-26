@@ -113,6 +113,12 @@ function mountApi(app, { pool, config }) {
   );
   api.use(withMessages());
   api.use(loadBearer(pool));
+  // Every change the platform owner makes from the app is written down, as the website's are.
+  api.use("/platform", async (req, _res, next) => {
+    const b = req.session?.broker;
+    if (req.method === "POST" && b && require("../services/dashboards").isOwner(b)) await require("../services/audit").record(pool, { agencyId: b.agency_id, brokerId: b.id, action: `app.platform${req.path}`.slice(0, 120), payload: req.body || {} });
+    next();
+  });
   api.use(Switches.pause(pool, require("../services/dashboards").isOwner, (_req, res, message) => res.status(503).json({ error: "maintenance", message })));
   // Whether this phone may look for a quick fix (services/appFixes.js). Works signed out too: a fix may be for the sign-in screen.
   api.get("/app-fixes", async (req, res, next) => {

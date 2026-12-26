@@ -433,7 +433,7 @@ function deletionsSection(list, lang, now = new Date()) {
   return html`<section class="ui-card list" id="deletions"><h2>${L(lang, "طلبات حذف الحساب", "Account deletions")}</h2>
   <p class="muted">${L(lang, "امسح البيانات وابعت للشخص تأكيد خلال 30 يوم من تأكيد الطلب، وبعدين دوس «اتمسح».", "Erase the data and confirm to the person within 30 days of the confirmed request, then press Done.")}</p>
   ${list.length ? html`<ul class="rows">${list.map((r) => html`<li class="listrow" data-deletion="${r.id}"><span>${line(r)} ${due(r)}</span>
-    <form method="post" action="/app/owner/deletions/${r.id}/done" data-confirm="${r.dueAt ? L(lang, "البيانات اتمسحت فعلاً؟", "Is the data really erased?") : L(lang, "تقفل الطلب ده من غير مسح؟", "Close this request without erasing?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: r.dueAt ? L(lang, "اتمسح", "Done") : L(lang, "اقفل الطلب", "Close") })}</form></li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش طلبات.", "No requests.")}</p>`}
+    <form method="post" action="/app/owner/deletions/${r.id}/done" data-confirm="${r.dueAt ? L(lang, "تمسح بيانات الحساب ده نهائياً؟ مفيش رجوع.", "Erase this account's data for good? This cannot be undone.") : L(lang, "تقفل الطلب ده من غير مسح؟", "Close this request without erasing?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: r.dueAt ? L(lang, "اتمسح", "Done") : L(lang, "اقفل الطلب", "Close") })}</form></li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش طلبات.", "No requests.")}</p>`}
 </section>`;
 }
 

@@ -37,6 +37,7 @@ const PlaceReview = require("../../services/placeReview");
 const PriceReading = require("../../services/priceReading");
 const Referrals = require("../../services/referrals");
 const Signup = require("../../services/signup");
+const ErrorReports = require("../../lib/errorReports");
 const Switches = require("../../services/platformSwitches");
 const Backups = require("../../services/backupStatus");
 const WaIntake = require("../../services/waIntake");
@@ -698,7 +699,14 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
   }));
 
   web.post("/owner/pay-to", ownerOnly(async (req, res, lang) => {
-    await Billing.savePayTo(pool, { instapay: req.body.instapay, bank: req.body.bank });
+    // Where agencies send their money: only from a fresh sign-in, with the old and new value kept and the owner told.
+    if (Date.now() - new Date(req.session.signedInAt).getTime() > 30 * 60 * 1000) {
+      return ownerView(req, res, bad(L(lang, "لأمانك، اخرج وادخل تاني وبعدين غيّر بيانات الدفع.", "For your safety, sign out and in again, then change the payment details.")), 403, { tab: "more", section: "settings" });
+    }
+    const { id, agency_id } = req.session.broker;
+    const change = await Billing.savePayTo(pool, { instapay: req.body.instapay, bank: req.body.bank });
+    await Audit.record(pool, { agencyId: agency_id, brokerId: id, action: "pay_to_changed", payload: change });
+    ErrorReports.alertOwner("⚠️ The payment details agencies transfer to were changed. If this was not you, check them now.", { category: "security", pool }).catch(() => {});
     return ownerView(req, res, ok(L(lang, "اتحفظ.", "Saved.")));
   }));
 }

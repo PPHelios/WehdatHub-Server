@@ -451,7 +451,10 @@ async function paymentChannels(db) {
 }
 
 async function savePayTo(db, { instapay, bank }) {
-  await setSetting(db, "pay_to", { instapay: String(instapay || "").trim().slice(0, 120), bank: String(bank || "").trim().slice(0, 300) });
+  const before = await payTo(db);
+  const after = { instapay: String(instapay || "").trim().slice(0, 120), bank: String(bank || "").trim().slice(0, 300) };
+  await setSetting(db, "pay_to", after);
+  return { before, after };
 }
 
 // --- payments -------------------------------------------------------------------------------------------------------
