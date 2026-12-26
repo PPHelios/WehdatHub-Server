@@ -145,3 +145,19 @@ test("support: search by phone, sign out, change a number, refund, sheet, receip
   await Credits.grant(h.pool, id, 25);
   expect(await Credits.grant(h.pool, id, 25)).toEqual({ ok: true, duplicate: true });
 });
+
+test("Today warns about maintenance and an old credit request; the menu puts each page under its tab", async () => {
+  const id = await agency("Waiting Co", { paidUntil: at(20) });
+  await h.query("INSERT INTO credit_requests (agency_id, credits, status, created_at) VALUES ($1, 50, 'pending', $2)", [id, at(-3)]);
+  expect((await require("../../services/systemAlerts").due(h.pool, { now: new Date() })).some((a) => a.key.startsWith("credit_request:"))).toBe(true);
+  await require("../../services/platformSwitches").save(h.pool, { maintenance: true });
+  const o = await signIn(h, "admin");
+  const today = (await o.agent.get("/app/owner?lang=en")).text;
+  expect(today).toContain('data-need="maintenance"');
+  expect(today).toContain("oldest waiting 3 days");
+  expect(today).not.toContain('data-owner-tab="quality"');
+  expect((await o.agent.get("/app/owner?tab=money")).text).toContain('data-tab-tools="money"');
+  expect((await o.agent.get("/app/owner?tab=quality")).text).toContain('data-owner-tab="quality"');
+  expect((await o.agent.get("/app/owner?tab=agencies&filter=low_credits")).status).toBe(200);
+  await require("../../services/platformSwitches").save(h.pool, {});
+});

@@ -7,6 +7,7 @@ const OwnerAgencies = require("./ownerAgencies");
 const Overview = require("./ownerOverview");
 const Problems = require("./ownerProblems");
 const Billing = require("./billing");
+const Credits = require("./credits");
 const { activitySql, lastUseSql, usdToEgp } = require("./adminBoard");
 const { ownerIds } = require("./dashboards");
 const Stages = require("../domain/leadStages");
@@ -59,6 +60,7 @@ const FILTERS = {
   paying: (r) => r.monthlyEgp > 0,
   trial: (r) => r.source === "trial",
   ending: (r) => r.isEnding,
+  low_credits: (r) => r.lowCredits,
   risk: (r) => r.health === "risk",
   quiet: (r) => r.reasons.some((x) => x.id === "quiet"),
   new: (r) => r.isNew,
@@ -72,7 +74,7 @@ const FILTERS = {
 const keeps = (id, r) => (id === "all" || id === "test" || !r.isTest) && FILTERS[id](r);
 
 /** The JSON of a row (the working fields stay here). */
-const publicRow = ({ approval, isEnding, isNew, lost, lapsed, peopleErrors, errors, week, prevWeek, record, ...r }) => r; // eslint-disable-line no-unused-vars
+const publicRow = ({ approval, isEnding, lowCredits, isNew, lost, lapsed, peopleErrors, errors, week, prevWeek, record, ...r }) => r; // eslint-disable-line no-unused-vars
 
 /** Every approved or waiting agency with its use, value and health. Working fields: approval, isNew, lost, peopleErrors, errors, week, prevWeek, record (the list row). */
 async function rows(pool, { now = new Date() } = {}) {
@@ -119,6 +121,11 @@ const RANK = { risk: 0, watch: 1 };
 async function list(pool, { filter = "all", q = "", now = new Date(), data = null } = {}) {
   const all = (data || (await rows(pool, { now }))).filter((r) => r.approval === "approved");
   const id = Object.hasOwn(FILTERS, filter) ? filter : "all";
+  // Credit use is several reads per agency, so it is read (and counted) only when this filter is the one opened.
+  if (id === "low_credits") {
+    const low = new Set((await Credits.nearLimit(pool, { now })).map((a) => a.id));
+    for (const r of all) r.lowCredits = low.has(r.id);
+  }
   const word = normalizeAr(String(q || "")).toLowerCase().trim();
   // The search also finds an agency by one of its people: their name or phone number.
   const digits = String(q || "").replace(/\D/g, "").replace(/^0/, "");
@@ -127,7 +134,7 @@ async function list(pool, { filter = "all", q = "", now = new Date(), data = nul
     .filter((r) => keeps(id, r) && (!word || normalizeAr(r.name).toLowerCase().includes(word) || byPerson.has(r.id)))
     .sort((a, b) => (RANK[a.health] ?? 2) - (RANK[b.health] ?? 2) || a.name.localeCompare(b.name))
     .map(publicRow);
-  return { items, counts: Object.fromEntries(Object.keys(FILTERS).map((f) => [f, all.filter((r) => keeps(f, r)).length])) };
+  return { items, counts: Object.fromEntries(Object.keys(FILTERS).filter((f) => f !== "low_credits" || id === f).map((f) => [f, all.filter((r) => keeps(f, r)).length])) };
 }
 
 const paymentRow = (p) => ({ id: String(p.id), kind: p.kind, plan: p.plan || null, months: p.months, amountEgp: Number(p.received_egp ?? p.amount_egp), status: p.status, at: iso(p.confirmed_at || p.created_at), proofRef: p.proof_ref || null, reported: Boolean(p.proof_at) });

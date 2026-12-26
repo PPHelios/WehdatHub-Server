@@ -449,4 +449,18 @@ function marginOf({ priceEgp, cost }) {
   return priceEgp > 0 ? Math.round((1 - cost / priceEgp) * 100) : null;
 }
 
-module.exports = { OLD_FLYER_CREDITS, parsePrices, pricesText, costOf, ownerOverview, savePlans, saveBundles, saveActionsAndRates, COST_KEY, COST_DEFAULT, requestMore, requestsOf, pendingRequests, grant, decideRequest, monthKey, refresh, ensureFresh, FX_DEFAULT, FX_KEY, planningRate, plans, planById, bundles, actions, actionMap, creditsFor, usedThisMonth, poolFor, marginOf };
+/** Agencies (not test ones) that used at least SYSTEM_ALERT_QUOTA_PCT of this month's credits. One pool read per agency. */
+async function nearLimit(db, { now = new Date(), pct = Number(process.env.SYSTEM_ALERT_QUOTA_PCT) || 90 } = {}) {
+  const { rows } = await db.query("SELECT id, name, plan FROM agencies WHERE NOT is_test");
+  const out = [];
+  for (const a of rows) {
+    const total = (await poolFor(db, a.id, a.plan, { now })).total;
+    if (!(total > 0)) continue;
+    const used = await usedThisMonth(db, a.id, { now });
+    const share = Math.round((100 * used) / total);
+    if (share >= pct) out.push({ id: a.id, name: a.name, used, total, pct: share });
+  }
+  return out;
+}
+
+module.exports = { nearLimit, OLD_FLYER_CREDITS, parsePrices, pricesText, costOf, ownerOverview, savePlans, saveBundles, saveActionsAndRates, COST_KEY, COST_DEFAULT, requestMore, requestsOf, pendingRequests, grant, decideRequest, monthKey, refresh, ensureFresh, FX_DEFAULT, FX_KEY, planningRate, plans, planById, bundles, actions, actionMap, creditsFor, usedThisMonth, poolFor, marginOf };

@@ -182,8 +182,9 @@ function register(web, { pool, page }) {
       const state = req.query.state === "closed" ? "closed" : "open";
       return Pages.problems(await OwnerProblems.list(pool, { state, kind: kind || null }), { kind, state }, lang);
     })],
-    growth: ({ part, lang }) => [part("growth", async () => Pages.growth(await OwnerGrowth.load(pool), lang))],
+    growth: ({ part, lang }) => [OwnerBar.growthRow(lang, "growth"), part("growth", async () => Pages.growth(await OwnerGrowth.load(pool), lang))],
     quality: ({ part, lang }) => [
+      OwnerBar.growthRow(lang, "quality"),
       OwnerBar.subRow(lang, "quality", "now"),
       part("quality", async () => Pages.quality(await OwnerQuality.load(pool), lang)),
       part("jobs", async () => {
@@ -201,8 +202,11 @@ function register(web, { pool, page }) {
     const { tab, section = "", targets, receivedById = {} } = { ...(place.section && !place.tab ? { tab: "more" } : placeOfForm(req.path)), ...place };
     const body = await Promise.all(VIEWS[tab]({ req, lang, section, targets, receivedById, part: parts(req, lang) }));
     const title = section ? Pages.moreTitle(section, lang) : OwnerBar.tabTitle(lang, tab);
-    const back = section ? { href: "/app/owner?tab=more", label: OwnerBar.tabTitle(lang, "more") } : null;
-    return page(req, res, { title, nav: "owner", body: frame(lang, { tab, title, back, notice: notice || savedNotice(req, lang), body }) }, status);
+    // A section page sits under the tab that lists it.
+    const home = section ? Pages.tabOf(section) : tab;
+    const back = section ? { href: `/app/owner?tab=${home}`, label: OwnerBar.tabTitle(lang, home) } : null;
+    if (!section && ["agencies", "money", "problems", "growth"].includes(tab)) body.unshift(Pages.tabTools(lang, tab));
+    return page(req, res, { title, nav: "owner", body: frame(lang, { tab: home, title, back, notice: notice || savedNotice(req, lang), body }) }, status);
   };
   const ownerOnly = (handler) => async (req, res) => {
     if (!Dash.isOwner(req.session.broker)) return notFound(req, res, page);

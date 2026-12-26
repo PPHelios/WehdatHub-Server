@@ -327,7 +327,7 @@ test("the inbox and the older owner numbers leave the test agency out", async ()
   }
   const { rows } = await Today.snapshot(h.pool, { now: NOW });
   const inbox = await Today.needs(h.pool, rows, { now: NOW });
-  expect(inbox.find((n) => n.id === "payments")).toEqual({ id: "payments", count: 1, target: { screen: "money" } });
+  expect(inbox.find((n) => n.id === "payments")).toEqual({ id: "payments", count: 1, target: { screen: "money" }, oldestAt: expect.any(String) });
   expect(inbox.find((n) => n.id === "newErrors")).toEqual({ id: "newErrors", count: 1, target: { screen: "problems", filter: "error" } });
   expect(Object.keys(Today.NEED_TARGETS)).toEqual(Needs.ORDER);
   expect(Overview.monthlyValue(rows.map((r) => r.record)).paying).toBe(1);

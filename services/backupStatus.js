@@ -36,4 +36,11 @@ async function client(accessKeyId, secretAccessKey) {
   return (url) => aws.fetch(url, { signal: AbortSignal.timeout(8000) });
 }
 
-module.exports = { lastBackup, STALE_HOURS };
+let seen = { at: 0, value: null };
+/** lastBackup() for pages that are opened often: the bucket is read at most every 10 minutes. */
+async function cachedBackup() {
+  if (!seen.value?.setUp || Date.now() - seen.at > 600000) seen = { at: Date.now(), value: await lastBackup() };
+  return seen.value;
+}
+
+module.exports = { cachedBackup, lastBackup, STALE_HOURS };

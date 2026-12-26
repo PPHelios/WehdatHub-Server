@@ -37,15 +37,18 @@ const KPIS = {
 
 const web = (path) => ({ screen: "web", path });
 const NEED_TARGETS = {
+  maintenance: web("/app/owner?tab=more&section=settings"),
   payments: { screen: "money" },
   creditRequests: web("/app/owner?tab=money"),
   endingSoon: { screen: "agencies", filter: "ending" },
   lapsed: { screen: "agencies", filter: "lapsed" },
+  quota: { screen: "agencies", filter: "low_credits" },
   aiHigh: { screen: "money" },
   signups: web("/app/owner?tab=more&section=signups"),
   deletions: web("/app/owner?tab=more&section=deletions"),
   dormant: { screen: "agencies", filter: "quiet" },
   newErrors: { screen: "problems", filter: "error" },
+  backup: web("/app/owner?tab=more&section=settings"),
   failedJobs: web("/app/owner?tab=quality"),
   stuck: { screen: "quality" },
   fbDown: web("/app/owner?tab=more&section=leads"),

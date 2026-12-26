@@ -2338,6 +2338,7 @@
       "suggest": ["db", "typed", "limit"]
     },
     "services/credits.js": {
+      "nearLimit": ["db", "params"],
       "OLD_FLYER_CREDITS": "Number",
       "parsePrices": ["v"],
       "pricesText": ["prices"],
@@ -3792,6 +3793,8 @@
       "quality": ["d", "lang"],
       "moreList": ["lang"],
       "moreTitle": ["key", "lang"],
+      "tabOf": ["key"],
+      "tabTools": ["lang", "tab"],
       "targetsCard": ["targets", "lang", "params"]
     },
     "web/views/ownerAgency.js": {
@@ -4261,6 +4264,7 @@
       "tabTitle": ["lang", "tab"],
       "ownerBar": ["lang", "active"],
       "homeOf": ["board"],
+      "growthRow": ["lang", "tab"],
       "subRow": ["lang", "tab", "sub", "days", "agency"],
       "boardLink": ["tab", "days", "agency"]
     },
@@ -4661,6 +4665,7 @@
       "pause": ["pool", "isOwner", "send"]
     },
     "services/backupStatus.js": {
+      "cachedBackup": [],
       "lastBackup": ["params"],
       "STALE_HOURS": "Number"
     },

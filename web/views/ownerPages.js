@@ -38,13 +38,20 @@ function kpiTile(k, lang) {
   const look = TONES[k.tone];
   return UI.metricTile({
     href: hrefOf(k.open), label: text.label, value: text.value, tone: look.tone, glyph: look.icon,
-    change: text.change || text.state || "", note: dots([text.extra, text.target, text.change ? text.state : null]), data: { kpi: k.id, tone: k.tone }
+    change: text.change || text.state || "", note: dots([text.extra, text.target, text.change ? text.state : null]), data: { kpi: k.id, tone: k.tone },
+    // A bar only where more is better: against a ceiling a full bar would read as success.
+    progress: k.target > 0 && k.value !== null && !OwnerToday.KPIS[k.id].less ? Math.min(100, Math.round((100 * k.value) / k.target)) : null
   });
 }
 
+const waited = (lang, at) => {
+  const days = at ? Math.floor((Date.now() - new Date(at).getTime()) / 86400000) : 0;
+  return days > 0 ? html` <small class="muted" data-oldest>(${T(lang, "oldestWait", { d: counted(lang, days, "day") })})</small>` : "";
+};
+
 const needsCard = (needs, lang) => UI.card({
   title: T(lang, "needsYou"), id: "owner-inbox", body: needs.length
-    ? html`<ul class="ui-inbox">${needs.map((n) => html`<li data-need="${n.id}"><a href="${hrefOf(n.target)}"><span>${word(lang, "need", n.id)}</span><b dir="ltr">${num(n.count)}</b></a></li>`)}</ul>`
+    ? html`<ul class="ui-inbox">${needs.map((n) => html`<li data-need="${n.id}"><a href="${hrefOf(n.target)}"><span>${word(lang, "need", n.id)}${waited(lang, n.oldestAt)}</span><b dir="ltr">${num(n.count)}</b></a></li>`)}</ul>`
     : html`<p class="ui-empty" data-owner-inbox-empty>${T(lang, "needsNone")}</p>`
 });
 
@@ -56,7 +63,7 @@ const trendCard = (trend, lang) => UI.card({ title: T(lang, "trend"), id: "owner
 
 // Agencies
 
-const FILTERS = ["all", "risk", "paying", "trial", "ending", "quiet", "new", "lapsed", "lost", "active", "people_errors", "suspended", "test"];
+const FILTERS = ["all", "risk", "paying", "trial", "ending", "low_credits", "quiet", "new", "lapsed", "lost", "active", "people_errors", "suspended", "test"];
 
 function agencies({ items, counts, mix, pager, total, founding }, { filter, q }, lang) {
   const link = (f) => `/app/owner?${new URLSearchParams({ tab: "agencies", ...(f === "all" ? {} : { filter: f }), ...(q ? { q } : {}) })}`;
@@ -65,10 +72,9 @@ function agencies({ items, counts, mix, pager, total, founding }, { filter, q },
     <td data-label="${heads[1]}">${dots([planName(lang, a.plan), word(lang, "src", a.source), a.until ? T(lang, "until", { d: dayText(lang, a.until) }) : null, a.monthlyEgp > 0 ? T(lang, "perMonth", { n: egp(lang, a.monthlyEgp) }) : null])}</td>
     <td data-label="${heads[2]}">${dots([T(lang, "people", { a: num(a.activeWeek), b: num(a.brokers) }), counted(lang, a.units, "unit"), T(lang, "leads30", { n: counted(lang, a.leads30, "lead") })])}</td>
     <td data-label="${heads[3]}">${a.lastSeen ? dayText(lang, a.lastSeen) : T(lang, "neverSeen")}</td></tr>`;
-  return html`<nav class="chipbar" data-agency-tools aria-label="${L(lang, "الشركات", "Agencies")}">${moreGroups(lang)[0][1].filter((i) => ["signups", "stuck", "referrals", "new"].includes(i.key)).map((i) => Kit.chip({ text: i.title, href: i.href }))}</nav>
-<form method="get" action="/app/owner" class="ui-filter" role="search"><input type="hidden" name="tab" value="agencies">${filter === "all" ? "" : html`<input type="hidden" name="filter" value="${filter}">`}
+  return html`<form method="get" action="/app/owner" class="ui-filter" role="search"><input type="hidden" name="tab" value="agencies">${filter === "all" ? "" : html`<input type="hidden" name="filter" value="${filter}">`}
   ${UI.field(T(lang, "searchAgency"), html`<input type="search" name="q" value="${q}" maxlength="80">`)}${Kit.button({ label: L(lang, "ابحث", "Search"), variant: "quiet", icon: "search" })}</form>
-<nav class="chipbar" aria-label="${L(lang, "الفلاتر", "Filters")}">${FILTERS.map((f) => Kit.chip({ text: word(lang, "f", f), href: link(f), current: f === filter, count: num(counts[f]), data: { filter: f } }))}</nav>
+<nav class="chipbar" aria-label="${L(lang, "الفلاتر", "Filters")}">${FILTERS.filter((f) => f !== "low_credits" || f === filter).map((f) => Kit.chip({ text: word(lang, "f", f), href: link(f), current: f === filter, count: num(counts[f]), data: { filter: f } }))}</nav>
 <section class="ui-card" id="agencies"><h2>${word(lang, "f", filter)} (${num(total)})</h2>
 <p class="muted ui-small" data-founding-count="${founding.used}">${L(lang, `شركاء مؤسسين: ${founding.used} من ${founding.max}. بيتحدد من صفحة الشركة. المميزات التشغيلية (صفر رسوم تأسيس ومساعدة في نقل البيانات) بتتم يدوي، والكود بيثبّت سعر أول تجديد بس.`, `Founding Partners: ${founding.used} of ${founding.max}. Set on the agency's page. The extras (no setup fee, migration help) are handled by hand; the code only locks the first renewal's price.`)}</p>
 ${items.length ? html`${UI.table({ head: heads, body: items.map(row) })}${pager}` : Kit.emptyState({ lang, icon: "building", text: T(lang, "noAgencies"), retry: false, action: filter === "all" && !q ? "" : Kit.button({ href: "/app/owner?tab=agencies", label: T(lang, "clearFilters"), variant: "quiet" }) })}
@@ -212,33 +218,43 @@ function moreGroups(lang) {
       item("signups", "user-plus", "التسجيلات والتجارب", "Sign-ups and trials", "وافق على شركة، مدّد تجربة أو سماح، طلبات العرض", "Approve an agency, extend a trial or grace, demo requests"),
       item("new", "building", "شركة جديدة", "New agency", "اعمل شركة وابعت لينك المالك", "Create one and send its owner the link"),
       item("stuck", "support", "بروكرز محتاجين مساعدة", "Brokers who need a hand", "انضموا ولسه ما بدأوش", "They joined and have not started"),
-      item("referrals", "gift", "الدعوات", "Referrals", "مين دعا مين والشهور المجانية", "Who invited whom, and the free months"),
-      item("deletions", "trash", "طلبات حذف الحساب", "Account deletions", "حسابات لازم بياناتها تتمسح، وميعاد كل واحد", "Accounts whose data must be erased, and by when"),
+      item("deletions", "trash", "طلبات حذف الحساب", "Account deletions", "حسابات لازم بياناتها تتمسح، وميعاد كل واحد", "Accounts whose data must be erased, and by when")
+    ], "agencies"],
+    [L(lang, "الوارد", "Inbox"), [
+      item("queue", "check", "طلبات مستنية موافقة", "Approval queue", "تعديلات الأماكن على الخريطة", "Place changes on the map", "/app/owner/queue"),
+      item("places", "pin", "أماكن مستنية", "Places waiting", "كمبوندات ومناطق جديدة", "New compounds and areas"),
+      item("failures", "bug", "العمليات اللي فشلت", "Failures", "العمليات اللي فشلت أو اترفضت بالسبب", "Failed and refused actions, with reasons", "/app/failures"),
       item("announce", "send", "إعلان للمديرين", "Announcement", "رسالة لكل مديري الشركات، وسجل تصرفاتك", "A message to every manager, and your actions log")
-    ]],
+    ], "problems"],
+    [L(lang, "الفلوس", "Money"), [
+      item("plans", "card", "الباقات والرصيد", "Plans and credits", "الأسعار، الحزم، تكلفة كل خطوة، قراية القوايم", "Prices, bundles, credits per action, price list reading")
+    ], "money"],
+    [L(lang, "النمو", "Growth"), [
+      item("referrals", "gift", "الدعوات", "Referrals", "مين دعا مين والشهور المجانية", "Who invited whom, and the free months"),
+      item("market", "trend", "تحليلات السوق", "Market analytics", "مين يشوفها والأرقام المجمّعة", "Who sees it, and the grouped numbers"),
+      item("leads", "funnel", "ليدز فيسبوك", "Facebook leads", "ربط الصفحات وحالتها", "Connected Pages and their state")
+    ], "growth"],
     [L(lang, "الإعدادات", "Settings"), [
       item("settings", "settings", "إعدادات المالك", "Owner settings", "فتح التسجيل، طرق الدفع، الأهداف، واتساب", "Sign-up, payment channels, targets, WhatsApp"),
-      item("plans", "card", "الباقات والرصيد", "Plans and credits", "الأسعار، الحزم، تكلفة كل خطوة، قراية القوايم", "Prices, bundles, credits per action, price list reading"),
       item("alerts", "bell", "التنبيهات اللي توصلك", "Your alerts", "اختار إيه يوصلك", "Choose what reaches you", "/app/settings#owner-alerts")
-    ]],
-    [L(lang, "المحتوى والسوق", "Content and market"), [
-      item("leads", "funnel", "ليدز فيسبوك", "Facebook leads", "ربط الصفحات وحالتها", "Connected Pages and their state"),
-      item("market", "trend", "تحليلات السوق", "Market analytics", "مين يشوفها والأرقام المجمّعة", "Who sees it, and the grouped numbers"),
-      item("places", "pin", "أماكن مستنية", "Places waiting", "كمبوندات ومناطق جديدة", "New compounds and areas"),
-      item("queue", "check", "طلبات مستنية موافقة", "Approval queue", "تعديلات الأماكن على الخريطة", "Place changes on the map", "/app/owner/queue"),
+    ], "more"],
+    [L(lang, "المحتوى", "Content"), [
       item("searches", "search-check", "مراجعة البحث", "Search review", "كلمات وبلاغات البحث", "Search words and reports", "/app/owner/searches"),
       item("map", "globe", "أماكن الخريطة", "Map places", "الدبابيس والأسماء", "Pins and names", "/app/owner/map"),
       item("library", "folder", "مكتبة المشاريع", "Project library", "مشاريع لكل الشركات", "Projects every agency can use", "/app/owner/library"),
       item("ads", "photos", "وصف الكمبوندات للإعلانات", "Compound ad texts", "نصوص جاهزة للإعلانات", "Ready texts for ads", "/app/owner/compound-ads")
-    ]],
+    ], "more"],
     [L(lang, "متابعة تقنية", "Technical"), [
-      item("board", "gauge", "اللوحة اليومية", "Nightly board", "أرقام بتتحسب كل ليلة", "Numbers worked out every night", "/app/owner/board"),
-      item("failures", "bug", "العمليات اللي فشلت", "Failures", "العمليات اللي فشلت أو اترفضت بالسبب", "Failed and refused actions, with reasons", "/app/failures")
-    ]]
+      item("board", "gauge", "اللوحة اليومية", "Nightly board", "أرقام بتتحسب كل ليلة", "Numbers worked out every night", "/app/owner/board")
+    ], "more"]
   ];
 }
 const moreTitle = (key, lang) => moreGroups(lang).flatMap(([, items]) => items).find((i) => i.key === key).title;
-const moreList = (lang) => moreGroups(lang).map(([title, items]) => UI.card({ title, body: UI.shortcutList(items.map((i) => ({ ...i, data: { more: i.key } }))) }));
+/** The tab a section page belongs to. */
+const tabOf = (key) => moreGroups("en").find(([, items]) => items.some((i) => i.key === key))?.[2] || "more";
+/** A tab's own pages, as chips at its top. */
+const tabTools = (lang, tab) => html`<nav class="chipbar" data-tab-tools="${tab}" aria-label="${L(lang, "الصفحات", "Pages")}">${moreGroups(lang).filter((g) => g[2] === tab).flatMap(([, items]) => items).map((i) => Kit.chip({ text: i.title, href: i.href }))}</nav>`;
+const moreList = (lang) => moreGroups(lang).filter((g) => g[2] === "more").map(([title, items]) => UI.card({ title, body: UI.shortcutList(items.map((i) => ({ ...i, data: { more: i.key } }))) }));
 
 /** The targets behind the colours on Today. `typed` keeps what was sent when a number was not valid. */
 function targetsCard(targets, lang, { typed = null, field = "" } = {}) {
@@ -254,5 +270,5 @@ function targetsCard(targets, lang, { typed = null, field = "" } = {}) {
 
 module.exports = {
   renewalsCard, expiredCard, hrefOf, agencyTags, kpiTiles, needsCard, trendCard, FILTERS, agencies, pendingCard, paymentWhat, money, problemCard, problemsHref, problems, growth, quality,
-  moreList, moreTitle, targetsCard
+  moreList, moreTitle, tabOf, tabTools, targetsCard
 };
