@@ -660,12 +660,14 @@ main:has(.home-header) { padding-inline: clamp(14px,2.6vw,44px); }
 main:has(.home-header) :is(.ui-card,.today-info,.task),.agency-dashboard-overview > .ui-card {
   border-radius: 20px; box-shadow: 0 6px 18px color-mix(in srgb, var(--c-shade-green) 5%, transparent); border: var(--ui-hair);
 }
-main:has(.home-header) :is(.home-priorities,.first-steps,#my-tasks,.today-info) {
+main:has(.home-header) :is(.home-priorities,.first-steps,#my-tasks,#start-here,.today-info) {
   padding: 18px; background: color-mix(in srgb,var(--card) 82%,transparent); margin-block: 0;
 }
 main .home-header ~ :is(.home-priorities,.first-steps,.today-workspace) { margin-block: 16px; }
-main .today-workspace:has(.today-overview > *) { gap: 16px; }
-main #my-tasks { border-radius: 20px; border: var(--ui-hair); min-width: 0; }
+main .today-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+main .today-workspace > * { min-width: 0; }
+.today-workspace .today-overview:empty { display: none; }
+main :is(#my-tasks,#start-here) { border-radius: 20px; border: var(--ui-hair); min-width: 0; }
 #my-tasks .ui-guidance { box-shadow: none; background: transparent; border: none; padding: 10px; }
 main .today-workspace h2,main .home-priorities h2 { font-size: var(--t-h); margin: 0; }
 main .today-info a.listrow { text-decoration:none; background:var(--card-sub); border-radius:12px; padding:12px; margin-block:6px; }
@@ -686,7 +688,6 @@ main .today-info a.listrow { text-decoration:none; background:var(--card-sub); b
   :is(.home-actions,.ops-grid,.home-summary) a:hover { transform:translateY(-3px); box-shadow:0 8px 16px color-mix(in srgb, var(--c-shade-green) 14%, transparent); }
 }
 main:has(.home-header) .home-header ~ .first-steps { margin-block-start:16px; }
-@media(max-width:919px){ main .today-workspace .today-overview { margin-block-start:16px; } }
 
 
 main:has(.home-header) .shortcuts { justify-content:center; gap:10px; flex-wrap:wrap; }
@@ -1844,14 +1845,14 @@ tr:first-child .ui-rank { background: var(--c-logo-gold-1); color: var(--logo-in
 .home-performance strong { font-size: var(--t-kpi); line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .home-performance a:hover :is(span,strong) { color: var(--mint); }
 .home-performance .metric-spark { width: 6vw; max-width: 86px; }
-main:has(.home-header) :is(#my-tasks,.home-priorities,.today-info) { background: var(--card); border-radius: 16px; padding: clamp(12px,1.5vw,22px); box-shadow: var(--ui-sh-1); }
-main #my-tasks { grid-template-columns: minmax(0,1fr); gap: 0; }
-#my-tasks > .row:first-child { margin-block-end: 12px; }
+main:has(.home-header) :is(#my-tasks,#start-here,.home-priorities,.today-info) { background: var(--card); border-radius: 16px; padding: clamp(12px,1.5vw,22px); box-shadow: var(--ui-sh-1); }
+main :is(#my-tasks,#start-here) { grid-template-columns: minmax(0,1fr); gap: 0; }
+#my-tasks > .row:first-child, #start-here > h2:first-child { margin-block-end: 12px; }
 main .today-workspace h2 { font-size: var(--t-body); font-weight: 600; }
-main #my-tasks .task { display: flex; align-items: center; gap: 10px; padding: 10px 6px; margin: 0; border: 0; border-radius: 0; border-top: var(--ui-hair); box-shadow: none; font-size: var(--t-sm); }
+main :is(#my-tasks,#start-here) .task { display: flex; align-items: center; gap: 10px; padding: 10px 6px; margin: 0; border: 0; border-radius: 0; border-top: var(--ui-hair); box-shadow: none; font-size: var(--t-sm); }
 main #my-tasks .task[data-next-viewing] { background: var(--mint-fill); border: 1px solid var(--brand-line); border-radius: 10px; }
-#my-tasks .task .grow { flex: 1; flex-direction: row; align-items: center; gap: 12px; }
-#my-tasks .muted { display: block; font-size: var(--t-caption); }
+:is(#my-tasks,#start-here) .task .grow { flex: 1; flex-direction: row; align-items: center; gap: 12px; }
+:is(#my-tasks,#start-here) .muted { display: block; font-size: var(--t-caption); }
 #my-tasks .ui-dot { font-size: inherit; font-weight: 500; white-space: normal; }
 #my-tasks .ui-dot::before { display: none; }
 :is(#my-tasks, #start-here) .agenda-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--mint-fill); color: var(--mint); }
@@ -1878,7 +1879,6 @@ main #my-tasks .task[data-next-viewing] { background: var(--mint-fill); border: 
 .today-info .rows > li { min-width: 0; }
 main .today-info a.listrow { margin: 0; padding: 8px; background: transparent; }
 @media(max-width:1149px) {
-  main:has(.home-header) .today-workspace > .home-priorities,.today-workspace .today-overview { margin-block-start: 14px; }
   .today-workspace .home-actions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
 }
 @media(max-width:720px) {
@@ -1891,7 +1891,7 @@ main .today-info a.listrow { margin: 0; padding: 8px; background: transparent; }
   :is(#my-tasks, #start-here) .task:not(.start-row) .agenda-icon { display: none; }
   #my-tasks .actions { gap: 3px; }
   #my-tasks .ui-iconbtn { width: 38px; height: 40px; }
-  main #my-tasks .task { padding-inline: 4px; }
+  main :is(#my-tasks,#start-here) .task { padding-inline: 4px; }
 }
 @media(prefers-reduced-motion:no-preference) {
   /* Sparklines draw from start to end when scrolled into view (web/static/charts.js adds .chart-armed / .chart-in). */
