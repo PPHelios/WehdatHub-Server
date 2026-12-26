@@ -450,7 +450,7 @@ function marginOf({ priceEgp, cost }) {
 }
 
 /** Agencies (not test ones) that used at least SYSTEM_ALERT_QUOTA_PCT of this month's credits. One pool read per agency. */
-async function nearLimit(db, { now = new Date(), pct = Number(process.env.SYSTEM_ALERT_QUOTA_PCT) || 90 } = {}) {
+async function nearLimit(db, { now = new Date(), pct = require("./systemAlerts").limits().quotaPct } = {}) {
   const { rows } = await db.query("SELECT id, name, plan FROM agencies WHERE NOT is_test");
   const out = [];
   for (const a of rows) {
