@@ -178,7 +178,7 @@ test("money: what moved since last month, and only confirmed plan money makes th
   expect(m.byPlan.find((p) => p.id === "solo")).toEqual({ id: "solo", name: { ar: "سولو", en: "Solo" }, count: 2, egp: 398 });
 
   const g = await Growth.load(h.pool, { now: NOW });
-  expect(g.lost).toEqual([{ id: gone.id, name: "Gone", month: "2026-11", egp: 199, lastSeen: null }]);
+  expect(g.lost).toEqual([{ id: gone.id, name: "Gone", month: "2026-11", egp: 199, lastSeen: null, reason: null }]);
 });
 
 test("the monthly job keeps who pays now, in Cairo's month, and drops who stopped", async () => {
