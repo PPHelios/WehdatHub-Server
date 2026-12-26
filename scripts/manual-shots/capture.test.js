@@ -23,7 +23,7 @@ const SHOTS = [
   S("prepare-ad--step-1", "manager", "ads"),
   S("prepare-ad--step-3", "manager", "ads", ["tap:شكل الإعلان", "tap:Ad style"]),
   S("prepare-ad--step-4", "manager", "ads", ["tap:اللوجو على الصور", "tap:Logo on photos"]),
-  S("prepare-ad--step-5", "manager", "units/{unit}", ["tap:جهّز إعلان", "tap:Prepare ad"]),
+  S("prepare-ad--step-5", "manager", "units/{unit}/ad"),
   S("browse-catalogue--step-1", "manager", "catalogue"),
   S("browse-catalogue--step-2", "manager", "catalogue/projects/{project}"),
   S("payment-plans--step-1", "manager", "catalogue/projects/{project}", ["أنظمة السداد", "Payment plans"]),
@@ -39,10 +39,10 @@ const SHOTS = [
   S("record-deal--step-1", "manager", "deals"),
   S("record-deal--step-2", "manager", "deals/new"),
   S("record-deal--step-3", "manager", "deals/{deal}"),
-  S("record-deal--step-4", "manager", "deals/{deal}", ["الحالة", "Status"]),
+  S("record-deal--step-4", "manager", "deals/{deal}", ["تصحيح (للمدير)", "Correction (manager)"]),
   S("record-deal--step-5", "manager", "deals/cash"),
   S("today-follow-ups--step-1", "broker", ""),
-  S("today-follow-ups--step-2", "broker", "", ["ليدز جديدة تكلمها", "New leads to contact"]),
+  S("today-follow-ups--step-2", "manager", "leads"),
   S("today-follow-ups--step-3", "broker", "leads/{lead}"),
   S("today-follow-ups--step-4", "manager", "", ["ليدز مستنية بروكر", "Leads waiting for a broker"]),
   S("today-follow-ups--step-5", "broker", "", ["مواعيدي النهارده", "My agenda today"]),
@@ -56,12 +56,12 @@ const SHOTS = [
   S("manage-leases--step-2", "manager", "leases", ["من غير مسؤول", "Unassigned"]),
   S("manage-leases--step-3", "manager", "leases", ["حدد المسؤولين للمختار", "Assign the selected to"]),
   S("manage-leases--step-4", "manager", "units/{lease}"),
-  S("manage-leases--step-5", "manager", "units/{lease}", ["تأكيد التمديد", "Confirm extension"]),
+  S("manage-leases--step-5", "manager", "units/{lease}", ["جدّد العقد", "Extend the lease"]),
   S("use-map--step-1", "broker", "map"),
-  S("use-map--step-2", "manager", "owner/map"),
+  S("use-map--step-2", "broker", "units"),
   S("manage-owners--step-1", "manager", "owners"),
   S("manage-owners--step-2", "manager", "owners?q=a"),
-  S("manage-owners--step-3", "manager", "owners/{owner}"),
+  S("manage-owners--step-3", "manager", "owners", ["tap:Ramy Ibrahim Darwish", "tap:Ramy Ibrahim Darwish"]),
   S("manage-owners--step-4", "manager", "units/{unit}", ["غيّر المالك", "Change owner"]),
   S("manage-owners--step-5", "manager", "units/{unit}", ["tap:غيّر المالك", "tap:Change owner"]),
   S("manage-owners--step-6", "manager", "owners/requests"),
@@ -71,14 +71,14 @@ const SHOTS = [
   S("client-requests--step-6", "broker", "requests", ["الحالية", "Pending"]),
   S("manage-settings--step-1", "manager", "settings"),
   S("manage-settings--step-2", "manager", "settings", ["اللغة والشكل", "Language and theme"]),
-  S("manage-settings--step-3", "manager", "settings", ["تنبيهات ليا", "Alerts to me"]),
-  S("manage-settings--step-5", "manager", "settings", ["شعار الشركة", "Agency logo"]),
+  S("manage-settings--step-3", "manager", "settings", ["tap:الإشعارات", "tap:Notifications"]),
+  S("manage-settings--step-5", "manager", "settings", ["tap:إعدادات الشركة", "tap:Agency settings"]),
   S("manage-team--step-1", "manager", "team"),
-  S("manage-team--step-2", "manager", "team", ["مين ياخد الليدز الجديدة", "Who gets new leads"]),
+  S("manage-team--step-2", "manager", "team", ["tap:قواعد الليدز", "tap:Lead rules"], ["مين ياخد الليدز الجديدة", "Who gets new leads"]),
   S("owner-confirm--step-1", "manager", "units/confirm"),
-  S("owner-confirm--step-2", "manager", "units/{unit}", ["اسأل المالك", "Ask the owner"]),
+  S("owner-confirm--step-2", "manager", "units/{unit}/ask-owner"),
   S("owner-confirm--step-3", "manager", "units/confirm", ["محتاجة تأكيد", "Due"]),
-  S("owner-confirm--step-4", "manager", "units/{unit}", ["تأكيد المالك", "Owner confirmation"]),
+  S("owner-confirm--step-4", "manager", "units/{unit}"),
   S("to-review--step-2", "broker", "review"),
   S("to-review--step-4", "broker", "review", ["افصل أو ادمج", "Split or merge"])
 ];
@@ -100,9 +100,10 @@ test("retake the manual screenshots", async () => {
   const one = async (label, sql, args = [agencyId]) => {
     try { return Object.values((await q(sql, args))[0] || {})[0] ?? ""; } catch (e) { problems.push(`id ${label}: ${e.message}`); return ""; }
   };
+  await q("UPDATE brokers SET role = 'owner' WHERE id = (SELECT id FROM brokers WHERE agency_id = $1 ORDER BY (role = 'owner') DESC, (role = 'admin') DESC, (role = 'manager') DESC, created_at LIMIT 1)", [agencyId]);
   const people = {
     broker: (await q("SELECT * FROM brokers WHERE agency_id = $1 AND phone_normalized = $2", [agencyId, `2${data.people.find((p) => p.key === "b1").phone}`]))[0],
-    manager: (await q("SELECT * FROM brokers WHERE agency_id = $1 AND role IN ('admin','manager') ORDER BY role, created_at LIMIT 1", [agencyId]))[0]
+    manager: (await q("SELECT * FROM brokers WHERE agency_id = $1 AND role = 'owner' LIMIT 1", [agencyId]))[0]
   };
   const ids = {
     project: await one("project", "SELECT p.id FROM projects p LEFT JOIN project_plans pl ON pl.project_id = p.id WHERE p.agency_id = $1 ORDER BY pl.id NULLS LAST LIMIT 1"),
@@ -110,10 +111,10 @@ test("retake the manual screenshots", async () => {
     lease: await one("lease", "SELECT code FROM listings WHERE agency_id = $1 AND listing_type = 'rent' AND status = 'sold' ORDER BY code_norm LIMIT 1"),
     lead: await one("lead", "SELECT 'L-' || lpad(ref::text, 4, '0') FROM leads WHERE agency_id = $1 AND assigned_broker_id = $2 AND stage NOT IN ('won','lost','junk') ORDER BY ref LIMIT 1", [agencyId, people.broker.id]),
     codes: await one("codes", "SELECT string_agg(code, ',') FROM (SELECT code FROM listings WHERE agency_id = $1 AND status = 'active' AND listing_type = 'sale' ORDER BY code_norm LIMIT 3) x"),
-    sheet: await one("sheet", "SELECT list_id FROM cold_call_rows WHERE agency_id = $1 LIMIT 1"),
+    sheet: await one("sheet", "SELECT sheet_id FROM cold_call_rows WHERE agency_id = $1 LIMIT 1"),
     commission: await one("commission", "SELECT id FROM commissions WHERE agency_id = $1 LIMIT 1"),
-    deal: await one("deal", "SELECT ref FROM deals WHERE agency_id = $1 ORDER BY ref LIMIT 1"),
-    owner: await one("owner", "SELECT id FROM owners WHERE agency_id = $1 LIMIT 1")
+    deal: await one("deal", "SELECT 'D-' || lpad(ref::text, 4, '0') FROM deals WHERE agency_id = $1 ORDER BY ref LIMIT 1"),
+    owner: await one("owner", "SELECT 'O-0101'::text WHERE $1::uuid IS NOT NULL")
   };
 
   const server = h.app.app.listen(PORT);
