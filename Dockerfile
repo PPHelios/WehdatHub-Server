@@ -1,6 +1,6 @@
 # WehdatHub server image for Coolify (or any Docker host). Multi-arch base, so it builds on ARM64 (aarch64) and x86_64.
 # sharp ships prebuilt libvips for linux-arm64/x64 glibc, so no apt packages are needed on slim.
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 ENV NODE_ENV=production \
     MALLOC_ARENA_MAX=2 \
