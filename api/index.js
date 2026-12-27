@@ -109,15 +109,23 @@ function mountApi(app, { pool, config }) {
   // ({"android":{apiKey,appId,projectId,messagingSenderId},"ios":{...}}) so alerts and crash reports switch on without a new app build.
   const Switches = require("../services/platformSwitches");
   api.get("/config", async (_req, res) =>
-    res.json({ distributeBatch: require("../services/leads").DISTRIBUTE_BATCH, minAppVersion: (await Switches.state(pool)).minAppVersion, storeUrl: { android: process.env.APP_STORE_URL_ANDROID || null, ios: process.env.APP_STORE_URL_IOS || null }, firebase: firebaseClientConfig() })
+    res.json({ distributeBatch: require("../services/leads").DISTRIBUTE_BATCH, minAppVersion: (await Switches.state(pool)).minAppVersion, storeUrl: { android: process.env.APP_STORE_URL_ANDROID || process.env.APP_ANDROID_URL || null, ios: process.env.APP_STORE_URL_IOS || process.env.APP_IOS_URL || null }, firebase: firebaseClientConfig() })
   );
   api.use(withMessages());
+  api.use(require("../services/audit").withClient);
   api.use(loadBearer(pool));
   // Every change the platform owner makes from the app is written down, as the website's are.
-  api.use("/platform", async (req, _res, next) => {
+  api.use("/platform", async (req, res, next) => {
     const b = req.session?.broker;
-    if (req.method === "POST" && b && require("../services/dashboards").isOwner(b)) await require("../services/audit").record(pool, { agencyId: b.agency_id, brokerId: b.id, action: `app.platform${req.path}`.slice(0, 120), payload: req.body || {} });
-    next();
+    if (req.method === "POST" && b && require("../services/dashboards").isOwner(b)) {
+      const Audit = require("../services/audit");
+      try {
+        await Audit.recordStrict(pool, { agencyId: b.agency_id, brokerId: b.id, action: `app.platform${req.path}`.slice(0, 120), payload: req.body || {}, ...Audit.fromReq(req) });
+      } catch {
+        return res.status(503).json({ error: "audit_unavailable" });
+      }
+    }
+    return next();
   });
   api.use(Switches.pause(pool, require("../services/dashboards").isOwner, (_req, res, message) => res.status(503).json({ error: "maintenance", message })));
   // Whether this phone may look for a quick fix (services/appFixes.js). Works signed out too: a fix may be for the sign-in screen.
@@ -143,6 +151,8 @@ function mountApi(app, { pool, config }) {
   // After the plan period ended (read-only, blocked): writes are refused with 402 plan_readonly / plan_blocked (lib/planGuard.js).
   priv.use(require("../lib/planGuard").api(pool));
   priv.use(require("../lib/entitlements").api(pool));
+  // The app's money, team and settings changes are written down before they happen, as the website's are (web/index.js).
+  priv.use(require("../services/audit").auditWrites(pool, /^\/(catalogue|settings|team|owners|usage|payment|units\/[^/]+\/project|import\/[^/]+\/apply|cold-calls\/import\/[^/]+\/apply)(\/|$)/, { api: true }));
   priv.use(require("../lib/readCaps").apiReadLimiter(pool));
   priv.use(require("../lib/usageLog").track(pool));
   priv.use(require("../lib/usageLog").countActions(pool, "app"));

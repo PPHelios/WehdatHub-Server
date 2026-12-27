@@ -1354,6 +1354,7 @@
       "withQuery": ["path", "query"],
       "siteOrigin": [],
       "appUrl": ["path", "query"],
+      "directPlanNote": ["lang"],
       "loginLinkUrl": ["token"],
       "searchUrl": ["encodedFilters"],
       "unitAppUrl": ["code"],
@@ -2145,6 +2146,7 @@
       "planLimits": [],
       "unitCapacity": ["db", "agencyId", "params"],
       "unitStatus": ["db", "agencyId", "params"],
+      "agenciesNearCap": ["db"],
       "unitLevel": ["params"],
       "UNIT_HINT_LEVELS": "Array",
       "getSetting": ["db", "key", "fallback"],
@@ -2561,7 +2563,8 @@
       "savePlan": ["pool", "broker", "plan", "params"],
       "updatePlan": ["pool", "broker", "id", "payload"],
       "startApply": ["pool", "broker", "id", "opts"],
-      "waitForApply": ["id"]
+      "waitForApply": ["id"],
+      "drain": []
     },
     "services/leadIntake.js": {
       "PER_HOUR": "Object",
@@ -3080,6 +3083,7 @@
       "setSwitch": ["db", "choice", "by"],
       "numberFor": ["db", "broker"],
       "mayImport": ["broker"],
+      "drain": [],
       "UNITS_PER_FORWARD": "Number"
     },
     "services/leadOffers.js": {
@@ -3339,6 +3343,7 @@
       "verifyWhatsApp": ["pool", "token", "senderPhone", "params"],
       "signupStatus": ["pool", "pollToken", "params"],
       "confirmSignup": ["pool", "pollToken", "code", "params"],
+      "welcomeEmail": ["broker", "trialDays"],
       "startWaLogin": ["pool", "phone", "params"],
       "verifyWaLogin": ["pool", "token", "senderPhone", "params"],
       "loginStatus": ["pool", "pollToken", "params"],
@@ -3470,6 +3475,10 @@
       "appScript": [],
       "SHARED": "Array",
       "DIR": "String"
+    },
+    "web/appBare.js": {
+      "fromApp": ["req"],
+      "bare": ["page"]
     },
     "web/assets.js": {
       "LANDING_PAGES": "Array",
@@ -4058,7 +4067,9 @@
     "lib/liveEvents.js": {
       "CHANNEL": "String",
       "publish": ["pool", "evt"],
-      "subscribe": ["pool", "agencyId", "topic", "handler"]
+      "subscribe": ["pool", "agencyId", "topic", "handler"],
+      "trackStream": ["res"],
+      "closeAll": []
     },
     "lib/mySettings.js": {
       "pickLang": ["v"],
