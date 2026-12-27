@@ -14,6 +14,9 @@ const Signup = require("../services/signup");
 const Credits = require("../services/credits");
 const Referrals = require("../services/referrals");
 const Billing = require("../services/billing");
+const Switches = require("../services/platformSwitches");
+const Support = require("../services/ownerSupport");
+const Backups = require("../services/backupStatus");
 const BillingNotices = require("../services/billingNotices");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,7 +28,14 @@ function register(api, { pool }) {
 
   api.get("/platform/today", platform, async (req, res) => res.json(await Today.load(pool)));
   api.get("/platform/agencies", platform, async (req, res) => res.json(await Insight.list(pool, { filter: String(req.query.filter || "all"), q: String(req.query.q || "").slice(0, 80) })));
-  api.get("/platform/money", platform, async (req, res) => res.json(await Money.load(pool)));
+  api.get("/platform/money", platform, async (req, res) => {
+    const [money, renewals, expired] = await Promise.all([Money.load(pool), Billing.renewalsDue(pool), Billing.expiredPayments(pool)]);
+    res.json({
+      ...money,
+      renewals: renewals.map((r) => ({ id: r.id, name: r.name, plan: r.plan, until: r.until, egp: r.egp })),
+      expired: expired.map((p) => ({ id: String(p.id), agencyId: p.agency_id, agencyName: p.agency_name, amountEgp: p.amount_egp }))
+    });
+  });
   api.get("/platform/growth", platform, async (req, res) => res.json(await Growth.load(pool)));
   api.get("/platform/quality", platform, async (req, res) => res.json(await Quality.load(pool)));
   api.get("/platform/settings", platform, async (req, res) => res.json(await Today.settings(pool)));
@@ -35,7 +45,7 @@ function register(api, { pool }) {
     const kind = ["error", "report", "slow"].includes(req.query.kind) ? req.query.kind : null;
     res.json(await Problems.list(pool, { state: req.query.state === "closed" ? "closed" : "open", kind }));
   });
-  api.post("/platform/problems/state", platform, async (req, res) => answer(res, await Problems.setState(pool, req.session.broker, { key: req.body?.key, state: req.body?.state })));
+  api.post("/platform/problems/state", platform, async (req, res) => answer(res, await Problems.setState(pool, req.session.broker, { key: req.body?.key, state: req.body?.state, reply: req.body?.reply })));
 
   api.post("/platform/agencies/:id/test", platform, async (req, res) => {
     if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);
@@ -89,6 +99,36 @@ function register(api, { pool }) {
     if (!proof) return res.status(404).json(NOT_FOUND);
     return res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).type(proof.mime).send(proof.bytes);
   });
+
+  // What the website's owner pages do that the app does too.
+  const onAgency = (path, run) => api.post(`/platform/agencies/:id/${path}`, platform, async (req, res) => {
+    if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);
+    if (req.params.person !== undefined && !UUID.test(req.params.person)) return answer(res, NOT_FOUND);
+    const r = await run(req.params.id, { ...(req.body || {}), ...(req.params.person ? { person: req.params.person } : {}) }, req.session.broker);
+    return r.error ? answer(res, r) : res.json({ ok: true });
+  });
+  onAgency("extend-trial", (id, body) => Billing.extendTrial(pool, id, body.days));
+  onAgency("extend-grace", (id, body) => Billing.extendGrace(pool, id, body.days));
+  onAgency("price-lock", (id, body, owner) => OwnerAgencies.setPriceLock(pool, owner, id, body.on === true));
+  onAgency("founding", (id, body, owner) => OwnerAgencies.setFounding(pool, owner, id, body.on === true));
+  onAgency("leave-reason", (id, body, owner) => OwnerAgencies.setLeaveReason(pool, owner, id, body.reason || null));
+  const onPayment = (path, run) => api.post(`/platform/payments/:id/${path}`, platform, async (req, res) => {
+    if (!/^\d{1,12}$/.test(req.params.id)) return answer(res, NOT_FOUND);
+    const r = await run(Number(req.params.id), req.session.broker);
+    return r.error ? answer(res, r) : res.json({ ok: true });
+  });
+  onPayment("undo", (id, owner) => OwnerAgencies.undoPayment(pool, owner, id));
+  onPayment("reopen", (id) => Billing.reopenPayment(pool, id));
+
+  onAgency("message", async (id, body, owner) => OwnerAgencies.announce(pool, owner, { title: body.title, body: body.body, agencyId: id }));
+  api.get("/platform/service", platform, async (_req, res) => res.json({ ...(await Switches.state(pool)), backup: await Backups.lastBackup() }));
+  api.post("/platform/service", platform, async (req, res) => {
+    return answer(res, await Switches.save(pool, req.body || {}));
+  });
+
+  onPayment("refund", (id, owner) => Support.refund(pool, owner, id));
+  onAgency("people/:person/sign-out", (id, body, owner) => Support.signOut(pool, owner, id, String(body.person || "")));
+  onAgency("people/:person/phone", (id, body, owner) => Support.setPhone(pool, owner, id, String(body.person || ""), body.phone));
 
   api.post("/platform/agencies/:id/source", platform, async (req, res) => {
     if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);

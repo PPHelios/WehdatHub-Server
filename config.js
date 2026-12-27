@@ -266,7 +266,7 @@ function loadConfig(env = process.env) {
       perMinute: int(env.AI_REQUESTS_PER_MINUTE, 300),
       quotas: {
         agencyDaily: int(env.AI_QUOTA_AGENCY_DAILY, 300),
-        brokerDaily: int(env.AI_QUOTA_BROKER_DAILY, 400)
+        brokerDaily: int(env.AI_QUOTA_BROKER_DAILY, 150)
       }
     }
   };

@@ -302,10 +302,17 @@ function sideMenu(broker, tab, lang, { crm = false, path = "" } = {}) {
 </nav>`;
 }
 
-// The CRM owner's own bottom bar: Today · Agencies · Money · Problems · More.
-const CRM_BAR = NavSpec.TABS.crm.map(webTab);
+// The CRM owner's own bottom bar: Today · Agencies · Money · Inbox · Growth · More.
+const CRM_BAR = (() => {
+  const base = NavSpec.TABS.crm.map(webTab);
+  const moreIdx = base.findIndex((t) => t.key === "more");
+  const growth = { key: "growth", ar: "النمو", en: "Growth", icon: "trend", href: "/app/owner?tab=growth" };
+  if (moreIdx >= 0) base.splice(moreIdx, 0, growth);
+  else base.push(growth);
+  return base;
+})();
 const CRM_ROOTS = new Set(["/app", "/app/owner", "/app/owner/board", "/app/owner/searches", "/app/failures", "/app/notifications", "/app/settings", "/app/more"]);
-const CRM_OWNER_TABS = { today: "owner", agencies: "agencies", money: "money", problems: "problems" };
+const CRM_OWNER_TABS = { today: "owner", agencies: "agencies", money: "money", problems: "problems", growth: "growth", quality: "growth" };
 
 /** Which place of the CRM owner's bar a page belongs to ("" on their home, which the logo opens). */
 function crmTabOf(path) {

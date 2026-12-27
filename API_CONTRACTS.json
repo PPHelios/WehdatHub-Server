@@ -1159,6 +1159,10 @@
       "withCodeLock": ["pool", "agencyId", "code", "fn"],
       "FIELD_LABELS": "Object"
     },
+    "lib/email.js": {
+      "parseOptionalEmail": ["raw"],
+      "send": ["params"]
+    },
     "lib/entitlements.js": {
       "PATHS": "Object",
       "featuresOf": ["surface", "path"],
@@ -1350,6 +1354,7 @@
       "withQuery": ["path", "query"],
       "siteOrigin": [],
       "appUrl": ["path", "query"],
+      "directPlanNote": ["lang"],
       "loginLinkUrl": ["token"],
       "searchUrl": ["encodedFilters"],
       "unitAppUrl": ["code"],
@@ -2111,6 +2116,8 @@
       "parseBankSms": ["text"]
     },
     "services/billing.js": {
+      "voidPayment": ["pool", "id"],
+      "undoable": ["db", "agencyId"],
       "CLOSED_SQL": "String",
       "GRACE_EXTEND_DAYS": "Array",
       "LADDER": "Object",
@@ -2139,6 +2146,7 @@
       "planLimits": [],
       "unitCapacity": ["db", "agencyId", "params"],
       "unitStatus": ["db", "agencyId", "params"],
+      "agenciesNearCap": ["db"],
       "unitLevel": ["params"],
       "UNIT_HINT_LEVELS": "Array",
       "getSetting": ["db", "key", "fallback"],
@@ -2340,6 +2348,8 @@
       "suggest": ["db", "typed", "limit"]
     },
     "services/credits.js": {
+      "nearLimit": ["db", "params"],
+      "usageByAgency": ["db", "params"],
       "OLD_FLYER_CREDITS": "Number",
       "parsePrices": ["v"],
       "pricesText": ["prices"],
@@ -2557,7 +2567,8 @@
       "savePlan": ["pool", "broker", "plan", "params"],
       "updatePlan": ["pool", "broker", "id", "payload"],
       "startApply": ["pool", "broker", "id", "opts"],
-      "waitForApply": ["id"]
+      "waitForApply": ["id"],
+      "drain": []
     },
     "services/leadIntake.js": {
       "PER_HOUR": "Object",
@@ -2823,6 +2834,10 @@
       "summary": ["pool", "viewer", "params"]
     },
     "services/ownerAgencies.js": {
+      "LEAVE_REASONS": "Array",
+      "addMonths": ["date", "n"],
+      "undoPayment": ["pool", "owner", "id"],
+      "setLeaveReason": ["pool", "owner", "agencyId", "reason"],
       "logChanges": ["pool", "owner", "type", "before", "after"],
       "setPriceLock": ["pool", "owner", "agencyId", "on"],
       "ACTIONS": "Array",
@@ -2844,6 +2859,14 @@
     "services/parserLog.js": {
       "readAlongside": ["text", "aiFields"],
       "logParserRead": ["pool", "params"]
+    },
+    "services/mobileBiometric.js": {
+      "BIOMETRIC_TTL_DAYS": "Number",
+      "MAX_KEYS_PER_BROKER": "Number",
+      "register": ["pool", "broker", "params"],
+      "verify": ["pool", "biometricToken"],
+      "revoke": ["pool", "biometricToken", "brokerId"],
+      "revokeAll": ["pool", "brokerId"]
     },
     "services/passkeys.js": {
       "CHALLENGE_MIN": "Number",
@@ -3064,6 +3087,7 @@
       "setSwitch": ["db", "choice", "by"],
       "numberFor": ["db", "broker"],
       "mayImport": ["broker"],
+      "drain": [],
       "UNITS_PER_FORWARD": "Number"
     },
     "services/leadOffers.js": {
@@ -3323,6 +3347,7 @@
       "verifyWhatsApp": ["pool", "token", "senderPhone", "params"],
       "signupStatus": ["pool", "pollToken", "params"],
       "confirmSignup": ["pool", "pollToken", "code", "params"],
+      "welcomeEmail": ["broker", "trialDays"],
       "startWaLogin": ["pool", "phone", "params"],
       "verifyWaLogin": ["pool", "token", "senderPhone", "params"],
       "loginStatus": ["pool", "pollToken", "params"],
@@ -3454,6 +3479,10 @@
       "appScript": [],
       "SHARED": "Array",
       "DIR": "String"
+    },
+    "web/appBare.js": {
+      "fromApp": ["req"],
+      "bare": ["page"]
     },
     "web/assets.js": {
       "LANDING_PAGES": "Array",
@@ -3776,6 +3805,7 @@
       "hrefOf": ["target"],
       "agencyTags": ["a", "lang"],
       "kpiTiles": ["kpis", "lang"],
+      "burnForecastCard": ["list", "lang"],
       "needsCard": ["needs", "lang"],
       "trendCard": ["trend", "lang"],
       "FILTERS": "Array",
@@ -3790,14 +3820,17 @@
       "quality": ["d", "lang"],
       "moreList": ["lang"],
       "moreTitle": ["key", "lang"],
+      "tabOf": ["key"],
+      "tabTools": ["lang", "tab"],
       "targetsCard": ["targets", "lang", "params"]
     },
     "web/views/ownerAgency.js": {
       "insightSections": ["a", "lang"],
-      "teamCard": ["team", "people", "lang"],
+      "teamCard": ["team", "people", "lang", "agencyId"],
       "controls": ["a", "lang", "founding"]
     },
     "web/views/ownerSections.js": {
+      "serviceSection": ["s", "backup", "lang"],
       "newAgencySection": ["lang"],
       "forwardingSection": ["f", "lang"],
       "appFixesSection": ["state", "lang"],
@@ -4039,7 +4072,9 @@
     "lib/liveEvents.js": {
       "CHANNEL": "String",
       "publish": ["pool", "evt"],
-      "subscribe": ["pool", "agencyId", "topic", "handler"]
+      "subscribe": ["pool", "agencyId", "topic", "handler"],
+      "trackStream": ["res"],
+      "closeAll": []
     },
     "lib/mySettings.js": {
       "pickLang": ["v"],
@@ -4259,6 +4294,7 @@
       "tabTitle": ["lang", "tab"],
       "ownerBar": ["lang", "active"],
       "homeOf": ["board"],
+      "growthRow": ["lang", "tab"],
       "subRow": ["lang", "tab", "sub", "days", "agency"],
       "boardLink": ["tab", "days", "agency"]
     },
@@ -4505,6 +4541,9 @@
       "staying": ["pool", "now"],
       "sources": ["pool", "now"],
       "lost": ["kept", "rows", "now"],
+      "featureDropoff": ["pool", "now"],
+      "churnReasons": ["pool"],
+      "trialByPlan": ["pool", "now"],
       "load": ["pool", "params"]
     },
     "services/ownerQuality.js": {
@@ -4653,9 +4692,22 @@
       "statusPills": ["o", "lang"],
       "offerRow": ["o", "lang"]
     },
-    "lib/email.js": {
-      "parseOptionalEmail": ["raw"],
-      "send": ["params"]
+    "services/platformSwitches.js": {
+      "state": ["pool"],
+      "save": ["pool", "input"],
+      "pause": ["pool", "isOwner", "send"]
+    },
+    "services/backupStatus.js": {
+      "cachedBackup": [],
+      "lastBackup": ["params"],
+      "STALE_HOURS": "Number"
+    },
+    "services/ownerSupport.js": {
+      "signOut": ["pool", "owner", "agencyId", "brokerId"],
+      "setPhone": ["pool", "owner", "agencyId", "brokerId", "phone"],
+      "refund": ["pool", "owner", "id"],
+      "paymentsCsv": ["pool"],
+      "receipt": ["pool", "id"]
     },
     "services/storeBilling.js": {
       "normalizeProductId": ["productId"],

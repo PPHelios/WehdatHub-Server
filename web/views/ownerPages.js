@@ -38,17 +38,29 @@ function kpiTile(k, lang) {
   const look = TONES[k.tone];
   return UI.metricTile({
     href: hrefOf(k.open), label: text.label, value: text.value, tone: look.tone, glyph: look.icon,
-    change: text.change || text.state || "", note: dots([text.extra, text.target, text.change ? text.state : null]), data: { kpi: k.id, tone: k.tone }
+    change: text.change || text.state || "", note: dots([text.extra, text.target, text.change ? text.state : null]), data: { kpi: k.id, tone: k.tone },
+    // A bar only where more is better: against a ceiling a full bar would read as success.
+    progress: k.target > 0 && k.value !== null && !OwnerToday.KPIS[k.id].less ? Math.min(100, Math.round((100 * k.value) / k.target)) : null
   });
 }
 
+const waited = (lang, at) => {
+  const days = at ? Math.floor((Date.now() - new Date(at).getTime()) / 86400000) : 0;
+  return days > 0 ? html` <small class="muted" data-oldest>(${T(lang, "oldestWait", { d: counted(lang, days, "day") })})</small>` : "";
+};
+
 const needsCard = (needs, lang) => UI.card({
   title: T(lang, "needsYou"), id: "owner-inbox", body: needs.length
-    ? html`<ul class="ui-inbox">${needs.map((n) => html`<li data-need="${n.id}"><a href="${hrefOf(n.target)}"><span>${word(lang, "need", n.id)}</span><b dir="ltr">${num(n.count)}</b></a></li>`)}</ul>`
+    ? html`<ul class="ui-inbox">${needs.map((n) => html`<li data-need="${n.id}"><a href="${hrefOf(n.target)}"><span>${word(lang, "need", n.id)}${waited(lang, n.oldestAt)}</span><b dir="ltr">${num(n.count)}</b></a></li>`)}</ul>`
     : html`<p class="ui-empty" data-owner-inbox-empty>${T(lang, "needsNone")}</p>`
 });
 
-const kpiTiles = (kpis, lang) => html`<div class="ui-kpis ui-kpis-wrap ui-metrics" id="owner-kpis">${kpis.map((k) => kpiTile(k, lang))}</div>`;
+const kpiTiles = (kpis, lang) => html`<div class="ui-kpis ui-kpis-wrap ui-metrics cols-4" id="owner-kpis">${kpis.map((k) => kpiTile(k, lang))}</div>`;
+
+/** Agencies projected to run out of AI credits before their renewal date. */
+const burnForecastCard = (list, lang) => list.length
+  ? UI.card({ title: L(lang, "شركات هتخلص رصيدها قبل التجديد", "Projected credit run-outs"), id: "burn-forecast", body: html`<ul class="ui-inbox">${list.map((a) => html`<li data-burn="${a.id}"><a href="${agencyHref(a.id)}"><span>${a.name} <small class="muted">(${num(a.used)} / ${num(a.total)})</small></span><b dir="ltr">${num(a.projectedPct)}%</b></a></li>`)}</ul>` })
+  : "";
 
 const trendCard = (trend, lang) => UI.card({ title: T(lang, "trend"), id: "owner-trend", body: OwnerCharts.pair(trend.map((m) => ({ ...m, month: monthText(lang, m.month, "short") })), [
   ["monthly", T(lang, "trendMonthly")], ["collected", T(lang, "trendCollected")]
@@ -56,7 +68,7 @@ const trendCard = (trend, lang) => UI.card({ title: T(lang, "trend"), id: "owner
 
 // Agencies
 
-const FILTERS = ["all", "risk", "paying", "trial", "quiet", "new", "lapsed", "lost", "active", "people_errors", "suspended", "test"];
+const FILTERS = ["all", "risk", "paying", "trial", "ending", "low_credits", "quiet", "new", "lapsed", "lost", "active", "people_errors", "suspended", "test"];
 
 function agencies({ items, counts, mix, pager, total, founding }, { filter, q }, lang) {
   const link = (f) => `/app/owner?${new URLSearchParams({ tab: "agencies", ...(f === "all" ? {} : { filter: f }), ...(q ? { q } : {}) })}`;
@@ -67,7 +79,7 @@ function agencies({ items, counts, mix, pager, total, founding }, { filter, q },
     <td data-label="${heads[3]}">${a.lastSeen ? dayText(lang, a.lastSeen) : T(lang, "neverSeen")}</td></tr>`;
   return html`<form method="get" action="/app/owner" class="ui-filter" role="search"><input type="hidden" name="tab" value="agencies">${filter === "all" ? "" : html`<input type="hidden" name="filter" value="${filter}">`}
   ${UI.field(T(lang, "searchAgency"), html`<input type="search" name="q" value="${q}" maxlength="80">`)}${Kit.button({ label: L(lang, "ابحث", "Search"), variant: "quiet", icon: "search" })}</form>
-<nav class="chipbar" aria-label="${L(lang, "الفلاتر", "Filters")}">${FILTERS.map((f) => Kit.chip({ text: word(lang, "f", f), href: link(f), current: f === filter, count: num(counts[f]), data: { filter: f } }))}</nav>
+<nav class="chipbar" aria-label="${L(lang, "الفلاتر", "Filters")}">${FILTERS.filter((f) => f !== "low_credits" || f === filter).map((f) => Kit.chip({ text: word(lang, "f", f), href: link(f), current: f === filter, count: num(counts[f]), data: { filter: f } }))}</nav>
 <section class="ui-card" id="agencies"><h2>${word(lang, "f", filter)} (${num(total)})</h2>
 <p class="muted ui-small" data-founding-count="${founding.used}">${L(lang, `شركاء مؤسسين: ${founding.used} من ${founding.max}. بيتحدد من صفحة الشركة. المميزات التشغيلية (صفر رسوم تأسيس ومساعدة في نقل البيانات) بتتم يدوي، والكود بيثبّت سعر أول تجديد بس.`, `Founding Partners: ${founding.used} of ${founding.max}. Set on the agency's page. The extras (no setup fee, migration help) are handled by hand; the code only locks the first renewal's price.`)}</p>
 ${items.length ? html`${UI.table({ head: heads, body: items.map(row) })}${pager}` : Kit.emptyState({ lang, icon: "building", text: T(lang, "noAgencies"), retry: false, action: filter === "all" && !q ? "" : Kit.button({ href: "/app/owner?tab=agencies", label: T(lang, "clearFilters"), variant: "quiet" }) })}
@@ -88,7 +100,7 @@ function pendingCard(items, lang, { name = "", receivedById = {} } = {}) {
   return UI.card({ title: T(lang, "pending"), id: "payments", body: items.length ? UI.table({ head: [...(name ? heads.slice(1) : heads), ""], body: items.map((p) => html`<tr data-payment="${p.reference || p.id}">
     ${name ? "" : html`<td class="primary"><a href="${agencyHref(p.agencyId)}">${p.agencyName}</a></td>`}<td${name ? html` class="primary"` : html` data-label="${heads[1]}"`}>${paymentWhat(p, lang)}${p.reference ? html` <span class="muted ui-small" dir="ltr">${p.reference}</span>` : ""}</td>
     <td class="num" data-label="${heads[2]}">${egp(lang, p.amountEgp)}</td><td data-label="${heads[3]}">${dayText(lang, p.at)}</td>
-    <td class="pay-acts">${p.reported ? html`<div class="pay-proof">${p.hasImage ? html`<a href="/app/owner/payments/${p.id}/proof" target="_blank" rel="noopener" data-proof-link>${L(lang, "صورة التحويل", "Screenshot")}</a>` : L(lang, "اتبلّغ التحويل", "Transfer reported")}${p.proofRef ? html` <span class="muted" dir="ltr">${p.proofRef}</span>` : ""}</div>` : ""}
+    <td class="pay-acts">${p.reported ? html`<div class="pay-proof">${p.hasImage ? html`<a href="/app/owner/payments/${p.id}/proof" target="_blank" rel="noopener" data-proof-link>${L(lang, "صورة التحويل", "Screenshot")}</a>` : L(lang, "اتبلّغ التحويل", "Transfer reported")}${p.proofRef ? html` <span class="muted" dir="ltr">${p.proofRef}</span>` : ""}${p.refUsed || p.ref_used ? Kit.tag({ text: T(lang, "refUsed"), tone: "bad", icon: "warn" }) : ""}</div>` : ""}
     <form method="post" action="/app/owner/payments/${p.id}/confirm" data-confirm="${ask(p, "confirmPayAsk", "confirmPayBody")}" data-confirm-amount="${num(p.amountEgp)}" class="pay-act"><input name="received" type="number" min="1" value="${val(p)}" aria-label="${L(lang, "المبلغ اللي وصل", "Amount received")}" dir="ltr"><label class="ui-small pay-short"><input type="checkbox" name="short" value="1"> ${L(lang, "اقبل أقل", "Accept less")}</label>${Kit.button({ icon: "check", size: "sm", label: T(lang, "confirmPay") })}</form>
     <div class="pay-act-row">
       <form method="post" action="/app/owner/payments/${p.id}/reject" class="pay-act"><input name="reason" maxlength="200" required aria-label="${L(lang, "سبب الرفض", "Reason")}" placeholder="${L(lang, "سبب الرفض", "Reason")}">${Kit.button({ variant: "quiet", size: "sm", label: L(lang, "ارفض", "Reject") })}</form>
@@ -101,8 +113,8 @@ function renewalsCard(list, lang, now = new Date()) {
   const within = (d) => list.filter((r) => new Date(r.until) - now <= d * 86400000);
   const total = (l) => egp(lang, l.reduce((n, r) => n + (r.egp || 0), 0));
   return UI.card({ title: L(lang, "تجديدات جاية", "Renewals coming"), id: "renewals", body: html`${UI.kv([30, 60].map((d) => [L(lang, `خلال ${d} يوم`, `In ${d} days`), `${num(within(d).length)} · ${total(within(d))}`]))}
-    ${list.length ? html`${UI.table({ head: [T(lang, "agency"), T(lang, "plan"), L(lang, "ينتهي", "Ends"), T(lang, "amount")], body: list.map((r) => html`<tr data-renewal="${r.id}"><td class="primary"><a href="${agencyHref(r.id)}">${r.name}</a></td><td data-label="${T(lang, "plan")}">${planName(lang, r.plan)}</td><td data-label="${L(lang, "ينتهي", "Ends")}">${dayText(lang, r.until)}</td><td class="num" data-label="${T(lang, "amount")}">${r.egp === null ? "—" : egp(lang, r.egp)}</td></tr>`) })}
-    ${Kit.button({ href: "/app/owner/renewals.csv", variant: "quiet", size: "sm", label: L(lang, "نزّل الملف", "Download sheet") })}` : ""}` });
+    ${list.length ? html`${UI.table({ head: [T(lang, "agency"), T(lang, "plan"), L(lang, "ينتهي", "Ends"), { text: T(lang, "amount"), num: true }], body: list.map((r) => html`<tr data-renewal="${r.id}"><td class="primary"><a href="${agencyHref(r.id)}">${r.name}</a></td><td data-label="${T(lang, "plan")}">${planName(lang, r.plan)}</td><td data-label="${L(lang, "ينتهي", "Ends")}">${dayText(lang, r.until)}</td><td class="num" data-label="${T(lang, "amount")}">${r.egp === null ? "—" : egp(lang, r.egp)}</td></tr>`) })}
+    ${Kit.button({ href: "/app/owner/renewals.csv", variant: "quiet", size: "sm", label: L(lang, "نزّل الملف", "Download sheet") })}` : ""}${Kit.button({ href: "/app/owner/payments.csv", variant: "quiet", size: "sm", label: T(lang, "allPayments") })}` });
 }
 
 /** Transfer requests that ran out after 7 days with no proof; the owner can open one again. */
@@ -117,20 +129,27 @@ function money(d, lang) {
   const tile = (href, label, value, note = "") => UI.metricTile({ href, label, value: egp(lang, value), note });
   const names = (list) => list.map((a, i) => html`${i ? L(lang, "، ", ", ") : ""}${agencyLink(a)} <span class="muted">(${egp(lang, a.egp)})</span>`);
   const move = (key) => [html`${word(lang, "mv", key)}${d.movement[key].items.length ? html`<div class="ui-small" data-move-names="${key}">${names(d.movement[key].items)}</div>` : ""}`, egp(lang, d.movement[key].egp)];
-  const planHeads = [T(lang, "plan"), T(lang, "agencies"), T(lang, "monthlyValue")];
-  const costHeads = [T(lang, "agency"), T(lang, "aiCost"), L(lang, "دفعت", "Paid")];
-  return html`<div class="ui-kpis ui-kpis-wrap ui-metrics">
+  const planHeads = [T(lang, "plan"), { text: T(lang, "agencies"), num: true }, { text: T(lang, "monthlyValue"), num: true }];
+  const costHeads = [T(lang, "agency"), { text: T(lang, "aiCost"), num: true }, { text: L(lang, "دفعت", "Paid"), num: true }, { text: L(lang, "الصافي (30 يوم)", "Net (30d)"), num: true }, { text: T(lang, "worth"), num: true }];
+  const ps = d.paymentStats;
+  return html`<div class="ui-kpis ui-kpis-wrap ui-metrics cols-3">
   ${tile("#movement", T(lang, "monthlyValue"), d.monthly, T(lang, "estimate"))}
   ${tile(board("money"), T(lang, "collectedMonth"), d.collected)}
   ${tile(board("ai"), T(lang, "aiCost"), d.aiEgp, T(lang, "thisMonth"))}
   ${tile(`${board("money")}#fixed-costs`, T(lang, "fixedCost"), d.fixedEgp, T(lang, "thisMonth"))}
   ${tile(board("money"), T(lang, "profit"), d.profit, T(lang, "thisMonth"))}
+  ${tile("#movement", T(lang, "monthlyProfit"), d.monthlyProfit, T(lang, "estimate"))}
 </div>
 <div class="ui-card-grid">
 ${UI.card({ title: T(lang, "movement"), id: "movement", body: UI.kv([[word(lang, "mv", "start"), egp(lang, d.movement.start)], ...["new", "upgraded", "downgraded", "lost"].map(move), [word(lang, "mv", "end"), egp(lang, d.movement.end)]]) })}
-${UI.card({ title: T(lang, "byPlan"), id: "by-plan", body: d.byPlan.length ? UI.table({ head: planHeads, body: d.byPlan.map((p) => html`<tr data-plan="${p.id}"><td class="primary">${p.name[lang === "en" ? "en" : "ar"]}</td><td class="num" data-label="${planHeads[1]}">${num(p.count)}</td><td class="num" data-label="${planHeads[2]}">${egp(lang, p.egp)}</td></tr>`) }) : muted(T(lang, "noData")) })}
+${UI.card({ title: T(lang, "byPlan"), id: "by-plan", body: d.byPlan.length ? UI.table({ head: planHeads, body: d.byPlan.map((p) => html`<tr data-plan="${p.id}"><td class="primary">${p.name[lang === "en" ? "en" : "ar"]}</td><td class="num" data-label="${planHeads[1].text}">${num(p.count)}</td><td class="num" data-label="${planHeads[2].text}">${egp(lang, p.egp)}</td></tr>`) }) : muted(T(lang, "noData")) })}
 </div>
-${UI.card({ title: T(lang, "costs"), id: "ai-agencies", body: d.costs.length ? UI.table({ head: costHeads, body: d.costs.map((a) => html`<tr data-cost="${a.id}"><td class="primary">${agencyLink(a)}</td><td class="num" data-label="${costHeads[1]}">${egp(lang, a.aiEgp)}</td><td class="num" data-label="${costHeads[2]}">${egp(lang, a.paidEgp)}</td></tr>`) }) : muted(T(lang, "noData")) })}`;
+${ps ? UI.card({ title: L(lang, "سرعة وجودة التحصيل (90 يوم)", "Payment speed & outcomes (90d)"), id: "payment-stats", body: UI.kv([
+    [L(lang, "متوسط وقت التأكيد", "Avg approval time"), ps.avgHours === null ? "—" : L(lang, `${num(ps.avgHours)} ساعة`, `${num(ps.avgHours)} hrs`)],
+    [L(lang, "طلبات منتهية", "Expired requests"), `${num(ps.expired)} (${num(ps.expiredPct)}%)`],
+    [L(lang, "طلبات مرفوضة", "Rejected requests"), `${num(ps.rejected)} (${num(ps.rejectedPct)}%)`]
+  ]) }) : ""}
+${UI.card({ title: T(lang, "costs"), id: "ai-agencies", sub: L(lang, "الصافي = اللي دفعته ناقص تكلفة الذكاء الاصطناعي (رسائل واتساب محسوبة إجمالي).", "Net = collected minus AI cost (WhatsApp cost is tracked globally)."), body: d.costs.length ? UI.table({ head: costHeads, body: d.costs.map((a) => html`<tr data-cost="${a.id}"><td class="primary">${agencyLink(a)}</td><td class="num" data-label="${costHeads[1].text}">${egp(lang, a.aiEgp)}</td><td class="num" data-label="${costHeads[2].text}">${egp(lang, a.paidEgp)}</td><td class="num" data-label="${costHeads[3].text}">${egp(lang, a.netEgp ?? (a.paidEgp - a.aiEgp))}</td><td class="num" data-label="${costHeads[4].text}">${egp(lang, a.monthlyEgp)}</td></tr>`) }) : muted(T(lang, "noData")) })}`;
 }
 
 // Problems
@@ -142,10 +161,11 @@ function problemCard(p, lang, back) {
   const when = (d) => UI.friendlyTime(d, lang);
   const act = (state, label, variant = "quiet") => Kit.button({ name: "state", value: state, label, variant, size: "sm" });
   const buttons = p.state !== "open" ? act("open", T(lang, "reopen"))
-    : report ? act("fixed", T(lang, "close"), "main") : html`${act("fixed", T(lang, "fixed"), "main")}${act("ignored", T(lang, "ignore"))}`;
+    : report ? html`<input name="reply" maxlength="500" aria-label="${T(lang, "replyField")}" placeholder="${T(lang, "replyField")}">${act("fixed", T(lang, "close"), "main")}` : html`${act("fixed", T(lang, "fixed"), "main")}${act("ignored", T(lang, "ignore"))}`;
+  const lastText = (v) => { const w = when(v); return w === "Just now" || w === "دلوقتي" ? w : T(lang, "last", { d: w }); };
   return UI.card({ as: "article", data: { problem: p.key }, body: html`<div class="row">${p.cameBack ? Kit.tag({ text: T(lang, "cameBack"), tone: "bad", icon: "undo" }) : ""}${p.state === "open" ? "" : Kit.tag({ text: word(lang, "state", p.state) })}${p.isTest ? Kit.tag({ text: T(lang, "test"), icon: "tag" }) : ""}${Kit.tag({ text: report ? T(lang, "report") : p.kind === "slow" ? T(lang, "slowPages") : p.source })}<span class="muted ui-small" dir="ltr">${report ? "#R" : "#E"}${p.lastId}</span></div>
   <p dir="auto"><b>${p.title}</b></p>
-  <p class="muted ui-small">${report ? dots([who, when(p.lastAt)]) : dots([counted(lang, p.people, "person"), counted(lang, p.n, "time"), T(lang, "since", { d: dayText(lang, p.firstAt) }), T(lang, "last", { d: when(p.lastAt) })])}</p>
+  <p class="muted ui-small">${report ? dots([who, when(p.lastAt)]) : dots([counted(lang, p.people, "person"), counted(lang, p.n, "time"), T(lang, "since", { d: dayText(lang, p.firstAt) }), lastText(p.lastAt)])}</p>
   ${p.agencies.length ? html`<p class="row">${p.agencies.map((a) => Kit.chip({ text: a.name, href: agencyHref(a.id) }))}</p>` : ""}
   ${p.stack || p.where || p.versions.length ? html`<details><summary>${T(lang, "technical")}</summary>${p.where ? html`<p class="muted ui-small">${T(lang, "whereAt")}: <bdi dir="ltr">${p.where}</bdi></p>` : ""}${p.versions.length ? html`<p class="muted ui-small">${T(lang, "versions")}: <bdi dir="ltr">${p.versions.join(", ")}</bdi></p>` : ""}${p.stack ? html`<pre dir="ltr">${p.stack}</pre>` : ""}</details>` : ""}
   <form method="post" action="/app/owner/problems" class="row"><input type="hidden" name="key" value="${p.key}"><input type="hidden" name="back" value="${back}">${buttons}</form>` });
@@ -167,14 +187,25 @@ function growth(d, lang) {
   const none = muted(T(lang, "noData"));
   const stayHeads = [L(lang, "الشهر", "Month"), L(lang, "سجّلوا", "Signed up"), ...months.map(([, w]) => T(lang, "afterMonths", { n: T(lang, w) }))];
   const sourceHeads = [L(lang, "المصدر", "Source"), L(lang, "سجّلوا", "Signed up"), L(lang, "دفعوا", "Paid")];
-  const lostHeads = [T(lang, "agency"), L(lang, "الشهر", "Month"), T(lang, "monthlyValue"), T(lang, "lastSeenHead")];
+  const lostHeads = [T(lang, "agency"), L(lang, "الشهر", "Month"), T(lang, "monthlyValue"), T(lang, "lastSeenHead"), T(lang, "leaveHead")];
+  const drop = d.dropoff;
+  const trialPlanHeads = [T(lang, "plan"), { text: L(lang, "تجارب", "Trials"), num: true }, { text: L(lang, "دفعوا", "Paid"), num: true }];
   return html`${UI.card({ title: T(lang, "funnel"), id: "owner-funnel", body: UI.hbars(d.funnel.map((f) => ({ label: word(lang, "fn", f.id), value: f.n, text: num(f.n) })), { title: T(lang, "funnel"), name: "funnel", heads: [L(lang, "الخطوة", "Step"), L(lang, "شركات", "Agencies")], lang }),
     actions: Kit.button({ href: `${OwnerBar.boardLink("health", 30)}#trial-funnel`, variant: "quiet", size: "sm", label: L(lang, "تفاصيل التجارب", "Trial details") }) })}
 <div class="ui-card-grid">
 ${UI.card({ title: T(lang, "staying"), sub: T(lang, "stayingHint"), id: "staying", body: d.staying.length ? UI.table({ head: stayHeads, body: d.staying.map((s) => html`<tr data-staying="${s.month}"><td class="primary">${monthText(lang, s.month)}</td><td class="num" data-label="${stayHeads[1]}">${num(s.size)}</td>${months.map(([k], i) => html`<td class="num" data-label="${stayHeads[i + 2]}">${s[k] === null ? "—" : num(s[k])}</td>`)}</tr>`) }) : none })}
 ${UI.card({ title: T(lang, "sources"), id: "sources", body: d.sources.length ? UI.table({ head: sourceHeads, body: d.sources.map((s) => html`<tr data-source="${s.id}"><td class="primary">${word(lang, "so", s.id)}</td><td class="num" data-label="${sourceHeads[1]}">${num(s.signups)}</td><td class="num" data-label="${sourceHeads[2]}">${num(s.paid)}</td></tr>`) }) : none })}
 </div>
-${UI.card({ title: T(lang, "lost"), id: "lost", body: d.lost.length ? UI.table({ head: lostHeads, body: d.lost.map((a) => html`<tr data-lost="${a.id}"><td class="primary">${agencyLink(a)}</td><td data-label="${lostHeads[1]}">${monthText(lang, a.month)}</td><td class="num" data-label="${lostHeads[2]}">${egp(lang, a.egp)}</td><td data-label="${lostHeads[3]}">${a.lastSeen ? dayText(lang, a.lastSeen) : T(lang, "neverSeen")}</td></tr>`) }) : muted(T(lang, "noLost")) })}`;
+<div class="ui-card-grid">
+${drop ? UI.card({ title: L(lang, "شركات جديدة وقفت عند (90 يوم)", "New agency drop-off (90d)"), id: "dropoff", body: drop.total ? UI.kv([
+    [L(lang, "من غير أول وحدة", "No first unit"), `${num(drop.noUnit)} (${num(drop.noUnitPct)}%)`],
+    [L(lang, "من غير أول ليد", "No first lead"), `${num(drop.noLead)} (${num(drop.noLeadPct)}%)`],
+    [L(lang, "من غير زميل تاني", "No 2nd teammate"), `${num(drop.singleSeat)} (${num(drop.singleSeatPct)}%)`]
+  ]) : none }) : ""}
+${d.trialByPlan?.length ? UI.card({ title: L(lang, "تحويل التجارب حسب الباقة (90 يوم)", "Trial conversion by plan (90d)"), id: "trial-by-plan", body: UI.table({ head: trialPlanHeads, body: d.trialByPlan.map((t) => html`<tr data-trial-plan="${t.plan}"><td class="primary">${planName(lang, t.plan)}</td><td class="num" data-label="${trialPlanHeads[1].text}">${num(t.signups)}</td><td class="num" data-label="${trialPlanHeads[2].text}">${num(t.paid)}</td></tr>`) }) }) : ""}
+${d.churnReasons?.length ? UI.card({ title: L(lang, "أسباب المغادرة", "Churn reasons"), id: "churn-reasons", body: UI.hbars(d.churnReasons.map((r) => ({ label: word(lang, "why", r.reason), value: r.count, text: num(r.count) })), { title: L(lang, "أسباب المغادرة", "Churn reasons"), name: "churn", heads: [T(lang, "leaveHead"), L(lang, "شركات", "Agencies")], lang }) }) : ""}
+</div>
+${UI.card({ title: T(lang, "lost"), id: "lost", body: d.lost.length ? UI.table({ head: lostHeads, body: d.lost.map((a) => html`<tr data-lost="${a.id}"><td class="primary">${agencyLink(a)}</td><td data-label="${lostHeads[1]}">${monthText(lang, a.month)}</td><td class="num" data-label="${lostHeads[2]}">${egp(lang, a.egp)}</td><td data-label="${lostHeads[3]}">${a.lastSeen ? dayText(lang, a.lastSeen) : T(lang, "neverSeen")}</td><td data-label="${lostHeads[4]}">${a.reason ? word(lang, "why", a.reason) : "—"}</td></tr>`) }) : muted(T(lang, "noLost")) })}`;
 }
 
 // Quality
@@ -183,7 +214,7 @@ function quality(d, lang) {
   const none = muted(T(lang, "noData"));
   const seconds = (ms) => T(lang, "sec", { n: num(Math.round(ms / 100) / 10) });
   const slowHeads = [L(lang, "الصفحة", "Screen"), L(lang, "العادي", "Usual"), L(lang, "الأبطأ", "Slow"), L(lang, "مرات", "Times")];
-  const featureHeads = [L(lang, "الخطوة", "Action"), L(lang, "ناس", "People"), L(lang, "مرات", "Times")];
+  const featureHeads = [L(lang, "الخطوة", "Action"), { text: L(lang, "ناس", "People"), num: true }, { text: L(lang, "مرات", "Times"), num: true }];
   const versionHeads = [L(lang, "الجهاز", "Device"), L(lang, "النسخة", "Version"), L(lang, "ناس", "People")];
   return html`<div class="ui-kpis ui-kpis-wrap ui-metrics">
   ${UI.metricTile({ href: problemsHref("report"), label: T(lang, "openReports"), value: num(d.reports.open), note: d.reports.oldestAt ? T(lang, "oldest", { d: dayText(lang, d.reports.oldestAt) }) : "" })}
@@ -194,7 +225,7 @@ ${d.crashUrl ? html`<p>${Kit.button({ href: d.crashUrl, label: T(lang, "crashes"
 ${UI.card({ title: T(lang, "peopleTrend"), id: "people-trend", body: OwnerCharts.pair(d.peopleTrend.map((w) => ({ ...w, week: shortDay(lang, w.week) })), [["people", T(lang, "team")], ["agencies", T(lang, "agencies")]], { xKey: "week", head: L(lang, "الأسبوع", "Week"), lang }) || none })}
 <div class="ui-card-grid">
 ${UI.card({ title: T(lang, "slow"), id: "slow", body: d.slowScreens.length ? UI.table({ head: slowHeads, body: d.slowScreens.map((s) => html`<tr><td class="primary"><bdi dir="ltr">${s.screen || "—"} (${s.channel})</bdi></td><td class="num" data-label="${slowHeads[1]}">${seconds(s.p50)}</td><td class="num" data-label="${slowHeads[2]}">${seconds(s.p95)}</td><td class="num" data-label="${slowHeads[3]}">${num(s.n)}</td></tr>`) }) : none })}
-${UI.card({ title: T(lang, "features"), id: "owner-actions", body: d.features.length ? UI.table({ head: featureHeads, body: d.features.map((f) => html`<tr data-action-count="${f.id}"><td class="primary">${word(lang, "act", f.id)}</td><td class="num" data-label="${featureHeads[1]}">${num(f.people)}</td><td class="num" data-label="${featureHeads[2]}">${num(f.uses)}</td></tr>`) }) : none })}
+${UI.card({ title: T(lang, "features"), id: "owner-actions", body: d.features.length ? UI.table({ head: featureHeads, body: d.features.map((f) => html`<tr data-action-count="${f.id}"><td class="primary">${word(lang, "act", f.id)}</td><td class="num" data-label="${featureHeads[1].text}">${num(f.people)}</td><td class="num" data-label="${featureHeads[2].text}">${num(f.uses)}</td></tr>`) }) : none })}
 ${UI.card({ title: T(lang, "appVersions"), id: "versions", body: d.versions.length ? UI.table({ head: versionHeads, body: d.versions.map((v) => html`<tr><td class="primary">${v.platform}</td><td data-label="${versionHeads[1]}"><bdi dir="ltr">${v.version}</bdi></td><td class="num" data-label="${versionHeads[2]}">${num(v.people)}</td></tr>`) }) : none })}
 </div>`;
 }
@@ -210,33 +241,43 @@ function moreGroups(lang) {
       item("signups", "user-plus", "التسجيلات والتجارب", "Sign-ups and trials", "وافق على شركة، مدّد تجربة أو سماح، طلبات العرض", "Approve an agency, extend a trial or grace, demo requests"),
       item("new", "building", "شركة جديدة", "New agency", "اعمل شركة وابعت لينك المالك", "Create one and send its owner the link"),
       item("stuck", "support", "بروكرز محتاجين مساعدة", "Brokers who need a hand", "انضموا ولسه ما بدأوش", "They joined and have not started"),
-      item("referrals", "gift", "الدعوات", "Referrals", "مين دعا مين والشهور المجانية", "Who invited whom, and the free months"),
-      item("deletions", "trash", "طلبات حذف الحساب", "Account deletions", "حسابات لازم بياناتها تتمسح، وميعاد كل واحد", "Accounts whose data must be erased, and by when"),
+      item("deletions", "trash", "طلبات حذف الحساب", "Account deletions", "حسابات لازم بياناتها تتمسح، وميعاد كل واحد", "Accounts whose data must be erased, and by when")
+    ], "agencies"],
+    [L(lang, "الوارد", "Inbox"), [
+      item("places", "pin", "أماكن وموافقات الخريطة", "Places & map queue", "كمبوندات ومناطق جديدة وتعديلات الخريطة", "New compounds, areas and map changes"),
+      item("queue", "check", "طابور موافقة الخريطة", "Map approval queue", "تعديلات الأماكن على الخريطة", "Place changes on the map", "/app/owner/queue"),
+      item("failures", "bug", "الأعطال والعمليات المرفوضة", "Failures", "العمليات اللي فشلت أو اترفضت بالسبب", "Failed and refused actions, with reasons", "/app/failures"),
       item("announce", "send", "إعلان للمديرين", "Announcement", "رسالة لكل مديري الشركات، وسجل تصرفاتك", "A message to every manager, and your actions log")
-    ]],
+    ], "problems"],
+    [L(lang, "الفلوس", "Money"), [
+      item("plans", "card", "الباقات والرصيد", "Plans and credits", "الأسعار، الحزم، تكلفة كل خطوة، قراية القوايم", "Prices, bundles, credits per action, price list reading")
+    ], "money"],
+    [L(lang, "النمو", "Growth"), [
+      item("referrals", "gift", "الدعوات", "Referrals", "مين دعا مين والشهور المجانية", "Who invited whom, and the free months"),
+      item("market", "trend", "تحليلات السوق", "Market analytics", "مين يشوفها والأرقام المجمّعة", "Who sees it, and the grouped numbers"),
+      item("leads", "funnel", "ليدز فيسبوك", "Facebook leads", "ربط الصفحات وحالتها", "Connected Pages and their state")
+    ], "growth"],
     [L(lang, "الإعدادات", "Settings"), [
       item("settings", "settings", "إعدادات المالك", "Owner settings", "فتح التسجيل، طرق الدفع، الأهداف، واتساب", "Sign-up, payment channels, targets, WhatsApp"),
-      item("plans", "card", "الباقات والرصيد", "Plans and credits", "الأسعار، الحزم، تكلفة كل خطوة، قراية القوايم", "Prices, bundles, credits per action, price list reading"),
       item("alerts", "bell", "التنبيهات اللي توصلك", "Your alerts", "اختار إيه يوصلك", "Choose what reaches you", "/app/settings#owner-alerts")
-    ]],
-    [L(lang, "المحتوى والسوق", "Content and market"), [
-      item("leads", "funnel", "ليدز فيسبوك", "Facebook leads", "ربط الصفحات وحالتها", "Connected Pages and their state"),
-      item("market", "trend", "تحليلات السوق", "Market analytics", "مين يشوفها والأرقام المجمّعة", "Who sees it, and the grouped numbers"),
-      item("places", "pin", "أماكن مستنية", "Places waiting", "كمبوندات ومناطق جديدة", "New compounds and areas"),
-      item("queue", "check", "طلبات مستنية موافقة", "Approval queue", "تعديلات الأماكن على الخريطة", "Place changes on the map", "/app/owner/queue"),
+    ], "more"],
+    [L(lang, "المحتوى", "Content"), [
       item("searches", "search-check", "مراجعة البحث", "Search review", "كلمات وبلاغات البحث", "Search words and reports", "/app/owner/searches"),
       item("map", "globe", "أماكن الخريطة", "Map places", "الدبابيس والأسماء", "Pins and names", "/app/owner/map"),
       item("library", "folder", "مكتبة المشاريع", "Project library", "مشاريع لكل الشركات", "Projects every agency can use", "/app/owner/library"),
       item("ads", "photos", "وصف الكمبوندات للإعلانات", "Compound ad texts", "نصوص جاهزة للإعلانات", "Ready texts for ads", "/app/owner/compound-ads")
-    ]],
+    ], "more"],
     [L(lang, "متابعة تقنية", "Technical"), [
-      item("board", "gauge", "اللوحة اليومية", "Nightly board", "أرقام بتتحسب كل ليلة", "Numbers worked out every night", "/app/owner/board"),
-      item("failures", "bug", "العمليات اللي فشلت", "Failures", "العمليات اللي فشلت أو اترفضت بالسبب", "Failed and refused actions, with reasons", "/app/failures")
-    ]]
+      item("board", "gauge", "اللوحة اليومية", "Nightly board", "أرقام بتتحسب كل ليلة", "Numbers worked out every night", "/app/owner/board")
+    ], "more"]
   ];
 }
 const moreTitle = (key, lang) => moreGroups(lang).flatMap(([, items]) => items).find((i) => i.key === key).title;
-const moreList = (lang) => moreGroups(lang).map(([title, items]) => UI.card({ title, body: UI.shortcutList(items.map((i) => ({ ...i, data: { more: i.key } }))) }));
+/** The tab a section page belongs to. */
+const tabOf = (key) => moreGroups("en").find(([, items]) => items.some((i) => i.key === key))?.[2] || "more";
+/** A tab's own pages, as chips at its top. */
+const tabTools = (lang, tab) => html`<nav class="chipbar" data-tab-tools="${tab}" aria-label="${L(lang, "الصفحات", "Pages")}">${moreGroups(lang).filter((g) => g[2] === tab).flatMap(([, items]) => items).map((i) => Kit.chip({ text: i.title, href: i.href }))}</nav>`;
+const moreList = (lang) => moreGroups(lang).filter((g) => g[2] === "more").map(([title, items]) => UI.card({ title, body: UI.shortcutList(items.map((i) => ({ ...i, data: { more: i.key } }))) }));
 
 /** The targets behind the colours on Today. `typed` keeps what was sent when a number was not valid. */
 function targetsCard(targets, lang, { typed = null, field = "" } = {}) {
@@ -251,6 +292,6 @@ function targetsCard(targets, lang, { typed = null, field = "" } = {}) {
 }
 
 module.exports = {
-  renewalsCard, expiredCard, hrefOf, agencyTags, kpiTiles, needsCard, trendCard, FILTERS, agencies, pendingCard, paymentWhat, money, problemCard, problemsHref, problems, growth, quality,
-  moreList, moreTitle, targetsCard
+  renewalsCard, expiredCard, hrefOf, agencyTags, kpiTiles, burnForecastCard, needsCard, trendCard, FILTERS, agencies, pendingCard, paymentWhat, money, problemCard, problemsHref, problems, growth, quality,
+  moreList, moreTitle, tabOf, tabTools, targetsCard
 };

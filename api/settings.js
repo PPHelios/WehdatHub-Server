@@ -10,6 +10,8 @@ const ColdCallScope = require("../services/coldCallScope");
 const Team = require("../services/team");
 const Privacy = require("../services/unitPrivacy");
 const OwnerAlerts = require("../lib/ownerAlerts");
+const Entitlements = require("../lib/entitlements");
+const readOnly = (req) => req.planState?.source === "readonly";
 const AgencyLogo = require("../services/agencyLogo");
 const Storage = require("../lib/supabase");
 const Segments = require("../domain/segments");
@@ -63,6 +65,12 @@ function register(api, { pool }) {
   api.post("/settings", async (req, res) => {
     const b = req.session.broker;
     const body = req.body || {};
+    // Read-only plan: the person's own quiet line still saves, the agency's switches don't.
+    if ((body.secretDetails !== undefined || body.switches) && readOnly(req)) return res.status(402).json({ error: "plan_readonly" });
+    const sw = body.switches || {};
+    for (const [key, feature] of [["brokersSeeAllLeads", "seeAll"], ["brokersMayWrite", "brokersEdit"]]) {
+      if (typeof sw[key] === "boolean" && (await Entitlements.assertAllowed(pool, b, feature))) return res.status(403).json({ error: "plan_feature" });
+    }
     if (typeof body.quietLine === "boolean") await require("../lib/mySettings").setQuietLine(pool, b, body.quietLine);
     if (body.secretDetails !== undefined) {
       if (!Authz.isAgencyOwner(b)) return res.status(403).json({ error: "forbidden" });
@@ -91,6 +99,7 @@ function register(api, { pool }) {
   });
   api.post("/settings/code-prefix", async (req, res) => {
     const b = req.session.broker;
+    if (readOnly(req)) return res.status(402).json({ error: "plan_readonly" });
     if (!Authz.isManager(b)) return res.status(403).json({ error: "forbidden" });
     const prefix = UnitCode.cleanPrefix(req.body?.codePrefix);
     if (!prefix) return res.status(422).json({ error: "invalid_code_prefix" });
@@ -123,6 +132,7 @@ function registerOwnerAlerts(api, { pool }) {
 // Logo (managers, the agency owner, admins): a picture up to 2 MB, or remove it. Same service as the website's Settings.
 function registerLogo(api, { pool }) {
   api.post("/settings/logo", uploads([{ name: "logo", maxCount: 1, accept: /^image\/(png|jpeg|webp)$/ }], { maxMb: 2 }), async (req, res) => {
+    if (readOnly(req)) return res.status(402).json({ error: "plan_readonly" });
     const out = await AgencyLogo.setLogo(pool, req.session.broker, (req.files?.logo || [])[0]);
     if (out.error) return res.status(out.error === "forbidden" ? 403 : 422).json({ error: out.error });
     return res.json({ ok: true, url: out.url });

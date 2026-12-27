@@ -38,7 +38,7 @@ function setSessionCookie(res, sid, { crossSite = false } = {}) {
   res.cookie(SESSION_COOKIE(), sid, cookieOpts(WebAuth.SESSION_DAYS * 24 * 3600 * 1000, { crossSite }));
 }
 function clearSessionCookie(res) {
-  res.clearCookie(SESSION_COOKIE(), { path: "/", secure: secure(), sameSite: "lax", httpOnly: true });
+  res.clearCookie(SESSION_COOKIE(), { path: "/", secure: secure(), sameSite: secure() ? "none" : "lax", httpOnly: true });
 }
 
 /** Loads req.session = { broker, agency, csrf } from the cookie (or null). */

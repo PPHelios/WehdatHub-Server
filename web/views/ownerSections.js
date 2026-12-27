@@ -110,6 +110,22 @@ function photoSortSection(on, lang) {
   return Kit.card({ id: "photo-sort", title: L(lang, "ترتيب الصور بالذكاء الاصطناعي", "AI photo sorting"), body });
 }
 
+/** The maintenance pause, the oldest app version served and the last database backup. */
+function serviceSection(s, backup, lang) {
+  const when = backup.at ? new Date(backup.at).toLocaleString("en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" }) : "";
+  const last = !backup.setUp ? L(lang, "لسه مش متظبط على السيرفر.", "Not set up on the server yet.")
+    : !backup.ok ? L(lang, "مقدرناش نقرا مخزن النسخ.", "The backup bucket could not be read.")
+      : !backup.at ? L(lang, "مفيش ولا نسخة.", "No backup found.")
+        : `${when}${backup.stale ? L(lang, " (قديمة)", " (old)") : ""}`;
+  const body = html`<form method="post" action="/app/owner/service" class="stack" data-confirm="${L(lang, "تحفظ إعدادات الخدمة؟", "Save the service settings?")}">
+    ${switchField({ name: "maintenance", value: "1", on: s.maintenance, lang, id: "maintenance-switch", label: L(lang, "وقف للصيانة", "Maintenance pause"), sentence: L(lang, "كل المستخدمين يشوفوا الرسالة، وانت تفضل شغال.", "Everyone else sees the message; you keep working.") })}
+    <label>${L(lang, "رسالة الصيانة (اختياري)", "Maintenance message (optional)")}<input name="message" maxlength="300" value="${s.message}"></label>
+    <label>${L(lang, "أقدم نسخة تطبيق مسموحة", "Oldest app version allowed")}<input name="minAppVersion" dir="ltr" placeholder="1.0.0" value="${s.minAppVersion === "0.0.0" ? "" : s.minAppVersion}"></label>
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ", "Save") })}
+  </form><p data-last-backup><b>${L(lang, "آخر نسخة احتياطية", "Last database backup")}:</b> ${last}</p>`;
+  return Kit.card({ id: "service", title: L(lang, "الخدمة", "Service"), body });
+}
+
 /** The sign-up switch and the two trials' length and credits. */
 function signupSettingsSection(signup, lang) {
   return html`<section class="ui-card" id="signup-settings">
@@ -339,8 +355,9 @@ function creditRequestsSection(requests, lang) {
 
 /** Owner: plans, bundles, credits per action, rates, margins and per-agency grants (all stored in the database). */
 function creditsSection(o, lang) {
-  const pct = (m) => (m === null || m === undefined ? "—" : `${Math.round(m * 100)}%`);
+  const pct = (m) => (m === null || m === undefined ? "—" : `${Math.round(m)}%`);
   const num = (name, v, extra = "") => html`<input name="${name}" type="number" min="0" value="${v}" size="6"${extra ? html` ${extra}` : ""}>`;
+  const priceInputs = (prefix, prices = {}, planId = "") => html`<div class="plan-period-prices" dir="ltr"${planId ? html` data-plan-prices="${planId}"` : ""}>${[1, 6, 12].map((m) => html`<label><span>${m}${L(lang, "ش", "m")}</span><input name="${prefix}_price_${m}" type="number" min="1" value="${prices?.[m] ?? ""}" placeholder="—"></label>`)}</div>`;
   return html`<section class="ui-card stack" id="credit-grant">
   <h2>${L(lang, "ادّي شركة رصيد", "Give an agency credits")}</h2>
   <form method="post" action="/app/owner/credit-grant" data-confirm="${L(lang, "تضيف الرصيد للشركة؟", "Add these credits to the agency?")}" class="row" data-credit-grant>
@@ -354,28 +371,27 @@ function creditsSection(o, lang) {
   <h2>${L(lang, "الباقات والرصيد", "Plans and credits")}</h2>
   <p class="muted">${L(lang, "كل الأرقام هنا من قاعدة البيانات وبتتطبق على الموقع والبوت فورًا. الهامش = السعر مقابل تكلفة الرصيد كله لو اتستخدم بالكامل.", "Every number here is stored in the database and applies to the site and the bot at once. Margin = price against the cost of the whole pool if fully used.")}</p>
   <div class="ui-table-wrap ui-edit"><table class="ui-table">
-  <thead><tr><th scope="col">ID</th><th scope="col">${L(lang, "الاسم (ع)", "Name (ar)")}</th><th scope="col">${L(lang, "الاسم (إنجليزي)", "Name (en)")}</th><th scope="col">${L(lang, "السعر (ج.م/شهر)", "Price (EGP/month)")}</th><th scope="col">${L(lang, "مقاعد", "Seats")}</th><th scope="col">${L(lang, "وحدات", "Units")}</th><th scope="col">${L(lang, "رصيد/شهر", "Credits/month")}</th><th scope="col">${L(lang, "الترتيب", "Order")}</th><th scope="col">${L(lang, "الأسعار حسب المدة (شهور:سعر)", "Prices by period (months:EGP)")}</th><th scope="col">${L(lang, "التكلفة", "Cost")}</th><th scope="col">${L(lang, "الهامش", "Margin")}</th><th scope="col">${L(lang, "مفعّلة", "On")}</th></tr></thead>
+  <thead><tr><th scope="col">ID</th><th scope="col">${L(lang, "الاسم (ع)", "Name (ar)")}</th><th scope="col">${L(lang, "الاسم (إنجليزي)", "Name (en)")}</th><th scope="col">${L(lang, "مقاعد", "Seats")}</th><th scope="col">${L(lang, "وحدات", "Units")}</th><th scope="col">${L(lang, "رصيد/شهر", "Credits/month")}</th><th scope="col">${L(lang, "الترتيب", "Order")}</th><th scope="col">${L(lang, "الأسعار (1 / 6 / 12 شهر)", "Prices (1 / 6 / 12 mo)")}</th><th scope="col" class="num">${L(lang, "التكلفة", "Cost")}</th><th scope="col" class="num">${L(lang, "الهامش", "Margin")}</th><th scope="col">${L(lang, "مفعّلة", "On")}</th></tr></thead>
   <tbody>${o.plans.map(
     (p) => html`<tr data-credit-plan="${p.id}"><td dir="ltr" class="primary">${p.id}</td>
     <td data-label="${L(lang, "الاسم (ع)", "Name (ar)")}"><input name="p_${p.id}_name_ar" value="${p.name_ar}" maxlength="40" required></td><td data-label="${L(lang, "الاسم (إنجليزي)", "Name (en)")}"><input name="p_${p.id}_name_en" value="${p.name_en}" maxlength="40" required></td>
     <td data-label="${L(lang, "مقاعد", "Seats")}">${num(`p_${p.id}_seats`, p.seats)}</td><td data-label="${L(lang, "وحدات", "Units")}">${num(`p_${p.id}_units`, p.units)}</td><td data-label="${L(lang, "رصيد/شهر", "Credits/month")}">${num(`p_${p.id}_credits`, p.credits)}</td>
     <td data-label="${L(lang, "الترتيب", "Order")}">${p.id === "free" || Plans.isTrialPlan(p.id) ? "—" : num(`p_${p.id}_sort`, p.sort)}</td>
-    <td class="wide" data-label="${L(lang, "الأسعار حسب المدة (شهور:سعر)", "Prices by period (months:EGP)")}">${p.id === "free" || Plans.isTrialPlan(p.id) ? "—" : html`<input name="p_${p.id}_prices" value="${Credits.pricesText(p.prices)}" size="22" dir="ltr" placeholder="1:199, 6:1075, 12:1990" data-plan-prices="${p.id}">`}</td>
-    <td data-label="${L(lang, "التكلفة", "Cost")}">${p.cost_egp}</td><td data-label="${L(lang, "الهامش", "Margin")}">${p.price_egp ? pct(p.margin) : "—"}</td>
+    <td class="wide" data-label="${L(lang, "الأسعار (1 / 6 / 12 شهر)", "Prices (1 / 6 / 12 mo)")}">${p.id === "free" || Plans.isTrialPlan(p.id) ? "—" : priceInputs(`p_${p.id}`, p.prices, p.id)}</td>
+    <td class="num" data-label="${L(lang, "التكلفة", "Cost")}">${p.cost_egp}</td><td class="num" data-label="${L(lang, "الهامش", "Margin")}">${p.price_egp ? pct(p.margin) : "—"}</td>
     <td data-label="${L(lang, "مفعّلة", "On")}">${p.id === "free" ? icon("check", 14) : Plans.isTrialPlan(p.id) ? "—" : html`<input type="checkbox" name="p_${p.id}_active" value="on"${p.active ? html` checked` : ""}>`}</td></tr>`
   )}</tbody></table></div>
   <details><summary>${icon("plus", 16)} ${L(lang, "باقة جديدة", "Add a plan")}</summary><div class="row">
     <label>ID <input name="new_id" maxlength="20" pattern="[a-z0-9_]+" placeholder="team"></label>
     <label>${L(lang, "الاسم (ع)", "Name (ar)")} <input name="new_name_ar" maxlength="40"></label>
     <label>${L(lang, "الاسم (إنجليزي)", "Name (en)")} <input name="new_name_en" maxlength="40"></label>
-    <label>${L(lang, "السعر", "Price")} <input name="new_price" type="number" min="0" size="6"></label>
     <label>${L(lang, "مقاعد", "Seats")} <input name="new_seats" type="number" min="1" size="4"></label>
     <label>${L(lang, "وحدات", "Units")} <input name="new_units" type="number" min="1" size="6"></label>
     <label>${L(lang, "رصيد/شهر", "Credits/month")} <input name="new_credits" type="number" min="0" size="6"></label>
     <label>${L(lang, "الترتيب (اختياري)", "Order (optional)")} <input name="new_sort" type="number" min="0" size="4"></label>
-    <label>${L(lang, "الأسعار حسب المدة", "Prices by period")} <input name="new_prices" size="22" dir="ltr" placeholder="1:199, 6:1075, 12:1990"></label>
+    <div><span>${L(lang, "الأسعار (ج.م)", "Prices (EGP)")}</span>${priceInputs("new", {})}</div>
   </div></details>
-  <p class="muted">${L(lang, "الأسعار حسب المدة: شهور:سعر بفاصلة (مثال 1:199, 6:1075, 12:1990). المدة اللي مش مكتوبة مش متاحة للشراء. الباقة من غير أسعار مش بتتباع.", "Prices by period: months:price, comma separated (e.g. 1:199, 6:1075, 12:1990). A period left out is not sold; a plan with no prices cannot be bought.")}</p>
+  <p class="muted">${L(lang, "سيب المدة فاضية لو مش متاحة للشراء. الباقة من غير أسعار مش بتتباع.", "Leave a period empty if it is not sold; a plan with no prices cannot be bought.")}</p>
   <p class="muted">${L(lang, "الترتيب: الرقم الأكبر باقة أعلى، والترقية بتبقى لباقة أعلى بس. الباقة الجديدة من غير ترتيب بتتحط حسب سعرها. الباقة المقفولة مش بتتباع، بس الشركات اللي عليها بتفضل عليها وتقدر تجددها.", "Order: a bigger number is a higher plan, and upgrades only go up. A new plan with no order is placed by its price. A plan that is off is not sold, but the agencies on it keep it and can renew it.")}</p>
   ${Kit.button({ type: "submit", label: L(lang, "احفظ الباقات", "Save plans") })}
 </form>
@@ -425,13 +441,13 @@ function deletionsSection(list, lang, now = new Date()) {
   return html`<section class="ui-card list" id="deletions"><h2>${L(lang, "طلبات حذف الحساب", "Account deletions")}</h2>
   <p class="muted">${L(lang, "امسح البيانات وابعت للشخص تأكيد خلال 30 يوم من تأكيد الطلب، وبعدين دوس «اتمسح».", "Erase the data and confirm to the person within 30 days of the confirmed request, then press Done.")}</p>
   ${list.length ? html`<ul class="rows">${list.map((r) => html`<li class="listrow" data-deletion="${r.id}"><span>${line(r)} ${due(r)}</span>
-    <form method="post" action="/app/owner/deletions/${r.id}/done" data-confirm="${r.dueAt ? L(lang, "البيانات اتمسحت فعلاً؟", "Is the data really erased?") : L(lang, "تقفل الطلب ده من غير مسح؟", "Close this request without erasing?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: r.dueAt ? L(lang, "اتمسح", "Done") : L(lang, "اقفل الطلب", "Close") })}</form></li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش طلبات.", "No requests.")}</p>`}
+    <form method="post" action="/app/owner/deletions/${r.id}/done" data-confirm="${r.dueAt ? L(lang, "تمسح بيانات الحساب ده نهائياً؟ مفيش رجوع.", "Erase this account's data for good? This cannot be undone.") : L(lang, "تقفل الطلب ده من غير مسح؟", "Close this request without erasing?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: r.dueAt ? L(lang, "اتمسح", "Done") : L(lang, "اقفل الطلب", "Close") })}</form></li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش طلبات.", "No requests.")}</p>`}
 </section>`;
 }
 
 /** Owner: an announcement to every manager, and the owner's own action log. */
 function announceSection(pg, lang) {
-  const label = { owner_plan: L(lang, "تغيير باقة", "Plan change"), owner_extend: L(lang, "تمديد اشتراك", "Subscription extended"), owner_deletion: L(lang, "طلب حذف اتقفل", "Deletion request closed"), owner_suspend: L(lang, "إيقاف", "Suspend"), owner_resume: L(lang, "رجوع", "Resume"), owner_announcement: L(lang, "إعلان", "Announcement"), owner_founding: L(lang, "شريك مؤسس", "Founding Partner"), owner_price_lock: L(lang, "تثبيت سعر", "Price lock"), owner_prices: L(lang, "تغيير الباقات", "Plans changed"), owner_bundles: L(lang, "تغيير الحزم", "Bundles changed"), owner_extra_seats: L(lang, "مستخدمين إضافيين", "Extra seats"), owner_analytics: L(lang, "تحليلات السوق", "Market analytics"), owner_test_mark: L(lang, "علامة تجربة", "Test mark"), owner_signup_source: L(lang, "عرفنا منين", "Sign-up source"), owner_problem: L(lang, "حالة مشكلة", "Problem status"), owner_targets: L(lang, "الأهداف", "Targets") };
+  const label = { owner_plan: L(lang, "تغيير باقة", "Plan change"), owner_extend: L(lang, "تمديد اشتراك", "Subscription extended"), owner_deletion: L(lang, "طلب حذف اتقفل", "Deletion request closed"), owner_suspend: L(lang, "إيقاف", "Suspend"), owner_resume: L(lang, "رجوع", "Resume"), owner_announcement: L(lang, "إعلان", "Announcement"), owner_founding: L(lang, "شريك مؤسس", "Founding Partner"), owner_price_lock: L(lang, "تثبيت سعر", "Price lock"), owner_prices: L(lang, "تغيير الباقات", "Plans changed"), owner_bundles: L(lang, "تغيير الحزم", "Bundles changed"), owner_extra_seats: L(lang, "مستخدمين إضافيين", "Extra seats"), owner_analytics: L(lang, "تحليلات السوق", "Market analytics"), owner_undo_payment: L(lang, "إلغاء دفعة (غلط)", "Payment undone"), owner_sign_out: L(lang, "خروج من كل الأجهزة", "Signed out everywhere"), owner_phone: L(lang, "تغيير رقم", "Phone changed"), owner_refund: L(lang, "استرداد دفعة", "Payment refunded"), owner_leave_reason: L(lang, "سبب المغادرة", "Leave reason"), owner_test_mark: L(lang, "علامة تجربة", "Test mark"), owner_signup_source: L(lang, "عرفنا منين", "Sign-up source"), owner_problem: L(lang, "حالة مشكلة", "Problem status"), owner_targets: L(lang, "الأهداف", "Targets") };
   return html`<section class="ui-card stack" id="announce"><h2>${L(lang, "إعلان لكل المديرين", "Announcement to every manager")}</h2>
   <form method="post" action="/app/owner/announce" class="stack" data-confirm="${L(lang, "تبعت الإعلان لكل المديرين؟", "Send this to every manager?")}">
     <label>${L(lang, "العنوان", "Title")}<input name="title" required maxlength="120"></label>
@@ -511,7 +527,7 @@ function deliverySection(dv, lang) {
 }
 
 module.exports = {
-  newAgencySection, forwardingSection, appFixesSection, photoSortSection, whatsappAuthSection, signupSettingsSection, signupSections, paymentSettingsSection,
+  serviceSection, newAgencySection, forwardingSection, appFixesSection, photoSortSection, whatsappAuthSection, signupSettingsSection, signupSections, paymentSettingsSection,
   readingSection, intakeBanner, intakeSection, referralsSection, stuckSection, creditRequestsSection, creditsSection, announceSection, demosSection,
   deletionsSection, legacyTrialsSection, jobsSection, deliverySection
 };

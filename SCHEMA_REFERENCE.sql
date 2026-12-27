@@ -22,6 +22,7 @@ CREATE SEQUENCE IF NOT EXISTS public.leases_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.listing_code_seq;
 CREATE SEQUENCE IF NOT EXISTS public.listing_prices_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.listing_status_events_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.mobile_biometric_keys_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.notifications_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.operation_logs_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.owner_confirm_links_id_seq;
@@ -578,6 +579,7 @@ CREATE TABLE IF NOT EXISTS public.agencies (
   next_plan_from timestamp with time zone,
   price_lock_manual boolean DEFAULT false NOT NULL,
   lock_before jsonb,
+  leave_reason text,
   web_paid_until timestamp with time zone,
   store_provider text,
   store_product_id text,
@@ -2862,6 +2864,18 @@ CREATE TABLE IF NOT EXISTS public.payment_proofs (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.mobile_biometric_keys (
+  id bigint DEFAULT nextval('mobile_biometric_keys_id_seq'::regclass) NOT NULL,
+  broker_id uuid NOT NULL,
+  agency_id uuid NOT NULL,
+  token_hash text NOT NULL,
+  device_label text,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  last_used_at timestamp with time zone DEFAULT now() NOT NULL,
+  expires_at timestamp with time zone NOT NULL,
+  revoked_at timestamp with time zone
+);
+
 CREATE TABLE IF NOT EXISTS public.store_webhook_events (
   event_id text NOT NULL,
   event_type text NOT NULL,
@@ -2950,6 +2964,7 @@ ALTER TABLE listing_status_events ADD CONSTRAINT listing_status_events_pkey PRIM
 ALTER TABLE listings ADD CONSTRAINT listings_pkey PRIMARY KEY (id);
 ALTER TABLE log_daily_summary ADD CONSTRAINT log_daily_summary_pkey PRIMARY KEY (day, agency_id, source, name);
 ALTER TABLE map_places ADD CONSTRAINT map_places_pkey PRIMARY KEY (id);
+ALTER TABLE mobile_biometric_keys ADD CONSTRAINT mobile_biometric_keys_pkey PRIMARY KEY (id);
 ALTER TABLE notifications ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
 ALTER TABLE operation_logs ADD CONSTRAINT operation_logs_pkey PRIMARY KEY (id);
 ALTER TABLE ops_daily ADD CONSTRAINT ops_daily_pkey PRIMARY KEY (day, kind, name);
@@ -3050,6 +3065,7 @@ ALTER TABLE leads ADD CONSTRAINT leads_agency_id_ref_key UNIQUE (agency_id, ref)
 ALTER TABLE leases ADD CONSTRAINT leases_listing_id_key UNIQUE (listing_id);
 ALTER TABLE listings ADD CONSTRAINT uq_listings_agency_code UNIQUE (agency_id, code);
 ALTER TABLE map_places ADD CONSTRAINT map_places_name_key_key UNIQUE (name_key);
+ALTER TABLE mobile_biometric_keys ADD CONSTRAINT mobile_biometric_keys_token_hash_key UNIQUE (token_hash);
 ALTER TABLE notifications ADD CONSTRAINT notifications_broker_id_dedupe_key_key UNIQUE (broker_id, dedupe_key);
 ALTER TABLE owner_confirm_links ADD CONSTRAINT owner_confirm_links_token_hash_key UNIQUE (token_hash);
 ALTER TABLE payment_offers ADD CONSTRAINT payment_offers_token_hash_key UNIQUE (token_hash);
@@ -3282,6 +3298,7 @@ ALTER TABLE listings ADD CONSTRAINT listings_status_check CHECK ((status = ANY (
 ALTER TABLE map_places ADD CONSTRAINT map_places_lat_check CHECK (((lat >= (21)::double precision) AND (lat <= (32)::double precision)));
 ALTER TABLE map_places ADD CONSTRAINT map_places_lng_check CHECK (((lng >= (24)::double precision) AND (lng <= (37)::double precision)));
 ALTER TABLE map_places ADD CONSTRAINT map_places_source_check CHECK ((source = ANY (ARRAY['seed'::text, 'manual'::text])));
+ALTER TABLE mobile_biometric_keys ADD CONSTRAINT mobile_biometric_keys_device_label_check CHECK (((device_label IS NULL) OR (length(device_label) <= 120)));
 ALTER TABLE notifications ADD CONSTRAINT notifications_channel_check CHECK ((channel = ANY (ARRAY['whatsapp'::text, 'webpush'::text, 'inbox'::text, 'telegram'::text, 'apppush'::text])));
 ALTER TABLE notifications ADD CONSTRAINT notifications_reason_check CHECK ((reason = ANY (ARRAY['chosen'::text, 'fallback'::text, 'no_credits'::text, 'window_closed'::text, 'quiet_hours'::text, 'merged'::text, 'no_push'::text, 'not_linked'::text, 'switched_off'::text, 'batched'::text, 'policy_off'::text, 'retry'::text, 'send_failed'::text, 'recovered'::text, 'obsolete'::text, 'dismissed'::text, 'already_read'::text])));
 ALTER TABLE notifications ADD CONSTRAINT notifications_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'held'::text, 'queued'::text, 'sent'::text, 'failed'::text, 'skipped'::text])));
@@ -3566,6 +3583,8 @@ ALTER TABLE listings ADD CONSTRAINT listings_project_id_fkey FOREIGN KEY (projec
 ALTER TABLE listings ADD CONSTRAINT listings_subzone_id_fkey FOREIGN KEY (subzone_id) REFERENCES areas(id) ON DELETE SET NULL;
 ALTER TABLE map_places ADD CONSTRAINT map_places_area_id_fkey FOREIGN KEY (area_id) REFERENCES areas(id) ON DELETE SET NULL;
 ALTER TABLE map_places ADD CONSTRAINT map_places_subzone_id_fkey FOREIGN KEY (subzone_id) REFERENCES areas(id) ON DELETE SET NULL;
+ALTER TABLE mobile_biometric_keys ADD CONSTRAINT mobile_biometric_keys_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
+ALTER TABLE mobile_biometric_keys ADD CONSTRAINT mobile_biometric_keys_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE notifications ADD CONSTRAINT notifications_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE notifications ADD CONSTRAINT notifications_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE notifications ADD CONSTRAINT notifications_merged_into_fkey FOREIGN KEY (merged_into) REFERENCES notifications(id) ON DELETE SET NULL;
@@ -3842,6 +3861,7 @@ CREATE UNIQUE INDEX uq_listings_agency_code_norm ON public.listings USING btree 
 CREATE UNIQUE INDEX uq_listings_project_dev_code ON public.listings USING btree (project_id, upper(btrim(developer_unit_code))) WHERE ((project_id IS NOT NULL) AND (developer_unit_code IS NOT NULL) AND (btrim(developer_unit_code) <> ''::text));
 CREATE INDEX map_places_area ON public.map_places USING btree (area_id) WHERE (area_id IS NOT NULL);
 CREATE INDEX map_places_verified ON public.map_places USING btree (verified);
+CREATE INDEX mobile_biometric_keys_active_broker_idx ON public.mobile_biometric_keys USING btree (broker_id) WHERE (revoked_at IS NULL);
 CREATE INDEX idx_notifications_agency ON public.notifications USING btree (agency_id, created_at DESC);
 CREATE INDEX idx_notifications_due ON public.notifications USING btree (deliver_after) WHERE (status = ANY (ARRAY['held'::text, 'queued'::text]));
 CREATE INDEX idx_notifications_inbox ON public.notifications USING btree (broker_id, created_at DESC);

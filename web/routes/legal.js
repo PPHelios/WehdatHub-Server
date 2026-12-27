@@ -17,6 +17,7 @@ const { html, layout } = require("../html");
 // (Privacy 2, Terms 1 and 22); Egyptian law governs (Terms 10, Privacy 1).
 // TO CONFIRM with a lawyer: the operator wording and a postal address (none is given), the cross-border transfer
 // wording under Egyptian Law 151/2020, and the deletion timings (Privacy 9).
+const AppBare = require("../appBare");
 const CONTACT = require("../../config").getConfig().supportEmail;
 const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
 
@@ -253,18 +254,15 @@ function mountLegal(app, { assets }) {
   const serve = (doc) => (req, res) => {
     const lang = req.query.lang === "en" ? "en" : "ar";
     const other = lang === "en" ? "ar" : "en";
-    const fromApp = req.query.app === "1" || /[?&]app=1(&|$)/.test(String(req.get("referer") || ""));
+    // From the phone app the page has no way to the price list (web/appBare.js).
+    const fromApp = AppBare.fromApp(req);
     if (fromApp) {
       res.set("Cache-Control", "private, no-store");
     } else {
       res.set("Cache-Control", "public, max-age=3600");
       res.vary("Referer");
     }
-    return res
-      .status(200)
-      .type("html")
-      .send(
-        String(
+    const out = String(
           layout({
             assets: assets.url,
             lang,
@@ -275,8 +273,8 @@ function mountLegal(app, { assets }) {
             head: html`${searchHead(doc.path, lang, T(lang, doc.description))}<script defer src="${assets.url("landing/tags.js")}"></script>`,
             body: pageBody(doc, lang, other, { fromApp })
           })
-        )
-      );
+        );
+    return res.status(200).type("html").send(fromApp ? AppBare.bare(out) : out);
   };
   app.get("/privacy", publicSecurityHeaders, serve(PRIVACY));
   app.get("/terms", publicSecurityHeaders, serve(TERMS));

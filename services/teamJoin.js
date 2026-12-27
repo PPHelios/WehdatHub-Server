@@ -42,6 +42,8 @@ async function situation(db, token, broker, { now = new Date(), lock = false } =
   );
   const invite = rows[0];
   if (!invite) return { error: "invalid" };
+  // A suspended team takes nobody in.
+  if ((await db.query("SELECT 1 FROM agencies WHERE id = $1 AND crm_settings->>'suspended_at' IS NOT NULL", [invite.agency_id])).rows[0]) return { error: "invalid" };
   if (invite.broker_id !== broker.id) return { error: "wrong_account" };
   const { rows: me } = await db.query(`SELECT * FROM brokers WHERE id = $1 AND is_active${lock ? " FOR UPDATE" : ""}`, [broker.id]);
   if (!me[0]) return { error: "invalid" };

@@ -18,8 +18,8 @@ function kpi({ label, value, delta = "", tone = "" }) {
 
 const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => html` data-${k}="${v}"`);
 /** One figure that opens the list behind it. `change` (with `tone` good|bad|warn and a `glyph` that says the same without colour) and `note` are optional lines under it. */
-function metricTile({ href, label, value, change = "", tone = "", glyph = "", note = "", data = {} }) {
-  return html`<a class="ui-metric-link" href="${href}"${dataAttrs(data)}><div class="ui-kpi" data-figure><span class="ui-kpi-label">${label}</span><strong class="ui-kpi-val">${value}</strong>${change ? html`<span class="ui-delta${tone ? ` ${tone}` : ""}">${glyph ? icon(glyph, 14) : ""}${change}</span>` : ""}${note ? html`<span class="ui-kpi-note">${note}</span>` : ""}</div></a>`;
+function metricTile({ href, label, value, change = "", tone = "", glyph = "", note = "", progress = null, data = {} }) {
+  return html`<a class="ui-metric-link" href="${href}"${dataAttrs(data)}><div class="ui-kpi" data-figure><span class="ui-kpi-label">${label}</span><strong class="ui-kpi-val">${value}</strong>${change ? html`<span class="ui-delta${tone ? ` ${tone}` : ""}">${glyph ? icon(glyph, 14) : ""}${change}</span>` : ""}${note ? html`<span class="ui-kpi-note">${note}</span>` : ""}${progress === null ? "" : html`<progress max="100" value="${progress}" aria-label="${progress}%"></progress>`}</div></a>`;
 }
 /** A switch between sibling pages: items [[href, label, current?, data?], …]; `current` is an href, or each item says. data = {hook: value} on the nav. */
 function seg(label, items, current, { data = {} } = {}) {
@@ -41,9 +41,9 @@ function amountBar(label, value, peak) {
   return html`<span class="ui-amount">${label}${peak > 0 ? html`<progress aria-hidden="true" max="${peak}" value="${Math.max(0, value)}"></progress>` : ""}</span>`;
 }
 
-/** A table that turns into cards on a phone: head = column labels (rows put the same label in data-label on each non-primary td). */
+/** A table that turns into cards on a phone: head = column labels or { text, num } (rows put the same label in data-label on each non-primary td). */
 function table({ head = [], body, foot = "" }) {
-  return html`<div class="ui-table-wrap" tabindex="0"><table class="ui-table">${head.length ? html`<thead><tr>${head.map((h) => html`<th scope="col">${h}</th>`)}</tr></thead>` : ""}<tbody>${body}</tbody>${foot ? html`<tfoot>${foot}</tfoot>` : ""}</table></div>`;
+  return html`<div class="ui-table-wrap" tabindex="0"><table class="ui-table">${head.length ? html`<thead><tr>${head.map((h) => (h && typeof h === "object" && "text" in h ? html`<th scope="col"${h.num ? html` class="num"` : ""}>${h.text}</th>` : html`<th scope="col">${h}</th>`))}</tr></thead>` : ""}<tbody>${body}</tbody>${foot ? html`<tfoot>${foot}</tfoot>` : ""}</table></div>`;
 }
 
 /** Both chart builders are the owner board's (views/charts.js): role=img with the real values, a values table, "" below two points. */

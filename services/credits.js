@@ -207,6 +207,9 @@ async function pendingRequests(db) {
 async function grant(db, agencyId, credits, { note = null, now = new Date() } = {}) {
   const n = Math.round(Number(credits));
   if (!Number.isFinite(n) || n < 1 || n > 1000000) return { error: "credits" };
+  // The same grant twice within a minute is one press sent twice.
+  const { rows } = await db.query("SELECT 1 FROM credit_grants WHERE agency_id = $1 AND credits = $2 AND coalesce(note, '') = coalesce($3, '') AND created_at >= now() - interval '60 seconds' LIMIT 1", [agencyId, n, note]);
+  if (rows[0]) return { ok: true, duplicate: true };
   await db.query("INSERT INTO credit_grants (agency_id, month, credits, note) VALUES ($1, $2, $3, $4)", [agencyId, monthKey(now), n, note]);
   return { ok: true };
 }
@@ -308,6 +311,23 @@ function monthlyPrice(prices) {
   return months.length ? Math.min(...months) : null;
 }
 
+/** Period prices from either separate 1/6/12-month inputs or the legacy comma text field. */
+function periodPricesFrom(get, base = {}) {
+  const keys = [1, 6, 12];
+  const hasSplit = keys.some((m) => get(`price_${m}`) !== undefined);
+  if (!hasSplit) return get("prices") === undefined ? undefined : parsePrices(get("prices"));
+  const out = {};
+  for (const [m, v] of Object.entries(base || {})) if (!keys.includes(Number(m))) out[m] = v;
+  for (const m of keys) {
+    const raw = get(`price_${m}`);
+    if (raw === undefined || String(raw).trim() === "") continue;
+    const n = intIn(raw, 1, 10000000);
+    if (n === null) return null;
+    out[m] = n;
+  }
+  return out;
+}
+
 async function savePlans(db, body = {}) {
   const result = await saveCreditForm(db, async (client) => {
     for (const p of await plans(client)) {
@@ -319,8 +339,10 @@ async function savePlans(db, body = {}) {
       const sort = k("sort") === undefined ? p.sort : intIn(k("sort"), 0, 1000);
       const name_ar = text(k("name_ar"));
       const name_en = text(k("name_en"));
-      // The period prices: a form without the field keeps the table; the field present (even empty) replaces it. Free and trial are never sold.
-      const prices = k("prices") === undefined ? undefined : p.id === "free" || Plans.isTrialPlan(p.id) ? {} : parsePrices(k("prices"));
+      // The period prices: separate 1m/6m/12m boxes or legacy text; free and trial are never sold.
+      const prices = p.id === "free" || Plans.isTrialPlan(p.id)
+        ? (k("prices") === undefined && k("price_1") === undefined && k("price_6") === undefined && k("price_12") === undefined ? undefined : {})
+        : periodPricesFrom(k, p.prices);
       // One price per period: the monthly figure the lists sort and value by comes from the table.
       if (prices) price = monthlyPrice(prices) ?? price;
       if ([price, seats, units, credits, sort].includes(null) || !name_ar || !name_en || prices === null) throw new InvalidCreditForm("plan", p.id);
@@ -337,7 +359,8 @@ async function savePlans(db, body = {}) {
       const credits = intIn(body.new_credits, 0, 10000000);
       const name_ar = text(body.new_name_ar);
       const name_en = text(body.new_name_en);
-      const newPrices = parsePrices(body.new_prices);
+      const rawNewPrices = periodPricesFrom((f) => body[`new_${f}`], {});
+      const newPrices = rawNewPrices === undefined ? {} : rawNewPrices;
       const price = typed === null || !newPrices ? typed : monthlyPrice(newPrices) ?? typed;
       if (!ID_RE.test(id) || [price, seats, units, credits].includes(null) || !name_ar || !name_en || newPrices === null) throw new InvalidCreditForm("new_plan");
       const { rows: taken } = await client.query("SELECT 1 FROM credit_plans WHERE id = $1", [id]);
@@ -446,4 +469,99 @@ function marginOf({ priceEgp, cost }) {
   return priceEgp > 0 ? Math.round((1 - cost / priceEgp) * 100) : null;
 }
 
-module.exports = { OLD_FLYER_CREDITS, parsePrices, pricesText, costOf, ownerOverview, savePlans, saveBundles, saveActionsAndRates, COST_KEY, COST_DEFAULT, requestMore, requestsOf, pendingRequests, grant, decideRequest, monthKey, refresh, ensureFresh, FX_DEFAULT, FX_KEY, planningRate, plans, planById, bundles, actions, actionMap, creditsFor, usedThisMonth, poolFor, marginOf };
+/**
+ * Batched credit usage and pool for every non-test agency, aligned to each agency's subscription anniversary cycle
+ * (matching Billing.creditState). Returns [{ id, name, used, total, pct, projectedPct, willRunOut }].
+ */
+async function usageByAgency(db, { now = new Date(), includeInactive = false } = {}) {
+  const Billing = require("./billing");
+  const { rows: agencies } = await db.query(
+    `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.grace_extra_until,
+            a.signed_up_at, a.created_at, a.extra_seats, a.trial_ai_credits
+       FROM agencies a WHERE NOT a.is_test${includeInactive ? "" : " AND a.approval = 'approved'"}`
+  );
+  if (!agencies.length) return [];
+  const [allPlans, c] = await Promise.all([plans(db), actionMap(db)]);
+  const planMap = new Map(allPlans.map((p) => [p.id, p]));
+  const freePlan = planMap.get("free") || { credits: 0 };
+  const monthStart = cairoMonthStart(now);
+  const nowMs = now.getTime();
+  const since30 = new Date(nowMs - 30 * 86400000).toISOString();
+
+  const meta = agencies.map((a) => {
+    const eff = Billing.effectivePlan(a, now);
+    const isTrial = eff.source === "trial";
+    const isPaid = eff.source === "paid";
+    const isLapsed = eff.source === "readonly" || eff.source === "blocked";
+    const isGrace = eff.source === "grace";
+    const plan = planMap.get(eff.plan?.id || a.plan) || freePlan;
+    const base = isLapsed ? 0 : isTrial ? Number(a.trial_ai_credits ?? plan.credits ?? 0) : (plan.credits ?? 0) + Plans.EXTRA_SEAT.credits * Number(a.extra_seats || 0);
+    const cycleStart = isGrace && eff.end ? new Date(eff.end) : isPaid ? Billing.creditCycleStart(a, now) || monthStart : isTrial ? new Date(a.signed_up_at || a.created_at || monthStart) : monthStart;
+    const cycleEnd = isTrial && a.trial_ends_at ? new Date(a.trial_ends_at) : nextCycleMidnight(cycleStart);
+    return { id: a.id, name: a.name, base, isTrial, isLapsed, isGrace, cycleStart, cycleEnd };
+  }).filter((m) => !m.isLapsed);
+
+  if (!meta.length) return agencies.map((a) => ({ id: a.id, name: a.name, used: 0, total: 0, pct: 0, projectedPct: 0, willRunOut: false }));
+
+  const ids = meta.map((m) => m.id);
+  const starts = meta.map((m) => m.cycleStart.toISOString());
+  const ends = meta.map((m) => m.cycleEnd.toISOString());
+  const [{ rows: usedRows }, { rows: bundleRows }, { rows: grantRows }] = await Promise.all([
+    db.query(
+      `WITH ag(id, s, e) AS (SELECT * FROM unnest($1::uuid[], $2::timestamptz[], $3::timestamptz[]))
+       SELECT ag.id,
+              COALESCE((SELECT sum(CASE
+                WHEN o.operation_type = 'search_query' THEN 0
+                WHEN o.operation_type = ANY($7::text[]) THEN 0
+                WHEN o.metadata->>'free' = 'true' THEN 0
+                WHEN o.metadata->>'media' = 'audio' THEN $4
+                WHEN o.operation_type = 'vision_curation' THEN $6
+                WHEN o.operation_type = 'assistant' THEN $8
+                ELSE $5 END) FROM operation_logs o
+                WHERE o.agency_id = ag.id AND o.status = 'success' AND o.model_used IS NOT NULL AND o.created_at >= ag.s AND o.created_at <= $9::timestamptz), 0)::int AS ai,
+              COALESCE((SELECT count(*) FROM price_read_log pr
+                WHERE pr.agency_id = ag.id AND pr.created_at >= ag.s AND pr.created_at <= $9::timestamptz), 0)::int AS pages,
+              COALESCE((SELECT sum(ha.credits_amount) FROM helper_actions ha
+                WHERE ha.agency_id = ag.id AND ha.created_at >= ag.s AND ha.created_at <= $9::timestamptz AND ha.billing_status = 'captured'), 0)::int AS helper
+         FROM ag`,
+      [ids, starts, ends, c.voice ?? 0, c.text ?? 0, OLD_FLYER_CREDITS, PAGE_OPS, c.assistant ?? 0, now.toISOString()]
+    ),
+    db.query(
+      `SELECT p.agency_id, COALESCE(sum(COALESCE((p.detail->>'credits')::int, b.credits, 0)), 0)::int AS credits
+         FROM payments p LEFT JOIN credit_bundles b ON b.id = p.bundle_id
+        WHERE p.agency_id = ANY($1::uuid[]) AND p.kind = 'credit_bundle' AND p.status = 'confirmed'
+          AND p.confirmed_at >= $2 AND p.confirmed_at <= $3
+        GROUP BY p.agency_id`,
+      [ids, since30, now.toISOString()]
+    ),
+    db.query(
+      `WITH ag(id, s, e) AS (SELECT * FROM unnest($1::uuid[], $2::timestamptz[], $3::timestamptz[]))
+       SELECT ag.id, COALESCE(sum(g.credits), 0)::int AS credits
+         FROM ag LEFT JOIN credit_grants g ON g.agency_id = ag.id AND g.created_at >= ag.s AND g.created_at < ag.e
+        GROUP BY ag.id`,
+      [ids, starts, ends]
+    )
+  ]);
+  const usedMap = new Map(usedRows.map((r) => [r.id, r.ai + r.pages * (c.page ?? 0) + r.helper]));
+  const bundleMap = new Map(bundleRows.map((r) => [r.agency_id, r.credits]));
+  const grantMap = new Map(grantRows.map((r) => [r.id, r.credits]));
+  const byId = new Map(meta.map((m) => {
+    const total = m.isGrace ? Math.max(0, m.base) : m.base + (bundleMap.get(m.id) || 0) + (grantMap.get(m.id) || 0);
+    const used = usedMap.get(m.id) || 0;
+    const share = total > 0 ? Math.round((100 * used) / total) : 0;
+    const elapsedDays = Math.max(1, (nowMs - m.cycleStart.getTime()) / 86400000);
+    const cycleDays = Math.max(elapsedDays, (m.cycleEnd.getTime() - m.cycleStart.getTime()) / 86400000);
+    const projectedPct = total > 0 && used > 0 && elapsedDays >= 2 ? Math.round((100 * ((used / elapsedDays) * cycleDays)) / total) : share;
+    const willRunOut = total > 0 && share < 100 && projectedPct >= 100 && elapsedDays >= 2;
+    return [m.id, { id: m.id, name: m.name, used, total, pct: share, projectedPct, willRunOut }];
+  }));
+  return agencies.map((a) => byId.get(a.id) || { id: a.id, name: a.name, used: 0, total: 0, pct: 0, projectedPct: 0, willRunOut: false });
+}
+
+/** Agencies (not test ones) that used at least SYSTEM_ALERT_QUOTA_PCT of their current cycle's credits. */
+async function nearLimit(db, { now = new Date(), pct = require("./systemAlerts").limits().quotaPct } = {}) {
+  const rows = await usageByAgency(db, { now, includeInactive: true });
+  return rows.filter((a) => a.total > 0 && a.pct >= pct);
+}
+
+module.exports = { nearLimit, usageByAgency, OLD_FLYER_CREDITS, parsePrices, pricesText, costOf, ownerOverview, savePlans, saveBundles, saveActionsAndRates, COST_KEY, COST_DEFAULT, requestMore, requestsOf, pendingRequests, grant, decideRequest, monthKey, refresh, ensureFresh, FX_DEFAULT, FX_KEY, planningRate, plans, planById, bundles, actions, actionMap, creditsFor, usedThisMonth, poolFor, marginOf };

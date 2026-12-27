@@ -56,6 +56,10 @@ async function due(pool, { now = new Date() } = {}) {
     });
   }
 
+  // Account deletions close to, or past, their 30 days.
+  const [d] = (await pool.query("SELECT count(*)::int AS n FROM account_deletion_requests WHERE handled_at IS NULL AND confirmed_at < $1", [since(25 * 24 * HOUR)])).rows;
+  if (d.n) out.push({ key: "deletions", category: "security", title: `🗑️ ${d.n} account deletion(s) due within 5 days or overdue`, body: "Open Account deletions.", url: "/app/owner?tab=more&section=deletions" });
+
   // 2. AI calls failing.
   const [a] = (await pool.query(
     `SELECT count(*)::int AS calls, count(*) FILTER (WHERE status = 'failed')::int AS failed
@@ -67,16 +71,17 @@ async function due(pool, { now = new Date() } = {}) {
   }
 
   // 3. An agency near the end of its monthly credits.
-  const { rows: agencies } = await pool.query("SELECT id, name, plan FROM agencies WHERE NOT is_test");
-  for (const ag of agencies) {
-    const total = (await Credits.poolFor(pool, ag.id, ag.plan, { now })).total;
-    if (!(total > 0)) continue;
-    const used = await Credits.usedThisMonth(pool, ag.id, { now });
-    const pct = Math.round((100 * used) / total);
-    if (pct >= lim.quotaPct) out.push({ key: `quota:${ag.id}`, category: "credits", title: `📈 ${ag.name} has used ${pct}% of this month's credits`, body: `${used} of ${total}.`, url: `/app/owner/agencies/${ag.id}` });
+  for (const ag of await Credits.nearLimit(pool, { now, pct: lim.quotaPct })) {
+    out.push({ key: `quota:${ag.id}`, category: "credits", title: `📈 ${ag.name} has used ${ag.pct}% of this month's credits`, body: `${ag.used} of ${ag.total}.`, url: `/app/owner/agencies/${ag.id}` });
   }
 
-  // 4. A payment waiting for too long.
+  // 4. A credit request or a payment waiting for too long.
+  const { rows: asks } = await pool.query(
+    `SELECT r.id, a.name FROM credit_requests r JOIN agencies a ON a.id = r.agency_id
+      WHERE r.status = 'pending' AND NOT a.is_test AND r.created_at < $1 ORDER BY r.created_at LIMIT 10`,
+    [since(lim.paymentHours * HOUR)]
+  );
+  for (const r of asks) out.push({ key: `credit_request:${r.id}`, category: "payments", title: `🔔 A credit request from ${r.name} has waited over ${lim.paymentHours} hours`, body: "Answer it on the Money tab.", url: "/app/owner?tab=money" });
   const { rows: pay } = await pool.query(
     `SELECT p.id, a.name FROM payments p JOIN agencies a ON a.id = p.agency_id
       WHERE p.status = 'pending' AND NOT a.is_test AND p.created_at < $1 ORDER BY p.created_at LIMIT 10`,

@@ -303,7 +303,20 @@ async function confirmSignup(pool, pollToken, code, { now = new Date() } = {}) {
   if (c.error) return c;
   const result = await activateSignup(pool, c.row, { now });
   if (!result.ok) await setFail(pool, "trial_signups", c.row.id, result.error);
+  else welcomeEmail(result.broker, result.trialDays);
   return result;
+}
+
+/** The welcome mail, when an address was given (a no-op while email isn't set up). */
+function welcomeEmail(broker, trialDays) {
+  if (!broker.email) return;
+  const en = broker.preferred_lang === "en";
+  const note = require("../lib/links").directPlanNote(en ? "en" : "ar");
+  Email.send({
+    to: broker.email,
+    subject: en ? "Welcome to Wehdat Hub" : "أهلاً بيك في وحدات هب",
+    text: en ? `Hi ${broker.name}, your ${trialDays}-day free trial has started.\n\n${note}` : `أهلاً ${broker.name}، تجربتك المجانية لمدة ${trialDays} يوم بدأت.\n\n${note}`
+  }).catch(() => {});
 }
 
 /** WhatsApp sign-in, start: the wa.me link with the LOGIN token, and this device's poll token. */
@@ -359,4 +372,4 @@ async function purge(pool) {
   return rowCount || 0;
 }
 
-module.exports = { SOURCES, TOKEN_PREFIX, LOGIN_TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, isLoginToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, signupStatus, confirmSignup, startWaLogin, verifyWaLogin, loginStatus, confirmWaLogin, pollGate, purge };
+module.exports = { SOURCES, TOKEN_PREFIX, LOGIN_TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, isLoginToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, signupStatus, confirmSignup, welcomeEmail, startWaLogin, verifyWaLogin, loginStatus, confirmWaLogin, pollGate, purge };

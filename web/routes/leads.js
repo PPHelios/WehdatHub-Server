@@ -633,7 +633,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     });
     const ping = setInterval(() => { if (!res.writableEnded) res.write(": keepalive\n\n"); }, 25000);
     if (typeof ping.unref === "function") ping.unref();
-    req.on("close", () => { clearInterval(ping); unsub(); });
+    const forget = LiveEvents.trackStream(res);
+    req.on("close", () => { clearInterval(ping); unsub(); forget(); });
   });
 
   /* ------------------------------------------------------------------ */

@@ -1,4 +1,4 @@
--- 242_store_subscriptions.sql — App Store / Google Play subscriptions synced via RevenueCat.
+-- 243_store_subscriptions.sql — App Store / Google Play subscriptions synced via RevenueCat.
 ALTER TABLE public.agencies
   ADD COLUMN IF NOT EXISTS web_paid_until timestamptz,
   ADD COLUMN IF NOT EXISTS store_provider text,

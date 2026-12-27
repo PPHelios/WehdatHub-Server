@@ -79,7 +79,8 @@ async function extras(pool, actor, role, leadFilter) {
 }
 
 /** { groups, favorites, recent, suggested }; `need` greys a question ('client'|'unit'). */
-async function forActor(pool, actor, { lang = "ar", scope, fromApp = false } = {}) {
+async function forActor(pool, actor, { lang = "ar", scope, app = false, fromApp = false } = {}) {
+  const isApp = Boolean(app || fromApp);
   const role = scope === "me" && !Authz.isDataEntry(actor) ? "b" : roleOf(actor);
   const leadFilter = role === "b" && (Authz.isManager(actor) || Authz.isTeamLead(actor)) ? { brokerId: actor.id } : {};
   const leadScope = Leads.scopeWhere(actor, await LeadScope.open(pool, actor), leadFilter);
@@ -107,7 +108,7 @@ async function forActor(pool, actor, { lang = "ar", scope, fromApp = false } = {
     }
     if (!items.length) continue;
     groups.push({ id: group.id, title: role === "o" && group.id === "deals" ? { ar: "الصفقات", en: "Deals" } : { ar: group.ar, en: group.en }, command: Boolean(group.command),
-      helpUrl: `${Links.appUrl("/guide", { tab: "questions", lang, ...(fromApp ? { app: "1" } : {}) })}#q-${group.id}`, items: items.slice(0, MAX_PER_GROUP) });
+      helpUrl: `${Links.appUrl("/guide", { tab: "questions", lang, ...(isApp ? { app: "1" } : {}) })}#q-${group.id}`, items: items.slice(0, MAX_PER_GROUP) });
   }
   return { groups, ...more };
 }

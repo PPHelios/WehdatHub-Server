@@ -297,4 +297,9 @@ function waitForApply(id) {
   return jobs.get(id) || Promise.resolve();
 }
 
-module.exports = { planLeads, savePlan, updatePlan, startApply, waitForApply };
+/** Resolves when every running apply finishes (immediately if none). */
+async function drain() {
+  await Promise.allSettled([...jobs.values()]);
+}
+
+module.exports = { planLeads, savePlan, updatePlan, startApply, waitForApply, drain };

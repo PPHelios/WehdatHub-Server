@@ -59,7 +59,7 @@ function fromOperation(pool, p) {
 }
 
 /** Express middleware: audits (strictly) every change request under the given paths before the handler runs. */
-function auditWrites(pool, pathPattern, { exclude = null } = {}) {
+function auditWrites(pool, pathPattern, { exclude = null, api = false } = {}) {
   return async (req, res, next) => {
     if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return next();
     if (!pathPattern.test(req.path) || (exclude && exclude.test(req.path))) return next();
@@ -67,10 +67,11 @@ function auditWrites(pool, pathPattern, { exclude = null } = {}) {
     try {
       await recordStrict(pool, {
         agencyId: b?.agency_id, brokerId: b?.id,
-        action: `web ${req.method} ${req.path.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ":id").replace(/\/\d+(?=\/|$)/g, "/:id")}`,
+        action: `${api ? "api" : "web"} ${req.method} ${req.path.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ":id").replace(/\/\d+(?=\/|$)/g, "/:id")}`,
         payload: { path: req.path }, ...fromReq(req)
       });
     } catch {
+      if (api) return res.status(503).json({ error: "audit_unavailable" });
       return res.status(503).type("text/plain").send(req.lang === "en" ? "Could not record this action, so it was not done. Try again shortly." : "مقدرناش نسجّل العملية فمنفذتش. جرّب تاني بعد شوية.");
     }
     return next();
