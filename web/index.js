@@ -49,10 +49,11 @@ function mountWeb(app, { pool, config }) {
   const page = (req, res, opts, status = 200) => {
     const s = req.session;
     const lang = opts.lang || (s ? (s.broker.preferred_lang === "en" ? "en" : "ar") : req.lang === "en" ? "en" : "ar");
+    const out = solo(s, lang, withCsrf(layout({ assets: assets.url, broker: s?.broker || null, csrf: s?.csrf || null, unread: s?.unread || 0, aiOff: s?.aiOff || [], planBanner: s?.planBanner || null, path: String(req.originalUrl || ""), ...opts, lang }), s?.csrf));
     return res
       .status(status)
       .type("html")
-      .send(solo(s, lang, withCsrf(layout({ assets: assets.url, broker: s?.broker || null, csrf: s?.csrf || null, unread: s?.unread || 0, aiOff: s?.aiOff || [], planBanner: s?.planBanner || null, path: String(req.originalUrl || ""), ...opts, lang }), s?.csrf)));
+      .send(opts.appBare ? require("./appBare").bare(out) : out);
   };
   // Behind the reverse proxy, req.ip is the client from X-Forwarded-For (rate limits); only that many hops are trusted.
   if (config.trustProxyHops > 0) app.set("trust proxy", config.trustProxyHops);

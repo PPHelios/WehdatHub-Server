@@ -109,7 +109,7 @@ function mountApi(app, { pool, config }) {
   // ({"android":{apiKey,appId,projectId,messagingSenderId},"ios":{...}}) so alerts and crash reports switch on without a new app build.
   const Switches = require("../services/platformSwitches");
   api.get("/config", async (_req, res) =>
-    res.json({ distributeBatch: require("../services/leads").DISTRIBUTE_BATCH, minAppVersion: (await Switches.state(pool)).minAppVersion, storeUrl: { android: process.env.APP_STORE_URL_ANDROID || null, ios: process.env.APP_STORE_URL_IOS || null }, firebase: firebaseClientConfig() })
+    res.json({ distributeBatch: require("../services/leads").DISTRIBUTE_BATCH, minAppVersion: (await Switches.state(pool)).minAppVersion, storeUrl: { android: process.env.APP_STORE_URL_ANDROID || process.env.APP_ANDROID_URL || null, ios: process.env.APP_STORE_URL_IOS || process.env.APP_IOS_URL || null }, firebase: firebaseClientConfig() })
   );
   api.use(withMessages());
   api.use(loadBearer(pool));
