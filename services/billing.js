@@ -412,6 +412,7 @@ function warnLevel(db, agencyId, used, limit, now) {
   if (!level) return;
   const key = `${agencyId}:${Credits.monthKey(now)}:${level}`;
   if (warned.has(key)) return;
+  if (warned.size >= 5000) warned.clear();
   warned.add(key);
   Promise.resolve()
     .then(() => require("../lib/notifications").aiCreditWarning(db, agencyId, { level, used, limit, now }))

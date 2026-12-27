@@ -4060,7 +4060,9 @@
     "lib/liveEvents.js": {
       "CHANNEL": "String",
       "publish": ["pool", "evt"],
-      "subscribe": ["pool", "agencyId", "topic", "handler"]
+      "subscribe": ["pool", "agencyId", "topic", "handler"],
+      "trackStream": ["res"],
+      "closeAll": []
     },
     "lib/mySettings.js": {
       "pickLang": ["v"],

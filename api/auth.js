@@ -306,6 +306,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const broker = req.session.broker.test_real || req.session.broker;
     if (!TestRole.canSwitch(broker)) return res.status(403).json({ error: "forbidden" });
     const user = String(req.body?.user || "");
+    if (user !== "me" && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(user)) return res.status(422).json({ error: "invalid" });
     TestRole.setActing(req.token, user === "me" ? null : user);
     return res.json({ ok: true });
   });

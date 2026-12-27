@@ -201,9 +201,11 @@ function register(web, { pool, page, assets = null }) {
       if (!res.writableEnded) res.write(": keepalive\n\n");
     }, 25000);
     if (typeof ping.unref === "function") ping.unref();
+    const forget = LiveEvents.trackStream(res);
     req.on("close", () => {
       clearInterval(ping);
       unsub();
+      forget();
     });
   });
 

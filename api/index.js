@@ -112,6 +112,7 @@ function mountApi(app, { pool, config }) {
     res.json({ distributeBatch: require("../services/leads").DISTRIBUTE_BATCH, minAppVersion: (await Switches.state(pool)).minAppVersion, storeUrl: { android: process.env.APP_STORE_URL_ANDROID || process.env.APP_ANDROID_URL || null, ios: process.env.APP_STORE_URL_IOS || process.env.APP_IOS_URL || null }, firebase: firebaseClientConfig() })
   );
   api.use(withMessages());
+  api.use(require("../services/audit").withClient);
   api.use(loadBearer(pool));
   // Every change the platform owner makes from the app is written down, as the website's are.
   api.use("/platform", async (req, _res, next) => {
@@ -143,6 +144,8 @@ function mountApi(app, { pool, config }) {
   // After the plan period ended (read-only, blocked): writes are refused with 402 plan_readonly / plan_blocked (lib/planGuard.js).
   priv.use(require("../lib/planGuard").api(pool));
   priv.use(require("../lib/entitlements").api(pool));
+  // The app's money, team and settings changes are written down before they happen, as the website's are (web/index.js).
+  priv.use(require("../services/audit").auditWrites(pool, /^\/(catalogue|settings|team|owners|usage|payment|units\/[^/]+\/project|import\/[^/]+\/apply|cold-calls\/import\/[^/]+\/apply)(\/|$)/, { api: true }));
   priv.use(require("../lib/readCaps").apiReadLimiter(pool));
   priv.use(require("../lib/usageLog").track(pool));
   priv.use(require("../lib/usageLog").countActions(pool, "app"));
