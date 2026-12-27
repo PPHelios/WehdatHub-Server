@@ -42,6 +42,33 @@ describe("Migrations", () => {
     fs.rmSync(dir, { recursive: true, force: true });
     delete global.__stmtTimeout;
   });
+
+  test("listMigrations sorts numerically across 3- and 4-digit prefixes", () => {
+    const fs = require("fs");
+    const os = require("os");
+    const path = require("path");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mig-sort-"));
+    try {
+      for (const f of ["1000_c.sql", "101_b.sql", "002_a.sql"]) fs.writeFileSync(path.join(dir, f), "");
+      expect(listMigrations(dir).map((m) => m.version)).toEqual(["002_a", "101_b", "1000_c"]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("listMigrations rejects duplicate numeric prefixes", () => {
+    const fs = require("fs");
+    const os = require("os");
+    const path = require("path");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mig-dup-"));
+    try {
+      fs.writeFileSync(path.join(dir, "250_first.sql"), "");
+      fs.writeFileSync(path.join(dir, "250_second.sql"), "");
+      expect(() => listMigrations(dir)).toThrow(/Duplicate migration prefix "250"/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("Number parsing", () => {

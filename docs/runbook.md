@@ -129,10 +129,10 @@ The old Render service and its `wehdathub.onrender.com` address are retired (202
 
 ## 3. Migrations
 
-* Files live in `db/migrations/` (`NNN_name.sql`, or `NNN_name.js` exporting `up(client)`). They run in order at start (unless `MIGRATE_ON_BOOT=false`), each in its own transaction, under an advisory lock so two instances never run them twice, and are recorded in `schema_migrations`.
+* Files live in `db/migrations/` (`NNN_name.sql`, or `NNN_name.js` exporting `up(client)`). They run in numeric prefix order at start (unless `MIGRATE_ON_BOOT=false`), each in its own transaction, under an advisory lock (including `CREATE TABLE IF NOT EXISTS schema_migrations`) so two instances never race or run them twice, and are recorded in `schema_migrations`.
 * By hand: `npm run migrate` (reads `.env`). Check what ran: `SELECT * FROM schema_migrations ORDER BY version;`.
 * A failed migration stops the start (`Migration 00X_… failed: …`) and rolls back that file only; fix it, deploy again.
-* Adding one: new file with the next number, never edit an applied one, keep it idempotent where SQL allows (`IF NOT EXISTS`), run `npm run schema:reference` and commit `SCHEMA_REFERENCE.sql` (a test fails otherwise). There is no automatic down-migration: undo with a new forward migration.
+* Adding one: new file with the next unique number (new duplicate numeric prefixes are rejected; historical pairs `061`, `064`, `077`, `104`, `110`, `220`, `241` are frozen because they are already applied in `schema_migrations`), never edit an applied one, keep it idempotent where SQL allows (`IF NOT EXISTS`), run `npm run schema:reference` and commit `SCHEMA_REFERENCE.sql` (a test fails otherwise). There is no automatic down-migration: undo with a new forward migration.
 * Release 2 added `005_agency_slug` … `009_share_links` (slugs, web sign-in and sessions, rate limits, saved searches, imports, share links).
 * Release 3: `012_notifications` (`notifications`, `push_subscriptions`, `brokers.notify_prefs`, agency credits and caps).
 * Release 3 starts with `010_lock_public_api` (Supabase's Data API locked out: RLS on every table, no grants for `anon`/`authenticated`; **every new table must `ENABLE ROW LEVEL SECURITY`**, a test fails otherwise) and `011_crm_settings` (`agencies.crm_settings`, `crm_jobs`).

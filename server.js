@@ -341,6 +341,8 @@ async function start() {
     state.isDraining = true;
     // The scheduler stops first: no new job starts while the instance drains.
     const jobsStopped = scheduler.stop().catch(() => {});
+    const intakeStopped = require("./services/waIntake").drain().catch(() => {});
+    const importsStopped = require("./services/leadImports").drain().catch(() => {});
     // Resolves when the open HTTP requests have finished (keep-alive sockets are dropped so they cannot hold it).
     const httpClosed = new Promise((resolve) => {
       server.close(() => {
@@ -364,7 +366,7 @@ async function start() {
       if (state.inFlight === 0) {
         clearInterval(checkDrain);
         // Running jobs and open requests finish before the pool closes; the 25 s timer above still cuts them off.
-        await Promise.all([jobsStopped, httpClosed]);
+        await Promise.all([jobsStopped, httpClosed, intakeStopped, importsStopped]);
         console.log(
           "All in-flight turns completed. Closing PostgreSQL pool..."
         );
