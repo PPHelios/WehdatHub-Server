@@ -114,13 +114,22 @@ function mountApi(app, { pool, config }) {
   api.use(withMessages());
   api.use(require("../services/audit").withClient);
   api.use(loadBearer(pool));
-  // Every change the platform owner makes from the app is written down, as the website's are.
+  // Every change the platform owner makes from the app is written down, as the website's are (without phones or secrets).
   api.use("/platform", async (req, res, next) => {
     const b = req.session?.broker;
     if (req.method === "POST" && b && require("../services/dashboards").isOwner(b)) {
+      const REDACT_KEY = /phone|mobile|password|token|secret/i;
+      const redact = (val, depth = 0) => {
+        if (depth > 4 || !val || typeof val !== "object") return val;
+        if (Array.isArray(val)) return val.map((item) => redact(item, depth + 1));
+        const out = {};
+        for (const [k, v] of Object.entries(val)) out[k] = REDACT_KEY.test(k) ? "[redacted]" : redact(v, depth + 1);
+        return out;
+      };
+      const payload = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? redact(req.body) : {};
       const Audit = require("../services/audit");
       try {
-        await Audit.recordStrict(pool, { agencyId: b.agency_id, brokerId: b.id, action: `app.platform${req.path}`.slice(0, 120), payload: req.body || {}, ...Audit.fromReq(req) });
+        await Audit.recordStrict(pool, { agencyId: b.agency_id, brokerId: b.id, action: `app.platform${req.path}`.slice(0, 120), payload, ...Audit.fromReq(req) });
       } catch {
         return res.status(503).json({ error: "audit_unavailable" });
       }
