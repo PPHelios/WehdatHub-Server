@@ -2346,6 +2346,7 @@
     },
     "services/credits.js": {
       "nearLimit": ["db", "params"],
+      "usageByAgency": ["db", "params"],
       "OLD_FLYER_CREDITS": "Number",
       "parsePrices": ["v"],
       "pricesText": ["prices"],
@@ -3801,6 +3802,7 @@
       "hrefOf": ["target"],
       "agencyTags": ["a", "lang"],
       "kpiTiles": ["kpis", "lang"],
+      "burnForecastCard": ["list", "lang"],
       "needsCard": ["needs", "lang"],
       "trendCard": ["trend", "lang"],
       "FILTERS": "Array",
@@ -4536,6 +4538,9 @@
       "staying": ["pool", "now"],
       "sources": ["pool", "now"],
       "lost": ["kept", "rows", "now"],
+      "featureDropoff": ["pool", "now"],
+      "churnReasons": ["pool"],
+      "trialByPlan": ["pool", "now"],
       "load": ["pool", "params"]
     },
     "services/ownerQuality.js": {

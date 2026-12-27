@@ -99,7 +99,7 @@ function placeOfForm(path) {
   if (/\/(payments|credit-requests)\//.test(path)) return { tab: "money" };
   if (/\/problems$/.test(path)) return { tab: "problems" };
   const section = /\/(places|areas)\//.test(path) ? "places" : /\/announce$/.test(path) ? "announce" : /\/(signup|signup\/whatsapp|pay-to|targets|whatsapp-forwarding|app-fixes|photo-sort)$/.test(path) ? "settings"
-    : /\/(credit-\w+|grace-ai|price-reading\/.*)$/.test(path) ? "plans" : /\/agencies$/.test(path) ? "new" : /\/referrals$/.test(path) ? "referrals" : /\/deletions\//.test(path) ? "deletions" : /\/intake(\/|$)/.test(path) ? "leads" : "signups";
+    : /\/(credit-\w+|grace-ai|price-reading\/.*)$/.test(path) ? "plans" : /\/agencies$/.test(path) ? "new" : /\/referrals(\/|$)/.test(path) ? "referrals" : /\/deletions\//.test(path) ? "deletions" : /\/intake(\/|$)/.test(path) ? "leads" : "signups";
   return { tab: "more", section };
 }
 
@@ -155,6 +155,7 @@ function register(web, { pool, page }) {
       return [
         part("needs", async () => Pages.needsCard(await OwnerToday.needs(pool, (await snap).rows), lang)),
         part("numbers", async () => Pages.kpiTiles((await snap).kpis, lang)),
+        part("burn", async () => Pages.burnForecastCard((await Credits.usageByAgency(pool)).filter((a) => a.willRunOut), lang)),
         part("trend", async () => Pages.trendCard(await OwnerMoney.trend(pool, (await snap).kept), lang))
       ];
     },
@@ -563,6 +564,7 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
   web.post("/owner/payments/:id/refund", ownerOnly(async (req, res, lang) => {
     const id = idParam(req);
     const r = id ? await Support.refund(pool, req.session.broker, id) : { error: "not_found" };
+    if (r.error === "gift") return ownerView(req, res, bad(L(lang, "مينفعش تسجّل استرداد لهدية مجانية.", "A free gift cannot be refunded.")), 422, { tab: "money" });
     if (r.error) return notFound(req, res, page);
     return res.redirect(303, `/app/owner/agencies/${r.payment.agency_id}?saved=1#plan-money`);
   }));
@@ -577,8 +579,9 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const p = id ? await Support.receipt(pool, id) : null;
     if (!p) return notFound(req, res, page);
     const rows = [[L(lang, "المرجع", "Reference"), p.reference], [L(lang, "الشركة", "Agency"), p.agency_name], [L(lang, "البيان", "For"), Pages.paymentWhat(p, lang)],
+      ...(p.gift ? [[L(lang, "النوع", "Type"), L(lang, "هدية مجانية", "Free gift")]] : []),
       [L(lang, "المبلغ (ج.م)", "Amount (EGP)"), String(p.received_egp ?? p.amount_egp)], [L(lang, "التاريخ", "Date"), new Date(p.confirmed_at).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" })]];
-    return page(req, res, { title: L(lang, "إيصال دفع", "Payment receipt"), body: html`<section class="ui-card"><h2>${L(lang, "إيصال دفع — وحدات هب", "Payment receipt — Wehdat Hub")}</h2><table>${rows.map(([k, v]) => html`<tr><th>${k}</th><td dir="auto">${v}</td></tr>`)}</table><p class="muted">${L(lang, "ده مش فاتورة ضريبية.", "This is not a tax invoice.")}</p></section>` });
+    return page(req, res, { title: L(lang, "إيصال دفع", "Payment receipt"), body: html`<section class="ui-card stack"><h2>${L(lang, "إيصال دفع — وحدات هب", "Payment receipt — Wehdat Hub")}${p.gift ? html` ${Kit.tag({ text: L(lang, "هدية", "Gift") })}` : ""}</h2><table>${rows.map(([k, v]) => html`<tr><th>${k}</th><td dir="auto">${v}</td></tr>`)}</table><p class="muted">${L(lang, "ده مش فاتورة ضريبية.", "This is not a tax invoice.")}</p><div class="row">${Kit.button({ href: `/app/owner/agencies/${p.agency_id}#plan-money`, variant: "quiet", label: L(lang, "رجوع للشركة", "Back to agency") })}${Kit.button({ type: "button", variant: "main", label: L(lang, "طباعة", "Print"), data: { print: "1" } })}</div></section>` });
   }));
 
   web.post("/owner/agencies/:id/people/:person/sign-out", ownerOnly(async (req, res) => {

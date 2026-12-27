@@ -38,7 +38,7 @@ function register(web, { pool, page }) {
     return page(req, res, {
       title: L(lang, "الأخطاء والرفض", "Failures"),
       nav: "notifications",
-      body: html`${ownerBar(lang, "admin")}
+      body: html`${ownerBar(lang, "problems")}
 ${Kit.pageHeading({ title: L(lang, "الأخطاء والعمليات المرفوضة", "Failed and refused actions"), description: L(lang, `كل عملية فشلت أو اترفضت، بالسبب.`, `Recorded failures and refusals, with their reasons.`) })}
 <form method="get" action="/app/failures" class="ui-card row wrap">
   <label>${L(lang, "من", "From")} <input type="date" name="from" value="${fromDay}"></label>

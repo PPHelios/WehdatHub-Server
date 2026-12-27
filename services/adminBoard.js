@@ -139,17 +139,18 @@ async function computeOverview(pool, since, now) {
 async function computeMoney(pool, since, now) {
   const paid = await paidIn(pool, since);
   const ai = await aiTotals(pool, since);
-  // A month counts when it starts inside the period, and the running month always does: a 30 day view no longer adds two months.
+  // A month counts when it starts inside the period, and the running month always does. Prorate fixed costs for sub-30-day windows.
+  const windowDays = Math.max(1, (now.getTime() - new Date(since).getTime()) / (24 * 3600 * 1000));
   const [fixed] = await rows(pool, "SELECT coalesce(sum(amount_egp), 0)::float AS egp FROM fixed_costs WHERE month <= $2::date AND (month >= $1::timestamptz::date OR month = date_trunc('month', $2::date)::date)", [since, Stages.cairoDay(now)]);
   const [pending] = await rows(pool, "SELECT count(*)::int AS n FROM payments WHERE status = 'pending' AND " + notTest("payments.agency_id"));
-  const fixedEgp = round(fixed.egp);
+  const fixedEgp = round(windowDays < 28 ? fixed.egp * (windowDays / 30) : fixed.egp);
   return {
     paidInEgp: round(paid),
     aiEgp: ai.egp,
     fixedEgp,
     netEgp: round(paid - ai.egp - fixedEgp),
     pendingPayments: pending.n,
-    note: "AI cost is an estimate at the planning dollar rate; fixed costs are the ones entered in the Money tab."
+    note: "AI cost is an estimate at the planning dollar rate; fixed costs are prorated for windows shorter than a month."
   };
 }
 
@@ -158,14 +159,12 @@ async function computeAi(pool, since, now) {
       count(o.*) FILTER (WHERE o.status = 'failed')::int AS failed, coalesce(sum(o.estimated_cost_usd), 0)::float AS usd
     FROM agencies a LEFT JOIN operation_logs o ON o.agency_id = a.id AND o.created_at >= $1 AND o.model_used IS NOT NULL
     WHERE NOT a.is_test GROUP BY a.id, a.name, a.plan ORDER BY usd DESC, a.name`, [since]);
-  const total = await aiTotals(pool, since);
-  const agencies = [];
-  for (const a of perAgency) {
-    // Quota: this month's credits used against the agency's pool (plan + bundles + grants), as the agency sees them.
-    const used = await Credits.usedThisMonth(pool, a.id, { now });
-    const pool_ = await Credits.poolFor(pool, a.id, a.plan, { now });
-    agencies.push({ id: a.id, name: a.name, plan: a.plan, calls: a.calls, failed: a.failed, usd: round(a.usd, 4), egp: round(a.usd * usdToEgp()), sharePct: pct(a.usd, total.usd), quotaUsed: used, quotaTotal: pool_.total, quotaPct: pct(used, pool_.total) });
-  }
+  const [total, usage] = await Promise.all([aiTotals(pool, since), Credits.usageByAgency(pool, { now, includeInactive: true })]);
+  const usageMap = new Map(usage.map((u) => [u.id, u]));
+  const agencies = perAgency.map((a) => {
+    const q = usageMap.get(a.id) || { used: 0, total: 0, pct: 0 };
+    return { id: a.id, name: a.name, plan: a.plan, calls: a.calls, failed: a.failed, usd: round(a.usd, 4), egp: round(a.usd * usdToEgp()), sharePct: pct(a.usd, total.usd), quotaUsed: q.used, quotaTotal: q.total, quotaPct: q.pct };
+  });
   const actions = (await rows(pool, `SELECT operation_type AS action, count(*)::int AS calls, coalesce(sum(estimated_cost_usd), 0)::float AS usd,
       coalesce(sum((metadata->>'cached_input_tokens')::bigint), 0)::float AS cached,
       coalesce(sum(tokens_input) FILTER (WHERE metadata->>'cached_input_tokens' IS NOT NULL), 0)::float AS measured_input

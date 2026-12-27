@@ -86,7 +86,7 @@ async function load(pool, { now = new Date(), rows = null } = {}) {
   const monthStart = Stages.cairoMonthStart(now).toISOString();
   const kept = await months(pool, data, { since: shiftMonth(month, -11), now });
   const since30 = new Date(now.getTime() - 30 * DAY).toISOString();
-  const [line, { rows: [cost] }, pending, { rows: paid }] = await Promise.all([
+  const [line, { rows: [cost] }, pending, { rows: paid }, { rows: [payOps] }] = await Promise.all([
     trend(pool, kept, { now }),
     pool.query(
       `WITH ai AS (
@@ -107,7 +107,18 @@ async function load(pool, { now = new Date(), rows = null } = {}) {
       [since30, monthStart, now.toISOString(), `${month}-01`]
     ),
     Billing.pendingPayments(pool),
-    pool.query(`SELECT agency_id, sum(COALESCE(received_egp, amount_egp))::int AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND ${notTest("payments.agency_id")} GROUP BY 1`, [since30])
+    pool.query(`SELECT agency_id, sum(COALESCE(received_egp, amount_egp))::int AS egp FROM payments WHERE status = 'confirmed' AND confirmed_at >= $1 AND ${notTest("payments.agency_id")} GROUP BY 1`, [since30]),
+    pool.query(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE status = 'confirmed')::int AS confirmed,
+              count(*) FILTER (WHERE status = 'cancelled' AND cancel_reason = 'expired')::int AS expired,
+              count(*) FILTER (WHERE status = 'rejected')::int AS rejected,
+              avg(EXTRACT(EPOCH FROM (confirmed_at - COALESCE(proof_at, created_at))) / 3600.0)
+                FILTER (WHERE status = 'confirmed' AND NOT gift AND confirmed_at IS NOT NULL AND confirmed_at >= COALESCE(proof_at, created_at))::float AS avg_hours
+         FROM payments
+        WHERE created_at >= $1 AND ${notTest("payments.agency_id")}`,
+      [new Date(now.getTime() - 90 * DAY).toISOString()]
+    )
   ]);
   const ai = cost.top;
   const now_ = kept.get(month);
@@ -123,7 +134,20 @@ async function load(pool, { now = new Date(), rows = null } = {}) {
     // The month as the paying plans are worth it, so a yearly payment does not swing it.
     monthlyProfit: sum(now_) - aiEgp - fixedEgp,
     byPlan: value.byPlan.map((p) => ({ ...p, name: { ar: p.name[0], en: p.name[1] } })),
-    costs: ai.map((a) => ({ id: a.id, name: a.name, aiEgp: Math.round(a.usd * usdToEgp()), paidEgp: paidBy.get(a.id) || 0, monthlyEgp: now_.find((x) => x.id === a.id)?.egp || 0 })),
+    costs: ai.map((a) => {
+      const aiCost = Math.round(a.usd * usdToEgp());
+      const paidEgp = paidBy.get(a.id) || 0;
+      return { id: a.id, name: a.name, aiEgp: aiCost, paidEgp, netEgp: paidEgp - aiCost, monthlyEgp: now_.find((x) => x.id === a.id)?.egp || 0 };
+    }),
+    paymentStats: {
+      total: payOps?.total || 0,
+      confirmed: payOps?.confirmed || 0,
+      expired: payOps?.expired || 0,
+      rejected: payOps?.rejected || 0,
+      avgHours: payOps?.avg_hours != null ? Math.round(payOps.avg_hours * 10) / 10 : null,
+      expiredPct: payOps?.total ? Math.round((100 * payOps.expired) / payOps.total) : 0,
+      rejectedPct: payOps?.total ? Math.round((100 * payOps.rejected) / payOps.total) : 0
+    },
     trend: line,
     pending: pending.filter((p) => !p.is_test).map((p) => ({ id: String(p.id), agencyId: p.agency_id, agencyName: p.agency_name, kind: p.kind, plan: p.plan || null, months: p.months, proofRef: p.proof_ref || null, reported: Boolean(p.proof_at), refUsed: Boolean(p.ref_used), hasImage: Boolean(p.has_image), amountEgp: Number(p.amount_egp), reference: p.reference, at: new Date(p.created_at).toISOString() }))
   };
