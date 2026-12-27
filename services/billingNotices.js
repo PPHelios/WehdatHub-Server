@@ -247,8 +247,7 @@ async function restored(pool, { payment, agency }, { now = new Date() } = {}) {
  */
 async function warnUnits(pool, { now = new Date() } = {}) {
   let sent = 0;
-  const { rows } = await pool.query("SELECT id FROM agencies WHERE approval = 'approved'");
-  for (const { id } of rows) {
+  for (const id of await Billing.agenciesNearCap(pool)) {
     const st = await Billing.unitStatus(pool, id, { now });
     if (!st.level) continue;
     sent += await toManagers(pool, id, {

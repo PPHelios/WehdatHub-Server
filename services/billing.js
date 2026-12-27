@@ -341,6 +341,16 @@ function unitLevel({ used, limit }) {
   return out;
 }
 
+/** Approved agencies with enough units to reach a warning on the smallest plan, in one query. */
+async function agenciesNearCap(db) {
+  const floor = Math.ceil((Math.min(...Plans.ALL.map((p) => p.units)) * UNIT_HINT_LEVELS[0]) / 100);
+  const { rows } = await db.query(
+    "SELECT a.id FROM agencies a JOIN listings ON listings.agency_id = a.id WHERE " + Vis.allUnits() + " AND a.approval = 'approved' AND listings.status IN ('active', 'archived', 'sold') GROUP BY a.id HAVING count(*) >= $1",
+    [floor]
+  );
+  return rows.map((r) => r.id);
+}
+
 /** The agency's unit use for the banners: { used, limit, plan, level } (level: see unitLevel). */
 async function unitStatus(db, agencyId, { now = new Date() } = {}) {
   const c = await unitCapacity(db, agencyId, { adding: 0, now });
@@ -1428,7 +1438,7 @@ module.exports = { voidPayment, undoable, CLOSED_SQL,
   seatAvailable,
   planLimits,
   unitCapacity,
-  unitStatus,
+  unitStatus, agenciesNearCap,
   unitLevel,
   UNIT_HINT_LEVELS,
   getSetting,

@@ -2146,6 +2146,7 @@
       "planLimits": [],
       "unitCapacity": ["db", "agencyId", "params"],
       "unitStatus": ["db", "agencyId", "params"],
+      "agenciesNearCap": ["db"],
       "unitLevel": ["params"],
       "UNIT_HINT_LEVELS": "Array",
       "getSetting": ["db", "key", "fallback"],

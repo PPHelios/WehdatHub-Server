@@ -85,9 +85,16 @@ function mountAppFixes(app, { pool }) {
     next();
   }, serve("admin"));
 
-  app.use("/app-fixes", async (_req, res, next) => {
+  app.use("/app-fixes", async (req, res, next) => {
     try {
-      if ((await switchState(pool)).mode === "off") return res.sendStatus(404);
+      const state = await switchState(pool);
+      if (state.mode === "off") return res.sendStatus(404);
+      // Pilot phones only: the phone must show who it is (the app sends its sign-in with the update check).
+      if (state.mode === "list") {
+        const token = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(String(req.get("authorization") || ""))?.[1];
+        const session = token ? await require("../lib/webAuth").getSession(pool, token) : null;
+        if (!PilotSwitch.covers(state, session?.broker?.phone_normalized || null)) return res.sendStatus(404);
+      }
       next();
     } catch (err) {
       next(err);
