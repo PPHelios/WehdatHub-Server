@@ -6,6 +6,7 @@
 const Notifications = require("../lib/notifications");
 const ErrorReports = require("../lib/errorReports");
 const Email = require("../lib/email");
+const Links = require("../lib/links");
 const TG = require("../lib/telegram");
 const Billing = require("./billing");
 const Plans = require("../domain/plans");
@@ -25,7 +26,7 @@ async function toManagers(pool, agencyId, { dedupeKey, title, body, url = "/app/
       await Notifications.notifyBroker(pool, m, { kind: "manager_alert", dedupeKey, title: t, body: b, url, now });
     }
     if (ch.email && m.email) {
-      const fullUrl = url ? require("../config").publicUrl(url) : require("../config").publicUrl("/app/billing");
+      const fullUrl = Links.appUrl(url ? url.replace(/^\/app\/?/, "") : "billing");
       const text = [t, b, fullUrl].filter(Boolean).join("\n\n");
       Email.send({ to: m.email, subject: t, text }).catch(() => {});
     }
