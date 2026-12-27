@@ -84,7 +84,7 @@ function installPage(lang, { android, ios, ref, platform, tiers, ch }) {
       ${Kit.button({ href: "/app/login?next=%2Fapp%2Fbilling", variant: "quiet", label: L(lang, "تسجيل الدخول", "Sign in") })}
     </div>`
       : ""}
-    ${Kit.notice({ tone: "info", text: html`<strong data-web-price>${L(lang, "أفضل سعر مباشرة من الموقع (من غير رسوم المتاجر).", "Best price directly on web (no app store fees).")}</strong> ${L(lang, "جرّب في التطبيق، ولما تحب تشترك ادفع من حسابك على wehdathub.com.", "Try it in the app, then subscribe from your account on wehdathub.com.")}` })}
+    ${Kit.notice({ tone: "info", text: html`<strong data-web-price>${L(lang, "أفضل سعر مباشرة من الموقع (من غير رسوم المتاجر).", "Best price directly on web (no app store fees).")}</strong> ${L(lang, "جرّب في التطبيق، ولما تحب تشترك ادفع من حسابك على الموقع.", "Try it in the app, then subscribe from your account on this website.")}` })}
     ${ref ? html`<p data-copy-scope>${icon("gift", 16)} ${L(lang, "كود الدعوة بتاعك:", "Your invite code:")} <b dir="ltr" data-copy-src>${ref}</b> ${Kit.button({ type: "button", variant: "quiet", size: "sm", label: L(lang, "انسخ", "Copy"), data: { copy: "self" } })} ${L(lang, "الصقه وإنت بتسجل في التطبيق.", "Paste it when you sign up in the app.")}</p>` : ""}
   </div>
   ${openTiers.length ? html`<div class="ui-grid" data-trial-tiers>${openTiers.map(([key, tier]) => trialTierCard(lang, key, tier))}</div>` : ""}

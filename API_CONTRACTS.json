@@ -3473,6 +3473,10 @@
       "SHARED": "Array",
       "DIR": "String"
     },
+    "web/appBare.js": {
+      "fromApp": ["req"],
+      "bare": ["page"]
+    },
     "web/assets.js": {
       "LANDING_PAGES": "Array",
       "LANDING_SCREENS": "Array",
