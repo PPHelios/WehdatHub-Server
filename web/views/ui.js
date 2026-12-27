@@ -18,8 +18,8 @@ function kpi({ label, value, delta = "", tone = "" }) {
 
 const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => html` data-${k}="${v}"`);
 /** One figure that opens the list behind it. `change` (with `tone` good|bad|warn and a `glyph` that says the same without colour) and `note` are optional lines under it. */
-function metricTile({ href, label, value, change = "", tone = "", glyph = "", note = "", data = {} }) {
-  return html`<a class="ui-metric-link" href="${href}"${dataAttrs(data)}><div class="ui-kpi" data-figure><span class="ui-kpi-label">${label}</span><strong class="ui-kpi-val">${value}</strong>${change ? html`<span class="ui-delta${tone ? ` ${tone}` : ""}">${glyph ? icon(glyph, 14) : ""}${change}</span>` : ""}${note ? html`<span class="ui-kpi-note">${note}</span>` : ""}</div></a>`;
+function metricTile({ href, label, value, change = "", tone = "", glyph = "", note = "", progress = null, data = {} }) {
+  return html`<a class="ui-metric-link" href="${href}"${dataAttrs(data)}><div class="ui-kpi" data-figure><span class="ui-kpi-label">${label}</span><strong class="ui-kpi-val">${value}</strong>${change ? html`<span class="ui-delta${tone ? ` ${tone}` : ""}">${glyph ? icon(glyph, 14) : ""}${change}</span>` : ""}${note ? html`<span class="ui-kpi-note">${note}</span>` : ""}${progress === null ? "" : html`<progress max="100" value="${progress}" aria-label="${progress}%"></progress>`}</div></a>`;
 }
 /** A switch between sibling pages: items [[href, label, current?, data?], …]; `current` is an href, or each item says. data = {hook: value} on the nav. */
 function seg(label, items, current, { data = {} } = {}) {

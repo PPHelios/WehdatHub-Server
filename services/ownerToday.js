@@ -37,15 +37,18 @@ const KPIS = {
 
 const web = (path) => ({ screen: "web", path });
 const NEED_TARGETS = {
+  maintenance: web("/app/owner?tab=more&section=settings"),
   payments: { screen: "money" },
   creditRequests: web("/app/owner?tab=money"),
-  endingSoon: { screen: "agencies", filter: "trial" },
+  endingSoon: { screen: "agencies", filter: "ending" },
   lapsed: { screen: "agencies", filter: "lapsed" },
+  quota: { screen: "agencies", filter: "low_credits" },
   aiHigh: { screen: "money" },
   signups: web("/app/owner?tab=more&section=signups"),
   deletions: web("/app/owner?tab=more&section=deletions"),
   dormant: { screen: "agencies", filter: "quiet" },
   newErrors: { screen: "problems", filter: "error" },
+  backup: web("/app/owner?tab=more&section=settings"),
   failedJobs: web("/app/owner?tab=quality"),
   stuck: { screen: "quality" },
   fbDown: web("/app/owner?tab=more&section=leads"),
@@ -180,7 +183,9 @@ async function needs(pool, rows, { now = new Date() } = {}) {
   const usd = new Map(ai.map((a) => [a.id, a.usd]));
   const out = await Needs.collect(pool, {
     now, period: Period.parse(undefined, now), agencies: rows.map((r) => r.record), ai: rows.filter((r) => !r.isTest).map((r) => ({ id: r.id, usd: usd.get(r.id) || 0, lastActive: r.lastSeen })),
-    trials, lapsed, signups, payments, credits: { requests, fx }, intakes, delivery, jobs
+    trials, lapsed, signups, payments, credits: { requests, fx }, intakes, delivery, jobs,
+    worth: new Map(rows.filter((r) => r.monthlyEgp > 0).map((r) => [r.id, r.monthlyEgp])),
+    listed: await Insight.list(pool, { data: rows, now }).then(({ counts }) => ({ endingSoon: counts.ending, lapsed: counts.lapsed, dormant: counts.quiet }))
   });
   return out.rows.map((r) => ({ ...r, target: NEED_TARGETS[r.id] }));
 }

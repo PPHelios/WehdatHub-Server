@@ -49,10 +49,11 @@ function mountWeb(app, { pool, config }) {
   const page = (req, res, opts, status = 200) => {
     const s = req.session;
     const lang = opts.lang || (s ? (s.broker.preferred_lang === "en" ? "en" : "ar") : req.lang === "en" ? "en" : "ar");
+    const out = solo(s, lang, withCsrf(layout({ assets: assets.url, broker: s?.broker || null, csrf: s?.csrf || null, unread: s?.unread || 0, aiOff: s?.aiOff || [], planBanner: s?.planBanner || null, path: String(req.originalUrl || ""), ...opts, lang }), s?.csrf));
     return res
       .status(status)
       .type("html")
-      .send(solo(s, lang, withCsrf(layout({ assets: assets.url, broker: s?.broker || null, csrf: s?.csrf || null, unread: s?.unread || 0, aiOff: s?.aiOff || [], planBanner: s?.planBanner || null, path: String(req.originalUrl || ""), ...opts, lang }), s?.csrf)));
+      .send(opts.appBare ? require("./appBare").bare(out) : out);
   };
   // Behind the reverse proxy, req.ip is the client from X-Forwarded-For (rate limits); only that many hops are trusted.
   if (config.trustProxyHops > 0) app.set("trust proxy", config.trustProxyHops);
@@ -103,6 +104,8 @@ function mountWeb(app, { pool, config }) {
   const pages = require("./routes");
   web.use(Session.loadSession(pool));
   web.use(Audit.withClient);
+  web.use(require("../services/platformSwitches").pause(pool, require("../services/dashboards").isOwner, (_req, res, message) =>
+    res.status(503).type("html").send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wehdat Hub</title><p dir="auto" style="font:18px system-ui;margin:20vh auto;max-width:30em;padding:0 1em;text-align:center">${String(message).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</p>`)));
   // P7: ?lang=ar|en on any page switches the language: a cookie before sign-in, the broker's preferred_lang after.
   web.use(async (req, res, next) => {
     try {

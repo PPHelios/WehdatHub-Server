@@ -188,8 +188,43 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     if (!req.session) return res.status(401).json({ error: "unauthorized" });
     const who = req.session.broker.test_real || req.session.broker;
     const ended = await WebAuth.revokeAllSessions(pool, who.id);
+    await require("../services/mobileBiometric").revokeAll(pool, who.id);
     logOperation(pool, { agency_id: who.agency_id, broker_id: who.id, operation_type: "api_logout_all" });
     return res.json({ ok: true, sessions: ended });
+  });
+
+  // Mobile biometric re-sign-in: enroll on an active session, sign back in with no code, revoke anytime.
+  api.post("/auth/biometric/register", async (req, res) => {
+    if (!req.session) return res.status(401).json({ error: "unauthorized" });
+    const who = req.session.broker.test_real || req.session.broker;
+    const MobileBiometric = require("../services/mobileBiometric");
+    const r = await MobileBiometric.register(pool, who, { deviceLabel: req.body?.deviceLabel });
+    logOperation(pool, { agency_id: who.agency_id, broker_id: who.id, operation_type: "api_biometric_register", metadata: { ip: req.ip } });
+    return res.json({ ok: true, biometricToken: r.biometricToken, expiresAt: r.expiresAt, brokerName: who.name });
+  });
+
+  api.post("/auth/biometric/login", async (req, res) => {
+    if (!(await confirmGate(req, res))) return undefined;
+    const MobileBiometric = require("../services/mobileBiometric");
+    const r = await MobileBiometric.verify(pool, req.body?.biometricToken);
+    if (!r) {
+      logOperation(pool, { operation_type: "api_login_biometric", status: "failed", metadata: { ip: req.ip } });
+      return res.status(401).json({ error: "biometric_invalid" });
+    }
+    return openSession(req, res, r.broker, "api_login_biometric");
+  });
+
+  api.post("/auth/biometric/revoke", async (req, res) => {
+    const MobileBiometric = require("../services/mobileBiometric");
+    const token = req.body?.biometricToken;
+    if (token) {
+      const who = req.session ? req.session.broker.test_real || req.session.broker : null;
+      await MobileBiometric.revoke(pool, token, who ? who.id : null);
+    } else if (req.session) {
+      const who = req.session.broker.test_real || req.session.broker;
+      await MobileBiometric.revokeAll(pool, who.id);
+    }
+    return res.json({ ok: true });
   });
 
   // The language button in the app: the same preferred_lang the website switch and the bot command change.
@@ -271,6 +306,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const broker = req.session.broker.test_real || req.session.broker;
     if (!TestRole.canSwitch(broker)) return res.status(403).json({ error: "forbidden" });
     const user = String(req.body?.user || "");
+    if (user !== "me" && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(user)) return res.status(422).json({ error: "invalid" });
     TestRole.setActing(req.token, user === "me" ? null : user);
     return res.json({ ok: true });
   });

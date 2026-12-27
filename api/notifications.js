@@ -2,6 +2,7 @@
 // (lib/notifications.js), so a notification deleted or read in one place is gone or read in the other.
 "use strict";
 
+const { forIphone } = require("../lib/channels/apppush");
 const Notifications = require("../lib/notifications");
 const Authz = require("../lib/authz");
 const RateLimit = require("../lib/rateLimit");
@@ -24,7 +25,7 @@ function register(api, { pool }) {
     const manager = Authz.isManager(broker);
     return res.json({
       items: rows.map((r) => ({
-        id: r.id, kind: r.kind, title: r.title, body: r.body, url: r.url, created_at: r.created_at, read: Boolean(r.read_at),
+        id: r.id, kind: r.kind, title: r.title, body: req.get("x-app-platform") === "ios" ? forIphone(r.body) : r.body, url: r.url, created_at: r.created_at, read: Boolean(r.read_at),
         followUpRef: r.follow_up_ref ? refLabel(r.follow_up_ref) : null,
         targetViewingId: r.target_viewing_id || null,
         targetEventId: r.target_event_id || null,

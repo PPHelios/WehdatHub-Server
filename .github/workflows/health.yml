@@ -19,6 +19,11 @@ jobs:
             [ "$i" -lt 3 ] && sleep 60
           done
           echo "down"; exit 1
+      - name: Ask whether the scheduled jobs still run
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://wehdathub.com/health/jobs || true)
+          # 404: the live site does not have this check yet.
+          if [ "$code" = "503" ]; then echo "jobs stopped"; exit 1; fi
       - name: Tell Telegram
         if: failure()
         env:

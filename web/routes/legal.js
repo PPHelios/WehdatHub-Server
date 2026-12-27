@@ -17,6 +17,7 @@ const { html, layout } = require("../html");
 // (Privacy 2, Terms 1 and 22); Egyptian law governs (Terms 10, Privacy 1).
 // TO CONFIRM with a lawyer: the operator wording and a postal address (none is given), the cross-border transfer
 // wording under Egyptian Law 151/2020, and the deletion timings (Privacy 9).
+const AppBare = require("../appBare");
 const CONTACT = require("../../config").getConfig().supportEmail;
 const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
 
@@ -172,8 +173,8 @@ const PRIVACY = {
     },
     {
       h: ["٦. مزودو الخدمة", "6. Service Providers"],
-      ar: ["نشارك البيانات فقط مع فئات مزودي الخدمة اللازمة لتشغيل المنصة:", "مزودو الاستضافة السحابية وقواعد البيانات: لتشغيل المنصة وتخزين بياناتها.", "مزودو التخزين السحابي للملفات والنسخ الاحتياطية: لحفظ الصور والملفات وملفات الخريطة والنسخ الاحتياطية.", "مزودو الخرائط وعرض المواقع: لعرض الخريطة وتحديد مواقع المشروعات.", "مزودو معالجة الذكاء الاصطناعي: لتحويل النصوص والرسائل الصوتية إلى مسودات منظمة (انظر القسم ٥).", "مزودو الإشعارات وتقارير الأعطال والتشخيص: لإرسال التنبيهات، ومراقبة الأعطال، وتحسين الأداء.", "قياس تنزيل التطبيق والتسجيل: يرسل تطبيق الهاتف أحداث تثبيت التطبيق وفتحه وإتمام التسجيل، مع بيانات الجهاز والتطبيق (مثل عنوان IP)، لقياس إعلاناتنا. لا نرسل اسمك ولا رقم هاتفك ولا بريدك، ولا يجمع التطبيق معرّف الإعلانات.", "قنوات الرسائل والأتمتة الاختيارية: مثل واتساب وتيليجرام ونماذج الإعلانات على منصات التواصل أو أدوات الأتمتة، وذلك فقط إذا اختارت الشركة ربطها أو تفعيلها.", "متاجر التطبيقات: Google Play وApple App Store لتنزيل التطبيق وتحديثه، وفق سياسات الخصوصية الخاصة بهما."],
-      en: ["We share data only with categories of service providers required to operate the Platform:", "Cloud hosting and database providers: to run the Platform and store its data.", "Cloud file storage and backup providers: to store photos, files, map assets and backups.", "Mapping and location display providers: to show the map and place projects on it.", "AI processing providers: to turn text and voice notes into structured drafts (see section 5).", "Notification, crash reporting and diagnostics providers: to deliver alerts, track crashes and monitor performance.", "App install and sign-up measurement: the mobile app sends app install, app open and sign-up completed events, with device and app information (such as IP address), to measure our ads. We do not send your name, phone number or email, and the app does not collect the advertising ID.", "Optional third-party messaging and automation channels: such as WhatsApp, Telegram, social media lead forms or automation tools, only if the Agency chooses to connect or enable them.", "App stores: Google Play and the Apple App Store, to download and update the app, under their own privacy policies."]
+      ar: ["نشارك البيانات فقط مع فئات مزودي الخدمة اللازمة لتشغيل المنصة:", "مزودو الاستضافة السحابية وقواعد البيانات: لتشغيل المنصة وتخزين بياناتها.", "مزودو التخزين السحابي للملفات والنسخ الاحتياطية: لحفظ الصور والملفات وملفات الخريطة والنسخ الاحتياطية.", "مزودو الخرائط وعرض المواقع: لعرض الخريطة وتحديد مواقع المشروعات.", "مزودو معالجة الذكاء الاصطناعي: لتحويل النصوص والرسائل الصوتية إلى مسودات منظمة (انظر القسم ٥).", "مزودو الإشعارات وتقارير الأعطال والتشخيص: لإرسال التنبيهات، ومراقبة الأعطال، وتحسين الأداء.", "قياس تنزيل التطبيق والتسجيل: أداة Meta (فيسبوك) في تطبيق الهاتف ترسل إلى Meta أحداث تثبيت التطبيق وفتحه وإتمام التسجيل، مع بيانات الجهاز والتطبيق (مثل عنوان IP)، لقياس إعلاناتنا. لا نرسل اسمك ولا رقم هاتفك ولا بريدك، ولا يجمع التطبيق معرّف الإعلانات.", "قنوات الرسائل والأتمتة الاختيارية: مثل واتساب وتيليجرام ونماذج الإعلانات على منصات التواصل أو أدوات الأتمتة، وذلك فقط إذا اختارت الشركة ربطها أو تفعيلها.", "متاجر التطبيقات: Google Play وApple App Store لتنزيل التطبيق وتحديثه، وفق سياسات الخصوصية الخاصة بهما."],
+      en: ["We share data only with categories of service providers required to operate the Platform:", "Cloud hosting and database providers: to run the Platform and store its data.", "Cloud file storage and backup providers: to store photos, files, map assets and backups.", "Mapping and location display providers: to show the map and place projects on it.", "AI processing providers: to turn text and voice notes into structured drafts (see section 5).", "Notification, crash reporting and diagnostics providers: to deliver alerts, track crashes and monitor performance.", "App install and sign-up measurement: the Meta (Facebook) SDK in the mobile app sends Meta app install, app open and sign-up completed events, with device and app information (such as IP address), to measure our ads. We do not send your name, phone number or email, and the app does not collect the advertising ID.", "Optional third-party messaging and automation channels: such as WhatsApp, Telegram, social media lead forms or automation tools, only if the Agency chooses to connect or enable them.", "App stores: Google Play and the Apple App Store, to download and update the app, under their own privacy policies."]
     },
     {
       h: ["٧. الأمان ونقل البيانات عبر الحدود", "7. Security and Cross-Border Data Transfer"],
@@ -246,12 +247,10 @@ function mountLegal(app, { assets }) {
   const serve = (doc) => (req, res) => {
     const lang = req.query.lang === "en" ? "en" : "ar";
     const other = lang === "en" ? "ar" : "en";
-    res.set("Cache-Control", "public, max-age=3600");
-    return res
-      .status(200)
-      .type("html")
-      .send(
-        String(
+    // From the phone app the page has no way to the price list (web/appBare.js).
+    const fromApp = AppBare.fromApp(req);
+    res.set("Cache-Control", fromApp ? "private, no-store" : "public, max-age=3600");
+    const out = String(
           layout({
             assets: assets.url,
             lang,
@@ -262,8 +261,8 @@ function mountLegal(app, { assets }) {
             head: html`${searchHead(doc.path, lang, T(lang, doc.description))}<script defer src="${assets.url("landing/tags.js")}"></script>`,
             body: pageBody(doc, lang, other)
           })
-        )
-      );
+        );
+    return res.status(200).type("html").send(fromApp ? AppBare.bare(out) : out);
   };
   app.get("/privacy", publicSecurityHeaders, serve(PRIVACY));
   app.get("/terms", publicSecurityHeaders, serve(TERMS));

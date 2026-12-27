@@ -334,4 +334,11 @@ async function purgeOld(pool, { now = new Date() } = {}) {
   return { waIntakePurged: r.rowCount };
 }
 
-module.exports = { receive, run, sweep, sweepJob, purgeOld, group, contentOf, switchState, setSwitch, numberFor, mayImport, UNITS_PER_FORWARD };
+/** Cancels pending debounce timers (sweepJob picks rows up after restart) and waits for running batches to finish. */
+async function drain() {
+  for (const { timer } of timers.values()) clearTimeout(timer);
+  timers.clear();
+  await Promise.allSettled([...running.values()]);
+}
+
+module.exports = { receive, run, sweep, sweepJob, purgeOld, group, contentOf, switchState, setSwitch, numberFor, mayImport, drain, UNITS_PER_FORWARD };

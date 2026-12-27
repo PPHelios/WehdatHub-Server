@@ -170,7 +170,7 @@ test("money: what moved since last month, and only confirmed plan money makes th
   expect(m.aiEgp).toBe(2 * usdToEgp());
   expect(m.fixedEgp).toBe(500);
   expect(m.profit).toBe(m.collected - m.aiEgp - 500);
-  expect(m.costs).toEqual([{ id: kept.id, name: "Same", aiEgp: 3 * usdToEgp(), paidEgp: 199 }]);
+  expect(m.costs).toEqual([{ id: kept.id, name: "Same", aiEgp: 3 * usdToEgp(), paidEgp: 199, monthlyEgp: 199 }]);
   expect(m.pending.map((p) => [p.agencyName, p.amountEgp, typeof p.id])).toEqual([["Same", 199, "string"]]);
   expect(m.trend).toHaveLength(12);
   expect(m.trend.at(-2)).toEqual({ month: "2026-10", collected: 199 + 199, monthly: 1196 });
@@ -178,7 +178,7 @@ test("money: what moved since last month, and only confirmed plan money makes th
   expect(m.byPlan.find((p) => p.id === "solo")).toEqual({ id: "solo", name: { ar: "سولو", en: "Solo" }, count: 2, egp: 398 });
 
   const g = await Growth.load(h.pool, { now: NOW });
-  expect(g.lost).toEqual([{ id: gone.id, name: "Gone", month: "2026-11", egp: 199, lastSeen: null }]);
+  expect(g.lost).toEqual([{ id: gone.id, name: "Gone", month: "2026-11", egp: 199, lastSeen: null, reason: null }]);
 });
 
 test("the monthly job keeps who pays now, in Cairo's month, and drops who stopped", async () => {
@@ -219,7 +219,7 @@ test("the agency list: filters, counts, order, and a test agency only under all 
     id: ok.id, name: "Alpha Fine", plan: "solo", source: "paid", until: new Date(later(20)).toISOString(), monthlyEgp: 150, brokers: 1, activeWeek: 1, units: 0, leads30: 0,
     lastSeen: ago(0), health: "good", reasons: [], canExtend: true, nextPlan: null, nextPlanFrom: null, isTest: false, suspended: false, signupSource: "google"
   });
-  expect(all.counts).toEqual({ all: 5, paying: 2, trial: 0, risk: 1, quiet: 1, new: 0, lost: 1, lapsed: 1, test: 2, suspended: 0, people_errors: 0, active: 1 });
+  expect(all.counts).toEqual({ all: 5, paying: 2, trial: 0, ending: 0, risk: 1, quiet: 1, new: 0, lost: 1, lapsed: 1, test: 2, suspended: 0, people_errors: 0, active: 1 });
   expect((await Insight.list(h.pool, { filter: "lost", now: NOW })).items.map((r) => r.name)).toEqual(["Lost Co"]);
   expect((await Insight.list(h.pool, { filter: "test", now: NOW })).items.every((r) => r.isTest && r.health === "none")).toBe(true);
   expect((await Insight.list(h.pool, { q: "alpha f", now: NOW })).items.map((r) => r.name)).toEqual(["Alpha Fine"]);
@@ -327,7 +327,7 @@ test("the inbox and the older owner numbers leave the test agency out", async ()
   }
   const { rows } = await Today.snapshot(h.pool, { now: NOW });
   const inbox = await Today.needs(h.pool, rows, { now: NOW });
-  expect(inbox.find((n) => n.id === "payments")).toEqual({ id: "payments", count: 1, target: { screen: "money" } });
+  expect(inbox.find((n) => n.id === "payments")).toEqual({ id: "payments", count: 1, target: { screen: "money" }, oldestAt: expect.any(String) });
   expect(inbox.find((n) => n.id === "newErrors")).toEqual({ id: "newErrors", count: 1, target: { screen: "problems", filter: "error" } });
   expect(Object.keys(Today.NEED_TARGETS)).toEqual(Needs.ORDER);
   expect(Overview.monthlyValue(rows.map((r) => r.record)).paying).toBe(1);

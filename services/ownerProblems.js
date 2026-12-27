@@ -88,7 +88,7 @@ async function list(pool, { state = "open", kind = null, agencyId = null, limit 
 }
 
 /** Closes (fixed, ignored) or opens a problem again: { ok } or { error: invalid|not_found }. Logged with the owner's other actions. */
-async function setState(pool, owner, { key, state } = {}) {
+async function setState(pool, owner, { key, state, reply = "" } = {}) {
   const m = String(key ?? "").match(/^([er]):(.{1,210})$/);
   if (!STATES.includes(state)) return { error: "invalid", field: "state" };
   if (!m || (m[1] === "r" && !/^\d{1,15}$/.test(m[2]))) return { error: "invalid", field: "key" };
@@ -110,6 +110,13 @@ async function setState(pool, owner, { key, state } = {}) {
     }
     return { ok: true };
   });
+  // A user's report closed with an answer: the person who sent it is told.
+  const answer = String(reply || "").trim().slice(0, 500);
+  if (out.ok && answer && m[1] === "r" && state !== "open") {
+    const { rows } = await pool.query("SELECT b.* FROM error_events e JOIN brokers b ON b.id = e.broker_id WHERE e.id = $1::bigint AND b.is_active", [m[2]]);
+    if (rows[0]) await require("../lib/notifications").notifyBroker(pool, rows[0], { kind: "system_alert", dedupeKey: `report_reply:${m[2]}`, title: rows[0].preferred_lang === "en" ? "About your report" : "بخصوص بلاغك", body: answer, url: "/app/notifications" })
+      .catch((e) => console.warn("Report reply failed:", e.message));
+  }
   if (out.ok) logOperation(pool, { agency_id: null, broker_id: owner.id, operation_type: "owner_problem", status: "success", metadata: { key: name, state } });
   return out;
 }

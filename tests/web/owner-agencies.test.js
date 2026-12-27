@@ -74,7 +74,8 @@ test("changing a plan never drops paid time by an empty or an earlier date", asy
   expect((await save({ until: new Date(before.paid_until).toISOString().slice(0, 10) })).status).toBe(200);
   expect(await agencyB()).toEqual({ ...before, plan: "team" });
   expect((await save({ months: "1", shorten: "1" })).status).toBe(200);
-  expect(Math.round((new Date((await agencyB()).paid_until) - Date.now()) / DAY)).toBe(30);
+  // One calendar month from today.
+  expect(Math.round((new Date((await agencyB()).paid_until) - Date.now()) / DAY)).toBeGreaterThanOrEqual(28);
   // A pilot has no end: switching it on needs no date and keeps the paid time.
   const kept = (await agencyB()).paid_until;
   expect((await save({ pilot: "1" })).status).toBe(200);

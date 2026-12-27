@@ -12,9 +12,11 @@ const { withTransaction, logOperation } = require("../lib/db");
 const Vis = require("../lib/visibility");
 
 const DAY = 86400000;
-const ACTIONS = ["owner_plan", "owner_extend", "owner_deletion", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_price_lock", "owner_prices", "owner_bundles", "owner_extra_seats", "owner_analytics", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
+const ACTIONS = ["owner_plan", "owner_extend", "owner_deletion", "owner_suspend", "owner_resume", "owner_announcement", "owner_founding", "owner_price_lock", "owner_prices", "owner_bundles", "owner_extra_seats", "owner_analytics", "owner_undo_payment", "owner_test_mark", "owner_signup_source", "owner_problem", "owner_targets"];
 // The first agencies on the Founding Partner list (flag set here; the extras are operational: no setup fee, migration help).
 const FOUNDING_MAX = 20;
+// Why an agency stopped, as the owner heard it.
+const LEAVE_REASONS = ["price", "missing_feature", "hard_to_use", "not_using", "other_tool", "closed_business", "other"];
 
 /** Every approved or pending agency with its plan in force and its size. guided_pilot: a 14-day pilot the owner made (services/agencyCreate.js pilot14), nothing paid. */
 async function list(db, { now = new Date() } = {}) {
@@ -23,7 +25,7 @@ async function list(db, { now = new Date() } = {}) {
             COALESCE(a.signup_source, CASE WHEN a.referred_by IS NOT NULL THEN 'referral' END) AS signup_source,
             (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot, a.locked_prices IS NOT NULL AS price_locked, a.next_plan, a.next_plan_from, ${Billing.CLOSED_SQL} AS closed,
             (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift ORDER BY (p.detail->>'extended' IS NOT NULL AND p.months < 6), p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months,
-            pay.amount_egp AS paid_egp, pay.months AS paid_months,
+            pay.amount_egp AS paid_egp, pay.months AS paid_months, pay.plan AS paid_plan, a.leave_reason,
             (SELECT COALESCE(sum((u.detail->>'toPerMonth')::numeric - (u.detail->>'fromPerMonth')::numeric), 0)::float FROM payments u
               WHERE u.agency_id = a.id AND u.kind = 'upgrade' AND u.status = 'confirmed' AND u.confirmed_at > pay.confirmed_at) AS upgrade_egp,
             (SELECT min(p.created_at) FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'pending') AS pending_plan_at,
@@ -34,7 +36,7 @@ async function list(db, { now = new Date() } = {}) {
             (SELECT max(o.created_at) FROM operation_logs o WHERE o.agency_id = a.id) AS last_seen
        FROM agencies a
        -- The plan payment behind the running period; one from before periods were kept, else the latest.
-       LEFT JOIN LATERAL (SELECT COALESCE(p.received_egp, p.amount_egp) AS amount_egp, p.months, p.confirmed_at FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed'
+       LEFT JOIN LATERAL (SELECT COALESCE(p.received_egp, p.amount_egp) AS amount_egp, p.months, p.confirmed_at, p.plan FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed'
                            ORDER BY (p.period_start <= $1::timestamptz AND p.period_end > $1::timestamptz) IS TRUE DESC, p.period_end IS NULL DESC, p.confirmed_at DESC NULLS LAST LIMIT 1) pay ON true
       WHERE a.approval <> 'rejected' ORDER BY a.name, a.id`,
     [now.toISOString()]
@@ -52,6 +54,27 @@ async function get(db, agencyId, { now = new Date() } = {}) {
     Billing.paymentsOf(db, agencyId, { limit: 10 })
   ]);
   return { ...a, team: brokers, payments };
+}
+
+/** The same day n calendar months later, or that month's last day when it is shorter. */
+function addMonths(date, n) {
+  const d = new Date(date);
+  d.setUTCMonth(d.getUTCMonth() + n, 1);
+  d.setUTCDate(Math.min(new Date(date).getUTCDate(), new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return d;
+}
+
+/** Undo a payment confirmed by mistake (services/billing.js voidPayment), kept in the action log. */
+async function undoPayment(pool, owner, id) {
+  const out = await Billing.voidPayment(pool, id);
+  if (out.ok) logOperation(pool, { agency_id: out.payment.agency_id, broker_id: owner.id, operation_type: "owner_undo_payment", status: "success", metadata: { reference: out.payment.reference, amount_egp: out.payment.amount_egp } });
+  return out;
+}
+
+async function setLeaveReason(pool, owner, agencyId, reason) {
+  if (reason !== null && !LEAVE_REASONS.includes(reason)) return { error: "invalid", field: "reason" };
+  const { rowCount } = await pool.query("UPDATE agencies SET leave_reason = $2, updated_at = now() WHERE id = $1", [agencyId, reason]);
+  return rowCount ? { ok: true } : { error: "not_found" };
 }
 
 /**
@@ -78,7 +101,7 @@ async function setPlan(db, owner, agencyId, { plan, months = null, until = null,
   } else if (typedMonths) {
     const m = Number(months);
     if (!Number.isInteger(m) || m < 0 || m > 36) return { error: "invalid", field: "months" };
-    paidUntil = m === 0 ? null : new Date(now.getTime() + m * 30 * DAY);
+    paidUntil = m === 0 ? null : addMonths(now, m);
   } else if (pilot === true) {
     paidUntil = current;
   } else return { error: "invalid", field: "until" };
@@ -199,11 +222,13 @@ async function resume(pool, owner, agencyId) {
 }
 
 /** An announcement to every active manager (inbox, plus Telegram/WhatsApp by their settings). */
-async function announce(pool, owner, { title, body = "", now = new Date() } = {}) {
+async function announce(pool, owner, { title, body = "", agencyId = null, now = new Date() } = {}) {
   const t = String(title || "").trim().slice(0, 120);
   if (!t) return { error: "invalid", field: "title" };
   const b = String(body || "").trim().slice(0, 600);
-  const { rows: agencies } = await pool.query("SELECT id FROM agencies WHERE approval = 'approved'");
+  // One agency's managers when the owner picked one, else every approved agency's.
+  const { rows: agencies } = await pool.query("SELECT id FROM agencies WHERE approval = 'approved' AND (id = $1 OR ($1::uuid IS NULL AND NOT is_test))", [agencyId]);
+  if (agencyId && !agencies.length) return { error: "not_found" };
   const key = `announce:${now.getTime()}`;
   let sent = 0;
   let failed = 0;
@@ -212,7 +237,7 @@ async function announce(pool, owner, { title, body = "", now = new Date() } = {}
       await Notifications.notifyBroker(pool, m, { kind: "manager_alert", dedupeKey: key, title: `📢 ${t}`, body: b, url: "/app/notifications", now }).then(() => { sent += 1; }, (e) => { failed += 1; console.warn("Announcement failed:", e.message); });
     }
   }
-  logOperation(pool, { agency_id: null, broker_id: owner.id, operation_type: "owner_announcement", status: "success", metadata: { title: t, sent, failed } });
+  logOperation(pool, { agency_id: agencyId, broker_id: owner.id, operation_type: "owner_announcement", status: "success", metadata: { title: t, sent, failed } });
   return { ok: true, sent, failed };
 }
 
@@ -239,4 +264,4 @@ async function auditLog(db, { limit = 50 } = {}) {
   return rows;
 }
 
-module.exports = { logChanges, setPriceLock, ACTIONS, setTest, setSource, FOUNDING_MAX, foundingCount, setFounding, addExtraSeats, list, get, setPlan, extend, suspend, resume, announce, auditLog };
+module.exports = { LEAVE_REASONS, addMonths, undoPayment, setLeaveReason, logChanges, setPriceLock, ACTIONS, setTest, setSource, FOUNDING_MAX, foundingCount, setFounding, addExtraSeats, list, get, setPlan, extend, suspend, resume, announce, auditLog };

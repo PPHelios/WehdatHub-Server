@@ -50,5 +50,5 @@ test("inbox rows: only counts above zero, in the owner's order", () => {
     { id: "newErrors", count: 3 },
     { id: "reports", count: 2 }
   ]);
-  expect(N.ORDER.length).toBe(15);
+  expect(N.ORDER.length).toBe(18);
 });
