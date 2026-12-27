@@ -69,11 +69,17 @@ function ladderOf(agency, now = new Date()) {
   const end = trial ? trialEnd : paidEnd;
   const kind = trial ? "trial" : Number(agency.last_months) >= 6 ? "long" : "monthly";
   const d = LADDER[kind];
+  const skipStoreGrace = Boolean(
+    !trial &&
+    agency.store_provider &&
+    !(agency.web_paid_until && new Date(agency.web_paid_until) > now) &&
+    (agency.store_status === "expired" || agency.store_status === "refunded")
+  );
   let pause = 0;
   if (agency.pending_plan_at) pause = Math.min(PENDING_HOLD_MS, Math.max(0, now - Math.max(new Date(agency.pending_plan_at), end)));
   const t = now - pause; // the clock the ladder runs on
-  let graceEnd = new Date(end.getTime() + d.grace * DAY);
-  if (!trial && agency.grace_extra_until && new Date(agency.grace_extra_until) > graceEnd) graceEnd = new Date(agency.grace_extra_until);
+  let graceEnd = new Date(end.getTime() + (skipStoreGrace ? 0 : d.grace) * DAY);
+  if (!trial && !skipStoreGrace && agency.grace_extra_until && new Date(agency.grace_extra_until) > graceEnd) graceEnd = new Date(agency.grace_extra_until);
   const readonlyEnd = new Date(graceEnd.getTime() + d.readonly * DAY);
   // A held trial clock stands exactly at its end (t = end): the trial stays open while the payment waits.
   const phase = trial ? (t < end || (agency.pending_plan_at && t <= end) ? "trial" : t < readonlyEnd ? "readonly" : "blocked") : t < graceEnd ? "grace" : t < readonlyEnd ? "readonly" : "blocked";
@@ -184,6 +190,7 @@ async function agencyRows(db, agencyIds) {
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval, a.grace_extra_until, a.signed_up_at, a.created_at,
             a.extra_seats, a.locked_prices, a.lock_until, a.lock_before, a.founding_partner, a.price_lock_manual, a.next_plan, a.next_plan_from,
+            a.web_paid_until, a.store_provider, a.store_product_id, a.store_status, a.store_auto_renew, a.store_expires_at, a.store_billing_issue_at, a.store_management_url, a.store_sandbox, a.store_synced_at,
             (a.paid_until = a.signed_up_at + interval '336 hours' AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed')) IS TRUE AS guided_pilot,
             (SELECT jsonb_agg(jsonb_build_object('from', COALESCE(p.period_start, p.confirmed_at), 'terms', p.terms) ORDER BY p.confirmed_at)
                FROM payments p WHERE p.agency_id = a.id AND p.status = 'confirmed' AND p.terms IS NOT NULL) AS terms,
@@ -281,14 +288,61 @@ async function allowance(db, agencyId, { now = new Date() } = {}) {
   };
 }
 
+/** True when the agency has an active auto-renewing store subscription or a paused Google Play subscription. */
+function isStoreManaged(agency, now = new Date()) {
+  if (!agency?.store_provider) return false;
+  if (agency.store_status === "paused") return true;
+  return Boolean(
+    agency.store_auto_renew === true &&
+    ["active", "grace", "billing_issue"].includes(agency.store_status) &&
+    agency.store_expires_at &&
+    new Date(agency.store_expires_at) > now
+  );
+}
+
+/**
+ * Single source of truth for whether an account may purchase/use Solo Monthly IAP.
+ * Allows lone trial, lone trial_team, and expired single-seat owners (seatsUsed <= 1, extra_seats === 0, not pilot, not active non-Solo paid).
+ */
+function storeEligible(agency, seatsUsed, now = new Date()) {
+  if (!agency) return { eligible: false, reason: "no_agency" };
+  if (agency.pilot) return { eligible: false, reason: "pilot" };
+  if (Number(seatsUsed || 0) > 1) return { eligible: false, reason: "multi_seat" };
+  if (Number(agency.extra_seats || 0) > 0) return { eligible: false, reason: "extra_seats" };
+  const eff = effectivePlan(agency, now);
+  if (eff.source === "paid" && eff.plan.id !== "solo") return { eligible: false, reason: "non_solo_paid" };
+  const hasActiveStore = Boolean(
+    agency.store_provider &&
+    ["active", "grace", "cancelled", "billing_issue", "paused"].includes(agency.store_status) &&
+    agency.store_expires_at &&
+    new Date(agency.store_expires_at) > now
+  );
+  if (agency.web_paid_until && new Date(agency.web_paid_until) > now && !hasActiveStore) {
+    return { eligible: false, reason: "web_paid_active" };
+  }
+  return { eligible: true, reason: null };
+}
+
 /**
  * What an agency-facing API may show of allowance(): a whitelist. The agency row (founding_partner, locked_prices, lock_until,
- * extra_seats, grace_extra_until ...) and extraSeats stay on the server: extra seats show only through seats.limit and credits.
+ * extra_seats, grace_extra_until, store_original_tx_id ...) and extraSeats stay on the server.
  */
-function publicAllowance(a) {
+function publicAllowance(a, now = new Date()) {
   if (!a) return null;
   const p = a.plan || {};
   const meter = (m) => ({ used: m.used, limit: m.limit });
+  const elig = a.agency ? storeEligible(a.agency, a.seats?.used || 0, now) : null;
+  const store = a.agency ? {
+    eligible: Boolean(elig?.eligible),
+    webPaidActive: elig?.reason === "web_paid_active",
+    provider: a.agency.store_provider || null,
+    status: a.agency.store_status || null,
+    autoRenew: Boolean(a.agency.store_auto_renew),
+    expiresAt: a.agency.store_expires_at || null,
+    billingIssue: Boolean(a.agency.store_billing_issue_at),
+    managementUrl: a.agency.store_management_url || null,
+    sandbox: Boolean(a.agency.store_sandbox)
+  } : null;
   return {
     plan: { id: p.id, name: p.name, priceEgp: p.priceEgp, seats: p.seats, units: p.units, credits: p.credits, prices: p.prices },
     source: a.source,
@@ -296,7 +350,8 @@ function publicAllowance(a) {
     ladder: a.ladder,
     credits: { used: a.credits.used, limit: a.credits.limit, plan: a.credits.plan, bundles: a.credits.bundles, grants: a.credits.grants },
     seats: meter(a.seats),
-    units: meter(a.units)
+    units: meter(a.units),
+    store
   };
 }
 
@@ -682,6 +737,7 @@ async function createRequest(db, manager, input, { now = new Date() } = {}) {
     }
   }
   if (await isClosed(db, agency.id)) return { error: "account_closed" };
+  if (kind === "plan" && plan === "solo" && isStoreManaged(agency, now)) return { error: "store_managed" };
   const eff = effectivePlan(agency, now);
   await expireUpgrades(db, { agencyId: manager.agency_id, now });
   await expirePayments(db, { agencyId: manager.agency_id, now });
@@ -806,7 +862,7 @@ async function addExtraSeats(pool, owner, agencyId, seats, { now = new Date() } 
 const keepTerms = (db, paymentId, planId) =>
   db.query(
     `UPDATE payments SET terms = (SELECT jsonb_build_object('plan', id, 'seats', seats, 'units', units, 'credits', credits) FROM credit_plans WHERE id = $2)
-       || CASE WHEN kind = 'plan' AND NOT gift AND detail->>'extended' IS NULL
+       || CASE WHEN kind = 'plan' AND NOT gift AND detail->>'extended' IS NULL AND COALESCE(detail->>'channel', '') <> 'store'
             THEN jsonb_build_object('price', amount_egp - COALESCE((detail->'extraSeats'->>'amount')::int, 0), 'months', months) ELSE '{}'::jsonb END
       WHERE id = $1`,
     [paymentId, planId]
@@ -878,6 +934,7 @@ async function priceChange(db, agencyId, { now = new Date() } = {}) {
   if (!agency || agency.next_plan) return null;
   const { rows } = await db.query(
     `SELECT plan, months, amount_egp, detail FROM payments WHERE agency_id = $1 AND kind = 'plan' AND status = 'confirmed' AND NOT gift
+      AND COALESCE(detail->>'channel', '') <> 'store'
       ORDER BY confirmed_at DESC NULLS LAST LIMIT 1`,
     [agencyId]
   );
@@ -924,7 +981,7 @@ async function extendPaid(pool, owner, agencyId, { months, amount, gift = false 
     const extended = agency.next_plan && new Date(agency.next_plan_from) > now ? agency.next_plan : planIdOf(agency, now);
     const start = new Date(Math.max(agency.paid_until ? new Date(agency.paid_until).getTime() : 0, now.getTime()));
     const { rows: a } = await client.query(
-      `UPDATE agencies SET paid_until = $2::timestamptz + make_interval(months => $3), grace_extra_until = NULL, updated_at = NOW()
+      `UPDATE agencies SET paid_until = $2::timestamptz + make_interval(months => $3), web_paid_until = $2::timestamptz + make_interval(months => $3), grace_extra_until = NULL, updated_at = NOW()
         WHERE id = $1 RETURNING id, name, plan, paid_until`,
       [agencyId, start.toISOString(), n]
     );
@@ -1036,6 +1093,7 @@ async function confirmPayment(pool, id, { now = new Date(), received = null, all
       const { rows: a } = await client.query(
         `UPDATE agencies SET plan = ${later ? "plan" : "$2"}, next_plan = ${later ? "$2" : "NULL"}, next_plan_from = ${queuedFrom ? "next_plan_from" : later ? "$3::timestamptz" : "NULL"}, pilot = false, grace_extra_until = NULL,
                 paid_until = $3::timestamptz + make_interval(months => $4, days => ${Math.max(0, Math.trunc(referral.days || 0))}),
+                web_paid_until = $3::timestamptz + make_interval(months => $4, days => ${Math.max(0, Math.trunc(referral.days || 0))}),
                 extra_seats = CASE WHEN $5::boolean THEN ${paidSeats} ELSE extra_seats END${lock.sql},
                 updated_at = NOW()
           WHERE id = $1 RETURNING id, name, plan, paid_until, trial_ends_at, pilot, approval, extra_seats`,
@@ -1229,6 +1287,7 @@ async function endingSoon(db, { now = new Date(), days = 30 } = {}) {
   const until = new Date(now.getTime() + days * DAY).toISOString();
   const { rows } = await db.query(
     `SELECT a.id, a.name, a.plan, a.paid_until, a.trial_ends_at, a.pilot, a.approval,
+            a.store_auto_renew, a.store_status, a.store_expires_at,
             (SELECT p.months FROM payments p WHERE p.agency_id = a.id AND p.kind = 'plan' AND p.status = 'confirmed' AND NOT p.gift
               ORDER BY (p.detail->>'extended' IS NOT NULL AND p.months < 6), p.confirmed_at DESC NULLS LAST LIMIT 1) AS last_months
        FROM agencies a
@@ -1413,6 +1472,9 @@ module.exports = { CLOSED_SQL,
   paymentsOf,
   publicAllowance,
   publicPayment,
+  storeEligible,
+  isStoreManaged,
+  keepTerms,
   pendingPayments,
   confirmPayment,
   cancelPayment,

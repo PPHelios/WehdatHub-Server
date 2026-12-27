@@ -126,11 +126,19 @@ function visibleSections(broker) {
 }
 
 /** Limits and the sections for the reader's role. */
-function sectionsContent(lang, broker) {
+function sectionsContent(lang, broker, { fromApp = false } = {}) {
+  const itemsOf = (s) => {
+    if (s.id !== "limits" || !fromApp) return s.items;
+    return [
+      s.items[0],
+      s.items[1],
+      ["المستخدم يشوف الاستهلاك والحدود من صفحة الاستهلاك.", "Check usage and limits on the Usage page."]
+    ];
+  };
   return html`${pageHeading({ title: T(lang, SECTIONS_TITLE) })}${visibleSections(broker).map(
     (s) => html`<section class="ui-card" id="${s.id}">
   <h2>${T(lang, s.title)}</h2>
-  <ul>${s.items.map((i) => html`<li>${T(lang, i)}</li>`)}</ul>
+  <ul>${itemsOf(s).map((i) => html`<li>${T(lang, i)}</li>`)}</ul>
 </section>`
   )}`;
 }
@@ -192,7 +200,7 @@ function guidePage(lang, broker, assets, activeTab = 6, activeSlug = null, { fro
   } else if (activeSlug) {
     content = Manual.manualArticle(activeSlug, lang, assets, flags);
   } else if (activeTab === 6) {
-    content = sectionsContent(lang, broker);
+    content = sectionsContent(lang, broker, { fromApp });
   } else if (activeTab === 5) {
     content = html`${pageHeading({ title: T(lang, ["أسئلة البحث", "Search questions"]) })}${searchHelpContent(lang, broker)}`;
   } else if (activeTab === 0) {
@@ -244,6 +252,7 @@ function register(web, { page, assets, pool }) {
     return page(req, res, {
       title,
       langSwitch: true,
+      fromApp,
       body: who?.workspace?.solo ? raw(soloGuide(String(body))) : body
     });
   });

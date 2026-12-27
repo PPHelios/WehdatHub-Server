@@ -87,7 +87,7 @@ async function setPlan(db, owner, agencyId, { plan, months = null, until = null,
   const keepQueue = Boolean(queued && p.id === cur[0].plan && paidUntil && paidUntil > new Date(cur[0].next_plan_from));
   if (current && current > now && (!(paidUntil && paidUntil >= current) || (queued && !keepQueue)) && shorten !== true) return { error: "shortens_paid_time" };
   const { rows } = await db.query(
-    `UPDATE agencies SET plan = $2, next_plan = CASE WHEN $5::boolean THEN next_plan END, next_plan_from = CASE WHEN $5::boolean THEN next_plan_from END, paid_until = $3, pilot = COALESCE($4, pilot), updated_at = now()
+    `UPDATE agencies SET plan = $2, next_plan = CASE WHEN $5::boolean THEN next_plan END, next_plan_from = CASE WHEN $5::boolean THEN next_plan_from END, paid_until = $3, web_paid_until = $3, pilot = COALESCE($4, pilot), updated_at = now()
       WHERE id = $1 RETURNING id, name, plan, paid_until, pilot`,
     [agencyId, p.id, paidUntil ? paidUntil.toISOString() : null, pilot === null ? null : Boolean(pilot), keepQueue]
   );

@@ -43,4 +43,21 @@ describe("legal pages", () => {
     expect(s.en.join(" ")).toMatch(/public "Delete account" page/);
     expect(s.en.join(" ")).toMatch(/Settings → App settings → "Delete account"/);
   });
+
+  test("Terms 6 covers auto-renewal, 24h cancellation, store refunds, and deletion; Privacy 6 has no RevenueCat name", () => {
+    const t6 = TERMS.sections[5];
+    expect(t6.ar.length).toBe(2);
+    expect(t6.en.length).toBe(2);
+    expect(t6.en.join(" ")).toMatch(/renew automatically.*24 hours/i);
+    expect(t6.en.join(" ")).toMatch(/does not automatically cancel/i);
+    expect(t6.ar.join(" ")).toMatch(/٢٤ ساعة/);
+    expect(t6.ar.join(" ")).toMatch(/لا يُلغي تلقائيًا/);
+    const p6 = PRIVACY.sections[5];
+    expect(p6.ar.length).toBe(p6.en.length);
+    for (const lang of ["ar", "en"]) {
+      expect(p6[lang].join(" ")).not.toMatch(/RevenueCat/i);
+    }
+    expect(p6.en.join(" ")).toMatch(/In-app subscription management providers/i);
+    expect(p6.ar.join(" ")).toMatch(/مزودو إدارة الاشتراكات داخل التطبيق/);
+  });
 });

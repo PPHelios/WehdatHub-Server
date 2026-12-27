@@ -68,7 +68,7 @@ test("shortcuts name real people and places, and every one of them is answered",
     expect(body.groups.some((g) => g.id === "money")).toBe(role === "o");
     for (const group of body.groups) {
       expect(group.items.length).toBeLessThanOrEqual(5);
-      expect(group.helpUrl).toContain(`#q-${group.id}`);
+      expect(group.helpUrl).toContain(`app=1#q-${group.id}`);
       for (const item of group.items) {
         expect(`${item.ar} ${item.en}`).not.toContain("{");
         if (group.command || item.need) continue;

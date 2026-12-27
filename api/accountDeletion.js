@@ -23,7 +23,23 @@ function register(api, { pool }) {
   // What deleting means for this person, so the app shows the right words and asks for a code only when one is needed.
   api.get("/me/delete", async (req, res) => {
     const scope = await AccountDeletion.scopeOf(pool, req.session.broker);
-    return res.json({ scope, codeRequired: scope === "agency" });
+    const { rows } = await pool.query(
+      "SELECT store_provider, store_status, store_auto_renew, store_expires_at FROM agencies WHERE id = $1",
+      [req.session.broker.agency_id]
+    );
+    const ag = rows[0];
+    const hasActiveStoreSubscription = Boolean(
+      ag?.store_auto_renew &&
+      ["active", "grace", "paused"].includes(ag.store_status) &&
+      ag.store_expires_at &&
+      new Date(ag.store_expires_at) > new Date()
+    );
+    return res.json({
+      scope,
+      codeRequired: scope === "agency",
+      hasActiveStoreSubscription,
+      storeProvider: hasActiveStoreSubscription ? ag.store_provider : null
+    });
   });
 
   // The owner of an agency with a team: a code to their Telegram, typed back into POST /me/delete.

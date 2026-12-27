@@ -381,7 +381,7 @@ function card(u, lang = "ar") {
 }
 
 /** The words for an error from interpret(). */
-function errorText(out, lang = "ar") {
+function errorText(out, lang = "ar", { surface = "web" } = {}) {
   switch (out.error) {
     case "forbidden":
       return L(lang, "⛔ التحديثات السريعة للكتالوج للمديرين بس.", "⛔ Quick catalogue updates are for managers only.");
@@ -391,7 +391,7 @@ function errorText(out, lang = "ar") {
     case "user":
     case "daily":
     case "off":
-      return AiBlock.text(out.error, lang, { owner: Boolean(out.owner) });
+      return AiBlock.text(out.error, lang, { owner: Boolean(out.owner), surface });
     case "rate":
       return L(lang, "⏳ طلبات كتير في دقيقة. استنى شوية.", "⏳ Too many requests in a minute. Wait a moment.");
     case "no_project":

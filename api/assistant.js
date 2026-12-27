@@ -30,7 +30,8 @@ function register(api, { pool }) {
   api.get("/assistant/shortcuts", async (req, res) => {
     res.json(await require("../services/searchShortcuts").forActor(pool, req.session.broker, {
       lang: req.query.lang === "en" ? "en" : "ar",
-      scope: req.query.scope === "me" ? "me" : undefined
+      scope: req.query.scope === "me" ? "me" : undefined,
+      fromApp: true
     }));
   });
 

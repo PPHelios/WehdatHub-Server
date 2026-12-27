@@ -142,6 +142,7 @@ async function remindEnding(pool, { now = new Date() } = {}) {
     });
   }
   for (const a of await Billing.endingSoon(pool, { now, days: Math.max(...Billing.REMINDER_DAYS.long) })) {
+    if (a.store_auto_renew === true && a.store_status === "active" && a.store_expires_at && new Date(a.store_expires_at) > now) continue;
     const paid = a.paid_until && new Date(a.paid_until) > now;
     const end = paid ? a.paid_until : a.trial_ends_at;
     const kind = paid ? (Number(a.last_months) >= 6 ? "long" : "monthly") : "trial";
@@ -169,7 +170,7 @@ async function remindEnding(pool, { now = new Date() } = {}) {
         paid
           ? L(m, `⏳ باقتك بتخلص ${day(end)} (${left(m)}).`, `⏳ Your plan ends on ${day(end)} (${left(m)}).`)
           : L(m, `⏳ التجربة المجانية بتخلص ${day(end)} (${left(m)}).`, `⏳ Your free trial ends on ${day(end)} (${left(m)}).`),
-      body: (m) => L(m, "بياناتك مش بتتمسح أبداً. التجديد من الموقع.", "Your data is never deleted. Renewals happen on the website."),
+      body: (m) => L(m, "بياناتك محفوظة ومش بتتمسح أبداً.", "Your data is safe and never deleted."),
       now
     });
   }
@@ -226,7 +227,7 @@ async function remindLapsed(pool, { now = new Date() } = {}) {
     if (!due) continue;
     const { notice, ladder: l } = due;
     const key = `plan_ladder:${a.id}:${day(l.end)}:${day(l.graceEnd)}:${notice.id}`;
-    sent += await toManagers(pool, a.id, { dedupeKey: key, url: null, title: (m) => ladderText(notice.id, l.kind, l, m), body: (m) => L(m, "بياناتك مش بتتمسح أبداً. التجديد من الموقع.", "Your data is never deleted. Renewals happen on the website."), now });
+    sent += await toManagers(pool, a.id, { dedupeKey: key, url: null, title: (m) => ladderText(notice.id, l.kind, l, m), body: (m) => L(m, "بياناتك محفوظة ومش بتتمسح أبداً.", "Your data is safe and never deleted."), now });
     if (notice.brokers) sent += await toBrokers(pool, a.id, { dedupeKey: key, title: (b) => ladderText(notice.id, l.kind, l, b), now });
   }
   return { sent };
@@ -257,7 +258,7 @@ async function warnUnits(pool, { now = new Date() } = {}) {
         st.level >= 100
           ? L(m, `📦 وصلت للحد الأقصى للوحدات: ${st.used} من ${st.limit}`, `📦 Unit limit reached: ${st.used} of ${st.limit}`)
           : L(m, `📦 الوحدات قربت تخلص: ${st.used} من ${st.limit} (${st.level}%)`, `📦 Units are almost full: ${st.used} of ${st.limit} (${st.level}%)`),
-      body: (m) => L(m, "بتتحسب المتاحة والمؤرشفة والمباعة. ترقية الباقة من الموقع.", "Available, archived and sold units all count. Plan upgrades happen on the website."),
+      body: (m) => L(m, "بتتحسب المتاحة والمؤرشفة والمباعة.", "Available, archived and sold units all count."),
       now
     });
   }

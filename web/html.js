@@ -49,7 +49,7 @@ const HTMX_CONFIG = { includeIndicatorStyles: false, allowEval: false, allowScri
  * Full page. lang "ar" renders RTL; assets(name) gives the versioned static path.
  * @param {Object} p - { title, lang, body, assets, csrf, broker, nav, help, head, robots, unread }; help = the "?" tip's key when it is not nav
  */
-function layout({ title, lang = "ar", body, assets, csrf = null, broker = null, nav = null, help = undefined, head = null, robots = "noindex, nofollow", scripts = true, manifest = true, theme = false, unread = 0, langSwitch = false, path = "", aiOff = [], planBanner = null }) {
+function layout({ title, lang = "ar", body, assets, csrf = null, broker = null, nav = null, help = undefined, head = null, robots = "noindex, nofollow", scripts = true, manifest = true, theme = false, unread = 0, langSwitch = false, path = "", aiOff = [], planBanner = null, fromApp = false }) {
   const en = lang === "en";
   const crm = Boolean(broker) && require("../lib/authz").isCrmOwner(broker);
   const tab = broker ? (crm ? crmTabOf(path) : tabOf(path, nav)) : null;
@@ -87,7 +87,7 @@ ${require("../lib/staging").isStaging() ? html`<script src="${assets("staging.js
 <body${broker ? raw(' class="has-tabbar"') : ""}${broker?.sample_of ? raw(` data-sample="${require("../services/sampleOffice").viewOnly(lang)}" data-sample-exit="${en ? "My account" : "حسابي"}"`) : ""}${aiOff.length ? raw(` data-ai-off="${aiOff.join(",")}" data-ai-off-hint="${lang === "en" ? "Switched off by your agency owner" : "مقفول من مالك الشركة"}"`) : ""}>
 ${broker ? html`<a class="skip-main" href="#main">${en ? "Skip to content" : "روح للمحتوى"}</a>` : ""}
 ${stagingBar(lang)}
-${broker || nav || langSwitch ? topBar({ broker, nav, help, lang, unread, tab }) : ""}
+${broker || nav || langSwitch ? topBar({ broker, nav, help, lang, unread, tab, path, fromApp }) : ""}
 ${broker && planBanner ? html`<div class="plan-banner plan-${planBanner.phase}" role="alert" data-plan-banner="${planBanner.phase}">${planBanner.text}${planBanner.url ? html` <a href="${planBanner.url}">${planBanner.cta}</a>` : ""}</div>` : ""}
 ${broker?.sample_of ? require("./views/tourCard").tourCard(broker, lang, path) : ""}
 <main id="main"${["leads", "requests"].includes(nav) || path.split("?")[0] === "/app/compare" ? raw(' class="clients-workspace"') : ""}${broker ? raw(' tabindex="-1"') : ""}>${broker ? html`${pageBar({ nav, lang, tab, path, crm, hubTab: !crm && onHubTab(broker, path) })}${crm ? "" : hubTabs(broker, lang, path)}` : ""}${body}</main>
@@ -373,12 +373,33 @@ function themeToggle(lang) {
   return html`<button type="button" class="iconbtn theme-toggle" data-theme-toggle aria-label="${en ? "Switch theme" : "تبديل المظهر"}"><span class="ico-sun">${icon("sun", 20)}</span><span class="ico-moon">${icon("moon", 20)}</span></button>`;
 }
 
-function topBar({ broker, nav, help = nav, lang, unread = 0, tab = null }) {
+function switchLangHref(path, lang, fromApp) {
+  const next = lang === "en" ? "ar" : "en";
+  if (!fromApp) return `?lang=${next}`;
+  const query = String(path || "").includes("?") ? String(path).split("?")[1].split("#")[0] : "";
+  const cur = new URLSearchParams(query);
+  const out = new URLSearchParams();
+  for (const key of ["tab", "page"]) {
+    const val = cur.get(key);
+    if (val && !(key === "page" && val === "subscription")) out.set(key, val);
+  }
+  out.set("lang", next);
+  out.set("app", "1");
+  return `?${out.toString()}`;
+}
+
+function brandStatic(lang) {
+  const en = lang === "en";
+  const { MARK } = require("./icons");
+  return html`<span class="brand" translate="no" aria-label="${en ? "Wehdat Hub" : "وحدات هب"}">${MARK}${en ? html`<span dir="ltr">Wehdat <b>Hub</b></span>` : html`<span>وحدات <b>هب</b></span>`}</span>`;
+}
+
+function topBar({ broker, nav, help = nav, lang, unread = 0, tab = null, path = "", fromApp = false }) {
   const en = lang === "en";
   const { icon } = require("./icons");
   const TestRole = require("../lib/testRole");
   return html`<header class="top">
-  ${brandLink(broker ? "/app/" : "/", lang, { label: true })}
+  ${fromApp ? brandStatic(lang) : brandLink(broker ? "/app/" : "/", lang, { label: true })}
   ${broker && nav === "dashboard" ? html`<form class="desk-search" action="/app/search" role="search">${icon("search", 17)}<input name="q" type="search" aria-label="${en ? "Search inventory" : "بحث في الوحدات"}" placeholder="${en ? "Search inventory" : "بحث في الوحدات"}"></form>
   <a class="desk-profile" href="/app/settings"><span>${Array.from(broker.name || "")[0]}</span>${broker.name}</a>` : ""}
   ${broker && TestRole.canSwitch(broker) ? testRoleForm(broker, lang) : ""}
@@ -389,7 +410,7 @@ function topBar({ broker, nav, help = nav, lang, unread = 0, tab = null }) {
   ${broker
     ? html`<a class="iconbtn bell" id="inbox-bell" href="/app/notifications" aria-label="${en ? "Notifications" : "التنبيهات"}${unread ? ` (${unread > 99 ? "99+" : unread})` : ""}"${nav === "notifications" ? raw(' aria-current="page"') : ""}>${icon("bell")}${unread ? html`<span class="badge" data-unread="${unread}">${unread > 99 ? "99+" : unread}</span>` : ""}</a>
   <a class="iconbtn" href="${tab === "more" ? "/app/" : "/app/more"}" aria-label="${tab === "more" ? (en ? "Close menu" : "اقفل القائمة") : (en ? "More" : "المزيد")}"${tab === "more" ? raw(' aria-current="page" data-menu-close') : ""}>${icon("more")}</a>`
-    : html`<a class="lang" data-lang-switch href="?lang=${en ? "ar" : "en"}" hreflang="${en ? "ar" : "en"}" lang="${en ? "ar" : "en"}">${en ? "عربي" : "English"}</a>`}
+    : html`<a class="lang" data-lang-switch href="${switchLangHref(path, lang, fromApp)}" hreflang="${en ? "ar" : "en"}" lang="${en ? "ar" : "en"}">${en ? "عربي" : "English"}</a>`}
 </header>`;
 }
 

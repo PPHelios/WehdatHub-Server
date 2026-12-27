@@ -316,7 +316,7 @@ function register(api, { pool }) {
       // The message of a parse error can quote the client's words, so only its kind is logged.
       console.warn("Lead command read failed:", err.code || err.name);
       const why = AiBlock.kindOf(err);
-      if (why !== "ai") return res.status(402).json({ error: "ai_blocked", message: AiBlock.text(why, lang, { owner: Authz.isAgencyOwner(broker) }), fallback: true });
+      if (why !== "ai") return res.status(402).json({ error: "ai_blocked", message: AiBlock.text(why, lang, { owner: Authz.isAgencyOwner(broker), surface: "api" }), fallback: true });
       return res.status(503).json({ error: "ai_unavailable", fallback: true });
     }
   });

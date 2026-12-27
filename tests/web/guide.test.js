@@ -123,7 +123,19 @@ test("subscription page: live prices and bundles, and left out when the phone ap
   }
   const fromApp = (await get("&page=subscription&app=1")).text;
   expect(fromApp).not.toContain("data-guide-plan");
+  expect(fromApp).not.toContain("data-guide-bundle");
   expect(fromApp).not.toContain("page=subscription");
+  expect(fromApp).not.toContain('href="/"');
+  expect(fromApp).not.toContain("Plan page");
+  expect(fromApp).toContain("Usage page");
+  const fromAppQ = (await request(h.app.app).get("/app/guide?tab=questions&lang=en&app=1")).text;
+  expect(fromAppQ).not.toContain('href="/"');
+  expect(fromAppQ).not.toContain("page=subscription");
+  expect(fromAppQ).toContain('href="?tab=questions&amp;lang=ar&amp;app=1"');
+  const webEn = (await get("")).text;
+  expect(webEn).toContain('href="/"');
+  expect(webEn).toContain("page=subscription");
+  expect(webEn).toContain("Plan page");
   const afterLangSwitch = await request(h.app.app).get("/app/guide?lang=ar").set("Referer", "http://x/app/guide?lang=en&app=1");
   expect(afterLangSwitch.text).not.toContain("page=subscription");
 });

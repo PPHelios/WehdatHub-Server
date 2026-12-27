@@ -1565,7 +1565,7 @@
       "apiDecision": ["source", "method", "path"],
       "bannerText": ["state", "lang", "params"],
       "bannerFor": ["state", "lang", "broker"],
-      "refusalText": ["state", "lang", "broker"],
+      "refusalText": ["state", "lang", "broker", "params"],
       "web": ["pool", "params"],
       "api": ["pool", "params"],
       "assertCanCreate": ["pool", "broker", "params"],
@@ -2144,6 +2144,7 @@
       "getSetting": ["db", "key", "fallback"],
       "setSetting": ["db", "key", "value"],
       "paymentChannels": ["db"],
+      "billingNotifyChannels": ["db"],
       "payTo": ["db"],
       "savePayTo": ["db", "params"],
       "priceOf": ["params", "agency"],
@@ -2173,8 +2174,11 @@
       "expireUpgrades": ["db", "params"],
       "updateBillingPermissions": ["db", "owner", "agencyId", "params"],
       "paymentsOf": ["db", "agencyId", "params"],
-      "publicAllowance": ["a"],
+      "publicAllowance": ["a", "now"],
       "publicPayment": ["p"],
+      "storeEligible": ["agency", "seatsUsed", "now"],
+      "isStoreManaged": ["agency", "now"],
+      "keepTerms": ["db", "paymentId", "planId"],
       "pendingPayments": ["db"],
       "confirmPayment": ["pool", "id", "params"],
       "cancelPayment": ["db", "id"],
@@ -2263,7 +2267,7 @@
       "listUpdates": ["db", "actor", "params"],
       "canUndo": ["u", "now"],
       "card": ["u", "lang"],
-      "errorText": ["out", "lang"]
+      "errorText": ["out", "lang", "params"]
     },
     "services/chatDecisions.js": {
       "list": ["pool", "agencyId", "chatFp"],
@@ -4040,7 +4044,8 @@
     "lib/mySettings.js": {
       "pickLang": ["v"],
       "setLanguage": ["pool", "broker", "value"],
-      "setQuietLine": ["pool", "broker", "on"]
+      "setQuietLine": ["pool", "broker", "on"],
+      "setEmail": ["pool", "broker", "raw"]
     },
     "lib/peopleGrid.js": {
       "validateTabsPayload": ["tabsIn"],
@@ -4647,6 +4652,27 @@
       "disclaimerText": ["lang"],
       "statusPills": ["o", "lang"],
       "offerRow": ["o", "lang"]
+    },
+    "lib/email.js": {
+      "parseOptionalEmail": ["raw"],
+      "send": ["params"]
+    },
+    "services/storeBilling.js": {
+      "normalizeProductId": ["productId"],
+      "normalizeStore": ["store"],
+      "storeReference": ["store", "transactionId"],
+      "verifyWebhookAuth": ["req", "config", "nowMs"],
+      "extractCandidateAgencyIds": ["event"],
+      "computeAmountsEgp": ["event", "egpPerUsd"],
+      "fetchSubscriber": ["agencyId", "config", "params"],
+      "upsertStorePayment": ["client", "params"],
+      "preserveWebPaidSql": ["clampParam"],
+      "claimWebhookEvent": ["pool", "event"],
+      "finishWebhookEvent": ["pool", "eventId", "params"],
+      "handleWebhookEvent": ["pool", "event", "params"],
+      "parseSubscriberSnapshot": ["subscriber", "config", "now"],
+      "syncAgencyFromRevenueCat": ["pool", "agencyId", "params"],
+      "reconcileJob": ["params"]
     }
   },
   "invariant_variable_names": {

@@ -90,7 +90,7 @@ test("a one-person account closes at once, in the app and with no code", async (
   const login = await request(h.app.app).post("/api/v1/auth/code/verify").send({ phone: o.phone, code });
   const auth = `Bearer ${login.body.token}`;
   const info = await request(h.app.app).get("/api/v1/me/delete").set("Authorization", auth);
-  expect(info.body).toEqual({ scope: "solo", codeRequired: false });
+  expect(info.body).toEqual({ scope: "solo", codeRequired: false, hasActiveStoreSubscription: false, storeProvider: null });
   const ok = await request(h.app.app).post("/api/v1/me/delete").set("Authorization", auth).send({ confirm: "DELETE" });
   expect(ok.body).toEqual({ ok: true, scope: "account" });
   expect(await active("owner")).toBe(false);

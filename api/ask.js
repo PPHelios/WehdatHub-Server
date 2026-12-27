@@ -32,7 +32,7 @@ function register(api, { pool }) {
       }
       if (!out.error) return res.json({ answer: out.answer, found: Boolean(out.found), lang: out.lang, dataDates: Assistant.datesLine(out.dates || [], out.lang) || null, source: "local", log_id: data ? data.log_id : null });
       if (out.error === "ai") return res.status(503).json({ error: "ai_unavailable" });
-      return res.status(402).json({ error: "ai_blocked", message: AiBlock.text(out.error, lang, { owner: isAgencyOwner(broker) }) });
+      return res.status(402).json({ error: "ai_blocked", message: AiBlock.text(out.error, lang, { owner: isAgencyOwner(broker), surface: "api" }) });
     }
     await Assistant.noteAnswers(pool, broker, { questionId: out.question_id, ai: out.answer, local, source: "ai", logId: data && data.log_id, channel: "web" });
     return res.json({ answer: out.answer, found: Boolean(out.found), lang: out.lang, dataDates: Assistant.datesLine(out.dates || [], out.lang) || null, source: "ai", log_id: data ? data.log_id : null });

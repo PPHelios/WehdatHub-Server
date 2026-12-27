@@ -15,7 +15,7 @@ const STATUS = { forbidden: 403, not_found: 404, too_late: 409, cannot_undo: 409
 function register(api, { pool }) {
   const managers = (req, res, next) => (isManager(req.session.broker) ? next() : res.status(403).json({ error: "forbidden" }));
   const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
-  const fail = (res, out, lang) => res.status(STATUS[out.error] || 422).json({ error: out.error, message: Updates.errorText(out, lang), input: out.input || null });
+  const fail = (res, out, lang) => res.status(STATUS[out.error] || 422).json({ error: out.error, message: Updates.errorText(out, lang, { surface: "api" }), input: out.input || null });
   const view = (u, lang, now = new Date()) => {
     const c = Updates.card(u, lang);
     return { id: u.id, status: u.status, action: u.action, input: u.input, title: c.title, lines: c.lines, units: u.units, canUndo: Updates.canUndo(u, now), createdAt: u.created_at, appliedAt: u.applied_at || null, createdByName: u.created_by_name || null };

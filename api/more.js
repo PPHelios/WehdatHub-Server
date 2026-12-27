@@ -207,6 +207,20 @@ function register(api, { pool }) {
     return res.json({ ok: true, payment: Billing.publicPayment(r.payment) });
   });
 
+  // Authoritative RevenueCat sync after an in-app purchase or restore (whitelisted in readonly/blocked states).
+  api.post("/plan/iap-sync", async (req, res) => {
+    const b = req.session.broker;
+    if (b.test_real || b.view_of || b.sample_of) {
+      return res.status(403).json({ error: b.sample_of ? "sample_view" : "acting" });
+    }
+    if (!isAgencyOwner(b)) return res.status(403).json({ error: "forbidden" });
+    if (!(await RateLimit.apiGate(pool, res, `iap_sync:${b.agency_id}`, { max: 10, windowSec: 60 }))) return;
+    const StoreBilling = require("../services/storeBilling");
+    const out = await StoreBilling.syncAgencyFromRevenueCat(pool, b.agency_id, { reason: "client_sync" });
+    if (!out.ok) return res.status(out.status || 503).json({ error: out.error });
+    return res.json(out);
+  });
+
   const proofUpload = uploads([{ name: "proof", maxCount: 1, accept: /^image\/(png|jpeg|webp)$/ }], { maxMb: 3 });
   api.post("/plan/payments/:id/proof", proofUpload, async (req, res) => {
     const r = await Billing.submitProof(pool, req.session.broker, req.params.id, { reference: req.body?.reference, file: req.files?.proof?.[0] });

@@ -110,7 +110,7 @@ function register(api, { pool }) {
         if (gate.status !== "reserved") return res.status(422).json({ error: "action_id_mismatch" }); // the same note sent twice at once
       } catch (err) {
         if (err.code === "PLAN_QUOTA_EXCEEDED" || err.code === "PLAN_EXPIRED") {
-          return res.status(402).json({ error: "insufficient_credits", message: AiBlock.text(AiBlock.kindOf(err), lang, { owner: isAgencyOwner(broker) }), fallback: true });
+          return res.status(402).json({ error: "insufficient_credits", message: AiBlock.text(AiBlock.kindOf(err), lang, { owner: isAgencyOwner(broker), surface: "api" }), fallback: true });
         }
         if (err.code === "ACTION_ID_MISMATCH") return res.status(422).json({ error: "action_id_mismatch" });
         throw err;
@@ -139,7 +139,7 @@ function register(api, { pool }) {
     } catch (err) {
       if (actionId) await HelperActions.release(pool, { agencyId: broker.agency_id, actionId }).catch(() => {});
       const why = AiBlock.kindOf(err);
-      if (why !== "ai") return res.status(402).json({ error: "ai_blocked", message: AiBlock.text(why, lang, { owner: isAgencyOwner(broker) }), fallback: true });
+      if (why !== "ai") return res.status(402).json({ error: "ai_blocked", message: AiBlock.text(why, lang, { owner: isAgencyOwner(broker), surface: "api" }), fallback: true });
       return res.status(503).json({ error: "ai_unavailable", fallback: true });
     }
   });

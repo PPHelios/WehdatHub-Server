@@ -577,7 +577,18 @@ CREATE TABLE IF NOT EXISTS public.agencies (
   next_plan text,
   next_plan_from timestamp with time zone,
   price_lock_manual boolean DEFAULT false NOT NULL,
-  lock_before jsonb
+  lock_before jsonb,
+  web_paid_until timestamp with time zone,
+  store_provider text,
+  store_product_id text,
+  store_original_tx_id text,
+  store_status text,
+  store_auto_renew boolean DEFAULT false NOT NULL,
+  store_expires_at timestamp with time zone,
+  store_billing_issue_at timestamp with time zone,
+  store_management_url text,
+  store_sandbox boolean DEFAULT false NOT NULL,
+  store_synced_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS public.brokers (
@@ -2851,6 +2862,25 @@ CREATE TABLE IF NOT EXISTS public.payment_proofs (
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.store_webhook_events (
+  event_id text NOT NULL,
+  event_type text NOT NULL,
+  environment text NOT NULL,
+  store text,
+  agency_id uuid,
+  app_user_id text,
+  product_id text,
+  transaction_id text,
+  original_transaction_id text,
+  event_timestamp_ms bigint,
+  outcome text NOT NULL,
+  detail jsonb,
+  error_text text,
+  attempts integer DEFAULT 1 NOT NULL,
+  received_at timestamp with time zone DEFAULT now() NOT NULL,
+  processed_at timestamp with time zone
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -2972,6 +3002,7 @@ ALTER TABLE search_vocabulary ADD CONSTRAINT search_vocabulary_pkey PRIMARY KEY 
 ALTER TABLE share_link_opens ADD CONSTRAINT share_link_opens_pkey PRIMARY KEY (id);
 ALTER TABLE share_links ADD CONSTRAINT share_links_pkey PRIMARY KEY (token_hash);
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_pkey PRIMARY KEY (token_hash, listing_id);
+ALTER TABLE store_webhook_events ADD CONSTRAINT store_webhook_events_pkey PRIMARY KEY (event_id);
 ALTER TABLE team_invites ADD CONSTRAINT team_invites_pkey PRIMARY KEY (id);
 ALTER TABLE telegram_callbacks ADD CONSTRAINT telegram_callbacks_pkey PRIMARY KEY (token);
 ALTER TABLE telegram_link_tokens ADD CONSTRAINT telegram_link_tokens_pkey PRIMARY KEY (token_hash);
@@ -3050,6 +3081,8 @@ ALTER TABLE agencies ADD CONSTRAINT agencies_referral_credit_months_check CHECK 
 ALTER TABLE agencies ADD CONSTRAINT agencies_segment_hint_check CHECK (((segment_hint IS NULL) OR (segment_hint = ANY (ARRAY['solo'::text, 'team'::text, 'agency'::text]))));
 ALTER TABLE agencies ADD CONSTRAINT agencies_signup_source_check CHECK ((signup_source = ANY (ARRAY['facebook'::text, 'instagram'::text, 'google'::text, 'friend'::text, 'referral'::text, 'team'::text, 'other'::text])));
 ALTER TABLE agencies ADD CONSTRAINT agencies_slug_format CHECK (((slug ~ '^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$'::text) AND (NOT (slug = ANY (ARRAY['app'::text, 'api'::text, 'auth'::text, 'login'::text, 'logout'::text, 'webhook'::text, 'health'::text, 'static'::text, 'assets'::text, 'public'::text, 'admin'::text, 's'::text, 'u'::text, 'www'::text, 'aqarchat'::text, 'about'::text, 'help'::text, 'terms'::text, 'privacy'::text, 'pricing'::text, 'blog'::text, 'docs'::text, 'robots'::text, 'favicon'::text, 'manifest'::text, 'sw'::text, 'share'::text, 'new'::text])))));
+ALTER TABLE agencies ADD CONSTRAINT agencies_store_provider_check CHECK (((store_provider IS NULL) OR (store_provider = ANY (ARRAY['app_store'::text, 'play_store'::text]))));
+ALTER TABLE agencies ADD CONSTRAINT agencies_store_status_check CHECK (((store_status IS NULL) OR (store_status = ANY (ARRAY['active'::text, 'grace'::text, 'cancelled'::text, 'paused'::text, 'billing_issue'::text, 'expired'::text, 'refunded'::text]))));
 ALTER TABLE agencies ADD CONSTRAINT agencies_team_style_check CHECK ((team_style = ANY (ARRAY['shared'::text, 'structured'::text])));
 ALTER TABLE agencies ADD CONSTRAINT agencies_trial_ai_credits_check CHECK ((trial_ai_credits >= 0));
 ALTER TABLE agencies ADD CONSTRAINT agencies_wa_broker_daily_cap_check CHECK (((wa_broker_daily_cap IS NULL) OR (wa_broker_daily_cap > 0)));
@@ -3342,6 +3375,7 @@ ALTER TABLE share_links ADD CONSTRAINT share_links_note_length CHECK (((note IS 
 ALTER TABLE share_links ADD CONSTRAINT share_links_source_check CHECK (((source IS NULL) OR (source = ANY (ARRAY['bot'::text, 'web'::text, 'lead'::text]))));
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_answer_check CHECK ((answer = ANY (ARRAY['like'::text, 'no'::text, 'viewing'::text])));
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_reason_check CHECK ((reason = ANY (ARRAY['price'::text, 'installment'::text, 'location'::text, 'size'::text, 'delivery'::text, 'other'::text])));
+ALTER TABLE store_webhook_events ADD CONSTRAINT store_webhook_events_outcome_check CHECK ((outcome = ANY (ARRAY['processing'::text, 'processed'::text, 'ignored'::text, 'failed'::text])));
 ALTER TABLE team_invites ADD CONSTRAINT team_invites_outcome_check CHECK ((outcome = ANY (ARRAY['accepted'::text, 'declined'::text, 'replaced'::text])));
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_phone_e164_check CHECK ((length(phone_e164) <= 20));
 ALTER TABLE trial_funnel ADD CONSTRAINT trial_funnel_granted_credits_check CHECK ((granted_credits >= 0));
@@ -3626,6 +3660,7 @@ ALTER TABLE share_links ADD CONSTRAINT share_links_listing_id_fkey FOREIGN KEY (
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_token_hash_fkey FOREIGN KEY (token_hash) REFERENCES compare_links(token_hash) ON DELETE CASCADE;
+ALTER TABLE store_webhook_events ADD CONSTRAINT store_webhook_events_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
 ALTER TABLE team_invites ADD CONSTRAINT team_invites_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE team_invites ADD CONSTRAINT team_invites_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE team_invites ADD CONSTRAINT team_invites_invited_by_fkey FOREIGN KEY (invited_by) REFERENCES brokers(id) ON DELETE SET NULL;
@@ -3670,6 +3705,8 @@ ALTER TABLE web_sessions ADD CONSTRAINT web_sessions_broker_id_fkey FOREIGN KEY 
 CREATE INDEX account_deletion_requests_open_idx ON public.account_deletion_requests USING btree (created_at DESC) WHERE (handled_at IS NULL);
 CREATE UNIQUE INDEX agencies_referral_code_idx ON public.agencies USING btree (referral_code) WHERE (referral_code IS NOT NULL);
 CREATE INDEX agencies_referred_by_idx ON public.agencies USING btree (referred_by) WHERE (referred_by IS NOT NULL);
+CREATE INDEX agencies_store_original_tx_idx ON public.agencies USING btree (store_original_tx_id) WHERE (store_original_tx_id IS NOT NULL);
+CREATE INDEX agencies_store_reconcile_idx ON public.agencies USING btree (store_expires_at) WHERE ((store_provider IS NOT NULL) AND (store_status = ANY (ARRAY['active'::text, 'grace'::text, 'cancelled'::text, 'billing_issue'::text, 'paused'::text])));
 CREATE UNIQUE INDEX uq_agencies_slug ON public.agencies USING btree (slug);
 CREATE INDEX agency_compound_ad_texts_pending_idx ON public.agency_compound_ad_texts USING btree (updated_at DESC) WHERE (review = 'pending'::text);
 CREATE UNIQUE INDEX analytics_funnel_monthly_cell ON public.analytics_funnel_monthly USING btree (month, COALESCE(agency_id, '00000000-0000-0000-0000-000000000000'::uuid));
@@ -3895,6 +3932,9 @@ CREATE UNIQUE INDEX search_test_cases_text ON public.search_test_cases USING btr
 CREATE INDEX share_link_opens_token_idx ON public.share_link_opens USING btree (token_hash, opened_at DESC);
 CREATE INDEX idx_share_links_lead ON public.share_links USING btree (lead_id) WHERE (lead_id IS NOT NULL);
 CREATE INDEX idx_share_links_listing ON public.share_links USING btree (agency_id, listing_id, created_at DESC);
+CREATE INDEX store_webhook_events_agency_idx ON public.store_webhook_events USING btree (agency_id, received_at DESC) WHERE (agency_id IS NOT NULL);
+CREATE INDEX store_webhook_events_failed_idx ON public.store_webhook_events USING btree (received_at DESC) WHERE (outcome = 'failed'::text);
+CREATE INDEX store_webhook_events_orig_tx_idx ON public.store_webhook_events USING btree (original_transaction_id) WHERE (original_transaction_id IS NOT NULL);
 CREATE INDEX team_invites_open_idx ON public.team_invites USING btree (agency_id, broker_id) WHERE (decided_at IS NULL);
 CREATE INDEX telegram_callbacks_created_idx ON public.telegram_callbacks USING btree (created_at);
 CREATE INDEX telegram_link_tokens_broker_idx ON public.telegram_link_tokens USING btree (broker_id);

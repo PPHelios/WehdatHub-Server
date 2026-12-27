@@ -57,7 +57,10 @@ async function situation(db, token, broker, { now = new Date(), lock = false } =
             (SELECT count(*)::int FROM leads WHERE agency_id = $1 /* vis:exempt */) AS leads`,
     [me[0].agency_id]
   );
-  return { ok: true, invite, me: me[0], agency, teamName: invite.team_name, paid, members, units: n[0].units, leads: n[0].leads };
+  const storeSubscription = Billing.isStoreManaged(agency, now)
+    ? { provider: agency.store_provider, status: agency.store_status, expiresAt: agency.store_expires_at }
+    : null;
+  return { ok: true, invite, me: me[0], agency, teamName: invite.team_name, paid, storeSubscription, members, units: n[0].units, leads: n[0].leads };
 }
 
 /** Moves units, their owners and leads (with their history) into the new team. Clashing codes are renumbered; a lead the team already has stays behind. */
@@ -122,12 +125,20 @@ async function accept(pool, token, broker, { choice = "keep", now = new Date() }
       if (units.used + s.units > units.limit) return { error: "units", used: units.used, limit: units.limit, moving: s.units };
     }
     let credits = 0;
-    if (s.paid) {
-      const { plan: current } = Billing.effectivePlan(s.agency, now);
-      const pool_ = await Credits.poolFor(client, from, current.id, { now });
-      credits = Math.max(0, pool_.total - (await Credits.usedThisMonth(client, from, { now })));
-      if (credits) await Credits.grant(client, to, credits, { note: "Moved from a solo plan", now });
-      await client.query("UPDATE agencies SET paid_until = $2 WHERE id = $1", [from, now.toISOString()]);
+    if (s.paid || s.storeSubscription) {
+      if (s.paid) {
+        const { plan: current } = Billing.effectivePlan(s.agency, now);
+        const pool_ = await Credits.poolFor(client, from, current.id, { now });
+        credits = Math.max(0, pool_.total - (await Credits.usedThisMonth(client, from, { now })));
+        if (credits) await Credits.grant(client, to, credits, { note: "Moved from a solo plan", now });
+      }
+      await client.query(
+        `UPDATE agencies
+            SET paid_until = $2,
+                web_paid_until = CASE WHEN web_paid_until IS NOT NULL THEN LEAST(web_paid_until, $2) ELSE NULL END
+          WHERE id = $1`,
+        [from, now.toISOString()]
+      );
     }
     await Billing.cancelPending(client, from);
     // The team closes with its owner: members lose access and their open leads go back to the owner's list.
@@ -147,11 +158,25 @@ async function accept(pool, token, broker, { choice = "keep", now = new Date() }
     );
     const moved = choice === "move" ? await moveData(client, from, to, rows[0].id) : null;
     await client.query("UPDATE team_invites SET decided_at = $2, outcome = 'accepted' WHERE id = $1", [s.invite.id, now.toISOString()]);
-    return { ok: true, brokerId: rows[0].id, from, to, teamName: s.teamName, members: s.members, moved, credits };
+    return { ok: true, brokerId: rows[0].id, from, to, teamName: s.teamName, members: s.members, moved, credits, orphanedStore: s.storeSubscription };
   });
   if (res.ok) {
     forget(res.from);
     forget(res.to);
+    if (res.orphanedStore) {
+      const { logStdout } = require("../lib/db");
+      const ErrorReports = require("../lib/errorReports");
+      logStdout("warn", "store.sub.orphaned_on_team_join", {
+        agencyId: res.from,
+        store: res.orphanedStore.provider,
+        status: res.orphanedStore.status,
+        expiresAt: res.orphanedStore.expiresAt
+      });
+      ErrorReports.alertOwner(
+        `⚠️ Solo member joined a team while store subscription is still active\nClosed agency: ${res.from.slice(0, 8)}\nJoined: ${res.teamName}\nStore: ${res.orphanedStore.provider} (${res.orphanedStore.status})`,
+        { category: "payments", pool }
+      ).catch(() => {});
+    }
     await tellClosed(res).catch((e) => console.warn("Team closed notice failed:", e.message));
   }
   return res;
@@ -188,22 +213,38 @@ async function leave(pool, broker, { now = new Date() } = {}) {
     const gone = await Brokers.signOut(client, me.id, now);
     const { count } = await Leads.releaseBrokerLeads(client, me.agency_id, me.id, { actorId: me.id, now, inTransaction: true });
     let restored = false;
+    let priorAgencyId = null;
     if (me.prior_broker_id) {
       await client.query(
         `UPDATE brokers SET former_phone = phone_number, phone_number = NULL, telegram_user_id = NULL, telegram_chat_id = NULL, telegram_linked_at = NULL WHERE id = $1`,
         [me.id]
       );
-      const { rowCount } = await client.query(
+      const { rows: priorRows, rowCount } = await client.query(
         `UPDATE brokers SET phone_number = $2, former_phone = NULL, is_active = true, deactivated_at = NULL,
-                telegram_user_id = $3, telegram_chat_id = $4, telegram_linked_at = $5 WHERE id = $1 AND phone_number IS NULL`,
+                telegram_user_id = $3, telegram_chat_id = $4, telegram_linked_at = $5 WHERE id = $1 AND phone_number IS NULL
+         RETURNING agency_id`,
         [me.prior_broker_id, me.phone_number, me.telegram_user_id, me.telegram_chat_id, me.telegram_linked_at]
       );
       restored = rowCount > 0;
+      if (restored && priorRows[0]?.agency_id) {
+        priorAgencyId = priorRows[0].agency_id;
+        // If the reopened solo account still has an unexpired store subscription, restore its access immediately.
+        await client.query(
+          `UPDATE agencies
+              SET paid_until = GREATEST(COALESCE(paid_until, '-infinity'::timestamptz), store_expires_at)
+            WHERE id = $1
+              AND store_provider IS NOT NULL
+              AND store_status IN ('active', 'grace', 'cancelled', 'billing_issue')
+              AND store_expires_at > $2`,
+          [priorAgencyId, now.toISOString()]
+        );
+      }
     }
-    return { ok: true, gone, agencyId: me.agency_id, released: count, restored };
+    return { ok: true, gone, agencyId: me.agency_id, priorAgencyId, released: count, restored };
   });
   if (res.ok) {
     forget(res.agencyId);
+    if (res.priorAgencyId) forget(res.priorAgencyId);
     if (res.released) await Leads.alertReleased(pool, res.agencyId, res.gone, res.released, now);
   }
   return res;

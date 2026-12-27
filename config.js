@@ -68,6 +68,21 @@ function parsePrices(raw) {
   }
 }
 
+function parseRevenueCatPublicKeys(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return null;
+  try {
+    const j = JSON.parse(text);
+    if (!j || typeof j !== "object" || Array.isArray(j)) return null;
+    const out = {};
+    if (typeof j.ios === "string" && j.ios.trim()) out.ios = j.ios.trim();
+    if (typeof j.android === "string" && j.android.trim()) out.android = j.android.trim();
+    return Object.keys(out).length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 function httpsUrl(raw) {
   try {
     const u = new URL(String(raw || "").trim());
@@ -232,6 +247,18 @@ function loadConfig(env = process.env) {
     },
     // How much the quick search reader must understand (place, type, budget: 0-3) before AI-first skips the AI. 4 = never skip.
     search: { aiFirstMinConfidence: int(env.SEARCH_AI_FIRST_MIN_CONFIDENCE, 3) },
+    // App Store / Google Play Solo Monthly subscriptions synced via RevenueCat (optional at boot; fails closed with 503 when unset).
+    revenueCat: {
+      publicKeys: parseRevenueCatPublicKeys(env.REVENUECAT_PUBLIC_KEYS),
+      secretKey: String(env.REVENUECAT_SECRET_KEY || "").trim() || null,
+      webhookAuth: String(env.REVENUECAT_WEBHOOK_AUTH || "").trim() || null,
+      webhookHmacSecret: String(env.REVENUECAT_WEBHOOK_HMAC_SECRET || "").trim() || null,
+      entitlementId: String(env.REVENUECAT_ENTITLEMENT_ID || "solo_access").trim() || "solo_access",
+      soloProductIds: String(env.REVENUECAT_SOLO_PRODUCT_IDS || "wehdathub_solo_monthly")
+        .split(",").map((s) => s.trim()).filter(Boolean),
+      apiBaseUrl: String(env.REVENUECAT_API_BASE_URL || "https://api.revenuecat.com").replace(/\/+$/, ""),
+      syncTimeoutMs: Math.max(1000, int(env.REVENUECAT_SYNC_TIMEOUT_MS, 8000))
+    },
     ai: {
       prices: parsePrices(env.AI_PRICES_JSON),
       // Gemini calls this server sends per minute, all features together; the rest wait their turn. Under the project's

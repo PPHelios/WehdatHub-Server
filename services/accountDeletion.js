@@ -93,13 +93,18 @@ async function requestDeletion(pool, broker, { source, confirm, code = null, req
   }
   if (withCode) await require("./billing").cancelPending(pool, broker.agency_id);
   if (!already) {
-    const { rows } = await pool.query("SELECT name FROM agencies WHERE id = $1", [broker.agency_id]);
+    const { rows } = await pool.query("SELECT name, store_provider, store_status, store_auto_renew, store_expires_at FROM agencies WHERE id = $1", [broker.agency_id]);
+    const ag = rows[0];
+    const storeWarn = ag?.store_auto_renew && ["active", "grace", "paused"].includes(ag.store_status) && ag.store_expires_at && new Date(ag.store_expires_at) > now
+      ? `Note: has active ${ag.store_provider} auto-renewing subscription — user was instructed to cancel in store settings.`
+      : null;
     ErrorReports.alertOwner(
       [
         { solo: "🗑️ Account deletion (one-person account, closed)", account: "🗑️ Account deletion request (account deactivated)", agency: done ? "🗑️ Agency deletion confirmed by its owner with a code" : "🗑️ Agency deletion asked for, not confirmed with a code yet" }[scope],
-        [broker.name, broker.role, rows[0]?.name].filter(Boolean).join(" · "),
+        [broker.name, broker.role, ag?.name].filter(Boolean).join(" · "),
         broker.phone_number ? `📞 ${broker.phone_number}` : null,
-        `From: ${src}. ${done ? `Erase ${scope === "account" ? "their account data" : "the whole account and its data"} by ${new Date(now.getTime() + ERASE_DAYS * 86400000).toISOString().slice(0, 10)}.` : "Erase nothing until it is confirmed."}`
+        `From: ${src}. ${done ? `Erase ${scope === "account" ? "their account data" : "the whole account and its data"} by ${new Date(now.getTime() + ERASE_DAYS * 86400000).toISOString().slice(0, 10)}.` : "Erase nothing until it is confirmed."}`,
+        storeWarn
       ].filter(Boolean).join("\n"),
       { category: "security", pool }
     ).catch(() => {});

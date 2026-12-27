@@ -98,6 +98,14 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables). In produ
 | `SUPPORT_TELEGRAM` | no | off | The owner's Telegram username. When set, every signed-in page footer shows "Talk to a person" linking to `t.me/<username>`. 5-32 letters, digits or `_` (a leading `@` is dropped); anything else stops the server at start with a clear message. |
 | `OWNER_BROKER_IDS` | no | empty | Broker ids (comma-separated UUIDs) of the product owner. Only they see the app tracking dashboard at `/app/owner` (weekly active agencies and brokers, units/leads/deals, AI cost per agency, errors). Everyone else gets a 404 there. |
 | `OWNER_CRASH_URL` | no | empty | The https address of the phone apps' crash reports (Firebase console), opened from the owner's Quality screen. Empty hides the link. |
+| `REVENUECAT_PUBLIC_KEYS` | no | empty | JSON map of RevenueCat public SDK keys served by `GET /api/v1/config`: `{"ios":"appl_...","android":"goog_..."}`. Optional at boot; missing key hides in-app purchases on that platform. |
+| `REVENUECAT_SECRET_KEY` | no | empty | RevenueCat REST API v1 secret key (`sk_...`) used by `POST /api/v1/plan/iap-sync`, webhook ground-truth checks, and the hourly `store_reconcile` job. Unset = fails closed with `503`. |
+| `REVENUECAT_WEBHOOK_AUTH` | no | empty | Shared Authorization header value for `POST /webhooks/revenuecat`. Webhook fails closed (`503`) if neither this nor `REVENUECAT_WEBHOOK_HMAC_SECRET` is set. |
+| `REVENUECAT_WEBHOOK_HMAC_SECRET` | no | empty | HMAC-SHA256 signing secret for `X-RevenueCat-Webhook-Signature` on `POST /webhooks/revenuecat` (5-minute replay window over raw body). |
+| `REVENUECAT_ENTITLEMENT_ID` | no | `solo_access` | RevenueCat entitlement identifier granted by Solo Monthly IAP. |
+| `REVENUECAT_SOLO_PRODUCT_IDS` | no | `wehdathub_solo_monthly` | Comma-separated store product IDs allowed for Solo Monthly IAP (Google Play `:basePlan` suffix is stripped when matching). |
+| `REVENUECAT_API_BASE_URL` | no | `https://api.revenuecat.com` | Base URL for RevenueCat REST API v1 calls. |
+| `REVENUECAT_SYNC_TIMEOUT_MS` | no | `8000` | Timeout (ms) for server-side RevenueCat REST API calls. |
 
 ## 2. Deploys
 

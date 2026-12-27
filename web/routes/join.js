@@ -31,6 +31,7 @@ function offer(s, token, lang) {
   <p>${L(lang, "حسابك الحالي بيتقفل وإنت بتدخل الفريق بنفس الرقم.", "Your current account closes and you join the team with the same number.")}</p>
   ${s.members.length ? Kit.notice({ tone: "bad", text: L(lang, `فريقك هيتقفل، و${names} هيفقدوا الدخول.`, `Your team will be closed, and ${names} will lose access.`) }) : ""}
   ${s.paid ? Kit.notice({ tone: "bad", text: L(lang, "اشتراكك الحالي هيتلغي من غير استرداد. رصيدك الباقي بيتنقل للفريق.", "Your current subscription will be cancelled with no refund. Your remaining credits move to the team.") }) : ""}
+  ${s.storeSubscription ? Kit.notice({ tone: "bad", text: L(lang, `عندك اشتراك شغال على ${s.storeSubscription.provider === "play_store" ? "Google Play" : "App Store"}. الانضمام للفريق مش هيلغيه تلقائيًا — لازم تلغيه من إعدادات المتجر عشان متتحاسبش تاني.`, `You have an active subscription on ${s.storeSubscription.provider === "play_store" ? "Google Play" : "the App Store"}. Joining this team will not cancel it automatically — cancel it in your store settings to avoid future charges.`) }) : ""}
   <form method="post" action="/app/join" class="stack">
     <input type="hidden" name="t" value="${token}">
     <fieldset class="stack"><legend>${L(lang, `بياناتك: ${s.units} وحدة و${s.leads} عميل`, `Your data: ${s.units} units and ${s.leads} clients`)}</legend>

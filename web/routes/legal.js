@@ -24,7 +24,7 @@ const TERMS = {
   path: "/terms",
   title: ["شروط الخدمة", "Terms of Service"],
   description: ["شروط استخدام وحدات هب: الاشتراك والدفع والحساب ومسؤوليات المستخدم.", "The terms for using Wehdat Hub: subscription, payment, your account and your responsibilities."],
-  updated: ["آخر تحديث: ٢٦ ديسمبر ٢٠٢٦", "Last updated: 26 December 2026"],
+  updated: ["آخر تحديث: ٢٧ ديسمبر ٢٠٢٦", "Last updated: 27 December 2026"],
   sections: [
     {
       h: ["١. قبول الشروط", "1. Acceptance of Terms"],
@@ -53,8 +53,14 @@ const TERMS = {
     },
     {
       h: ["٦. الاشتراكات والفوترة", "6. Subscriptions and Billing"],
-      ar: ["الاشتراك مدفوع مقدمًا عبر إنستاباي أو تحويل بنكي، ولا يتجدد تلقائيًا ولا يُخصم أي مبلغ دون تحويل منك. يمكنك التوقف في أي وقت ويستمر وصولك حتى نهاية المدة. المبالغ المدفوعة غير مستردة، إلا إذا أوجب القانون ذلك."],
-      en: ["Subscriptions are prepaid by InstaPay or bank transfer. They do not renew automatically and nothing is charged unless you transfer it. You may stop at any time and keep access until the period ends. Fees are non-refundable, except where the law requires."]
+      ar: [
+        "اشتراكات الشركات المباشرة (فريق ومكتب وشركة، وترتيبات سولو المباشرة) مدفوعة مقدمًا عبر إنستاباي أو تحويل بنكي، ولا تتجدد تلقائيًا ولا يُخصم أي مبلغ دون تحويل منك. يمكنك التوقف في أي وقت ويستمر وصولك حتى نهاية المدة. المبالغ المدفوعة غير مستردة، إلا إذا أوجب القانون ذلك.",
+        "اشتراكات سولو الشهرية الفردية المشتراة عبر Apple App Store أو Google Play تتجدد تلقائيًا ما لم يتم إلغاؤها قبل ٢٤ ساعة على الأقل من نهاية الفترة الحالية من إعدادات حساب المتجر الخاص بك. يُعرض السعر داخل التطبيق بعملة المتجر قبل تأكيد الشراء. تتولى Apple أو Google عمليات استرداد المبالغ ونزاعات الفوترة وفق سياساتهما. حذف حسابك في وحدات هب لا يُلغي تلقائيًا اشتراك App Store أو Google Play النشط؛ يُرجى إلغاؤه من إعدادات حساب المتجر لإيقاف الرسوم المستقبلية."
+      ],
+      en: [
+        "Direct agency subscriptions (Team, Office, Agency, and direct Solo arrangements) are prepaid by InstaPay or bank transfer, do not renew automatically, and nothing is charged unless you transfer it. You may stop at any time and keep access until the period ends. Fees are non-refundable except where required by law.",
+        "Individual Solo monthly subscriptions purchased through the Apple App Store or Google Play renew automatically unless cancelled at least 24 hours before the end of the current period in your store account settings. Pricing is displayed inside the app in your store's currency before confirmation. Refunds and billing disputes are handled directly by Apple or Google under their policies. Deleting your Wehdat Hub account does not automatically cancel an active App Store or Google Play subscription; cancel it in your store account settings to stop future charges."
+      ]
     },
     {
       h: ["٧. الملكية الفكرية", "7. Intellectual Property"],
@@ -143,7 +149,7 @@ const PRIVACY = {
   path: "/privacy",
   title: ["سياسة الخصوصية", "Privacy Policy"],
   description: ["وحدات هب بتجمع إيه من بياناتك، بتستخدمها إزاي، وإزاي تمسحها.", "What data Wehdat Hub collects, how it is used and how to delete it."],
-  updated: ["تاريخ السريان: ٢٦ ديسمبر ٢٠٢٦", "Effective date: 26 December 2026"],
+  updated: ["تاريخ السريان: ٢٧ ديسمبر ٢٠٢٦", "Effective date: 27 December 2026"],
   sections: [
     {
       h: ["١. المقدمة ونطاق التطبيق", "1. Introduction and Scope"],
@@ -172,8 +178,8 @@ const PRIVACY = {
     },
     {
       h: ["٦. مزودو الخدمة", "6. Service Providers"],
-      ar: ["نشارك البيانات فقط مع فئات مزودي الخدمة اللازمة لتشغيل المنصة:", "مزودو الاستضافة السحابية وقواعد البيانات: لتشغيل المنصة وتخزين بياناتها.", "مزودو التخزين السحابي للملفات والنسخ الاحتياطية: لحفظ الصور والملفات وملفات الخريطة والنسخ الاحتياطية.", "مزودو الخرائط وعرض المواقع: لعرض الخريطة وتحديد مواقع المشروعات.", "مزودو معالجة الذكاء الاصطناعي: لتحويل النصوص والرسائل الصوتية إلى مسودات منظمة (انظر القسم ٥).", "مزودو الإشعارات وتقارير الأعطال والتشخيص: لإرسال التنبيهات، ومراقبة الأعطال، وتحسين الأداء.", "قياس تنزيل التطبيق والتسجيل: يرسل تطبيق الهاتف أحداث تثبيت التطبيق وفتحه وإتمام التسجيل، مع بيانات الجهاز والتطبيق (مثل عنوان IP)، لقياس إعلاناتنا. لا نرسل اسمك ولا رقم هاتفك ولا بريدك، ولا يجمع التطبيق معرّف الإعلانات.", "قنوات الرسائل والأتمتة الاختيارية: مثل واتساب وتيليجرام ونماذج الإعلانات على منصات التواصل أو أدوات الأتمتة، وذلك فقط إذا اختارت الشركة ربطها أو تفعيلها.", "متاجر التطبيقات: Google Play وApple App Store لتنزيل التطبيق وتحديثه، وفق سياسات الخصوصية الخاصة بهما."],
-      en: ["We share data only with categories of service providers required to operate the Platform:", "Cloud hosting and database providers: to run the Platform and store its data.", "Cloud file storage and backup providers: to store photos, files, map assets and backups.", "Mapping and location display providers: to show the map and place projects on it.", "AI processing providers: to turn text and voice notes into structured drafts (see section 5).", "Notification, crash reporting and diagnostics providers: to deliver alerts, track crashes and monitor performance.", "App install and sign-up measurement: the mobile app sends app install, app open and sign-up completed events, with device and app information (such as IP address), to measure our ads. We do not send your name, phone number or email, and the app does not collect the advertising ID.", "Optional third-party messaging and automation channels: such as WhatsApp, Telegram, social media lead forms or automation tools, only if the Agency chooses to connect or enable them.", "App stores: Google Play and the Apple App Store, to download and update the app, under their own privacy policies."]
+      ar: ["نشارك البيانات فقط مع فئات مزودي الخدمة اللازمة لتشغيل المنصة:", "مزودو الاستضافة السحابية وقواعد البيانات: لتشغيل المنصة وتخزين بياناتها.", "مزودو التخزين السحابي للملفات والنسخ الاحتياطية: لحفظ الصور والملفات وملفات الخريطة والنسخ الاحتياطية.", "مزودو الخرائط وعرض المواقع: لعرض الخريطة وتحديد مواقع المشروعات.", "مزودو معالجة الذكاء الاصطناعي: لتحويل النصوص والرسائل الصوتية إلى مسودات منظمة (انظر القسم ٥).", "مزودو الإشعارات وتقارير الأعطال والتشخيص: لإرسال التنبيهات، ومراقبة الأعطال، وتحسين الأداء.", "قياس تنزيل التطبيق والتسجيل: يرسل تطبيق الهاتف أحداث تثبيت التطبيق وفتحه وإتمام التسجيل، مع بيانات الجهاز والتطبيق (مثل عنوان IP)، لقياس إعلاناتنا. لا نرسل اسمك ولا رقم هاتفك ولا بريدك، ولا يجمع التطبيق معرّف الإعلانات.", "قنوات الرسائل والأتمتة الاختيارية: مثل واتساب وتيليجرام ونماذج الإعلانات على منصات التواصل أو أدوات الأتمتة، وذلك فقط إذا اختارت الشركة ربطها أو تفعيلها.", "متاجر التطبيقات: Google Play وApple App Store لتنزيل التطبيق وتحديثه، وفق سياسات الخصوصية الخاصة بهما.", "مزودو إدارة الاشتراكات داخل التطبيق: للتحقق من اشتراكات متاجر التطبيقات وإدارة حالتها، دون استلام بيانات بطاقتك البنكية (تعالج Apple أو Google الدفع مباشرةً)."],
+      en: ["We share data only with categories of service providers required to operate the Platform:", "Cloud hosting and database providers: to run the Platform and store its data.", "Cloud file storage and backup providers: to store photos, files, map assets and backups.", "Mapping and location display providers: to show the map and place projects on it.", "AI processing providers: to turn text and voice notes into structured drafts (see section 5).", "Notification, crash reporting and diagnostics providers: to deliver alerts, track crashes and monitor performance.", "App install and sign-up measurement: the mobile app sends app install, app open and sign-up completed events, with device and app information (such as IP address), to measure our ads. We do not send your name, phone number or email, and the app does not collect the advertising ID.", "Optional third-party messaging and automation channels: such as WhatsApp, Telegram, social media lead forms or automation tools, only if the Agency chooses to connect or enable them.", "App stores: Google Play and the Apple App Store, to download and update the app, under their own privacy policies.", "In-app subscription management providers: to verify and manage app store subscription status, without receiving your payment card details (Apple or Google process payments directly)."]
     },
     {
       h: ["٧. الأمان ونقل البيانات عبر الحدود", "7. Security and Cross-Border Data Transfer"],
@@ -215,22 +221,23 @@ const PRIVACY = {
 
 const DELETE_SUBJECT = { ar: "طلب حذف الحساب - وحدات هب", en: "Account Deletion Request - Wehdat Hub" };
 
-function pageBody(doc, lang, other) {
+function pageBody(doc, lang, other, { fromApp = false } = {}) {
   const base = doc.path;
+  const appQ = fromApp ? "&app=1" : "";
   const sections = doc.sections.map(
     (s) => html`<section><h2>${T(lang, s.h)}</h2>${(lang === "en" ? s.en : s.ar).map((p) => html`<p>${p}</p>`)}${
       doc === PRIVACY && s === PRIVACY.sections[8]
-        ? html`<p>${Kit.button({ href: `/delete-account?lang=${lang}`, icon: "trash", label: T(lang, ["حذف الحساب", "Delete account"]), attrs: { "data-delete-account-link": "" } })} <a href="mailto:${CONTACT}?subject=${encodeURIComponent(DELETE_SUBJECT[lang])}">${T(lang, ["أو اطلب بالبريد", "Or ask by email"])}</a></p>`
+        ? html`<p>${Kit.button({ href: `/delete-account?lang=${lang}${appQ}`, icon: "trash", label: T(lang, ["حذف الحساب", "Delete account"]), attrs: { "data-delete-account-link": "" } })} <a href="mailto:${CONTACT}?subject=${encodeURIComponent(DELETE_SUBJECT[lang])}">${T(lang, ["أو اطلب بالبريد", "Or ask by email"])}</a></p>`
         : ""
     }</section>`
   );
-  return html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="${base}?lang=${other}" data-lang-switch hreflang="${other}">${other === "en" ? "English" : "العربية"}</a>${Kit.button({ href: "/app/", label: T(lang, ["دخول", "Sign in"]), size: "sm" })}</nav>
+  return html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="${base}?lang=${other}${appQ}" data-lang-switch hreflang="${other}">${other === "en" ? "English" : "العربية"}</a>${fromApp ? "" : Kit.button({ href: "/app/", label: T(lang, ["دخول", "Sign in"]), size: "sm" })}</nav>
 <article class="ui-card stack privacy reading-page">
   ${Kit.pageHeading({ title: T(lang, doc.title) })}
   <p class="muted">${T(lang, doc.updated)}</p>
   ${sections}
 </article>
-<footer class="lp-foot"><span>${BRAND.name}</span><a href="/?lang=${lang}">${T(lang, ["الرئيسية", "Home"])}</a><a href="/privacy?lang=${lang}">${T(lang, ["الخصوصية", "Privacy"])}</a><a href="/terms?lang=${lang}">${T(lang, ["الشروط", "Terms"])}</a><a href="mailto:${CONTACT}">${CONTACT}</a></footer>`;
+<footer class="lp-foot"><span>${BRAND.name}</span>${fromApp ? "" : html`<a href="/?lang=${lang}">${T(lang, ["الرئيسية", "Home"])}</a>`}<a href="/privacy?lang=${lang}${appQ}">${T(lang, ["الخصوصية", "Privacy"])}</a><a href="/terms?lang=${lang}${appQ}">${T(lang, ["الشروط", "Terms"])}</a><a href="mailto:${CONTACT}">${CONTACT}</a></footer>`;
 }
 
 /** Description, canonical address and both languages for a public page in search results. */
@@ -246,7 +253,13 @@ function mountLegal(app, { assets }) {
   const serve = (doc) => (req, res) => {
     const lang = req.query.lang === "en" ? "en" : "ar";
     const other = lang === "en" ? "ar" : "en";
-    res.set("Cache-Control", "public, max-age=3600");
+    const fromApp = req.query.app === "1" || /[?&]app=1(&|$)/.test(String(req.get("referer") || ""));
+    if (fromApp) {
+      res.set("Cache-Control", "private, no-store");
+    } else {
+      res.set("Cache-Control", "public, max-age=3600");
+      res.vary("Referer");
+    }
     return res
       .status(200)
       .type("html")
@@ -260,7 +273,7 @@ function mountLegal(app, { assets }) {
             scripts: false,
             manifest: false,
             head: html`${searchHead(doc.path, lang, T(lang, doc.description))}<script defer src="${assets.url("landing/tags.js")}"></script>`,
-            body: pageBody(doc, lang, other)
+            body: pageBody(doc, lang, other, { fromApp })
           })
         )
       );

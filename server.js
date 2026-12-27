@@ -73,7 +73,7 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
       // The Excel grid (every tab, read in the browser) is bigger than a webhook ever is: its own route reads it with its own limit.
       type: (req) => req.path !== "/app/import/excel/grid" && Boolean(req.is("application/json")),
       verify: (req, _res, buf) => {
-        if (req.path === "/webhook" || req.path === "/webhook/leadgen") req.rawBody = buf;
+        if (req.path === "/webhook" || req.path === "/webhook/leadgen" || req.path === "/webhooks/revenuecat") req.rawBody = buf;
       }
     })
   );
@@ -209,6 +209,58 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
     const update = await telegramUpdates.accept(req.body);
     res.status(200).send("OK");
     if (update) await telegramUpdates.process(update).catch(() => console.error("Telegram update deferred for recovery"));
+  });
+
+  /**
+   * RevenueCat webhook (App Store / Google Play Solo Monthly subscriptions):
+   * fail-closed dual-layer auth (Authorization + raw-body HMAC-SHA256) and durable idempotency ledger.
+   */
+  app.post("/webhooks/revenuecat", async (req, res) => {
+    if (state.isDraining) return res.status(503).send("SERVICE_DRAINING");
+    const StoreBilling = require("./services/storeBilling");
+    const { logStdout } = require("./lib/db");
+    const auth = StoreBilling.verifyWebhookAuth(req, config);
+    if (!auth.ok) {
+      if (auth.status === 503) {
+        logStdout("warn", "store.webhook.disabled", {
+          hasAuth: Boolean(config.revenueCat?.webhookAuth),
+          hasHmac: Boolean(config.revenueCat?.webhookHmacSecret)
+        });
+        return res.status(503).json({ error: "webhook_disabled" });
+      }
+      logStdout("warn", "store.webhook.auth_failed", {
+        reason: auth.reason,
+        hasRawBody: Boolean(req.rawBody && req.rawBody.length)
+      });
+      return res.status(401).json({ error: "unauthorized" });
+    }
+    const event = req.body?.event;
+    if (!event || typeof event.id !== "string" || !event.id.trim() || typeof event.type !== "string" || !event.type.trim()) {
+      logStdout("warn", "store.webhook.invalid_payload", {
+        hasId: Boolean(event && typeof event.id === "string" && event.id.trim()),
+        hasType: Boolean(event && typeof event.type === "string" && event.type.trim())
+      });
+      return res.status(400).json({ error: "invalid_payload" });
+    }
+    try {
+      const claim = await StoreBilling.claimWebhookEvent(pool, event);
+      if (claim.state === "duplicate") {
+        logStdout("info", "store.webhook.duplicate", {
+          eventId: event.id,
+          eventType: event.type,
+          prevOutcome: claim.prevOutcome
+        });
+        return res.status(200).json({ ok: true, duplicate: true });
+      }
+      if (claim.state === "in_flight") {
+        return res.status(503).json({ error: "in_flight" });
+      }
+      const out = await StoreBilling.handleWebhookEvent(pool, event, { config });
+      return res.status(out.status).json(out.body);
+    } catch (err) {
+      await require("./lib/errorReports").capture(err, { pool, source: "webhook", metadata: { eventId: event.id, eventType: event.type } });
+      return res.status(503).json({ error: "webhook_failed" });
+    }
   });
 
   /**
