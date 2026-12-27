@@ -640,7 +640,9 @@ describe("the owner's Plans form edits the per-period prices", () => {
     const a = await signIn(h, "admin");
     const page = await a.agent.get("/app/owner?tab=more&section=plans&lang=en");
     expect(page.text).toContain('data-plan-prices="solo"');
-    expect(page.text).toContain("1:199, 6:1075, 12:1990");
+    expect(page.text).toMatch(/name="p_solo_price_1"[^>]*value="199"/);
+    expect(page.text).toMatch(/name="p_solo_price_6"[^>]*value="1075"/);
+    expect(page.text).toMatch(/name="p_solo_price_12"[^>]*value="1990"/);
     expect(page.text).toContain('name="grace_ai_pct"');
     // Edit Solo: a new monthly price, no 12 month plan any more.
     let res = await a.agent.post("/app/owner/credit-plans").type("form").send(await body(a.csrf, { p_solo_prices: "1:250, 6:1300" }));

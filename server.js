@@ -121,7 +121,7 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
     const challenge = req.query["hub.challenge"];
 
     if (mode === "subscribe" && VERIFY_TOKEN && typeof token === "string" && safeEqual(token, VERIFY_TOKEN)) {
-      return res.status(200).send(challenge);
+      return res.status(200).type("text/plain").send(String(challenge));
     }
     return res.sendStatus(403);
   });
@@ -165,7 +165,7 @@ function createApp({ pool, config = getConfig(), jobs, tapGuard = TapGuard.creat
   app.get("/webhook/leadgen", (req, res) => {
     const token = req.query["hub.verify_token"];
     if (req.query["hub.mode"] === "subscribe" && VERIFY_TOKEN && typeof token === "string" && safeEqual(token, VERIFY_TOKEN)) {
-      return res.status(200).send(req.query["hub.challenge"]);
+      return res.status(200).type("text/plain").send(String(req.query["hub.challenge"]));
     }
     return res.sendStatus(403);
   });
@@ -333,11 +333,16 @@ async function start() {
   /**
    * Render Graceful Termination & Drain Protocol (25-second window)
    */
+  let shuttingDown = false;
   async function gracefulShutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
     console.log(`Received ${signal}. Initiating Render drain protocol...`);
     state.isDraining = true;
     // The scheduler stops first: no new job starts while the instance drains.
     const jobsStopped = scheduler.stop().catch(() => {});
+    const intakeStopped = require("./services/waIntake").drain().catch(() => {});
+    const importsStopped = require("./services/leadImports").drain().catch(() => {});
     // Resolves when the open HTTP requests have finished (keep-alive sockets are dropped so they cannot hold it).
     const httpClosed = new Promise((resolve) => {
       server.close(() => {
@@ -346,6 +351,8 @@ async function start() {
       });
       server.closeIdleConnections?.();
     });
+    // Live streams never finish on their own.
+    require("./lib/liveEvents").closeAll();
 
     const drainTimeout = setTimeout(async () => {
       console.warn(
@@ -359,8 +366,7 @@ async function start() {
       if (state.inFlight === 0) {
         clearInterval(checkDrain);
         // Running jobs and open requests finish before the pool closes; the 25 s timer above still cuts them off.
-        await Promise.all([jobsStopped, httpClosed]);
-        clearTimeout(drainTimeout);
+        await Promise.all([jobsStopped, httpClosed, intakeStopped, importsStopped]);
         console.log(
           "All in-flight turns completed. Closing PostgreSQL pool..."
         );
@@ -368,6 +374,7 @@ async function start() {
         await require("./lib/schedulePdf").stopSchedulePdfWorker().catch(() => {});
         await require("./lib/opsDaily").flush(pool).catch(() => {});
         await pool.end().catch(() => {});
+        clearTimeout(drainTimeout);
         console.log("Graceful shutdown complete.");
         process.exit(0);
       }

@@ -4,6 +4,7 @@
 // email, what is deleted and what the agency keeps. Static text only: no data is read.
 "use strict";
 
+const AppBare = require("../appBare");
 const Kit = require("../views/kit");
 
 const AccountDeletion = require("../../services/accountDeletion");
@@ -141,7 +142,7 @@ function mountPublic(app, { assets }) {
     return res
       .status(200)
       .type("html")
-      .send(String(layout({ assets: assets.url, lang, title, robots: "index, follow", scripts: false, manifest: false, head: searchHead("/delete-account", lang, L(lang, "إزاي تطلب حذف حسابك وبياناتك من وحدات هب، وإيه اللي بيتمسح.", "How to delete your Wehdat Hub account and data, and what is removed.")), body })));
+      .send(((out) => (AppBare.fromApp(req) ? AppBare.bare(out) : out))(String(layout({ assets: assets.url, lang, title, robots: "index, follow", scripts: false, manifest: false, head: searchHead("/delete-account", lang, L(lang, "إزاي تطلب حذف حسابك وبياناتك من وحدات هب، وإيه اللي بيتمسح.", "How to delete your Wehdat Hub account and data, and what is removed.")), body }))));
   });
 }
 

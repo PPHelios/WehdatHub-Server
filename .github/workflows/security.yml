@@ -1,0 +1,15 @@
+# Weekly check of the server's libraries for known security holes. Kept apart from the tests, so a new advisory never blocks a merge.
+name: security
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: npm audit --omit=dev --audit-level=high

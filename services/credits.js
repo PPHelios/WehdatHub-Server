@@ -359,7 +359,8 @@ async function savePlans(db, body = {}) {
       const credits = intIn(body.new_credits, 0, 10000000);
       const name_ar = text(body.new_name_ar);
       const name_en = text(body.new_name_en);
-      const newPrices = periodPricesFrom((f) => body[`new_${f}`], {}) ?? {};
+      const rawNewPrices = periodPricesFrom((f) => body[`new_${f}`], {});
+      const newPrices = rawNewPrices === undefined ? {} : rawNewPrices;
       const price = typed === null || !newPrices ? typed : monthlyPrice(newPrices) ?? typed;
       if (!ID_RE.test(id) || [price, seats, units, credits].includes(null) || !name_ar || !name_en || newPrices === null) throw new InvalidCreditForm("new_plan");
       const { rows: taken } = await client.query("SELECT 1 FROM credit_plans WHERE id = $1", [id]);

@@ -78,6 +78,18 @@ test("plans table has 11 matching headers/cells, real margins (not x100), and sp
   expect(res.status).toBe(200);
   const solo = await Credits.planById(h.pool, "solo");
   expect(solo.prices).toEqual({ 1: 250, 6: 1350, 12: 2500 });
+
+  const badNew = await o.agent.post("/app/owner/credit-plans").type("form").send({
+    ...form,
+    new_id: "badp",
+    new_name_ar: "تيست",
+    new_name_en: "Test",
+    new_seats: "1",
+    new_units: "100",
+    new_credits: "50",
+    new_price_1: "0"
+  });
+  expect(badNew.status).toBe(400);
 });
 
 test("gift payments cannot be refunded and receipts show Gift label + print button", async () => {

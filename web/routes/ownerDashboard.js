@@ -130,7 +130,7 @@ function register(web, { pool, page }) {
     settings: ({ part, lang, targets }) => [
       part("service", async () => Sections.serviceSection(await Switches.state(pool), await Backups.lastBackup(), lang)),
       part("signup", async () => Sections.signupSettingsSection(await Signup.trialSettings(pool), lang)),
-      part("payment-settings", async () => { const [channels, payTo] = await Promise.all([Billing.paymentChannels(pool), Billing.payTo(pool)]); return Sections.paymentSettingsSection({ channels, payTo }, lang); }),
+      part("payment-settings", async () => { const [channels, notifyChannels, payTo] = await Promise.all([Billing.paymentChannels(pool), Billing.billingNotifyChannels(pool), Billing.payTo(pool)]); return Sections.paymentSettingsSection({ channels, notifyChannels, payTo }, lang); }),
       part("targets", async () => Pages.targetsCard(await OwnerToday.targets(pool), lang, targets)),
       part("whatsapp", async () => Sections.whatsappAuthSection({ ...(await WaUsage.usage(pool)), enabled: await WaUsage.switchOn(pool) }, lang)),
       part("forwarding", async () => Sections.forwardingSection({ ...(await WaIntake.switchState(pool)), enabled: getConfig().whatsapp.enabled, number: process.env.WHATSAPP_BUSINESS_PHONE || "" }, lang)),
@@ -484,8 +484,8 @@ ${AgencyView.controls(a, lang, await OwnerAgencies.foundingCount(pool))}`;
     if (r.error) return ownerView(req, res, bad(L(lang, "الطلب مش مستني.", "That request isn't waiting.")), 400);
     const b = r.broker;
     const text = b.preferred_lang === "en"
-      ? `Hi ${b.name}! ${r.agency.name} is on Wehdat Hub: a ${Plans.TRIAL.days}-day free trial (1 user, ${Plans.TRIAL.units} units, ${Plans.TRIAL.credits} AI credits). Tap this link to start on Telegram (works once, for 7 days): ${r.url || ""}`
-      : `أهلاً ${b.name}! ${r.agency.name} اتفعّلت على وحدات هب: ${Plans.TRIAL.days} يوم تجربة مجانية (مستخدم واحد، ${Plans.TRIAL.units} وحدة، ${Plans.TRIAL.credits} رصيد ذكاء اصطناعي). دوس على اللينك ده عشان تبدأ على تيليجرام (يشتغل مرة واحدة، لمدة ٧ أيام): ${r.url || ""}`;
+      ? `Hi ${b.name}! ${r.agency.name} is on Wehdat Hub: a ${Plans.TRIAL.days}-day free trial (1 user, ${Plans.TRIAL.units} units, ${Plans.TRIAL.credits} AI credits). Tap this link to start on Telegram (works once, for 7 days): ${r.url || ""}\nDaily work happens in the app and website.\n${require("../../lib/links").directPlanNote("en")}`
+      : `أهلاً ${b.name}! ${r.agency.name} اتفعّلت على وحدات هب: ${Plans.TRIAL.days} يوم تجربة مجانية (مستخدم واحد، ${Plans.TRIAL.units} وحدة، ${Plans.TRIAL.credits} رصيد ذكاء اصطناعي). دوس على اللينك ده عشان تبدأ على تيليجرام (يشتغل مرة واحدة، لمدة ٧ أيام): ${r.url || ""}\nشغلك اليومي على التطبيق والموقع.\n${require("../../lib/links").directPlanNote("ar")}`;
     const wa = r.url ? Phone.waMeUrl(b.phone_number, text) : null;
     return ownerView(req, res, html`<section class="ui-notice ok" role="status" data-approved="${r.agency.id}"><h2>${L(lang, `${r.agency.name} اتوافق عليها؛ التجربة شغالة.`, `${r.agency.name} approved; the trial has started.`)}</h2>
 ${r.url ? html`<p class="row" dir="ltr"><input readonly value="${r.url}" id="start-link" aria-label="${L(lang, "لينك البداية", "Start link")}"> ${Kit.button({ type: "button", variant: "quiet", icon: "clipboard", label: L(lang, "نسخ", "Copy"), data: { copy: "#start-link" } })}</p>` : html`<p class="muted">${L(lang, "بوت تيليجرام مش متظبط (TELEGRAM_BOT_USERNAME).", "The Telegram bot isn't set up (TELEGRAM_BOT_USERNAME).")}</p>`}
@@ -516,6 +516,15 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
 
   web.post("/owner/payment-channels", ownerOnly(async (req, res) => {
     await Billing.setSetting(pool, "payment_channels", { sms: req.body.sms === "1", telegram: req.body.telegram === "1" });
+    return res.redirect(303, "/app/owner?tab=more&section=settings&saved=1#payment-settings");
+  }));
+
+  web.post("/owner/billing-notify-channels", ownerOnly(async (req, res) => {
+    await Billing.setSetting(pool, "billing_notify_channels", {
+      app: req.body.app === "1",
+      email: req.body.email === "1",
+      telegram: req.body.telegram === "1"
+    });
     return res.redirect(303, "/app/owner?tab=more&section=settings&saved=1#payment-settings");
   }));
 

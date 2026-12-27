@@ -31,7 +31,7 @@ function refuse(req, res, status, key, mb) {
   const en = req.session?.broker?.preferred_lang === "en" || req.lang === "en";
   const message = REFUSALS[key][en ? 1 : 0].replace("{mb}", mb);
   if (String(req.originalUrl).startsWith("/api/")) return res.status(status).json({ error: key, message });
-  return res.status(status).type("html").send(`<!doctype html><html lang="${en ? "en" : "ar"}" dir="${en ? "ltr" : "rtl"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${en ? "Upload" : "التحميل"}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem"><p class="ui-notice bad" role="alert">${message}</p><p><a href="javascript:history.back()">${en ? "Go back" : "ارجع"}</a></p></body></html>`);
+  return res.status(status).type("html").send(`<!doctype html><html lang="${en ? "en" : "ar"}" dir="${en ? "ltr" : "rtl"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${en ? "Upload" : "التحميل"}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem"><p class="ui-notice bad" role="alert">${message}</p><p><a href="/app/">${en ? "Go back" : "ارجع"}</a></p></body></html>`);
 }
 
 /**

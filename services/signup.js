@@ -12,6 +12,7 @@ const Referrals = require("./referrals");
 const { withTransaction } = require("../lib/db");
 const { getConfig } = require("../config");
 
+const Email = require("../lib/email");
 const DAY = 24 * 3600 * 1000;
 
 async function trialSettings(db) {
@@ -67,6 +68,8 @@ async function submit(pool, input = {}, { now = new Date() } = {}) {
   if (!agencyName) return { error: "agency" };
   if (!name) return { error: "name" };
   if (!digits || !Phone.isEgyptMobile(digits)) return { error: "phone" };
+  const emailParsed = Email.parseOptionalEmail(input.email);
+  if (!emailParsed.ok) return { error: "email" };
   const referrer = input.referral ? await Referrals.agencyByCode(pool, input.referral) : null;
   if (input.referral && !referrer) return { error: "referral" };
   return withTransaction(pool, async (client) => {
@@ -78,9 +81,9 @@ async function submit(pool, input = {}, { now = new Date() } = {}) {
       [agencyName, Plans.TRIAL.plan, now.toISOString(), referrer ? referrer.id : null]
     );
     const { rows: b } = await client.query(
-      `INSERT INTO brokers (agency_id, phone_number, name, role, preferred_lang, is_active) VALUES ($1, $2, $3, 'owner', $4, false)
+      `INSERT INTO brokers (agency_id, phone_number, name, role, preferred_lang, is_active, email) VALUES ($1, $2, $3, 'owner', $4, false, $5)
        RETURNING id, agency_id, name, phone_number, preferred_lang`,
-      [a[0].id, digits, name, lang]
+      [a[0].id, digits, name, lang, emailParsed.email]
     );
     return { ok: true, agency: a[0], broker: b[0], referrer };
   });

@@ -9,6 +9,7 @@ const Authz = require("../../lib/authz");
 const { TEAM_WORDS } = require("../../lib/copy");
 const { searchHelpContent } = require("../views/searchHelp");
 const { subscriptionGuide, openTrials } = require("../views/subscriptionGuide");
+const AppBare = require("../appBare");
 const { pageHeading } = require("../views/kit");
 
 const T = (lang, pair) => pair[lang === "en" ? 1 : 0];
@@ -222,7 +223,7 @@ function register(web, { page, assets, pool }) {
   web.get("/guide", async (req, res) => {
     const Manual = require("../manualPages");
     // The language link drops the query, so the page it was clicked on still counts.
-    const fromApp = req.query.app === "1" || /[?&]app=1(&|$)/.test(String(req.get("referer") || ""));
+    const fromApp = AppBare.fromApp(req);
     const known = (s) => Manual.BY_SLUG.has(s) || (s === "subscription" && !fromApp);
     const slug = typeof req.query.page === "string" && known(req.query.page) ? req.query.page : null;
     let activeTab = 6;
@@ -244,6 +245,8 @@ function register(web, { page, assets, pool }) {
     return page(req, res, {
       title,
       langSwitch: true,
+      // From the phone app: no menu, no plan banner and no link that could reach prices.
+      ...(fromApp ? { broker: null, planBanner: null, appBare: true } : {}),
       body: who?.workspace?.solo ? raw(soloGuide(String(body))) : body
     });
   });

@@ -80,7 +80,7 @@ function lost(kept, rows, now) {
 /** New approved agencies (last 90 days) missing their first unit, first lead, or second teammate. */
 async function featureDropoff(pool, now) {
   const { rows: [r] } = await pool.query(
-    `SELECT count(*)::int AS total,
+    `SELECT /* vis:exempt */ count(*)::int AS total,
             count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM listings l WHERE l.agency_id = a.id AND l.deleted_at IS NULL))::int AS no_unit,
             count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM leads x WHERE x.agency_id = a.id))::int AS no_lead,
             count(*) FILTER (WHERE (SELECT count(*) FROM brokers b WHERE b.agency_id = a.id AND b.is_active) < 2)::int AS single_seat

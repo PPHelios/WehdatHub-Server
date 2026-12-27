@@ -85,9 +85,27 @@ function mountAppFixes(app, { pool }) {
     next();
   }, serve("admin"));
 
-  app.use("/app-fixes", async (_req, res, next) => {
+  app.use("/app-fixes", async (req, res, next) => {
     try {
-      if ((await switchState(pool)).mode === "off") return res.sendStatus(404);
+      const RateLimit = require("../lib/rateLimit");
+      if (!(await RateLimit.apiGate(pool, res, `app_fixes:ip:${req.ip}`, RateLimit.LIMITS.appFixesIp))) return;
+      const state = await switchState(pool);
+      if (state.mode === "off") return res.sendStatus(404);
+      // Pilot phones only: the phone must show who it is (the app sends its sign-in with the update check).
+      if (state.mode === "list") {
+        const token = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(String(req.get("authorization") || ""))?.[1];
+        const session = token ? await require("../lib/webAuth").getSession(pool, token) : null;
+        if (!PilotSwitch.covers(state, session?.broker?.phone_normalized || null)) return res.sendStatus(404);
+        const origSet = res.setHeader.bind(res);
+        res.setHeader = (name, value) => {
+          const low = String(name).toLowerCase();
+          if (low === "cache-control" || low === "cdn-cache-control") return origSet(name, "private, no-store");
+          if (low === "vary" && !/\bauthorization\b/i.test(String(value))) return origSet(name, `${value}, Authorization`);
+          return origSet(name, value);
+        };
+        origSet("Cache-Control", "private, no-store");
+        origSet("Vary", "Authorization");
+      }
       next();
     } catch (err) {
       next(err);

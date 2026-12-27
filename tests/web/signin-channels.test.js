@@ -58,9 +58,9 @@ test.each([
   }
   expect(login).toContain("Get the app and start a free trial");
   expect(/Sign-up is paused/.test(signup)).toBe(!whatsapp && !telegram);
-  // The first submit button is the main way (also what Enter does): WhatsApp whenever it is on.
+  // The first submit button is the main way (also what Enter does): WhatsApp whenever it is on, otherwise Telegram code.
   const first = (login.match(/name="mode" value="(\w+)"/) || login.match(/value="(\w+)"[^>]*name="mode"/) || [])[1];
-  expect(first).toBe(whatsapp ? "whatsapp" : telegram ? "link" : undefined);
+  expect(first).toBe(whatsapp ? "whatsapp" : telegram ? "code" : undefined);
 });
 
 test("the month's WhatsApp cap counts as off", async () => {

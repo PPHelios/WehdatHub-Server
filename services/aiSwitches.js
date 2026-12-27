@@ -66,6 +66,7 @@ function allowed(settings, key, { tab = null } = {}) {
 
 // A short cache: the gateway asks on every AI call. Saving clears it.
 const cache = new Map();
+const CACHE_MAX = 5000;
 const TTL_MS = 15000;
 
 async function settingsOf(db, agencyId) {
@@ -73,6 +74,7 @@ async function settingsOf(db, agencyId) {
   if (hit && hit.until > Date.now()) return hit.settings;
   const { rows } = await db.query("SELECT crm_settings FROM agencies WHERE id = $1", [agencyId]);
   const settings = rows[0]?.crm_settings || {};
+  if (cache.size >= CACHE_MAX) cache.clear();
   cache.set(agencyId, { settings, until: Date.now() + TTL_MS });
   return settings;
 }

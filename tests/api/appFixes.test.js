@@ -53,9 +53,30 @@ test("only the platform owner turns it on: chosen phones, then everyone, then of
   expect((await set("list")).status).toBe(422);
   expect((await set("list", `+${h.BROKERS.broker.phone}`)).status).toBe(200);
   expect([await open("broker"), await open("colleague"), await open(null)]).toEqual([true, false, false]);
-  expect((await request(h.app.app).get("/app-fixes/version").expect(200)).body.version).toBe("1.2.12");
+  // Pilot mode: the update server itself answers chosen phones only.
+  await request(h.app.app).get("/app-fixes/version").expect(404);
+  await request(h.app.app).get("/app-fixes/version").set("Authorization", `Bearer ${await tokenOf("colleague")}`).expect(404);
+  const pilotVersion = await request(h.app.app).get("/app-fixes/version").set("Authorization", `Bearer ${await tokenOf("broker")}`).expect(200);
+  expect(pilotVersion.body.version).toBe("1.2.12");
+  expect(String(pilotVersion.headers.vary || "")).toMatch(/Authorization/i);
+  await request(h.app.app).get("/app-fixes/artifacts/v2/missing/from/builtin").expect(404);
+  await request(h.app.app).get("/app-fixes/artifacts/v2/missing/from/builtin").set("Authorization", `Bearer ${await tokenOf("colleague")}`).expect(404);
+  const pilotArt = await request(h.app.app).get("/app-fixes/artifacts/v2/missing/from/builtin").set("Authorization", `Bearer ${await tokenOf("broker")}`);
+  expect(pilotArt.headers["cache-control"]).toBe("private, no-store");
+  expect(String(pilotArt.headers.vary || "")).toMatch(/Authorization/i);
   await set("all");
   expect([await open("colleague"), await open(null)]).toEqual([true, true]);
+  const RateLimit = require("../../lib/rateLimit");
+  const origApiGate = RateLimit.apiGate;
+  const gateSpy = jest.spyOn(RateLimit, "apiGate").mockImplementationOnce((p, res, bucket, lim) => {
+    expect(bucket).toMatch(/^app_fixes:ip:/);
+    expect(lim).toEqual(RateLimit.LIMITS.appFixesIp);
+    return origApiGate(p, res, bucket, { limit: 0, windowSec: 60 });
+  });
+  const limited = await request(h.app.app).get("/app-fixes/version").expect(429);
+  expect(Number(limited.headers["retry-after"])).toBeGreaterThanOrEqual(1);
+  expect(gateSpy).toHaveBeenCalledTimes(1);
+  gateSpy.mockRestore();
   await set("off");
   expect(await open("broker")).toBe(false);
   await request(h.app.app).get("/app-fixes/version").expect(404);

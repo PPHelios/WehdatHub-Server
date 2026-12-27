@@ -48,7 +48,7 @@ function register(web, { pool, page }) {
     const csrf = req.session.csrf;
     const here = `${PATH}${Period.qs(params, { page: pg.page > 1 ? pg.page : "" })}`;
     const form = (action, fields, label, variant = "main") =>
-      html`<form method="post" action="${action}" class="row"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${here}">${raw(Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${String(v).replace(/"/g, "&quot;")}">`).join(""))}${Kit.button({ label, variant })}</form>`;
+      html`<form method="post" action="${action}" class="row"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${here}">${Object.entries(fields).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}${Kit.button({ label, variant })}</form>`;
 
     let content;
     let total = 0;

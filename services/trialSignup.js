@@ -29,6 +29,7 @@ const { isDemoBroker } = require("../lib/testRole");
 const { withTransaction } = require("../lib/db");
 const { getConfig } = require("../config");
 
+const Email = require("../lib/email");
 const DAY = 24 * 3600 * 1000;
 /** The answers to "How did you hear about us?" (one tap, optional). */
 const SOURCES = ["facebook", "instagram", "google", "friend", "referral", "team", "other"];
@@ -87,6 +88,8 @@ async function start(pool, input = {}, { now = new Date(), username = getConfig(
   if (!agencyName) return { error: "agency" };
   if (!name) return { error: "name" };
   if (!digits || !Phone.isEgyptMobile(digits)) return { error: "phone" };
+  const emailParsed = Email.parseOptionalEmail(input.email);
+  if (!emailParsed.ok) return { error: "email" };
   const referrer = input.referral ? await Referrals.agencyByCode(pool, input.referral) : null;
   if (input.referral && !referrer) return { error: "referral" };
   const waDigits = Phone.normalizePhone(waNumber);
@@ -100,13 +103,13 @@ async function start(pool, input = {}, { now = new Date(), username = getConfig(
   await pool.query("DELETE FROM trial_signups WHERE phone_e164 = $1 AND used_at IS NULL", [`+${digits}`]);
   await pool.query(
     `WITH signup AS (
-       INSERT INTO trial_signups (token_hash, poll_token_hash, phone_e164, agency_name, owner_name, lang, referred_by, expires_at, tier, source)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $13) RETURNING id
+       INSERT INTO trial_signups (token_hash, poll_token_hash, phone_e164, agency_name, owner_name, lang, referred_by, expires_at, tier, source, email)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $13, $14) RETURNING id
      )
      INSERT INTO trial_funnel (signup_id, tier, offered_days, offered_credits, started_at)
      SELECT id, $9, $10, $11, $12 FROM signup`,
     [sha256(token), pollToken ? sha256(pollToken) : null, `+${digits}`, agencyName, name, lang, referrer ? referrer.id : null, new Date(now.getTime() + TTL_MS).toISOString(), tier,
-      settings.tiers[tier].days, settings.tiers[tier].credits, now.toISOString(), SOURCES.includes(input.source) ? input.source : referrer ? "referral" : null]
+      settings.tiers[tier].days, settings.tiers[tier].credits, now.toISOString(), SOURCES.includes(input.source) ? input.source : referrer ? "referral" : null, emailParsed.email]
   );
   const url = channel === "whatsapp"
     ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`VERIFY ${token}`)}`
@@ -165,10 +168,10 @@ async function activateSignup(pool, s, { telegramUserId = null, telegramChatId =
       );
       await Signup.releaseRemoved(client, digits, telegramUserId);
       const { rows: b } = await client.query(
-        `INSERT INTO brokers (agency_id, phone_number, name, role, preferred_lang, is_active, telegram_user_id, telegram_chat_id, telegram_linked_at)
-         VALUES ($1, $2, $3, 'owner', $4, true, $5, $6, ${telegramUserId !== null ? "NOW()" : "NULL"})
-         RETURNING id, agency_id, name, phone_number, phone_normalized, role, preferred_lang, is_active, telegram_user_id, telegram_chat_id`,
-        [a[0].id, digits, s.owner_name, s.lang, telegramUserId, telegramChatId]
+        `INSERT INTO brokers (agency_id, phone_number, name, role, preferred_lang, is_active, telegram_user_id, telegram_chat_id, telegram_linked_at, email)
+         VALUES ($1, $2, $3, 'owner', $4, true, $5, $6, ${telegramUserId !== null ? "NOW()" : "NULL"}, $7)
+         RETURNING id, agency_id, name, phone_number, phone_normalized, role, preferred_lang, is_active, telegram_user_id, telegram_chat_id, email`,
+        [a[0].id, digits, s.owner_name, s.lang, telegramUserId, telegramChatId, s.email || null]
       );
       await client.query("INSERT INTO trial_claims (phone_e164, telegram_id, agency_id) VALUES ($1, $2, $3)", [s.phone_e164, telegramUserId, a[0].id]);
       await client.query("UPDATE trial_signups SET used_at = NOW(), verified_broker_id = $2 WHERE id = $1", [s.id, telegramUserId === null ? b[0].id : null]);
@@ -300,7 +303,20 @@ async function confirmSignup(pool, pollToken, code, { now = new Date() } = {}) {
   if (c.error) return c;
   const result = await activateSignup(pool, c.row, { now });
   if (!result.ok) await setFail(pool, "trial_signups", c.row.id, result.error);
+  else welcomeEmail(result.broker, result.trialDays);
   return result;
+}
+
+/** The welcome mail, when an address was given (a no-op while email isn't set up). */
+function welcomeEmail(broker, trialDays) {
+  if (!broker.email) return;
+  const en = broker.preferred_lang === "en";
+  const note = require("../lib/links").directPlanNote(en ? "en" : "ar");
+  Email.send({
+    to: broker.email,
+    subject: en ? "Welcome to Wehdat Hub" : "أهلاً بيك في وحدات هب",
+    text: en ? `Hi ${broker.name}, your ${trialDays}-day free trial has started.\n\n${note}` : `أهلاً ${broker.name}، تجربتك المجانية لمدة ${trialDays} يوم بدأت.\n\n${note}`
+  }).catch(() => {});
 }
 
 /** WhatsApp sign-in, start: the wa.me link with the LOGIN token, and this device's poll token. */
@@ -356,4 +372,4 @@ async function purge(pool) {
   return rowCount || 0;
 }
 
-module.exports = { SOURCES, TOKEN_PREFIX, LOGIN_TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, isLoginToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, signupStatus, confirmSignup, startWaLogin, verifyWaLogin, loginStatus, confirmWaLogin, pollGate, purge };
+module.exports = { SOURCES, TOKEN_PREFIX, LOGIN_TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, isLoginToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, signupStatus, confirmSignup, welcomeEmail, startWaLogin, verifyWaLogin, loginStatus, confirmWaLogin, pollGate, purge };

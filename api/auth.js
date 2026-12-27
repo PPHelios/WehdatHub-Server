@@ -24,7 +24,8 @@ const phoneOf = (v) => Onboarding.normalizeEgyptMobile(v) || String(v || "").rep
 const BROKER_BY_PHONE = `SELECT id, agency_id, name, phone_number, phone_normalized, role, preferred_lang
    FROM brokers WHERE phone_normalized = $1 AND is_active = true LIMIT 1`;
 
-const brokerView = (b) => ({ id: b.id, name: b.name, role: b.role, lang: b.preferred_lang === "en" ? "en" : "ar", avatarUrl: hidesAvatar(b.role) ? null : require("../lib/supabase").photoUrl(b.avatar_path) });
+const canEditEmail = (b) => require("../lib/authz").isManager(b) || b?.workspace?.mode === "solo";
+const brokerView = (b) => ({ id: b.id, name: b.name, role: b.role, lang: b.preferred_lang === "en" ? "en" : "ar", avatarUrl: hidesAvatar(b.role) ? null : require("../lib/supabase").photoUrl(b.avatar_path), ...(canEditEmail(b) ? { email: b.email || null } : {}) });
 
 const agencyView = (a) => ({ id: a.id, name: a.name, slug: a.slug, logoUrl: a.logo_url || null });
 
@@ -86,7 +87,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const agency = String(body.agency || "").trim().slice(0, 120) || (tier === "solo" ? name : "");
     const channel = body.channel === "whatsapp" ? "whatsapp" : "telegram";
     if (channel === "whatsapp" && body.flow !== "code") return res.status(503).json({ error: "whatsapp_off" });
-    const r = await TrialSignup.start(pool, { agency, name, phone: body.phone, lang: body.lang, tier, referral: body.referral, source: body.source, channel }, { waNumber });
+    const r = await TrialSignup.start(pool, { agency, name, phone: body.phone, email: body.email, lang: body.lang, tier, referral: body.referral, source: body.source, channel }, { waNumber });
     if (r.error) {
       const status = r.error === "closed" ? 403 : r.error === "phone_taken" || r.error === "trial_used" ? 409 : r.error === "telegram_off" || r.error === "whatsapp_off" ? 503 : 422;
       return res.status(status).json({ error: r.error });
@@ -187,8 +188,43 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     if (!req.session) return res.status(401).json({ error: "unauthorized" });
     const who = req.session.broker.test_real || req.session.broker;
     const ended = await WebAuth.revokeAllSessions(pool, who.id);
+    await require("../services/mobileBiometric").revokeAll(pool, who.id);
     logOperation(pool, { agency_id: who.agency_id, broker_id: who.id, operation_type: "api_logout_all" });
     return res.json({ ok: true, sessions: ended });
+  });
+
+  // Mobile biometric re-sign-in: enroll on an active session, sign back in with no code, revoke anytime.
+  api.post("/auth/biometric/register", async (req, res) => {
+    if (!req.session) return res.status(401).json({ error: "unauthorized" });
+    const who = req.session.broker.test_real || req.session.broker;
+    const MobileBiometric = require("../services/mobileBiometric");
+    const r = await MobileBiometric.register(pool, who, { deviceLabel: req.body?.deviceLabel });
+    logOperation(pool, { agency_id: who.agency_id, broker_id: who.id, operation_type: "api_biometric_register", metadata: { ip: req.ip } });
+    return res.json({ ok: true, biometricToken: r.biometricToken, expiresAt: r.expiresAt, brokerName: who.name });
+  });
+
+  api.post("/auth/biometric/login", async (req, res) => {
+    if (!(await confirmGate(req, res))) return undefined;
+    const MobileBiometric = require("../services/mobileBiometric");
+    const r = await MobileBiometric.verify(pool, req.body?.biometricToken);
+    if (!r) {
+      logOperation(pool, { operation_type: "api_login_biometric", status: "failed", metadata: { ip: req.ip } });
+      return res.status(401).json({ error: "biometric_invalid" });
+    }
+    return openSession(req, res, r.broker, "api_login_biometric");
+  });
+
+  api.post("/auth/biometric/revoke", async (req, res) => {
+    const MobileBiometric = require("../services/mobileBiometric");
+    const token = req.body?.biometricToken;
+    if (token) {
+      const who = req.session ? req.session.broker.test_real || req.session.broker : null;
+      await MobileBiometric.revoke(pool, token, who ? who.id : null);
+    } else if (req.session) {
+      const who = req.session.broker.test_real || req.session.broker;
+      await MobileBiometric.revokeAll(pool, who.id);
+    }
+    return res.json({ ok: true });
   });
 
   // The language button in the app: the same preferred_lang the website switch and the bot command change.
@@ -197,6 +233,16 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const lang = await require("../lib/mySettings").setLanguage(pool, req.session.broker, req.body?.lang);
     if (!lang) return res.status(422).json({ error: "lang" });
     return res.json({ ok: true, lang });
+  });
+
+  api.post("/me/email", async (req, res) => {
+    if (!req.session) return res.status(401).json({ error: "unauthorized" });
+    const b = req.session.broker;
+    const ws = b.workspace || (b.agency_id ? await require("../lib/workspace").stateOf(pool, b.agency_id, { role: b.role }).catch(() => null) : null);
+    if (!canEditEmail({ ...b, workspace: ws })) return res.status(403).json({ error: "forbidden" });
+    const r = await require("../lib/mySettings").setEmail(pool, b, req.body?.email);
+    if (r.error) return res.status(422).json({ error: "email" });
+    return res.json({ ok: true, email: r.email });
   });
 
   // The first steps list: close it, bring it back (Settings), or tick a step that opening its page completes.
@@ -235,7 +281,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
       onboardingOf(pool, b),
       FirstSteps.checklistFor(pool, { ...b, workspace }).catch(require("../lib/swallow").logged(pool, "me.checklist", { open: false }))
     ]);
-    return res.json({ broker: brokerView(b), workspace, inviteRoles, onboarding, checklist, agency: agencyView(req.session.agency), rights, nav: require("../lib/navSpec").forBroker(b, { rights, workspace }), expiresAt: req.session.expiresAt, testSwitch, sample: { on: Boolean(b.sample_of), available: Boolean(b.sample_of) || await require("../services/sampleOffice").isReady(pool) }, platformOwner: require("../lib/authz").isCrmOwner(b), ...(b.sample_of && { tour: require("../domain/tour").build({ ...b, workspace }, b.preferred_lang) }) });
+    return res.json({ broker: brokerView({ ...b, workspace }), workspace, inviteRoles, onboarding, checklist, agency: agencyView(req.session.agency), rights, nav: require("../lib/navSpec").forBroker(b, { rights, workspace }), expiresAt: req.session.expiresAt, testSwitch, sample: { on: Boolean(b.sample_of), available: Boolean(b.sample_of) || await require("../services/sampleOffice").isReady(pool) }, platformOwner: require("../lib/authz").isCrmOwner(b), ...(b.sample_of && { tour: require("../domain/tour").build({ ...b, workspace }, b.preferred_lang) }) });
   });
 
   // The test switch from the app: the same actions as the website's test switch (web/routes/testRole.js).
@@ -260,6 +306,7 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const broker = req.session.broker.test_real || req.session.broker;
     if (!TestRole.canSwitch(broker)) return res.status(403).json({ error: "forbidden" });
     const user = String(req.body?.user || "");
+    if (user !== "me" && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(user)) return res.status(422).json({ error: "invalid" });
     TestRole.setActing(req.token, user === "me" ? null : user);
     return res.json({ ok: true });
   });

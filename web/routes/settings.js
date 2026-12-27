@@ -80,8 +80,22 @@ function avatarCard(lang, url, notice) {
 }
 
 async function loadBroker(pool, broker) {
-  const { rows } = await pool.query("SELECT notify_prefs, telegram_chat_id, quiet_line FROM brokers WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id]);
-  return { ...broker, notify_prefs: rows[0]?.notify_prefs || {}, telegram_chat_id: rows[0]?.telegram_chat_id || null, quiet_line: rows[0]?.quiet_line !== false };
+  const { rows } = await pool.query("SELECT notify_prefs, telegram_chat_id, quiet_line, email FROM brokers WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id]);
+  return { ...broker, notify_prefs: rows[0]?.notify_prefs || {}, telegram_chat_id: rows[0]?.telegram_chat_id || null, quiet_line: rows[0]?.quiet_line !== false, email: rows[0]?.email || "" };
+}
+
+/** Optional billing/recovery email card (solo accounts, managers, and agency owners). */
+function emailCard(lang, email, notice) {
+  return html`<section class="ui-card stack" id="profile-email" data-profile-email>
+  <h2>${L(lang, "الإيميل", "Email")}</h2>
+  <p class="muted">${L(lang, "اختياري — لتنبيهات الباقة واسترجاع الحساب.", "Optional — for billing notices and account recovery.")}</p>
+  ${notice === "saved" ? Kit.notice({ tone: "ok", text: L(lang, "الإيميل اتحفظ.", "Email saved.") }) : ""}
+  ${notice === "bad" ? Kit.notice({ tone: "bad", text: L(lang, "اكتب إيميل صحيح أو سيبه فاضي.", "Enter a valid email or leave it empty.") }) : ""}
+  <form method="post" action="/app/settings/email" class="ui-row">
+    <input type="email" name="email" maxlength="120" dir="ltr" placeholder="name@example.com" value="${email || ""}" aria-label="${L(lang, "الإيميل", "Email")}">
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ", "Save") })}
+  </form>
+</section>`;
 }
 
 /** Managers: the agency's logo (shown on client pages and payment-schedule PDFs). */
@@ -323,6 +337,7 @@ ${pushed === "unavailable" ? Kit.notice({ tone: "bad", text: L(lang, "إشعار
 ${pushed === "failed" ? Kit.notice({ tone: "bad", text: L(lang, "الإرسال فشل. جرّب تاني بعد شوية.", "Sending failed. Try again in a little while.") }) : ""}
 <section id="me" class="sect stack" data-settings-section="me">
 ${!crm ? avatarCard(lang, avatarUrl, req.query.avatar) : ""}
+${!crm && (isManager(broker) || isSoloWs(broker.workspace)) ? emailCard(lang, broker.email, req.query.email) : ""}
 ${languageCard(lang, { shareLang: dataEntry ? null : req.cookies.aq_client_lang === "en" ? "en" : "ar", shareSaved: req.query.clientLanguageSaved === "1" })}
 ${passkeySection({ enabled: await Passkeys.isEnabled(pool, broker), keys: await Passkeys.list(pool, broker), lang, notice: passkeyNotice ? L(lang, ...passkeyNotice) : null })}
 <section class="ui-card stack" id="sign-out-all">
@@ -451,6 +466,13 @@ ${planHtml}
     const lang = req.body.lang === "en" ? "en" : "ar";
     if (lang !== broker.preferred_lang) await MySettings.setLanguage(pool, broker, lang);
     return res.redirect(303, "/app/settings?saved=1");
+  });
+
+  web.post("/settings/email", async (req, res) => {
+    const { broker } = req.session;
+    if (!isManager(broker) && !isSoloWs(broker.workspace)) return res.sendStatus(403);
+    const r = await MySettings.setEmail(pool, broker, req.body?.email);
+    return res.redirect(303, `/app/settings?email=${r.error ? "bad" : "saved"}#profile-email`);
   });
 
   web.post("/settings/site-language", async (req, res) => {

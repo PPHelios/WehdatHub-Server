@@ -5,6 +5,9 @@
 
 const Notifications = require("../lib/notifications");
 const ErrorReports = require("../lib/errorReports");
+const Email = require("../lib/email");
+const Links = require("../lib/links");
+const TG = require("../lib/telegram");
 const Billing = require("./billing");
 const Plans = require("../domain/plans");
 const { MANAGER_ROLES } = require("../lib/authz");
@@ -14,9 +17,23 @@ const L = (b, ar, en) => (b.preferred_lang === "en" ? en : ar);
 const day = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 
 async function toManagers(pool, agencyId, { dedupeKey, title, body, url = "/app/usage#plan", now = new Date() }) {
+  const ch = await Billing.billingNotifyChannels(pool).catch(() => ({ app: true, email: false, telegram: false }));
   let n = 0;
   for (const m of await Notifications.managersOf(pool, agencyId)) {
-    await Notifications.notifyBroker(pool, m, { kind: "manager_alert", dedupeKey, title: title(m), body: body ? body(m) : "", url, now });
+    const t = title(m);
+    const b = body ? body(m) : "";
+    if (ch.app) {
+      await Notifications.notifyBroker(pool, m, { kind: "manager_alert", dedupeKey, title: t, body: b, url, now });
+    }
+    if (ch.email && m.email) {
+      const fullUrl = Links.appUrl(url ? url.replace(/^\/app\/?/, "") : "billing");
+      const text = [t, b, fullUrl].filter(Boolean).join("\n\n");
+      Email.send({ to: m.email, subject: t, text }).catch(() => {});
+    }
+    if (ch.telegram && m.telegram_chat_id) {
+      const text = [t, b].filter(Boolean).join("\n");
+      TG.call("sendMessage", { chat_id: m.telegram_chat_id, text }).catch(() => {});
+    }
     n++;
   }
   return n;
@@ -153,7 +170,7 @@ async function remindEnding(pool, { now = new Date() } = {}) {
         paid
           ? L(m, `⏳ باقتك بتخلص ${day(end)} (${left(m)}).`, `⏳ Your plan ends on ${day(end)} (${left(m)}).`)
           : L(m, `⏳ التجربة المجانية بتخلص ${day(end)} (${left(m)}).`, `⏳ Your free trial ends on ${day(end)} (${left(m)}).`),
-      body: (m) => L(m, "بياناتك مش بتتمسح أبداً.", "Your data is never deleted."),
+      body: (m) => L(m, "بياناتك مش بتتمسح أبداً. التجديد من الموقع.", "Your data is never deleted. Renewals happen on the website."),
       now
     });
   }
@@ -210,7 +227,7 @@ async function remindLapsed(pool, { now = new Date() } = {}) {
     if (!due) continue;
     const { notice, ladder: l } = due;
     const key = `plan_ladder:${a.id}:${day(l.end)}:${day(l.graceEnd)}:${notice.id}`;
-    sent += await toManagers(pool, a.id, { dedupeKey: key, url: null, title: (m) => ladderText(notice.id, l.kind, l, m), body: (m) => L(m, "بياناتك مش بتتمسح أبداً.", "Your data is never deleted."), now });
+    sent += await toManagers(pool, a.id, { dedupeKey: key, url: null, title: (m) => ladderText(notice.id, l.kind, l, m), body: (m) => L(m, "بياناتك مش بتتمسح أبداً. التجديد من الموقع.", "Your data is never deleted. Renewals happen on the website."), now });
     if (notice.brokers) sent += await toBrokers(pool, a.id, { dedupeKey: key, title: (b) => ladderText(notice.id, l.kind, l, b), now });
   }
   return { sent };
@@ -230,8 +247,7 @@ async function restored(pool, { payment, agency }, { now = new Date() } = {}) {
  */
 async function warnUnits(pool, { now = new Date() } = {}) {
   let sent = 0;
-  const { rows } = await pool.query("SELECT id FROM agencies WHERE approval = 'approved'");
-  for (const { id } of rows) {
+  for (const id of await Billing.agenciesNearCap(pool)) {
     const st = await Billing.unitStatus(pool, id, { now });
     if (!st.level) continue;
     sent += await toManagers(pool, id, {
@@ -241,7 +257,7 @@ async function warnUnits(pool, { now = new Date() } = {}) {
         st.level >= 100
           ? L(m, `📦 وصلت للحد الأقصى للوحدات: ${st.used} من ${st.limit}`, `📦 Unit limit reached: ${st.used} of ${st.limit}`)
           : L(m, `📦 الوحدات قربت تخلص: ${st.used} من ${st.limit} (${st.level}%)`, `📦 Units are almost full: ${st.used} of ${st.limit} (${st.level}%)`),
-      body: (m) => L(m, "بتتحسب المتاحة والمؤرشفة والمباعة.", "Available, archived and sold units all count."),
+      body: (m) => L(m, "بتتحسب المتاحة والمؤرشفة والمباعة. ترقية الباقة من الموقع.", "Available, archived and sold units all count. Plan upgrades happen on the website."),
       now
     });
   }

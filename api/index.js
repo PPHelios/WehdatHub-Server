@@ -109,23 +109,32 @@ function mountApi(app, { pool, config }) {
   // ({"android":{apiKey,appId,projectId,messagingSenderId},"ios":{...}}) so alerts and crash reports switch on without a new app build.
   const Switches = require("../services/platformSwitches");
   api.get("/config", async (_req, res) =>
-    res.json({ distributeBatch: require("../services/leads").DISTRIBUTE_BATCH, minAppVersion: (await Switches.state(pool)).minAppVersion, storeUrl: { android: process.env.APP_STORE_URL_ANDROID || null, ios: process.env.APP_STORE_URL_IOS || null }, firebase: firebaseClientConfig() })
+    res.json({ distributeBatch: require("../services/leads").DISTRIBUTE_BATCH, minAppVersion: (await Switches.state(pool)).minAppVersion, storeUrl: { android: process.env.APP_STORE_URL_ANDROID || process.env.APP_ANDROID_URL || null, ios: process.env.APP_STORE_URL_IOS || process.env.APP_IOS_URL || null }, firebase: firebaseClientConfig() })
   );
   api.use(withMessages());
+  api.use(require("../services/audit").withClient);
   api.use(loadBearer(pool));
   // Every change the platform owner makes from the app is written down, as the website's are (without phones or secrets).
-  api.use("/platform", async (req, _res, next) => {
+  api.use("/platform", async (req, res, next) => {
     const b = req.session?.broker;
     if (req.method === "POST" && b && require("../services/dashboards").isOwner(b)) {
-      const redact = (obj) => {
-        if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {};
+      const REDACT_KEY = /phone|mobile|password|token|secret/i;
+      const redact = (val, depth = 0) => {
+        if (depth > 4 || !val || typeof val !== "object") return val;
+        if (Array.isArray(val)) return val.map((item) => redact(item, depth + 1));
         const out = {};
-        for (const [k, v] of Object.entries(obj)) out[k] = /phone|mobile|password|token|secret/i.test(k) ? "[redacted]" : v;
+        for (const [k, v] of Object.entries(val)) out[k] = REDACT_KEY.test(k) ? "[redacted]" : redact(v, depth + 1);
         return out;
       };
-      await require("../services/audit").record(pool, { agencyId: b.agency_id, brokerId: b.id, action: `app.platform${req.path}`.slice(0, 120), payload: redact(req.body) });
+      const payload = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? redact(req.body) : {};
+      const Audit = require("../services/audit");
+      try {
+        await Audit.recordStrict(pool, { agencyId: b.agency_id, brokerId: b.id, action: `app.platform${req.path}`.slice(0, 120), payload, ...Audit.fromReq(req) });
+      } catch {
+        return res.status(503).json({ error: "audit_unavailable" });
+      }
     }
-    next();
+    return next();
   });
   api.use(Switches.pause(pool, require("../services/dashboards").isOwner, (_req, res, message) => res.status(503).json({ error: "maintenance", message })));
   // Whether this phone may look for a quick fix (services/appFixes.js). Works signed out too: a fix may be for the sign-in screen.
@@ -151,6 +160,8 @@ function mountApi(app, { pool, config }) {
   // After the plan period ended (read-only, blocked): writes are refused with 402 plan_readonly / plan_blocked (lib/planGuard.js).
   priv.use(require("../lib/planGuard").api(pool));
   priv.use(require("../lib/entitlements").api(pool));
+  // The app's money, team and settings changes are written down before they happen, as the website's are (web/index.js).
+  priv.use(require("../services/audit").auditWrites(pool, /^\/(catalogue|settings|team|owners|usage|payment|units\/[^/]+\/project|import\/[^/]+\/apply|cold-calls\/import\/[^/]+\/apply)(\/|$)/, { api: true }));
   priv.use(require("../lib/readCaps").apiReadLimiter(pool));
   priv.use(require("../lib/usageLog").track(pool));
   priv.use(require("../lib/usageLog").countActions(pool, "app"));

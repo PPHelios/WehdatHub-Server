@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install k6
         run: |
           curl -sSfL -o /tmp/k6.tar.gz "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz"
@@ -55,7 +55,7 @@ jobs:
     outputs:
       last_pass: ${{ steps.run.outputs.last_pass }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install k6
         run: |
           curl -sSfL -o /tmp/k6.tar.gz "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz"
@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 350
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install k6
         run: |
           curl -sSfL -o /tmp/k6.tar.gz "https://github.com/grafana/k6/releases/download/$K6_VERSION/k6-$K6_VERSION-linux-arm64.tar.gz"
