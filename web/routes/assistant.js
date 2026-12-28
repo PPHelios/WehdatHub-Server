@@ -12,6 +12,8 @@ const ProjectSearch = require("../../services/projectSearch");
 const AssistantQuery = require("../../services/assistantQuery");
 const RateLimit = require("../../lib/rateLimit");
 const Credits = require("../../services/credits");
+const Billing = require("../../services/billing");
+const AiUserLimits = require("../../services/aiUserLimits");
 const AI = require("../../lib/ai");
 const { resultsView } = require("../views/projectResults");
 const { MODES } = require("../../domain/assistantRouter");
@@ -21,7 +23,7 @@ const { seg } = require("../views/ui");
 const A = require("../../domain/assistant");
 const { isManager, isAgencyOwner } = require("../../lib/authz");
 const AiBlock = require("../../lib/aiBlock");
-const { html } = require("../html");
+const { html, raw } = require("../html");
 const { icon } = require("../icons");
 const { coachTip } = require("../views/coach");
 const ApiAssistant = require("../../api/assistant");
@@ -89,18 +91,97 @@ function shareButtons(answer, lang) {
   return html`<p class="row wrap">${Kit.button({ label: L(lang, "ابعته على واتساب", "Send on WhatsApp"), icon: "send", href: `https://wa.me/?text=${encodeURIComponent(answer)}`, attrs: { target: "_blank", rel: "noopener noreferrer" }, data: { "send-whatsapp": true } })} ${Kit.button({ label: L(lang, "انسخ الرسالة", "Copy message"), type: "button", variant: "quiet", size: "sm", data: { copy: "self", "copy-fail": L(lang, "مقدرتش أنسخ. حدد الكلام وانسخه بإيدك.", "Couldn't copy. Select the text and copy it yourself.") } })}</p>`;
 }
 
+const ratioOfMeter = (m) => (!m ? 0 : m.limit === null ? 1 : m.limit && m.remaining !== null ? Math.max(0, Math.min(1, m.remaining / m.limit)) : 0);
+const levelOfRatio = (r) => (r <= 0.15 ? "low" : r <= 0.4 ? "warn" : "ok");
+const polarPt = (cx, cy, r, deg) => { const rad = (deg * Math.PI) / 180; return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)]; };
+
+/** Luminous Glass Halo + Dial ring around the Ask button (left-start single ring, seamless at 100%, split for managers). */
+function creditRingSvg({ personal, agency, split, lang }) {
+  const size = 76;
+  const c = size / 2;
+  const sw = 5.5;
+  const r = 32;
+  const circ = 2 * Math.PI * r;
+  const seam = 8;
+  const pRatio = ratioOfMeter(personal);
+  const aRatio = ratioOfMeter(agency);
+  const pLvl = levelOfRatio(pRatio);
+  const aLvl = levelOfRatio(aRatio);
+  const closed = !split && pRatio >= 1;
+  const fullLen = closed ? circ : circ - seam;
+  const halfLen = circ / 2 - seam;
+  const ticks = Array.from({ length: 24 }, (_, i) => {
+    const deg = 180 + (360 / 24) * i;
+    const major = i % 6 === 0;
+    const [x1, y1] = polarPt(c, c, r - sw / 2 - (major ? 2.6 : 2.1), deg);
+    const [x2, y2] = polarPt(c, c, r - sw / 2 - 0.6, deg);
+    return `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke-width="${major ? 1.2 : 0.75}" stroke-linecap="round"/>`;
+  }).join("");
+  const label = !personal
+    ? L(lang, "رصيد البحث غير متاح", "Credits unavailable")
+    : personal.limit === null
+      ? L(lang, "رصيد بحث غير محدود", "Unlimited search credits")
+      : L(lang, `رصيدك: ${personal.remaining ?? 0} من ${personal.limit}`, `Your credits: ${personal.remaining ?? 0} of ${personal.limit}`) +
+        (split && agency?.limit != null ? L(lang, ` · الشركة: ${agency.remaining ?? 0} من ${agency.limit}`, ` · Agency: ${agency.remaining ?? 0} of ${agency.limit}`) : "");
+  const pFill = (split ? halfLen : fullLen) * pRatio;
+  const aFill = halfLen * aRatio;
+  const pStart = split ? circ / 2 + seam / 2 : 0;
+  const aStart = seam / 2;
+  const aFrom = aStart + halfLen - aFill;
+  const pDash = closed ? `${(circ + 0.5).toFixed(2)} ${circ.toFixed(2)}` : `${pFill.toFixed(2)} ${circ.toFixed(2)}`;
+  const trkDash = closed ? `${circ.toFixed(2)} 0` : `${fullLen.toFixed(2)} ${circ.toFixed(2)}`;
+  const svgInner = split
+    ? `<circle class="cr-track" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${halfLen.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-pStart).toFixed(2)}"/>
+      <circle class="cr-track" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${halfLen.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-aStart).toFixed(2)}"/>
+      <circle class="cr-halo is-${pLvl}" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${pFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-pStart).toFixed(2)}"/>
+      <circle class="cr-halo is-${aLvl}" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${aFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-aFrom).toFixed(2)}"/>
+      <circle class="cr-arc is-${pLvl}" cx="${c}" cy="${c}" r="${r}" style="--cr-to:${pFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dasharray="${pFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-pStart).toFixed(2)}"/>
+      <circle class="cr-arc is-${aLvl}" cx="${c}" cy="${c}" r="${r}" style="--cr-to:${aFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dasharray="${aFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-aFrom).toFixed(2)}"/>
+      <circle class="cr-hi" cx="${c}" cy="${c}" r="${r - 1.1}" stroke-dasharray="${Math.max(0, pFill * 0.92).toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-(pStart + 1.5)).toFixed(2)}"/>`
+    : `<g transform="rotate(180 ${c} ${c})">
+      <circle class="cr-track" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${trkDash}"/>
+      <circle class="cr-halo is-${pLvl}" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${pDash}"/>
+      <circle class="cr-arc is-${pLvl}" cx="${c}" cy="${c}" r="${r}" style="--cr-to:${pDash}" stroke-dasharray="${pDash}"/>
+      <circle class="cr-hi" cx="${c}" cy="${c}" r="${r - 1.1}" stroke-dasharray="${closed ? (circ + 0.5).toFixed(2) : Math.max(0, pFill - 3).toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${closed ? "0" : "-1.5"}"/>
+    </g>`;
+  return html`<span class="wh-credit-ring" data-credit-ring role="img" aria-label="${label}"><svg viewBox="0 0 ${size} ${size}" aria-hidden="true">
+    <defs>
+      <linearGradient id="whCrOk" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" class="cr-s-ok-1"/><stop offset="50%" class="cr-s-ok-2"/><stop offset="100%" class="cr-s-ok-3"/></linearGradient>
+      <linearGradient id="whCrWarn" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" class="cr-s-warn-1"/><stop offset="100%" class="cr-s-warn-2"/></linearGradient>
+      <linearGradient id="whCrLow" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" class="cr-s-low-1"/><stop offset="100%" class="cr-s-low-2"/></linearGradient>
+      <linearGradient id="whCrSheen" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="currentColor" stop-opacity="0"/><stop offset="50%" stop-color="currentColor" stop-opacity="0.9"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient>
+      <mask id="whCrMask"><rect width="${size}" height="${size}" fill="black"/>${raw(split
+        ? `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="white" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${pFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-pStart).toFixed(2)}"/><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="white" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${aFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-aFrom).toFixed(2)}"/>`
+        : `<g transform="rotate(180 ${c} ${c})"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="white" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${pDash}"/></g>`)}</mask>
+    </defs>
+    <circle class="cr-rim" cx="${c}" cy="${c}" r="${r + sw / 2 + 0.8}"/>
+    <g class="cr-ticks">${raw(ticks)}</g>
+    ${raw(svgInner)}
+    <g mask="url(#whCrMask)"><g class="cr-sheen"><circle cx="${c}" cy="${c}" r="${r}" stroke="url(#whCrSheen)" stroke-width="${sw + 1}" stroke-dasharray="26 ${circ.toFixed(2)}"/></g></g>
+  </svg></span>`;
+}
+
 function register(web, { pool, page, assets }) {
   const show = async (req, res, { question = "", error = null, saved = null, results = null, report = null, mode = "" } = {}, status = 200) => {
     const lang = langOf(req);
     const broker = req.session.broker;
     const modeChoices = (report?.actions || []).filter((item) => item.kind === "pivot_mode" && MODES.includes(item.mode));
     const followUps = (report?.suggestions || []).filter((item) => item.q);
-    const missed = isManager(broker) ? await Assistant.unanswered(pool, broker) : null;
+    const canSeeAgency = isManager(broker);
+    const [missed, shortcuts, standing, allowance] = await Promise.all([
+      canSeeAgency ? Assistant.unanswered(pool, broker) : null,
+      SearchShortcuts.forActor(pool, broker, { lang, scope: Today.homeScope(broker, req.query.scope) === "me" ? "me" : undefined }),
+      AiUserLimits.standing(pool, broker.agency_id, broker.id).catch(() => null),
+      canSeeAgency ? Billing.allowance(pool, broker.agency_id).catch(() => null) : null
+    ]);
     const projects = missed?.length ? (await pool.query("SELECT id, name FROM projects WHERE agency_id = $1 AND archived_at IS NULL ORDER BY name LIMIT 200", [broker.agency_id])).rows : [];
     // Me or the whole agency/team, as on Home and in the app.
     const scopes = Today.homeScopes(broker);
     const scope = Today.homeScope(broker, req.query.scope);
-    const shortcuts = await SearchShortcuts.forActor(pool, broker, { lang, scope: scope === "me" ? "me" : undefined });
+    const personalMeter = standing ? { used: standing.used, limit: standing.allowance, remaining: standing.remaining } : null;
+    const agencyCredits = allowance?.credits;
+    const agencyMeter = agencyCredits ? { used: agencyCredits.used, limit: agencyCredits.limit, remaining: Math.max(0, agencyCredits.limit - agencyCredits.used) } : null;
+    const splitRing = Boolean(personalMeter && agencyMeter && canSeeAgency);
     return page(req, res, {
       title: L(lang, "اسأل", "Ask"),
       nav: "ask",
@@ -118,7 +199,10 @@ ${error ? Kit.notice({ tone: "bad", data: { "assistant-error": error }, text: Ai
     <label class="row assistant-mode-pick">${L(lang, "الوضع", "Mode")}
       <select name="mode">${MODES.map((value) => html`<option value="${value}"${value === (mode || "auto") ? html` selected` : ""}>${L(lang, ...MODE_LABELS[value])}</option>`)}</select>
     </label>
-    ${Kit.button({ label: html`${L(lang, "اسأل", "Ask")}<span class="spin" aria-hidden="true"></span>`, data: { ai: "ask", "no-tg-main": true } })}
+    <span class="wh-credit-ring-host">
+      ${creditRingSvg({ personal: personalMeter, agency: agencyMeter, split: splitRing, lang })}
+      ${Kit.button({ label: html`${L(lang, "اسأل", "Ask")}<span class="spin" aria-hidden="true"></span>`, cls: "wh-credit-ring-btn", data: { ai: "ask", "no-tg-main": true } })}
+    </span>
   </div>
   <p class="muted ui-note">${L(lang, `تلقائي بيبدأ ببلاش، ولو احتاج ذكاء اصطناعي بيحسب ${Credits.costOf("assistant")} رصيد.`, `Auto starts free and only uses ${Credits.costOf("assistant")} credits if AI is needed.`)}</p>
 </form>
