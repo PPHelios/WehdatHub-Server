@@ -32,7 +32,7 @@ function captureFilters(criteria, kind, token) {
   const { place: rawPlace = "", type = "", types: rawTypes = null, budget: rawBudget = "", currency = "EGP" } = criteria;
   if (typeof rawPlace !== "string" || !["string", "number"].includes(typeof rawBudget)) return { error: "request_invalid" };
   const place = rawPlace.trim();
-  const budget = normalizeDigits(String(rawBudget)).trim();
+  const budget = normalizeDigits(String(rawBudget)).replace(/[,\s٬]/g, "").trim();
   if (rawTypes !== null && !Array.isArray(rawTypes)) return { error: "request_invalid" };
   const one = typeof type === "string" ? type.trim() : "";
   let listTypes = [...new Set((rawTypes || []).filter((t) => typeof t === "string" && t.trim()).map((t) => t.trim()))];
@@ -109,7 +109,7 @@ function editFromCriteria(old, criteria, kind) {
   for (const k of ROOM_KEYS) {
     if (c[k] !== undefined && normalizeDigits(String(c[k])).trim() !== (before[k] || "")) out[k] = next[k];
   }
-  if (normalizeDigits(String(c.budget ?? "")).trim() !== before.budget || (c.currency || "EGP") !== before.currency) {
+  if (normalizeDigits(String(c.budget ?? "")).replace(/[,\s٬]/g, "").trim() !== before.budget || (c.currency || "EGP") !== before.currency) {
     const others = ["price_min", "max_down_payment", "max_installment"].filter((k) => old[k] != null);
     out.price_max = next.price_max;
     // With the budget emptied, the other money filters keep their currency. A new currency cannot keep the old amounts.

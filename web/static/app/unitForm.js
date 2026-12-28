@@ -77,6 +77,16 @@
       if (/^00/.test(d)) d = d.slice(2);
       return intl && d.length >= 8 && d.length <= 15 && d.charAt(0) !== "0";
     }
+    function fmtPhone(v) {
+      var d = latin(v).replace(/\D/g, "");
+      var m = d.match(/^(?:20)?0?(1[0125]\d{8})$/);
+      if (m) {
+        var n = "0" + m[1];
+        return n.slice(0, 4) + " " + n.slice(4, 7) + " " + n.slice(7);
+      }
+      if (/^00/.test(d)) d = d.slice(2);
+      return "+" + d;
+    }
     // A phone that is already one of this broker's clients fills the owner's name and the lead code (only fields still empty).
     (function () {
       var phone = form.querySelector('[name="owner_phone"]');
@@ -102,7 +112,7 @@
         }, 500);
       });
     })();
-    hint("owner_phone", function (v) { return okPhone(v) ? "✅" : (EN ? "⚠️ Egyptian numbers are 11 digits (01…); a foreign number starts with + and the country code. No landlines" : "⚠️ الرقم المصري 11 رقم (01…)، والأجنبي يبدأ بـ + وكود الدولة. مفيش أرضي"); }, EN ? "Mobile only (no landlines): 01012345678, or a foreign number with + and the country code (+971…)." : "موبايل بس (مش أرضي): 01012345678، أو رقم أجنبي بـ + وكود الدولة (+971…).");
+    hint("owner_phone", function (v) { return okPhone(v) ? "✅ " + fmtPhone(v) : (EN ? "⚠️ Egyptian numbers are 11 digits (01…); a foreign number starts with + and the country code. No landlines" : "⚠️ الرقم المصري 11 رقم (01…)، والأجنبي يبدأ بـ + وكود الدولة. مفيش أرضي"); }, EN ? "Mobile only (no landlines): 01012345678, or a foreign number with + and the country code (+971…)." : "موبايل بس (مش أرضي): 01012345678، أو رقم أجنبي بـ + وكود الدولة (+971…).");
     // Area: a typo guard ("1500" for a 150 m² flat) and the price per m² once the price is filled too.
     (function () {
       var area = form.querySelector('[name="area_value"]'), price = form.querySelector('[name="price_value"]'), type = form.querySelector('[name="property_type"]');
@@ -141,6 +151,43 @@
     })();
   })();
 
+  // Every shared phone box (label.ui-phone): formatted readback + green checkmark once a valid mobile/international number is entered.
+  (function () {
+    var DIG = { "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9" };
+    var latin = function (t) { return String(t).replace(/[٠-٩]/g, function (c) { return DIG[c]; }); };
+    function okPhone(v) {
+      var t = latin(v).trim(), d = t.replace(/\D/g, "");
+      if (/[^\d\s+\-().]/.test(t)) return false;
+      if (/^(20)?0?1[0125]\d{8}$/.test(d)) return true;
+      var intl = /^\+/.test(t) || /^00/.test(d);
+      if (/^00/.test(d)) d = d.slice(2);
+      return intl && d.length >= 8 && d.length <= 15 && d.charAt(0) !== "0";
+    }
+    function fmtPhone(v) {
+      var d = latin(v).replace(/\D/g, "");
+      var m = d.match(/^(?:20)?0?(1[0125]\d{8})$/);
+      if (m) {
+        var n = "0" + m[1];
+        return n.slice(0, 4) + " " + n.slice(4, 7) + " " + n.slice(7);
+      }
+      if (/^00/.test(d)) d = d.slice(2);
+      return "+" + d;
+    }
+    function wire(inp) {
+      if (inp._phone || (inp.closest && inp.closest("#unit-form") && inp.name === "owner_phone")) return;
+      inp._phone = true;
+      var s = document.createElement("small");
+      s.className = "muted"; s.setAttribute("dir", "ltr"); s.setAttribute("aria-live", "polite"); s.setAttribute("data-phone-readback", inp.name || "");
+      inp.parentNode.appendChild(s);
+      var run = function () { s.textContent = inp.value && okPhone(inp.value) ? "✅ " + fmtPhone(inp.value) : ""; };
+      inp.addEventListener("input", run);
+      run();
+    }
+    var wireAll = function (root) { [].forEach.call((root && root.querySelectorAll ? root : document).querySelectorAll('label.ui-phone input[type="tel"]'), wire); };
+    wireAll(document);
+    document.addEventListener("htmx:load", function (e) { wireAll(e.target); });
+  })();
+
   // Every money field (data-money: price, paid, remaining, installment, cash price; add and edit forms, the import editor, deals):
   // thousands separators as it is typed, and under it how the text is read: 13000000 reads "13M", "250 ألف" reads "250K".
   (function () {
@@ -161,9 +208,17 @@
       var t = String(Math.round(k * 100) / 100);
       return EN ? t + (big ? "M" : "K") : t + (big ? " مليون" : " ألف");
     }
+    function formatPlain(val) {
+      if (/[^\d.,\s٠-٩]/.test(val)) return val;
+      var d = latin(val).replace(/[^\d.]/g, "");
+      if (!d) return val;
+      var parts = d.split(".");
+      return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (parts.length > 1 ? "." + parts[1] : "");
+    }
     function wire(inp) {
       if (inp._money) return;
       inp._money = true;
+      if (inp.value) inp.value = formatPlain(inp.value);
       var s = document.createElement("small");
       s.className = "muted"; s.setAttribute("aria-live", "polite"); s.setAttribute("data-readback", inp.name);
       inp.parentNode.appendChild(s);
@@ -173,13 +228,22 @@
       };
       inp.addEventListener("input", function () {
         run();
-        if (inp.selectionStart !== inp.value.length) return;
         // "9 مليون", "9m", "250 ألف": a number with a word is left as typed (the readback shows its value); only plain digits get commas.
         if (/[^\d.,\s٠-٩]/.test(inp.value)) return;
-        var d = latin(inp.value).replace(/[^\d.]/g, "");
-        if (!d) return;
-        var parts = d.split(".");
-        inp.value = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (parts.length > 1 ? "." + parts[1] : "");
+        var before = inp.value;
+        var caret = inp.selectionStart;
+        var rawBefore = caret == null ? null : latin(before.slice(0, caret)).replace(/[^\d.]/g, "").length;
+        var next = formatPlain(before);
+        if (next === before) return;
+        inp.value = next;
+        if (rawBefore != null && inp.setSelectionRange) {
+          var seen = 0, pos = next.length;
+          for (var i = 0; i < next.length; i++) {
+            if (seen === rawBefore) { pos = i; break; }
+            if (next.charAt(i) !== ",") seen++;
+          }
+          try { inp.setSelectionRange(pos, pos); } catch (e) {}
+        }
       });
       if (inp.form) inp.form.addEventListener("submit", function () { inp.value = latin(inp.value).replace(/,/g, ""); }, true);
       run();

@@ -4,7 +4,7 @@
   document.addEventListener("input", function (e) {
     var input = e.target;
     if (!input || !input.matches || !input.matches("[data-place-suggest]")) return;
-    var list = document.getElementById(input.getAttribute("list"));
+    var list = document.getElementById(input.getAttribute("data-list") || input.getAttribute("list"));
     var q = input.value.trim();
     if (!list || q.length < 2) return;
     clearTimeout(placeTimer);
@@ -22,6 +22,7 @@
             o.label = [it.path, it.name_en, it.name_ar].filter(Boolean).join(" · ");
             list.appendChild(o);
           });
+          if (input.hasAttribute("data-suggest") && document.activeElement === input) showSuggest(input);
         })
         .catch(function () {});
     }, 200);

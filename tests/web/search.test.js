@@ -191,5 +191,7 @@ describe("filters ⇄ link ⇄ form (domain/searchLink.js)", () => {
     const en = SearchLink.formFromFilters(f, "en");
     expect(en.place).toBe("hyde park");
     expect(SearchLink.filtersFromForm({ place: en.place }).places).toEqual(f.places);
+    expect(SearchLink.filtersFromForm({ price_min: "1,500,000", price_max: "10,000,000" })).toMatchObject({ price_min: 1500000, price_max: 10000000 });
+    expect(SearchLink.sanitizeFilters({ price_max: "10٬000٬000" }).price_max).toBe(10000000);
   });
 });

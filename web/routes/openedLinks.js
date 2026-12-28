@@ -8,7 +8,7 @@ const Kit = require("../views/kit");
 const OpenedLinks = require("../../services/openedLinks");
 const Card = require("../../domain/leadCard");
 const Authz = require("../../lib/authz");
-const { html } = require("../html");
+const { html, raw } = require("../html");
 const { emptyState } = require("../views/empty");
 const { icon } = require("../icons");
 
@@ -58,7 +58,7 @@ function linkRow(r, lang) {
   <p class="muted ui-small">${L(lang, "اتبعت بواسطة", "Sent by")} ${r.sent_by || "—"} · ${CHANNEL_LABEL[r.channel] ? L(lang, ...CHANNEL_LABEL[r.channel]) : r.channel}${r.source ? ` · ${SOURCE_LABEL[r.source] ? L(lang, ...SOURCE_LABEL[r.source]) : r.source}` : ""} · ${when(r.created_at, lang)}</p>
   ${r.devices > 1 ? html`<p class="ui-small" data-devices="${r.devices}">${icon("bell", 15)} ${L(lang, `اتفتح من ${r.devices} أجهزة: ممكن اتبعت تاني`, `opened from ${r.devices} devices: it may have been forwarded`)}</p>` : ""}
   ${r.note ? html`<p class="muted ui-small">${icon("clipboard", 15)} ${r.note}</p>` : ""}
-  <p class="ui-small"><b>${L(lang, `اتفتح ${r.open_count} مرة`, `Opened ${r.open_count} time(s)`)}</b>${r.last_opened_at ? html` · ${L(lang, "آخر مرة اتفتح", "last")} <span dir="ltr">${when(r.last_opened_at, lang)}</span>` : ""}</p>
+  <p class="ui-small"><b>${L(lang, `اتفتح ${r.open_count} مرة`, `Opened ${r.open_count} time(s)`)}</b>${r.last_opened_at ? html` · ${L(lang, "آخر مرة اتفتح", "last")} <span${lang === "en" ? raw(' dir="ltr"') : ""}>${when(r.last_opened_at, lang)}</span>` : ""}</p>
   <div class="tracking-actions"><form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف الرابط ده؟ الليد مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف الرابط", "Stop this link"), variant: "quiet", cls: "tracking-danger", data: { "revoke-link": true } })}</form></div>
   ${r.open_count > 0 ? html`<details class="tracking-history" data-opens-detail hx-get="/app/links/${r.token_hash}/opens" hx-trigger="toggle once" hx-target="this" hx-swap="beforeend"><summary>${L(lang, "سجل فتح الرابط", "Open history")}</summary></details>` : ""}
 </li>`;
@@ -75,7 +75,7 @@ function opensList(out, lang) {
     <span class="link-open-icon">${icon("pulse", 17)}</span>
     <div class="link-open-info">
       <strong>${L(lang, ...(DEVICE_LABEL[o.device] || DEVICE_LABEL.other))}</strong>
-      <time datetime="${new Date(o.at).toISOString()}" dir="ltr">${when(o.at, lang)}</time>
+      <time datetime="${new Date(o.at).toISOString()}"${lang === "en" ? raw(' dir="ltr"') : ""}>${when(o.at, lang)}</time>
     </div>
     ${many ? html`<span class="ui-pill">${L(lang, `جهاز ${o.visitor}`, `Device ${o.visitor}`)}</span>` : ""}
   </li>`)}

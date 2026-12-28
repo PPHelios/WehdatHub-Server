@@ -3,7 +3,7 @@
 // Only aggregate numbers arrive here (services/analytics.js); no name, phone or note exists in them.
 "use strict";
 
-const { html } = require("../html");
+const { html, raw } = require("../html");
 const Kit = require("./kit");
 const { L } = require("../../lib/copy");
 const { TYPE_LABELS } = require("../../domain/describe");
@@ -99,7 +99,7 @@ function ownerTab(data, st, lang, csrf) {
   const picked = data.agencies.find((a) => a.id === data.agencyId);
   return html`<section class="ui-card" id="an-status" data-analytics-status><h2>${L(lang, "تحليلات السوق", "Market analytics")}</h2>
   <p class="muted">${L(lang, "أرقام مجمّعة ومجهولة. مفيش أسماء ولا تليفونات ولا نص بحث. بتتحسب كل ليلة، والتغييرات بتتسجل أول بأول.", "Aggregate, anonymous numbers. No names, phones or search text. Totals are computed every night; changes are recorded as they happen.")}</p>
-  <p>${L(lang, "آخر تشغيل", "Last run")}: <b dir="ltr" data-last-run>${when(st.lastRunAt, lang)}</b>${st.job && st.job.status === "failed" ? html` ${Kit.tag({ text: st.job.error || "", tone: "bad" })}` : ""}</p>
+  <p>${L(lang, "آخر تشغيل", "Last run")}: <b${lang === "en" ? raw(' dir="ltr"') : ""} data-last-run>${when(st.lastRunAt, lang)}</b>${st.job && st.job.status === "failed" ? html` ${Kit.tag({ text: st.job.error || "", tone: "bad" })}` : ""}</p>
   <table class="kv"><tbody>${rowsLine.map(([k, ar, en, dar, den]) => html`<tr data-count="${k}"><th>${L(lang, ar, en)}<br><span class="muted ui-small">${L(lang, dar, den)}</span></th><td>${t[k] ? num(t[k]) : html`<span class="muted">${L(lang, "مفيش بيانات كفاية لسه", "Not enough data yet")}</span>`}</td></tr>`)}</tbody></table>
   <p class="row">${["market_daily", "funnel_monthly", "search_daily"].map((k) => Kit.button({ href: `/app/owner/analytics/${k}.csv`, variant: "quiet", size: "sm", label: `CSV · ${k}`, data: { csv: k } }))}</p>
 </section>

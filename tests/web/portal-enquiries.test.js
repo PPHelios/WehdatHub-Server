@@ -90,6 +90,11 @@ test("the owner's mute is for himself only: managers still hear; only the owner 
   const page = await agent.get("/app/leads?tab=portal");
   expect(page.status).toBe(200);
   expect(page.text).toMatch(/Silent/);
+  expect(page.text).toMatch(/<span class="ui-muted" dir="ltr">/); // English timestamps keep LTR
+  await h.query("UPDATE brokers SET preferred_lang = 'ar' WHERE id = $1", [h.BROKERS.admin.id]);
+  const arPage = await agent.get("/app/leads?tab=portal");
+  expect(arPage.status).toBe(200);
+  expect(arPage.text).not.toMatch(/<span class="ui-muted" dir="ltr">/); // Arabic timestamps stay RTL so date/time don't scramble
   expect(page.text).not.toMatch(/class="chipbar/); // stage filters do not apply to incoming enquiries, so the tab hides them
   expect(page.text).not.toMatch(/portal-alerts/); // the owner's mute lives in Settings, not on the tab
   // Brokers never get the tab: it falls back to their ordinary lead list.

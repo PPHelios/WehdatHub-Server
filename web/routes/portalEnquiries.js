@@ -8,7 +8,7 @@ const Kit = require("../views/kit");
 
 const Authz = require("../../lib/authz");
 const Enquiries = require("../../services/portalEnquiries");
-const { html } = require("../html");
+const { html, raw } = require("../html");
 
 const { emptyState } = require("../views/empty");
 const { L } = require("../../lib/copy");
@@ -64,7 +64,7 @@ function enquiryRow(e, brokers, lang) {
           ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حوّل لليد", "Make a lead") })}
         </form>`;
   return html`<li class="ui-card portal-card" data-enquiry="${e.id}">
-    <p class="portal-head"><strong>${e.client_name || "—"}</strong> ${Kit.tag({ text: e.portal })} <span class="ui-muted" dir="ltr">${when(e.created_at, lang)}</span></p>
+    <p class="portal-head"><strong>${e.client_name || "—"}</strong> ${Kit.tag({ text: e.portal })} <span class="ui-muted"${lang === "en" ? raw(' dir="ltr"') : ""}>${when(e.created_at, lang)}</span></p>
     ${action}</li>`;
 }
 

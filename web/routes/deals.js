@@ -176,7 +176,7 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
     ${ownTarget ? html`<details><summary>${l("هدفي الشخصي", "My personal target")}</summary>
       <form method="post" action="/app/deals/money-target" class="row">
         <label>${l("عدد الصفقات", "Deals a month")} <input name="deals" value="${ownTarget.target_deals ?? ""}" inputmode="numeric"></label>
-        <label>${l("العمولة (جنيه)", "Commission brought (EGP)")} <input name="commission" value="${ownTarget.target_commission ?? ""}" inputmode="numeric"></label>
+        <label>${l("العمولة (جنيه)", "Commission brought (EGP)")} <input name="commission" value="${ownTarget.target_commission ?? ""}" inputmode="numeric" dir="ltr" data-money></label>
         ${Kit.button({ type: "submit", label: l("احفظ الهدف", "Save target") })}
       </form></details>` : ""}
     ${defaults ? html`<details><summary>${l("إعدادات العمولة", "Commission defaults")}</summary>

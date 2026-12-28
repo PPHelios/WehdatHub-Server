@@ -17,7 +17,12 @@ const FURNISHING = ["furnished", "semi_furnished", "unfurnished", "ac_kitchen", 
 const isEmpty = (v) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
 const strList = (v, max = 12, len = 60) =>
   (Array.isArray(v) ? v : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, len)).slice(0, max);
-const finite = (v) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+const finite = (v) => {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const s = v.replace(/[,\s٬]/g, "");
+  return s !== "" && Number.isFinite(Number(s)) ? Number(s) : null;
+};
 const scopeIds = (v) => (Array.isArray(v) ? v : []).filter((id) => typeof id === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)).slice(0, 20);
 
 /** Untrusted object → canonical filters: unknown keys dropped, every value type-checked. */

@@ -176,7 +176,7 @@ function memberTools(b, lang, today, viewer) {
   return html`<details data-member-tools="${b.id}"><summary>${L(lang, "إجازة وإشعارات وهدف", "Away, notifications, target")}</summary>
   <form method="post" action="/app/team/${b.id}/target" class="row" data-target-form>
     <label>${icon("gauge", 16)} ${L(lang, "صفقات في الشهر", "Deals a month")} <input name="deals" type="number" min="1" max="1000" value="${b.target_deals || ""}" size="4"></label>
-    <label>${L(lang, "عمولته في الشهر (جنيه)", "Their commission a month (EGP)")} <input name="commission" inputmode="numeric" value="${b.target_commission ? Number(b.target_commission) : ""}" size="9"></label>
+    <label>${L(lang, "عمولته في الشهر (جنيه)", "Their commission a month (EGP)")} <input name="commission" inputmode="numeric" dir="ltr" data-money value="${b.target_commission ? Number(b.target_commission) : ""}" size="9"></label>
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ الهدف", "Save target") })}
   </form>
   <form method="post" action="/app/team/${b.id}/commission-rate" class="row">

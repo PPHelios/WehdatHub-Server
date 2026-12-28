@@ -21,6 +21,10 @@ function numberField(name, label, value) {
   return html`<label>${label}<input type="number" name="${name}" value="${value}" min="0" step="any" inputmode="decimal"></label>`;
 }
 
+function priceField(name, label, value) {
+  return html`<label>${label}<input type="text" name="${name}" value="${value}" dir="ltr" inputmode="decimal" maxlength="16" data-money></label>`;
+}
+
 function select(name, label, value, options) {
   return html`<label>${label}<select name="${name}">${options.map(([v, t]) => html`<option value="${v}"${sel(String(value) === String(v))}>${t}</option>`)}</select></label>`;
 }
@@ -75,13 +79,13 @@ function refineForm(filters, lang = "ar", { open = false, action = "/app/search"
     <span class="sep"></span>
     ${pill("radio", "market", "resale", v.market !== "primary", L(lang, "ريسيل", "Resale"))}${pill("radio", "market", "primary", v.market === "primary", L(lang, "وحدات برايمري", "Primary units"))}
   </div>
-  <label>${L(lang, "المكان (كمبوند، مطور أو منطقة)", "Place (compound, developer or area)")}<input name="place" value="${v.place}" list="places" autocomplete="off" data-place-suggest></label>
+  <label>${L(lang, "المكان (كمبوند، مطور أو منطقة)", "Place (compound, developer or area)")}<input name="place" value="${v.place}" list="places" autocomplete="off" data-suggest data-place-suggest><span class="ubox-list area-list" data-suggest-list role="listbox" hidden></span></label>
   <div class="pills" role="group" aria-label="${L(lang, "النوع", "Type")}">
     ${PROPERTY_TYPES.map((t) => pill("checkbox", "type", t, v.type.includes(t), pick(Describe.TYPE_LABELS[t], lang)))}
   </div>
   <div class="grid two">
-    ${numberField("price_min", L(lang, "السعر من", "Price from"), v.price_min)}
-    ${numberField("price_max", L(lang, "السعر لحد", "Price up to"), v.price_max)}
+    ${priceField("price_min", L(lang, "السعر من", "Price from"), v.price_min)}
+    ${priceField("price_max", L(lang, "السعر لحد", "Price up to"), v.price_max)}
   </div>
   ${group(L(lang, "المساحة والغرف والدور", "Size, rooms and floor"), any(v.area_min, v.area_max, v.bedrooms_min, v.bedrooms_max, v.bathrooms_min, v.floor_min, v.floor_max), html`<div class="grid two">
     ${numberField("area_min", L(lang, "المساحة من (م²)", "Area from (m²)"), v.area_min)}
@@ -99,8 +103,8 @@ function refineForm(filters, lang = "ar", { open = false, action = "/app/search"
   </div>
   <div class="grid two">
     ${numberField("by_year", L(lang, "الاستلام لحد سنة", "Delivery by year"), v.by_year)}
-    ${numberField("max_down_payment", L(lang, "أقصى مقدم", "Max down payment"), v.max_down_payment)}
-    ${numberField("max_installment", L(lang, "أقصى قسط شهري", "Max monthly installment"), v.max_installment)}
+    ${priceField("max_down_payment", L(lang, "أقصى مقدم", "Max down payment"), v.max_down_payment)}
+    ${priceField("max_installment", L(lang, "أقصى قسط شهري", "Max monthly installment"), v.max_installment)}
   </div>`)}
   ${group(L(lang, "المميزات", "Features"), any(v.feature, v.other), html`${groups.map(
     (g) => html`<div class="pills">${Features.FEATURES.filter((f) => f.group === g).map((f) => pill("checkbox", "feature", f.key, v.feature.includes(f.key), lang === "en" ? f.en : f.ar))}</div>`

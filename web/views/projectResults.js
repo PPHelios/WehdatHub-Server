@@ -59,11 +59,11 @@ function resultsView(lang, r, state) {
   <div class="rchips">${(r.chips || []).map((c) => html`<a class="rchip" data-chip="${c.key}" data-track="chip_drop" data-detail="${c.key}" href="${link({ drop: [...dropped, c.key].join(",") })}">${CHIP_TEXT[c.key] ? CHIP_TEXT[c.key](c.value, lang) : c.key}</a>`)}${dropped.length ? html`<a class="rchip reset" href="${link({ drop: "" })}">${L(lang, "رجّع الفلاتر", "Reset filters")}</a>` : ""}</div>
   <form method="get" action="${base}" class="ui-card rfilters" data-results-filters data-track="filter">
     <input type="hidden" name="q" value="${q}"><input type="hidden" name="f" value="${r.token || ""}"><input type="hidden" name="sl" value="${r.log_id || ""}"><input type="hidden" name="sort" value="${sort}"><input type="hidden" name="drop" value="${drop || ""}">
-    <label>${L(lang, "السعر من", "Price from")} <input name="pmin" inputmode="decimal" dir="ltr" size="9" value="${f.price_min ?? ""}"></label>
-    <label>${L(lang, "لحد", "to")} <input name="pmax" inputmode="decimal" dir="ltr" size="9" value="${f.price_max ?? ""}"></label>
+    <label>${L(lang, "السعر من", "Price from")} <input name="pmin" inputmode="decimal" dir="ltr" size="9" data-money value="${f.price_min ?? ""}"></label>
+    <label>${L(lang, "لحد", "to")} <input name="pmax" inputmode="decimal" dir="ltr" size="9" data-money value="${f.price_max ?? ""}"></label>
     <label>${L(lang, "المساحة من", "Area from")} <input name="amin" inputmode="decimal" dir="ltr" size="5" value="${f.area_min ?? ""}"></label>
     <label>${L(lang, "لحد", "to")} <input name="amax" inputmode="decimal" dir="ltr" size="5" value="${f.area_max ?? ""}"></label>
-    <label>${L(lang, "المقدم لحد", "Down up to")} <input name="dmax" inputmode="decimal" dir="ltr" size="9" value="${f.max_down_payment ?? ""}"></label>
+    <label>${L(lang, "المقدم لحد", "Down up to")} <input name="dmax" inputmode="decimal" dir="ltr" size="9" data-money value="${f.max_down_payment ?? ""}"></label>
     <label>${L(lang, "الغرف", "Bedrooms")} <select name="bed"><option value="">—</option>${[1, 2, 3, 4, 5, 6].map((b) => html`<option value="${b}"${f.bedrooms === b ? raw(" selected") : ""}>${b}</option>`)}</select></label>
     <label class="check"><input type="checkbox" name="units" value="1"${explicit.units === "1" ? raw(" checked") : ""}> ${L(lang, "اللي ليها وحدات بس", "Only projects with units")}</label>
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "طبّق", "Apply") })}
