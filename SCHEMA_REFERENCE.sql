@@ -2555,7 +2555,10 @@ CREATE TABLE IF NOT EXISTS public.wa_usage (
   month date NOT NULL,
   total integer DEFAULT 0 NOT NULL,
   auth integer DEFAULT 0 NOT NULL,
-  updated_at timestamp with time zone DEFAULT now() NOT NULL
+  updated_at timestamp with time zone DEFAULT now() NOT NULL,
+  login_codes integer DEFAULT 0 NOT NULL,
+  signup_codes integer DEFAULT 0 NOT NULL,
+  welcome_msgs integer DEFAULT 0 NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.shortlist_answers (

@@ -104,9 +104,10 @@ ${TG_COPY.trialUsedEn}${Links.siteOrigin()}/#plans`;
       // The app's sign-up screen waits for a typed code; the website uses the link. Send both.
       const code = await WebAuth.issueLoginCode(pool, r.broker);
       await say(TG_COPY.trialDone(r.broker, Links.loginLinkUrl(token), WebAuth.LOGIN_TOKEN_TTL_MINUTES, r.trialDays, code, WebAuth.LOGIN_CODE_TTL_MINUTES, Links.appUrl("open")), { remove_keyboard: true });
-      const lang = r.broker.preferred_lang === "en" ? "en" : "ar";
-      await say(`${lang === "en" ? "Daily work happens in the app and on the website." : "شغلك اليومي على التطبيق والموقع."}\n${Links.directPlanNote(lang)}`);
-      TrialSignup.welcomeEmail(r.broker, r.trialDays);
+      const tier = r.agency?.plan === "trial_team" ? "team" : "solo";
+      const welcomeMsg = await TrialSignup.buildWelcomeMessage(pool, r.broker, r.trialDays, tier);
+      await say(welcomeMsg);
+      TrialSignup.welcomeEmail(r.broker, r.trialDays, { message: welcomeMsg });
       ErrorReports.alertOwner(`🆕 Self-serve trial: ${r.agency.name} (${r.broker.name}) +${r.broker.phone_number}`, { category: "new_trial", pool }).catch(() => {});
       return true;
     }

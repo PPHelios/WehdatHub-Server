@@ -37,7 +37,7 @@ afterEach(() => closeHarness(h));
 const api = (path, body, ip = "10.0.0.1") => request(h.app.app).post(`/api/v1${path}`).set("X-Forwarded-For", ip).send(body);
 const waSend = (from, text) => h.app.handleWebhookBody({ entry: [{ changes: [{ value: { messages: [{ id: "m" + Math.random(), from, type: "text", text: { body: text } }] } }] }] });
 const messageOf = (url) => decodeURIComponent(url.split("text=")[1]);
-const codes = () => h.WA.outbox.filter((e) => e.type === "authCode").map((e) => e.text.match(/\b\d{6}\b/)[0]);
+const codes = () => h.WA.outbox.filter((e) => e.type === "authCode" && e.kind !== "welcome").map((e) => e.text.match(/\b\d{6}\b/)[0]);
 const wrong = (code) => String((Number(code) + 1) % 1000000).padStart(6, "0");
 const start = async (phone, ip) => {
   const r = await api("/auth/whatsapp-login/start", { phone, flow: "code" }, ip);
@@ -147,6 +147,28 @@ test("sign-up: the message creates nothing, the right code creates one agency, a
   expect(ok.body.broker.role).toBe("owner");
   expect(await h.query("SELECT 1 FROM agencies WHERE name = 'Nora'")).toHaveLength(1);
   expect(await h.query("SELECT 1 FROM trial_claims")).toHaveLength(1);
+  const welcome = h.WA.outbox.filter((e) => e.type === "authCode" && e.kind === "welcome");
+  expect(welcome).toHaveLength(1);
+  expect(welcome[0].to).toBe("201055556666");
+  expect(welcome[0].text).toContain("199");
+  expect(welcome[0].text).toContain("/app/billing");
+  const signupCode = h.WA.outbox.find((e) => e.type === "authCode" && e.kind === "signup_code");
+  expect(signupCode).toBeTruthy();
+});
+
+test("sign-up: turning off the WhatsApp switch mid-signup still completes signup but skips the WhatsApp welcome message", async () => {
+  const r = await api("/auth/signup", { name: "Karim", phone: "01066667777", tier: "solo", channel: "whatsapp", flow: "code" });
+  expect(r.status).toBe(200);
+  await waSend("201066667777", messageOf(r.body.verifyUrl));
+  const [code] = codes();
+  expect(code).toBeTruthy();
+
+  await WaUsage.setSwitch(h.pool, false);
+  const ok = await api("/auth/signup/verify", { pollToken: r.body.pollToken, code });
+  expect(ok.status).toBe(200);
+  expect(ok.body.broker.role).toBe("owner");
+  expect(await h.query("SELECT 1 FROM agencies WHERE name = 'Karim'")).toHaveLength(1);
+  expect(h.WA.outbox.filter((e) => e.type === "authCode" && e.kind === "welcome")).toHaveLength(0);
 });
 
 test("old apps: no WhatsApp button and 503; two devices on one IP can both poll for 15 minutes", async () => {
@@ -169,6 +191,18 @@ test("cap: at 899 only one of 20 parallel code reservations passes, other messag
   await h.query("UPDATE wa_usage SET total = 949 WHERE month = $1", [month]);
   expect(await WaUsage.reserve(h.pool)).toBe(true);
   expect(await WaUsage.reserve(h.pool)).toBe(false);
+
+  // Per-type counters and allowOverCap override past 900/950.
+  await WaUsage.setSwitch(h.pool, true, "owner-1", { allowOverCap: true });
+  expect(await WaUsage.authAvailable(h.pool)).toBe(true);
+  expect(await WaUsage.reserve(h.pool, { kind: "login_code" })).toBe(true);
+  expect(await WaUsage.reserve(h.pool, { kind: "signup_code" })).toBe(true);
+  expect(await WaUsage.reserve(h.pool, { kind: "welcome" })).toBe(true);
+  const u = await WaUsage.usage(h.pool);
+  expect(u.loginCodes).toBe(1);
+  expect(u.signupCodes).toBe(1);
+  expect(u.welcomeMsgs).toBe(1);
+  expect(u.total).toBe(953);
 });
 
 test("owner dashboard: the switch is off by default and works at once; an agency owner is refused", async () => {
@@ -182,13 +216,30 @@ test("owner dashboard: the switch is off by default and works at once; an agency
   const page = (await agent.get("/app/owner?lang=en&tab=more&section=settings")).text;
   expect(page).toContain('id="whatsapp-auth"');
   const csrf = csrfOf(page) || preOf(page);
-  const set = (enabled) => agent.post("/app/owner/signup/whatsapp").type("form").send({ _csrf: csrf, ...(enabled ? { enabled: "1" } : {}) });
-  expect((await set(true)).status).toBe(200);
+  const set = (enabled, overCap = false) => agent.post("/app/owner/signup/whatsapp").type("form").send({ _csrf: csrf, ...(enabled ? { enabled: "1" } : {}), ...(overCap ? { allow_over_cap: "1" } : {}) });
+  expect((await set(true, true)).status).toBe(200);
   expect(await button()).toBe(true);
   const [row] = await h.query("SELECT value FROM app_settings WHERE key = 'whatsapp_auth'");
-  expect(row.value).toMatchObject({ enabled: true, by: h.BROKERS.admin.id });
-  await set(false);
+  expect(row.value).toMatchObject({ enabled: true, allowOverCap: true, by: h.BROKERS.admin.id });
+  await set(false, false);
   expect(await button()).toBe(false);
+  expect(await WaUsage.allowOverCap(h.pool)).toBe(false);
+
+  // Store pricing form on Plans tab: Solo Monthly formula + optional manual override.
+  const plansPage = (await agent.get("/app/owner?lang=en&tab=more&section=plans")).text;
+  expect(plansPage).toContain('id="store-pricing"');
+  expect(plansPage).toContain('data-store-period="1"');
+  expect(plansPage).not.toContain('data-store-period="6"');
+  expect(plansPage).not.toContain('data-store-period="12"');
+  const plansCsrf = csrfOf(plansPage) || preOf(plansPage);
+  const spRes = await agent.post("/app/owner/store-pricing").type("form").send({
+    _csrf: plansCsrf, commission_pct: "15", tax_pct: "14", extra_pct: "0", round_to: "5", override_1: "299"
+  });
+  expect(spRes.status).toBe(200);
+  const sp = await require("../../services/storePricing").soloStorePrices(h.pool);
+  expect(sp.store[1]).toBe(299);
+  expect(sp.isOverride[1]).toBe(true);
+  expect(sp.store[12]).toBeUndefined();
 
   await h.seedBroker("owner");
   const other = await signIn(h, "owner");

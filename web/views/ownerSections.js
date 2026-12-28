@@ -13,6 +13,7 @@ const AgencyCreate = require("../../services/agencyCreate");
 const Billing = require("../../services/billing");
 const Credits = require("../../services/credits");
 const Intake = require("../../services/leadIntake");
+const StorePricing = require("../../services/storePricing");
 const WaUsage = require("../../services/waUsage");
 const Plans = require("../../domain/plans");
 const { L } = require("../../lib/copy");
@@ -85,20 +86,57 @@ const appFixesSection = (state, lang) => pilotSwitchCard({
 function whatsappAuthSection(w, lang) {
   const [y, m] = w.month.split("-").map(Number);
   const reset = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-  const stopped = w.total >= WaUsage.AUTH_CAP;
+  const overCap = Boolean(w.allowOverCap);
+  const stopped = !overCap && w.total >= WaUsage.AUTH_CAP;
+  const loginCodes = Number(w.loginCodes || 0);
+  const signupCodes = Number(w.signupCodes || 0);
+  const welcomeMsgs = Number(w.welcomeMsgs || 0);
+  const otherMsgs = Math.max(0, w.total - loginCodes - signupCodes - welcomeMsgs);
   const body = html`<form method="post" action="/app/owner/signup/whatsapp" class="stack">
     ${switchField({ name: "enabled", value: "1", on: w.enabled, lang, id: "whatsapp-auth-switch", label: L(lang, "الدخول والتسجيل بواتساب", "WhatsApp sign-in and sign-up") })}
+    ${switchField({ name: "allow_over_cap", value: "1", on: overCap, lang, id: "whatsapp-over-cap-switch", label: L(lang, `السماح برسائل بعد ${WaUsage.AUTH_CAP} رسالة/شهر (مدفوعة)`, `Allow messages past ${WaUsage.AUTH_CAP}/month (paid)`), sentence: L(lang, "لو قفلته، أكواد الدخول والتسجيل والترحيب هتقف تلقائي عند الحد عشان تفضل في الباقة المجانية.", "When off, sign-in/sign-up codes and welcome messages stop automatically at the cap to stay inside Meta's free tier.") })}
     ${Kit.button({ variant: "quiet", label: L(lang, "احفظ", "Save") })}
   </form>
   <p data-wa-used="${w.total}">${L(lang, `استخدمت ${w.total} من ${WaUsage.FREE} رسالة الشهر ده`, `${w.total} of ${WaUsage.FREE} messages used this month`)}</p>
-  <p class="muted">${L(lang, `أكواد الدخول: ${w.auth} · رسائل تانية: ${w.total - w.auth}`, `Sign-in codes: ${w.auth} · Other messages: ${w.total - w.auth}`)}</p>
-  <p class="muted">${L(lang, `الأكواد بتقف عند ${WaUsage.AUTH_CAP}، وكل الرسائل عند ${WaUsage.TOTAL_CAP}. العداد بيرجع صفر يوم`, `Codes stop at ${WaUsage.AUTH_CAP}, all messages at ${WaUsage.TOTAL_CAP}. The count resets on`)} <span dir="ltr">${reset}</span></p>
+  <p class="muted" data-wa-breakdown>${L(lang, `أكواد دخول: ${loginCodes} · أكواد تسجيل: ${signupCodes} · رسائل ترحيب: ${welcomeMsgs} · تانية: ${otherMsgs}`, `Sign-in codes: ${loginCodes} · Sign-up codes: ${signupCodes} · Welcome messages: ${welcomeMsgs} · Other: ${otherMsgs}`)}</p>
+  <p class="muted">${overCap
+    ? L(lang, "التجاوز مفعّل: الرسائل هتكمّل بعد الحد الشهري (ممكن تتحاسب من ميتا). العداد بيرجع صفر يوم", "Over-cap override is on: messages continue past the monthly cap (Meta may bill above the free tier). The count resets on")
+    : L(lang, `الأكواد بتقف عند ${WaUsage.AUTH_CAP}، وكل الرسائل عند ${WaUsage.TOTAL_CAP}. العداد بيرجع صفر يوم`, `Codes stop at ${WaUsage.AUTH_CAP}, all messages at ${WaUsage.TOTAL_CAP}. The count resets on`)} <span dir="ltr">${reset}</span></p>
   ${w.total >= WaUsage.WARN_AT
     ? html`<p><span class="ui-dot ${stopped ? "bad" : "warn"}">${stopped
       ? L(lang, "متوقف: وصلنا للحد، الدخول والتسجيل بواتساب مقفولين لحد أول الشهر.", "Stopped: the limit is reached. WhatsApp sign-in and sign-up are off until the month resets.")
-      : L(lang, "قربنا من الحد الشهري.", "Close to the monthly limit.")}</span></p>`
+      : overCap && w.total >= WaUsage.AUTH_CAP
+        ? L(lang, "عدّينا الحد المجاني — الرسائل شغالة لأن التجاوز مفعّل.", "Past the free limit — messages continue because the override is on.")
+        : L(lang, "قربنا من الحد الشهري.", "Close to the monthly limit.")}</span></p>`
     : ""}`;
   return Kit.card({ id: "whatsapp-auth", title: L(lang, "الدخول بواتساب", "WhatsApp sign-in"), body });
+}
+
+/** Owner: Solo Monthly App Store / Google Play price formula + optional manual override used in welcome messages. */
+function storePricingSection(sp, lang) {
+  const { cfg, web, formula, store, isOverride } = sp;
+  const fmt = (n) => (n !== null && n !== undefined ? Number(n).toLocaleString("en-US") : "—");
+  const body = html`<p class="muted">${L(lang, "المتاجر (App Store / Google Play) بتبيع باقة سولو الشهرية بس. السعر ده بيتبعت تلقائي في رسالة الترحيب (واتساب، تيليجرام، إيميل). لو سيبت خانة السعر اليدوي فاضية، السيستم هيحسبها بالمعادلة تلقائي.", "App Store / Google Play sell Solo Monthly only. Used automatically in the welcome message (WhatsApp, Telegram, email). Leave the manual override blank to use the formula.")}</p>
+  <form method="post" action="/app/owner/store-pricing" class="stack" data-store-pricing-form>
+    <div class="row">
+      <label>${L(lang, "عمولة المتجر (%)", "Store fee (%)")} <input name="commission_pct" type="number" step="0.01" min="0" max="89" required dir="ltr" value="${cfg.commissionPct}"></label>
+      <label>${L(lang, "الضريبة / VAT (%)", "Tax / VAT (%)")} <input name="tax_pct" type="number" step="0.01" min="0" max="100" required dir="ltr" value="${cfg.taxPct}"></label>
+      <label>${L(lang, "تكاليف إضافية (%)", "Extra buffer (%)")} <input name="extra_pct" type="number" step="0.01" min="0" max="100" required dir="ltr" value="${cfg.extraPct}"></label>
+      <label>${L(lang, "التقريب لأقرب", "Round to nearest")} <select name="round_to">${StorePricing.ROUND_OPTIONS.map((r) => html`<option value="${r}" ${cfg.roundTo === r ? "selected" : ""}>${r} ${L(lang, "ج", "EGP")}</option>`)}</select></label>
+    </div>
+    <div class="ui-table-wrap"><table class="ui-table">
+      <thead><tr><th scope="col">${L(lang, "المدة", "Period")}</th><th scope="col">${L(lang, "سعر الموقع", "Web price")}</th><th scope="col">${L(lang, "بالحساب التلقائي", "Formula")}</th><th scope="col">${L(lang, "سعر يدوي (اختياري)", "Manual override (optional)")}</th><th scope="col">${L(lang, "المستخدم في الرسالة", "Sent in message")}</th></tr></thead>
+      <tbody><tr data-store-period="1">
+        <td class="primary">${L(lang, "سولو شهري", "Solo Monthly")}</td>
+        <td dir="ltr">${fmt(web[1])} ${L(lang, "ج", "EGP")}</td>
+        <td dir="ltr">${fmt(formula[1])} ${L(lang, "ج", "EGP")}</td>
+        <td><input name="override_1" type="number" step="1" min="1" dir="ltr" value="${cfg.overrides[1] ?? ""}" placeholder="${formula[1] ?? ""}"></td>
+        <td dir="ltr"><strong>${fmt(store[1])} ${L(lang, "ج", "EGP")}</strong> <span class="muted ui-small">(${isOverride[1] ? L(lang, "يدوي", "manual") : L(lang, "معادلة", "formula")})</span></td>
+      </tr></tbody>
+    </table></div>
+    ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ أسعار المتجر", "Save store pricing") })}
+  </form>`;
+  return Kit.card({ id: "store-pricing", title: L(lang, "تسعير المتاجر (سولو شهري)", "Store pricing (Solo Monthly)"), body });
 }
 
 /** The platform-wide switch for the AI sort of photos (services/photoSort.js): off until the owner turns it on. */
@@ -527,7 +565,7 @@ function deliverySection(dv, lang) {
 }
 
 module.exports = {
-  serviceSection, newAgencySection, forwardingSection, appFixesSection, photoSortSection, whatsappAuthSection, signupSettingsSection, signupSections, paymentSettingsSection,
+  serviceSection, newAgencySection, forwardingSection, appFixesSection, photoSortSection, whatsappAuthSection, storePricingSection, signupSettingsSection, signupSections, paymentSettingsSection,
   readingSection, intakeBanner, intakeSection, referralsSection, stuckSection, creditRequestsSection, creditsSection, announceSection, demosSection,
   deletionsSection, legacyTrialsSection, jobsSection, deliverySection
 };

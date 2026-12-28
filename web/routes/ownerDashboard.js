@@ -41,6 +41,7 @@ const ErrorReports = require("../../lib/errorReports");
 const Switches = require("../../services/platformSwitches");
 const Support = require("../../services/ownerSupport");
 const Backups = require("../../services/backupStatus");
+const StorePricing = require("../../services/storePricing");
 const WaIntake = require("../../services/waIntake");
 const WaUsage = require("../../services/waUsage");
 const Phone = require("../../domain/phone");
@@ -75,7 +76,7 @@ const OLD_TABS = { overview: "/app/owner", health: "/app/owner?tab=quality", mar
 const MOVED = {
   ...Object.fromEntries(Object.entries({
     signups: ["signups", "trial-agencies", "grace-agencies", "demos", "trials", "trial-tiles"], new: ["new-agency"], stuck: ["stuck"], referrals: ["referrals"], announce: ["announce", "owner-log"],
-    settings: ["whatsapp-auth", "whatsapp-forwarding", "app-fixes", "targets"], plans: ["credit-plans", "credit-bundles", "credit-actions", "grace-ai", "price-reading"], leads: ["lead-intake"],
+    settings: ["whatsapp-auth", "whatsapp-forwarding", "app-fixes", "targets"], plans: ["credit-plans", "store-pricing", "credit-bundles", "credit-actions", "grace-ai", "price-reading"], leads: ["lead-intake"],
     market: ["an-status", "an-switches", "an-funnel"], places: ["places"]
   }).flatMap(([section, ids]) => ids.map((id) => [id, more(section)]))),
   payments: "/app/owner?tab=money", "credit-requests": "/app/owner?tab=money", "ai-agencies": "/app/owner?tab=money", agencies: "/app/owner?tab=agencies", "error-log": "/app/owner?tab=problems",
@@ -99,7 +100,7 @@ function placeOfForm(path) {
   if (/\/(payments|credit-requests)\//.test(path)) return { tab: "money" };
   if (/\/problems$/.test(path)) return { tab: "problems" };
   const section = /\/(places|areas)\//.test(path) ? "places" : /\/announce$/.test(path) ? "announce" : /\/(signup|signup\/whatsapp|pay-to|targets|whatsapp-forwarding|app-fixes|photo-sort)$/.test(path) ? "settings"
-    : /\/(credit-\w+|grace-ai|price-reading\/.*)$/.test(path) ? "plans" : /\/agencies$/.test(path) ? "new" : /\/referrals(\/|$)/.test(path) ? "referrals" : /\/deletions\//.test(path) ? "deletions" : /\/intake(\/|$)/.test(path) ? "leads" : "signups";
+    : /\/(credit-\w+|grace-ai|store-pricing|price-reading\/.*)$/.test(path) ? "plans" : /\/agencies$/.test(path) ? "new" : /\/referrals(\/|$)/.test(path) ? "referrals" : /\/deletions\//.test(path) ? "deletions" : /\/intake(\/|$)/.test(path) ? "leads" : "signups";
   return { tab: "more", section };
 }
 
@@ -132,13 +133,14 @@ function register(web, { pool, page }) {
       part("signup", async () => Sections.signupSettingsSection(await Signup.trialSettings(pool), lang)),
       part("payment-settings", async () => { const [channels, notifyChannels, payTo] = await Promise.all([Billing.paymentChannels(pool), Billing.billingNotifyChannels(pool), Billing.payTo(pool)]); return Sections.paymentSettingsSection({ channels, notifyChannels, payTo }, lang); }),
       part("targets", async () => Pages.targetsCard(await OwnerToday.targets(pool), lang, targets)),
-      part("whatsapp", async () => Sections.whatsappAuthSection({ ...(await WaUsage.usage(pool)), enabled: await WaUsage.switchOn(pool) }, lang)),
+      part("whatsapp", async () => Sections.whatsappAuthSection({ ...(await WaUsage.usage(pool)), enabled: await WaUsage.switchOn(pool), allowOverCap: await WaUsage.allowOverCap(pool) }, lang)),
       part("forwarding", async () => Sections.forwardingSection({ ...(await WaIntake.switchState(pool)), enabled: getConfig().whatsapp.enabled, number: process.env.WHATSAPP_BUSINESS_PHONE || "" }, lang)),
       part("app-fixes", async () => Sections.appFixesSection(await AppFixes.switchState(pool), lang)),
       part("photo-sort", async () => Sections.photoSortSection(await PhotoSort.platformOn(pool), lang))
     ],
     plans: ({ part, lang }) => [
       part("credits", async () => Sections.creditsSection(await Credits.ownerOverview(pool), lang)),
+      part("store-pricing", async () => Sections.storePricingSection(await StorePricing.soloStorePrices(pool), lang)),
       part("price-reading", async () => Sections.readingSection(await PriceReading.overview(pool), lang))
     ],
     leads: ({ part, lang }) => [part("leads", async () => { const t = await Intake.tracking(pool); return html`${Sections.intakeBanner(t.rows, lang)}${Sections.intakeSection(t, lang, { baseUrl: require("../../lib/links").siteOrigin() })}`; })],
@@ -229,9 +231,18 @@ function register(web, { pool, page }) {
   web.post("/owner/signup/whatsapp", ownerOnly(async (req, res, lang) => {
     const { id, agency_id } = req.session.broker;
     const enabled = req.body.enabled === "1";
-    await Audit.recordStrict(pool, { agencyId: agency_id, brokerId: id, action: "whatsapp_auth_switch", payload: { enabled } });
-    await WaUsage.setSwitch(pool, enabled, id);
-    return ownerView(req, res, ok(enabled ? L(lang, "الدخول والتسجيل بواتساب اتفتحوا.", "WhatsApp sign-in and sign-up are on.") : L(lang, "الدخول والتسجيل بواتساب اتقفلوا.", "WhatsApp sign-in and sign-up are off.")));
+    const allowOverCap = req.body.allow_over_cap === "1";
+    await Audit.recordStrict(pool, { agencyId: agency_id, brokerId: id, action: "whatsapp_auth_switch", payload: { enabled, allowOverCap } });
+    await WaUsage.setSwitch(pool, enabled, id, { allowOverCap });
+    return ownerView(req, res, ok(enabled ? L(lang, "إعدادات الدخول والتسجيل بواتساب اتحفظت.", "WhatsApp sign-in and sign-up settings saved.") : L(lang, "الدخول والتسجيل بواتساب اتقفلوا.", "WhatsApp sign-in and sign-up are off.")));
+  }));
+
+  web.post("/owner/store-pricing", ownerOnly(async (req, res, lang) => {
+    const { id, agency_id } = req.session.broker;
+    const r = await StorePricing.save(pool, req.body, id);
+    if (r.error) return ownerView(req, res, bad(L(lang, "راجع النسب وأسعار التعديل اليدوي (أرقام صحيحة موجبة).", "Check the percentages and manual overrides (positive whole numbers).")), 422);
+    await Audit.recordStrict(pool, { agencyId: agency_id, brokerId: id, action: "store_pricing_save", payload: r.cfg });
+    return ownerView(req, res, ok(L(lang, "إعدادات تسعير المتاجر اتحفظت.", "Store pricing settings saved.")));
   }));
 
   web.post("/owner/photo-sort", ownerOnly(async (req, res, lang) => {

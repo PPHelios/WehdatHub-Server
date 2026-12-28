@@ -42,13 +42,13 @@ module.exports = {
     record("document", to, { filename, caption, size: buffer ? buffer.length : 0, buffer }),
   uploadWhatsAppMedia: async () => `media.up.${++uploadSeq}`,
   setReserve: () => {},
-  sendWhatsAppAuthCode: async (to, text) => {
+  sendWhatsAppAuthCode: async (to, text, opts = {}) => {
     const forced = failures.get("authCode"); // failNext("authCode", "capped" | "send_failed")
     if (forced) {
       failures.delete("authCode");
       return forced;
     }
-    record("authCode", to, { text });
+    record("authCode", to, { text, kind: opts?.kind || null });
     return "sent";
   },
   markAsRead: async (msgId, opts = {}) => {

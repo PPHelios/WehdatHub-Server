@@ -163,7 +163,7 @@ async function activateSignup(pool, s, { telegramUserId = null, telegramChatId =
       if (taken.length) return { error: "phone_taken" };
       const { rows: a } = await client.query(
         `INSERT INTO agencies (name, plan, pilot, approval, trial_ends_at, signed_up_at, referred_by, trial_ai_credits, signup_source) VALUES ($1, $2, false, 'approved', $3, $4, $5, $6, $7)
-         RETURNING id, name, slug, trial_ends_at`,
+         RETURNING id, name, slug, plan, trial_ends_at`,
         [s.agency_name, s.tier === "team" ? "trial_team" : Plans.TRIAL.plan, trialEnds, now.toISOString(), s.referred_by, tier.credits, s.source]
       );
       await Signup.releaseRemoved(client, digits, telegramUserId);
@@ -237,7 +237,8 @@ async function sendCode(pool, table, row, phone, lang, now, after = "") {
   const { rows } = await pool.query(`UPDATE ${table} SET code_hash = $2, fail_reason = NULL WHERE id = $1 AND code_hash IS NULL AND used_at IS NULL RETURNING id`, [row.id, codeHash(row, code)]);
   if (!rows.length) return { error: "already" };
   if (!(await RateLimit.hit(pool, `wa_code:phone:${phone}`, CODES_PER_DAY)).allowed) return fail("too_many");
-  const sent = await WaOwnerOnly.sendAuthCode(phone, CODE_TEXT[lang === "en" ? "en" : "ar"](code) + after);
+  const kind = table === "trial_signups" ? "signup_code" : "login_code";
+  const sent = await WaOwnerOnly.sendAuthCode(phone, CODE_TEXT[lang === "en" ? "en" : "ar"](code) + after, { kind });
   if (sent !== "sent") return fail(sent);
   await pool.query(`UPDATE ${table} SET code_expires_at = $2 WHERE id = $1`, [row.id, new Date(now.getTime() + CODE_MINUTES * 60000).toISOString()]);
   return { ok: true };
@@ -297,25 +298,43 @@ async function verifyWhatsApp(pool, token, senderPhone, { now = new Date() } = {
 
 const signupStatus = (pool, pollToken, { now = new Date() } = {}) => statusOf(pool, "trial_signups", pollToken, now);
 
+/** Builds the shared welcome/pricing message for a newly activated trial (WhatsApp, Telegram, Email). */
+async function buildWelcomeMessage(pool, broker, trialDays, tier = "solo") {
+  const lang = broker?.preferred_lang === "en" ? "en" : "ar";
+  const soloPrices = tier === "team" ? null : await require("./storePricing").soloStorePrices(pool).catch(() => null);
+  return require("../lib/links").welcomePlanMessage(lang, { trialDays, tier, soloPrices });
+}
+
 /** The typed code: creates the trial. { ok, agency, broker, trialDays } or { error } (the row stays and keeps the reason). */
 async function confirmSignup(pool, pollToken, code, { now = new Date() } = {}) {
   const c = await checkCode(pool, "trial_signups", pollToken, code, now);
   if (c.error) return c;
   const result = await activateSignup(pool, c.row, { now });
-  if (!result.ok) await setFail(pool, "trial_signups", c.row.id, result.error);
-  else welcomeEmail(result.broker, result.trialDays);
+  if (!result.ok) {
+    await setFail(pool, "trial_signups", c.row.id, result.error);
+    return result;
+  }
+  const tier = c.row.tier === "team" ? "team" : "solo";
+  const message = await buildWelcomeMessage(pool, result.broker, result.trialDays, tier);
+  if (await WaUsage.switchOn(pool)) {
+    await WaOwnerOnly.sendAuthCode(result.broker.phone_normalized, message, { kind: "welcome" }).catch(() => {});
+  }
+  welcomeEmail(result.broker, result.trialDays, { message });
   return result;
 }
 
 /** The welcome mail, when an address was given (a no-op while email isn't set up). */
-function welcomeEmail(broker, trialDays) {
+function welcomeEmail(broker, trialDays, { message = null } = {}) {
   if (!broker.email) return;
   const en = broker.preferred_lang === "en";
-  const note = require("../lib/links").directPlanNote(en ? "en" : "ar");
+  const text = message || (() => {
+    const note = require("../lib/links").directPlanNote(en ? "en" : "ar");
+    return en ? `Hi ${broker.name}, your ${trialDays}-day free trial has started.\n\n${note}` : `أهلاً ${broker.name}، تجربتك المجانية لمدة ${trialDays} يوم بدأت.\n\n${note}`;
+  })();
   Email.send({
     to: broker.email,
     subject: en ? "Welcome to Wehdat Hub" : "أهلاً بيك في وحدات هب",
-    text: en ? `Hi ${broker.name}, your ${trialDays}-day free trial has started.\n\n${note}` : `أهلاً ${broker.name}، تجربتك المجانية لمدة ${trialDays} يوم بدأت.\n\n${note}`
+    text
   }).catch(() => {});
 }
 
@@ -372,4 +391,4 @@ async function purge(pool) {
   return rowCount || 0;
 }
 
-module.exports = { SOURCES, TOKEN_PREFIX, LOGIN_TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, isLoginToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, signupStatus, confirmSignup, welcomeEmail, startWaLogin, verifyWaLogin, loginStatus, confirmWaLogin, pollGate, purge };
+module.exports = { SOURCES, TOKEN_PREFIX, LOGIN_TOKEN_PREFIX, TTL_MS, MAX_ATTEMPTS, LIMITS, gate, isSignupToken, isLoginToken, claimed, start, begin, pendingFor, verifyContact, verifyWhatsApp, signupStatus, confirmSignup, buildWelcomeMessage, welcomeEmail, startWaLogin, verifyWaLogin, loginStatus, confirmWaLogin, pollGate, purge };
