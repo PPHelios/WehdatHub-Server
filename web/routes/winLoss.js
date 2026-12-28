@@ -21,7 +21,7 @@ function table(rows, head, name, lang) {
   return UI.table({ head: [head, L(lang, "اتقفلت", "Won"), L(lang, "ما تمّتش", "Lost"), L(lang, "نسبة النجاح", "Win rate"), L(lang, "أكتر سبب لعدم إتمام الصفقة", "Top loss reason")], body: rows.map((g) => html`<tr data-group="${g.key}"><th scope="row">${name(g)}</th><td data-label="${L(lang, "اتقفلت", "Won")}">${g.won}</td><td data-label="${L(lang, "ما تمّتش", "Lost")}">${g.lost}</td><td data-label="${L(lang, "نسبة النجاح", "Win rate")}">${rate(g.rate)}</td><td data-label="${L(lang, "أكتر سبب لعدم إتمام الصفقة", "Top loss reason")}">${g.top ? W.label(g.top, lang) : "—"}</td></tr>`) });
 }
 
-function winLossPage(r, lang, { from, to }) {
+function winLossPage(r, lang, { from, to, solo = false }) {
   return html`<div class="report-workspace">${Kit.pageHeading({ title: L(lang, "المكسب والخسارة", "Win and loss"), glyph: "trend" })}
 ${UI.dateFilter({ action: "/app/winloss", en: lang === "en", from, to, periods: [...WinLoss.PERIODS.map((p) => [`/app/winloss?days=${p}`, L(lang, `${p} يوم`, `${p} days`), p === r.days && !from && !to]), [`/app/winloss?from=${thisYear().from}&to=${thisYear().to}`, L(lang, "السنة دي", "This year"), from === thisYear().from && to === thisYear().to]] })}
 ${r.error ? Kit.notice({ tone: "bad", text: r.error === "range_too_large"
@@ -40,7 +40,7 @@ ${UI.card({ title: L(lang, "ليه الليدز ضاعوا", "Why leads were los
       : L(lang, "مفيش ليدز ضاعوا في الفترة دي. لما تعلّم ليد «ما تمّتش» وتكتب السبب بيظهر هنا.", "No lost leads in this period. When you mark a lead lost and give the reason, it shows here.")}
       <a href="/app/leads">${L(lang, "افتح الليدز", "Open leads")}</a></p>`}
       <p class="muted">${L(lang, "الأسباب بتتجمع من اختيار البوت ومن الكلام المكتوب (مثلاً «غالي» = السعر).", "Reasons are grouped from the bot's choices and from typed words (e.g. \"too expensive\" = Price).")}</p>` })}
-${r.brokers.length ? UI.card({ title: L(lang, "لكل بروكر", "Per broker"), id: "by-broker", body: html`
+${!solo && r.brokers.length ? UI.card({ title: L(lang, "لكل بروكر", "Per broker"), id: "by-broker", body: html`
   ${table(r.brokers, L(lang, "البروكر", "Broker"), (g) => g.name || L(lang, "من غير بروكر", "Unassigned"), lang)}
 ` }) : ""}
 ${r.sources.length ? UI.card({ title: L(lang, "لكل مصدر", "Per source"), id: "by-source", body: html`
@@ -55,7 +55,8 @@ function register(web, { pool, page }) {
     const to = String(req.query.to || "");
     const r = await WinLoss.report(pool, req.session.broker, { days: req.query.days, from, to, strictDates: true });
     if (!r) return res.status(403).type("text/plain").send(L(lang, "للمديرين بس", "Managers only"));
-    return page(req, res, { title: L(lang, "المكسب والخسارة", "Win and loss"), body: winLossPage(r, lang, { from, to }) }, r.error ? 422 : 200);
+    const solo = req.session.broker.workspace?.mode === "solo";
+    return page(req, res, { title: L(lang, "المكسب والخسارة", "Win and loss"), body: winLossPage(r, lang, { from, to, solo }) }, r.error ? 422 : 200);
   });
 }
 

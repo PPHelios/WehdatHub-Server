@@ -40,17 +40,25 @@ const notFound = (req, res, page) =>
   page(req, res, { title: L(langOf(req), "غير موجود", "Not found"), body: Kit.errorPage({ code: 404, title: L(langOf(req), "الصفحة غير موجودة", "Page not found"), text: "", action: Kit.button({ href: "/app/", label: L(langOf(req), "الرئيسية", "Home"), variant: "quiet", size: "sm" }) }) }, 404);
 
 /** N6: this month's progress against each broker's target. */
-function targetsSection(rows, lang) {
+function targetsSection(rows, lang, { solo = false } = {}) {
   const bar = (n, of) => (of ? html`<progress max="100" value="${Math.min(100, Targets.pct(n, of))}" aria-label="${Targets.pct(n, of)}%"></progress><span class="ui-small">${Targets.pct(n, of)}%</span>` : "—");
+  if (solo) {
+    const r = rows.find((x) => x.target_deals || x.target_commission);
+    if (!r) return "";
+    return UI.card({ title: L(lang, "هدفي للشهر", "My monthly goal"), id: "targets", body: html`<div class="ui-progs">
+      ${r.target_deals ? html`<div class="ui-prog"><span>${L(lang, "صفقات", "Deals")}</span><b dir="ltr">${r.deals} / ${r.target_deals}</b>${bar(r.deals, r.target_deals)}</div>` : ""}
+      ${r.target_commission ? html`<div class="ui-prog"><span>${L(lang, "العمولة", "Commission")}</span><b dir="ltr">${money(r.commission, lang)} / ${money(r.target_commission, lang)}</b>${bar(r.commission, r.target_commission)}</div>` : ""}
+    </div>` });
+  }
   return UI.card({ title: `${L(lang, "أهداف الشهر", "This month's targets")}`, id: "targets", body: rows.length
     ? UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "صفقات", "Deals"), "", L(lang, "العمولة", "Commission"), ""], body: rows.map((r) => html`<tr data-target="${r.id}"><td class="primary">${r.name}</td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${r.deals}${r.target_deals ? ` / ${r.target_deals}` : ""}</td><td data-label="${L(lang, "تقدم الصفقات", "Deals progress")}">${bar(r.deals, r.target_deals)}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${money(r.commission, lang)}${r.target_commission ? html` / ${money(r.target_commission, lang)}` : ""}</td><td data-label="${L(lang, "تقدم العمولة", "Commission progress")}">${bar(r.commission, r.target_commission)}</td></tr>`) })
     : html`<p class="ui-empty">${L(lang, "مفيش أهداف. حط هدف لكل بروكر من صفحة الفريق.", "No targets yet. Set one per broker on the Team page.")} <a href="/app/team">${L(lang, "الفريق", "Team")}</a></p>` });
 }
 
 /** N4: rented units whose lease ends in the next 90 days. */
-function leaseEnds(rows, lang) {
+function leaseEnds(rows, lang, { solo = false } = {}) {
   return UI.card({ title: `${L(lang, "عقود إيجار بتخلص خلال 90 يوم", "Leases ending in the next 90 days")}`, id: "lease-ends", body: rows.length
-    ? UI.table({ head: [L(lang, "الوحدة", "Unit"), L(lang, "بتخلص", "Ends"), L(lang, "المستأجر", "Tenant"), L(lang, "البروكر", "Broker"), L(lang, "الإيجار", "Rent")], body: rows.map((r) => html`<tr data-lease-end="${r.code}"><td class="primary"><a href="/app/units/${encodeURIComponent(r.code)}#lease">${r.code}</a></td><td dir="ltr" data-label="${L(lang, "بتخلص", "Ends")}">${r.end.toISOString().slice(0, 10)}</td><td data-label="${L(lang, "المستأجر", "Tenant")}">${r.tenant_name || "—"}</td><td data-label="${L(lang, "البروكر", "Broker")}">${r.broker_name || "—"}${r.remind ? "" : ""}</td><td class="num" data-label="${L(lang, "الإيجار", "Rent")}">${r.rent ? money(r.rent, lang) : "—"}</td></tr>`) })
+    ? UI.table({ head: [L(lang, "الوحدة", "Unit"), L(lang, "بتخلص", "Ends"), L(lang, "المستأجر", "Tenant"), ...(solo ? [] : [L(lang, "البروكر", "Broker")]), L(lang, "الإيجار", "Rent")], body: rows.map((r) => html`<tr data-lease-end="${r.code}"><td class="primary"><a href="/app/units/${encodeURIComponent(r.code)}#lease">${r.code}</a></td><td dir="ltr" data-label="${L(lang, "بتخلص", "Ends")}">${r.end.toISOString().slice(0, 10)}</td><td data-label="${L(lang, "المستأجر", "Tenant")}">${r.tenant_name || "—"}</td>${solo ? "" : html`<td data-label="${L(lang, "البروكر", "Broker")}">${r.broker_name || "—"}${r.remind ? "" : ""}</td>`}<td class="num" data-label="${L(lang, "الإيجار", "Rent")}">${r.rent ? money(r.rent, lang) : "—"}</td></tr>`) })
     : html`<p class="ui-empty">${L(lang, "مفيش. سجّل عقد الإيجار من صفحة الوحدة المؤجرة.", "None. Enter a lease on the rented unit's page.")}</p>` });
 }
 
@@ -78,8 +86,9 @@ function preEndBanner(allowance, lang) {
   return html`<div class="ui-notice warn" role="status" data-plan-pre-end><strong>${title}</strong> ${Kit.button({ href: "/app/billing", label: isTrial ? L(lang, "اختار باقة وادفع", "Choose a plan and pay") : L(lang, "جدّد وادفع", "Renew and pay"), attrs: { "data-plan-pay-link": "" } })}</div>`;
 }
 
-function recoveryCard(r, lang) {
+function recoveryCard(r, lang, { q = "" } = {}) {
   if (!r || (!r.neglected && !r.futureOpportunity && !r.reopened && !r.lostTotal)) return "";
+  const linkCount = (n, tab) => (n ? html`<a href="/app/leads?tab=${tab}${q}">${n}</a>` : String(n));
   const reasons = (r.lostReasons || []).length
     ? html`<ul class="ui-inbox">${r.lostReasons.map((x) => html`<li><span>${x.reason === "unspecified" ? L(lang, "بدون سبب", "Unspecified") : x.reason}</span><b>${x.count}</b></li>`)}</ul>`
     : "";
@@ -89,9 +98,9 @@ function recoveryCard(r, lang) {
     sub: L(lang, "أسباب الخسارة والليدز المهملة (14+ يوم بدون متابعة)", "Loss reasons & quiet leads (14+ days without follow-up)"),
     body: html`${UI.recordFacts([
       [L(lang, "مهملة (14+ يوم)", "Neglected (14+ days)"), String(r.neglected)],
-      [L(lang, "فرصة مستقبلية", "Future opportunity"), String(r.futureOpportunity)],
+      [L(lang, "فرصة مستقبلية", "Future opportunity"), linkCount(r.futureOpportunity, "future_opportunity")],
       [L(lang, "اتفتحت تاني", "Reopened"), String(r.reopened)],
-      [L(lang, "ما تمّتش", "Lost"), String(r.lostTotal)]
+      [L(lang, "ما تمّتش", "Lost"), linkCount(r.lostTotal, "lost")]
     ])}${reasons}`
   });
 }
@@ -153,10 +162,17 @@ function agencyPage(d, lang, { team = "", leasesCard = "", open = 0, unitWarning
   const commissionsLink = (view) => `/app/commissions?kind=money&view=${view}${["collected", "office"].includes(view) ? windowDays : "&period=all"}${q}`;
   const moneyCards = d.commission ? html`${UI.card({ title: solo ? L(lang, "عمولاتي", "My commission") : L(lang, "العمولات", "Commission"), id: "money-summary",
     sub: L(lang, "«اتحصّل» والصافي في الفترة المختارة، والباقي لحد النهارده", "Collected and kept are for the selected period; the rest is as of today"),
-    body: html`${MoneyView.tiles(d.commission, { lang, solo, link: commissionsLink })}${MoneyView.noRateNotice(d.commission.noRate, lang, owner)}
+    body: html`${MoneyView.tiles(d.commission, { lang, solo, link: commissionsLink })}${MoneyView.noRateNotice(d.commission.noRate, lang, owner, solo)}
     <p>${Kit.button({ href: dealsLink, label: L(lang, `الصفقات المحسوبة (${d.deals.n})`, `Counted deals (${d.deals.n})`), variant: "quiet", size: "sm" })}</p>` })}
 ${Growth.monthsCard(d.commission.months, lang, q)}
 ${Growth.adsCard(d.commission.ads, lang)}` : "";
+  const coldCallsCard = d.coldCalls && (d.coldCalls.worked || d.coldCalls.converted || d.coldCalls.callbacks)
+    ? UI.card({ title: L(lang, "قوائم المكالمات", "Cold calling"), id: "cold-calls-dash", body: html`<p class="muted">${L(lang, "اتكلمت", "Worked")}: <b>${d.coldCalls.worked}</b> · ${L(lang, "معاودة اتصال", "Callbacks")}: <b>${d.coldCalls.callbacks}</b> · ${L(lang, "تحولت لليدز", "Converted")}: <b>${d.coldCalls.converted}</b> (${d.coldCalls.conversionPct}%)</p>
+    ${!solo && (d.coldCalls.byCaller || []).length ? UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "اتكلمت", "Worked"), L(lang, "تحولت لليدز", "Converted")], body: d.coldCalls.byCaller.map((c) => html`<tr><td class="primary">${c.name}</td><td class="num" data-label="${L(lang, "اتكلمت", "Worked")}">${c.worked}</td><td class="num" data-label="${L(lang, "تحولت لليدز", "Converted")}">${c.converted}</td></tr>`) }) : ""}` })
+    : "";
+  const topSourcesCard = d.sources && d.sources.length
+    ? UI.card({ title: L(lang, "أكتر مصادر الليدز", "Top lead sources"), id: "top-sources", sub: html`<a href="/app/campaigns">${L(lang, "تقارير الحملات", "Campaign reports")}</a>`, body: (() => { const top = Math.max(...d.sources.map((x) => Number(x.n)), 1); return html`<ul class="ui-progs ui-stage-bars ui-source-bars">${d.sources.map((x) => { const label = x.source === "-" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(x.source, lang); return html`<li class="ui-prog"><span>${label}</span><b>${x.n}</b><progress aria-label="${label}" max="${top}" value="${Number(x.n)}"></progress></li>`; })}</ul>`; })() })
+    : "";
   const maxStage = Math.max(0, ...Object.values(d.pipeline));
   return html`<div class="agency-dashboard report-workspace">
 <header class="agency-dashboard-head">
@@ -177,7 +193,7 @@ ${unitWarning}
   <a class="ui-metric-link" href="/app/units?dashboard=active${q}">${kpi(L(lang, "وحدات متاحة", "Active units"), d.units.active, "units", d.units.active)}</a>
 </div>
 ${smartAttentionCard(smartAttention, lang)}
-${recoveryCard(recovery, lang)}
+${recoveryCard(recovery, lang, { q })}
 ${tabs("dash_tab", d.mode === "solo" ? [
   [L(lang, "ملخص شغلي", "My overview"), html`<div class="agency-dashboard-overview">
 ${todoCard(L(lang, "أولوياتي دلوقتي", "My priorities"))}
@@ -196,6 +212,8 @@ ${UI.card({ title: L(lang, "المراحل دلوقتي", "Pipeline now"), id: "
   text: L(lang, "سجّل بيانات الليد وحدد ميعاد المتابعة عشان يظهر هنا.", "Add a contact to see their stage here, then schedule a follow-up."),
   href: "/app/leads/new", label: L(lang, "إضافة ليد", "Add a lead")
 }) : html`<ul class="ui-progs ui-stage-bars">${Stages.STAGES.map((s) => html`<li class="ui-prog" data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang)}</a><b>${d.pipeline[s]}</b><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress></li>`)}</ul>` })}
+${coldCallsCard}
+${topSourcesCard}
 ${leasesCard}
 </div>`],
   [L(lang, "عمولاتي", "My earnings"), html`<div class="agency-dashboard-overview">
@@ -227,13 +245,8 @@ ${UI.card({ title: L(lang, "المراحل دلوقتي", "Pipeline now"), id: "
   text: L(lang, "سجّل بيانات الليد وحدد ميعاد المتابعة عشان يظهر هنا.", "Add a contact to see their stage here, then schedule a follow-up."),
   href: "/app/leads/new", label: L(lang, "إضافة ليد", "Add a lead")
 }) : html`<ul class="ui-progs ui-stage-bars">${Stages.STAGES.map((s) => html`<li class="ui-prog" data-stage="${s}"><a href="/app/leads?tab=${s}${q}">${Stages.stageLabel(s, lang)}</a><b>${d.pipeline[s]}</b><progress aria-label="${Stages.stageLabel(s, lang)}" max="${maxStage}" value="${d.pipeline[s]}"></progress></li>`)}</ul>` })}
-${d.coldCalls && (d.coldCalls.worked || d.coldCalls.converted || d.coldCalls.callbacks)
-  ? UI.card({ title: L(lang, "قوائم المكالمات", "Cold calling"), id: "cold-calls-dash", body: html`<p class="muted">${L(lang, "اتكلمت", "Worked")}: <b>${d.coldCalls.worked}</b> · ${L(lang, "معاودة اتصال", "Callbacks")}: <b>${d.coldCalls.callbacks}</b> · ${L(lang, "تحولت لليدز", "Converted")}: <b>${d.coldCalls.converted}</b> (${d.coldCalls.conversionPct}%)</p>
-  ${(d.coldCalls.byCaller || []).length ? UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "اتكلمت", "Worked"), L(lang, "تحولت لليدز", "Converted")], body: d.coldCalls.byCaller.map((c) => html`<tr><td class="primary">${c.name}</td><td class="num" data-label="${L(lang, "اتكلمت", "Worked")}">${c.worked}</td><td class="num" data-label="${L(lang, "تحولت لليدز", "Converted")}">${c.converted}</td></tr>`) }) : ""}` })
-  : ""}
-${d.sources && d.sources.length
-  ? UI.card({ title: L(lang, "أكتر مصادر الليدز", "Top lead sources"), id: "top-sources", sub: html`<a href="/app/campaigns">${L(lang, "تقارير الحملات", "Campaign reports")}</a>`, body: (() => { const top = Math.max(...d.sources.map((x) => Number(x.n)), 1); return html`<ul class="ui-progs ui-stage-bars ui-source-bars">${d.sources.map((x) => { const label = x.source === "-" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(x.source, lang); return html`<li class="ui-prog"><span>${label}</span><b>${x.n}</b><progress aria-label="${label}" max="${top}" value="${Number(x.n)}"></progress></li>`; })}</ul>`; })() })
-  : ""}
+${coldCallsCard}
+${topSourcesCard}
 ${leasesCard}
 </div>`],
   [L(lang, "الفريق", "Team"), html`${Growth.teamsCard(d.commission?.teams, lang, { minutes, period: from && to ? `&from=${from}&to=${to}` : `&days=${d.days}` })}
@@ -246,7 +259,7 @@ ${moneyCards}
 ${team}
 </div>`]
 ], { open, cls: "ui-owner-tabs ui-radio-tabs" })}
-<p class="row dash-foot-links">${Kit.button({ href: "/app/settings", label: L(lang, "الإعدادات والصلاحيات", "Settings & permissions"), icon: "settings", variant: "quiet", size: "sm" })}${Kit.button({ href: "/app/usage", label: L(lang, "استخدام الذكاء والباقة", "AI usage & limits"), icon: "gauge", variant: "quiet", size: "sm" })}</p>
+<p class="row dash-foot-links">${Kit.button({ href: "/app/settings", label: solo ? L(lang, "الإعدادات", "Settings") : L(lang, "الإعدادات والصلاحيات", "Settings & permissions"), icon: "settings", variant: "quiet", size: "sm" })}${Kit.button({ href: "/app/usage", label: L(lang, "استخدام الذكاء والباقة", "AI usage & limits"), icon: "gauge", variant: "quiet", size: "sm" })}</p>
 </div>`;
 }
 
@@ -321,8 +334,8 @@ function register(web, { pool, page }) {
     ]);
     return page(req, res, { title: dashboardTitle(d, lang), nav: "dashboard", body: html`${agencyPage(d, lang, {
       from, to, smartAttention, recovery, owner: isAgencyOwner(req.session.broker),
-      team: html`${targetsSection([...targets.values()], lang)}`,
-      leasesCard: leaseEnds(leases || [], lang),
+      team: html`${targetsSection([...targets.values()], lang, { solo: d.mode === "solo" })}`,
+      leasesCard: leaseEnds(leases || [], lang, { solo: d.mode === "solo" }),
       open: 0,
       planWarning: preEndBanner(allowance, lang),
       unitWarning: require("./plan").unitBanner(await Billing.unitStatus(pool, req.session.broker.agency_id), lang)

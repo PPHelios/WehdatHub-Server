@@ -30,7 +30,8 @@ test("solo: broker-style bar, Plan and Settings, one add-a-teammate row, no Team
   expect(bar("owner", SOLO)).toEqual(["leads", "units", "search", "calendar", "more"]);
   expect(n.tabs[2]).toMatchObject({ key: "search", fab: true });
   const k = keys(n);
-  for (const gone of ["team", "sources", "winloss", "access", "leadrules", "activity"]) expect(k).not.toContain(gone);
+  for (const gone of ["team", "access", "leadrules", "activity"]) expect(k).not.toContain(gone);
+  expect(k).toEqual(expect.arrayContaining(["sources", "winloss"]));
   expect(k.filter((x) => x === "addteammate")).toHaveLength(1);
   expect(k).toContain("settings");
   const summary = n.groups.flatMap((g) => g.items).find((i) => i.key === "dashboard");
@@ -43,7 +44,8 @@ test("team tier owner: Leads, Team, Search (centre), Dashboard, More; no agency-
   const n = nav("owner", TEAM);
   expect(bar("owner", TEAM)).toEqual(["leads", "team", "search", "dashboard", "more"]);
   expect(n.tabs[2].fab).toBe(true);
-  for (const gone of ["sources", "winloss", "addteammate"]) expect(keys(n)).not.toContain(gone);
+  expect(keys(nav("owner", TEAM))).not.toContain("addteammate");
+  expect(keys(nav("owner", TEAM))).toEqual(expect.arrayContaining(["sources", "winloss"]));
   expect(keys(n)).toContain("team");
   expect(keys(n)).toContain("leadrules"); // small teams share leads and set away dates (response rules stay agency-only)
 });
@@ -58,5 +60,5 @@ test("a lone non-owner keeps the broker menu and never gets owner pages", () => 
 });
 
 test("a grandfathered feature stays on the menu below the agency tier", () => {
-  expect(keys(nav("owner", ws("team", "team", 3, ["sources", "winLoss"])))).toEqual(expect.arrayContaining(["sources", "winloss"]));
+  expect(keys(nav("owner", ws("team", "team", 3, ["teamLead"])))).toEqual(expect.arrayContaining(["sources", "winloss"]));
 });

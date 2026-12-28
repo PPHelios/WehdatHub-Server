@@ -203,9 +203,9 @@ test("team_lead new-leads priority keeps scoped uncontacted leads under 1h and e
 
   const Today = require("../../services/today");
   const teamTierViewer = { ...(await row("admin")), workspace: { tier: "team", mode: "team", members: 3, keep: [] } };
-  const gatedHome = await Today.home(h.pool, teamTierViewer);
-  expect(gatedHome.intake).toEqual({ disconnected: 0, failed: 0, channels: [] });
-  expect(allTiles(gatedHome).map((t) => t.key)).not.toContain("intake");
+  const teamHome = await Today.home(h.pool, teamTierViewer);
+  expect(teamHome.intake.disconnected).toBe(1);
+  expect(allTiles(teamHome).map((t) => t.key)).toContain("intake");
 });
 
 test("team lead: the team column counts the members' leads with their split; the lead's own leads are on Me", async () => {

@@ -51,8 +51,8 @@ function tiles({ summary, counts }, { lang, solo, link, current = null }) {
 }
 
 /** Brokers with no rate count as earning the whole commission, which hides the office's share. */
-function noRateNotice(noRate, lang, canSet) {
-  if (!noRate?.length) return "";
+function noRateNotice(noRate, lang, canSet, solo = false) {
+  if (solo || !noRate?.length) return "";
   const names = noRate.slice(0, 5).map((b) => b.name).join(L(lang, "، ", ", "));
   return Kit.notice({ tone: "warn", live: false, data: { "no-rate": noRate.length }, title: L(lang, `من غير نسبة عمولة: ${names}`, `No commission rate: ${names}`),
     text: L(lang, "بنحسبلهم العمولة كلها، فنصيب الشركة بيظهر أقل من الحقيقي. حدد النسبة للصفقات الجاية، والقديمة بتتعدل من صفحة الصفقة.", "They are counted as earning the full commission, so the office's part shows too low. Set the rate for new deals; change older ones on the deal's page."),
@@ -114,7 +114,7 @@ function body(data, { lang, solo, link, csrf, back, manager, owner, pager = "" }
   const toDate = view === "late" && !deals.length && counts.noDate;
   return html`${tiles(data, { lang, solo, link, current: view })}
 <p class="muted" data-money-help>${helpOf(view, lang, solo)}</p>
-${noRateNotice(data.noRate, lang, owner)}
+${noRateNotice(data.noRate, lang, owner, solo)}
 <section class="commission-list">${deals.length
     ? html`<div class="finance-grid">${deals.map((deal) => dealCard(deal, { lang, view, solo, csrf, back, manager }))}</div>${pager}`
     : guidedEmpty({ symbol: "money", title: empty[0], text: empty[1], href: toDate ? link("owed") : "/app/deals", label: toDate ? L(lang, "حدد المواعيد", "Set due dates") : L(lang, "روح للصفقات", "Go to deals") })}</section>`;

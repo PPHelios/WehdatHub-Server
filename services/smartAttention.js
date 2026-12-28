@@ -425,7 +425,7 @@ async function build(pool, actor, { scope = null, brokerId = null, teamLeadId = 
         `مقارنة آخر 14 يوم باللي قبلهم (على أساس ${respTrend.obs}+ ليد).`,
         `Comparing the last 14 days to the prior 14 days (${respTrend.obs}+ contacted leads).`
       ),
-      actionLabel: pick(userLang, "راجع الأداء", "Review performance"),
+      actionLabel: solo ? null : pick(userLang, "راجع الأداء", "Review performance"),
       // A solo broker has no leaderboard to open: the insight stays as plain text.
       ...(solo ? {} : {
         href: `/app/dashboard${toQueryString({ days: 30, ...sq })}#leaderboard`,

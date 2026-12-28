@@ -17,6 +17,7 @@ const LABELS = {
   "add-edit-unit": ["إضافة وتعديل وحدة", "Add or edit a unit"],
   "search-units": ["البحث والفلاتر", "Search & filters"],
   "manage-leads": ["الليدز والمتابعة", "Leads & pipeline"],
+  "facebook-leads": ["ليدز فيسبوك وإنستجرام", "Facebook & Instagram leads"],
   "appointments": ["المعاينات والمواعيد", "Showings & calendar"],
   "portal-enquiries": ["استفسارات البوابات", "Portal enquiries"],
   "client-requests": ["طلبات الليدز", "Client requests"],

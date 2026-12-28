@@ -126,6 +126,7 @@ function register(web, { pool, page }) {
   web.get("/commissions", async (req, res) => {
     const lang = langOf(req);
     const actor = req.session.broker;
+    const solo = actor.workspace?.mode === "solo";
     const manager = isManager(actor);
     const lead = isTeamLead(actor);
     const operator = await DealMoney.canRecordMoney(pool, actor);
@@ -169,13 +170,13 @@ function register(web, { pool, page }) {
       hidden: { kind, period: range.period, ...custom, ...(status ? { status } : {}), ...(overdue ? { overdue: "1" } : {}), ...(view ? { view: view.view } : {}) },
       fields: [
         ...(range.prevAt ? [Ui.field(range.period === "week" ? L(lang, "يوم في الأسبوع", "A day in the week") : L(lang, "يوم في الشهر", "A day in the month"), html`<input type="date" name="at" dir="ltr" value="${range.at}">`)] : []),
-        ...(manager || lead ? [Ui.field(L(lang, "الزميل", "Broker"), html`<select name="broker"><option value="">${L(lang, "الكل", "All")}</option>${people.brokers.map((b) => html`<option value="${b.id}"${b.id === brokerId ? " selected" : ""}>${b.name}</option>`)}</select>`)] : []),
-        ...(manager ? [Ui.field(L(lang, "الفريق", "Team"), html`<select name="team"><option value="">${L(lang, "الكل", "All")}</option>${people.teams.map((t) => html`<option value="${t.id}"${t.id === teamLeadId ? " selected" : ""}>${t.name}</option>`)}</select>`)] : [])
+        ...(!solo && (manager || lead) ? [Ui.field(L(lang, "الزميل", "Broker"), html`<select name="broker"><option value="">${L(lang, "الكل", "All")}</option>${people.brokers.map((b) => html`<option value="${b.id}"${b.id === brokerId ? " selected" : ""}>${b.name}</option>`)}</select>`)] : []),
+        ...(!solo && manager ? [Ui.field(L(lang, "الفريق", "Team"), html`<select name="team"><option value="">${L(lang, "الكل", "All")}</option>${people.teams.map((t) => html`<option value="${t.id}"${t.id === teamLeadId ? " selected" : ""}>${t.name}</option>`)}</select>`)] : [])
       ], submit: L(lang, "اعرض", "Show") };
     const filters = filterArgs.fields.length ? Ui.filterBar(filterArgs) : "";
 
     const kindNav = Ui.tabBar(L(lang, "نوع العمولة", "Commission type"), [
-      ...(operator ? [[link({ kind: "money", status: null, overdue: null, page: 0 }), html`${icon("money", 17)} ${L(lang, "التحصيل والصرف", "Collections & payouts")}`, kind === "money", { "commission-kind": "money" }]] : []),
+      ...(operator ? [[link({ kind: "money", status: null, overdue: null, page: 0 }), html`${icon("money", 17)} ${solo ? L(lang, "تحصيلاتي", "My collections") : L(lang, "التحصيل والصرف", "Collections & payouts")}`, kind === "money", { "commission-kind": "money" }]] : []),
       [link({ kind: "resale", status: null, overdue: null, view: null, page: 0 }), html`${icon("deal", 17)} ${L(lang, "ريسيل", "Resale")}`, kind === "resale", { "commission-kind": "resale" }],
       [link({ kind: "developers", view: null, page: 0 }), html`${icon("building", 17)} ${L(lang, "برايمري (المطورين)", "Developers")}`, kind === "developers", { "commission-kind": "developers" }]
     ]);
@@ -197,7 +198,7 @@ function register(web, { pool, page }) {
   ? html`<div class="finance-grid">${shown.map((r) => html`<article class="finance-record ui-card" data-deal-commission="${r.id}">
     <header class="row between finance-record-head"><h3>${icon("deal", 17)} <a class="finance-record-link" href="/app/deals/${Deals.refLabel(r.ref)}">${Deals.refLabel(r.ref)}</a></h3></header>
     ${Ui.kpi({ label: amountLabel, value: html`<span data-deal-amount>${tdMoney(r.amount, lang)}</span>` })}
-    ${Ui.recordFacts([[L(lang, "التاريخ", "Closed"), html`<bdi dir="ltr">${day(r.counted_at || r.closed_at)}</bdi>`], [L(lang, "الوحدة", "Unit"), html`<bdi dir="ltr">${r.unit_code || dash}</bdi>`], [L(lang, "الليد", "Client"), r.client_name || dash], ...(manager ? [[L(lang, "اللي قفل", "Closed by"), r.closing_broker_name || dash]] : []), [L(lang, "السعر", "Price"), tdMoney(r.price, lang)]])}
+    ${Ui.recordFacts([[L(lang, "التاريخ", "Closed"), html`<bdi dir="ltr">${day(r.counted_at || r.closed_at)}</bdi>`], [L(lang, "الوحدة", "Unit"), html`<bdi dir="ltr">${r.unit_code || dash}</bdi>`], [L(lang, "الليد", "Client"), r.client_name || dash], ...(manager && !solo ? [[L(lang, "اللي قفل", "Closed by"), r.closing_broker_name || dash]] : []), [L(lang, "السعر", "Price"), tdMoney(r.price, lang)]])}
   </article>`)}</div>${pager}`
   : guidedEmpty({ symbol: "money", title: totals?.expected > 0 || totals?.outstandingAll > 0 ? L(lang, "لسه مفيش صفقات اتحصّلت بالكامل في الفترة دي.", "No deals have been fully collected in this period yet.") : L(lang, "مفيش صفقات في الفترة دي.", "No deals in this period."), text: L(lang, "العمولة بتظهر لما تسجّل صفقة من صفحة الليد، وتتحسب لما الصفقة تتمضي أو تتحصّل.", "Commission shows once you record a deal from a lead, and counts when the deal is signed or collected."), href: "/app/deals", label: L(lang, "روح للصفقات", "Go to deals") })}</section>`;
 

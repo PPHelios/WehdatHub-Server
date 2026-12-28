@@ -86,19 +86,19 @@ test("agency tier and pilots: nothing is refused", async () => {
 });
 
 test("a grandfathered feature stays allowed; a missing workspace or failing read fails closed", async () => {
-  const broker = { id: "b", role: "owner", agency_id: "a", workspace: { tier: "team", mode: "team", members: 3, keep: ["sources"] } };
-  expect(await Ent.assertAllowed(null, broker, "sources")).toBeNull();
-  expect(await Ent.assertAllowed(null, broker, "winLoss")).not.toBeNull();
+  const broker = { id: "b", role: "owner", agency_id: "a", workspace: { tier: "team", mode: "team", members: 3, keep: ["leadRules"] } };
+  expect(await Ent.assertAllowed(null, broker, "leadRules")).toBeNull();
+  expect(await Ent.assertAllowed(null, broker, "teamLead")).not.toBeNull();
   const failing = { query: () => Promise.reject(new Error("db down")) };
-  await expect(Ent.assertAllowed(failing, { id: "b", role: "owner", agency_id: "a" }, "sources")).rejects.toThrow("db down");
+  await expect(Ent.assertAllowed(failing, { id: "b", role: "owner", agency_id: "a" }, "leadRules")).rejects.toThrow("db down");
   await expect(Ent.inviteRoles(failing, { id: "b", role: "owner", agency_id: "a" }, ["broker", "team_lead"])).rejects.toThrow("db down");
   const apiNext = jest.fn();
-  await Ent.api(failing)({ session: { broker: { id: "b", role: "owner", agency_id: "a" } }, path: SAMPLE.sources.api, method: "POST" }, {}, apiNext);
+  await Ent.api(failing)({ session: { broker: { id: "b", role: "owner", agency_id: "a" } }, path: SAMPLE.leadRules.api, method: "POST" }, {}, apiNext);
   expect(apiNext).toHaveBeenCalledWith(expect.objectContaining({ message: "db down" }));
   const webNext = jest.fn();
-  await Ent.web(failing)({ session: { broker: { id: "b", role: "owner", agency_id: "a" } }, path: SAMPLE.sources.web, method: "POST", get: () => null }, {}, webNext);
+  await Ent.web(failing)({ session: { broker: { id: "b", role: "owner", agency_id: "a" } }, path: SAMPLE.leadRules.web, method: "POST", get: () => null }, {}, webNext);
   expect(webNext).toHaveBeenCalledWith(expect.objectContaining({ message: "db down" }));
-  expect(await Ent.assertAllowed(failing, { id: "b", role: "owner" }, "sources")).toBeNull();
+  expect(await Ent.assertAllowed(failing, { id: "b", role: "owner" }, "leadRules")).toBeNull();
 });
 
 test("invite roles: broker and manager below agency; team lead and data entry only where the plan (or past use) has them", async () => {
