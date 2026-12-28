@@ -32,7 +32,7 @@ const HREFS = {
 
 /** Each step: its label, one line on why, its target, and (needs) the step that has to come first. */
 const STEPS = {
-  unit: { label: ["ضيف أول وحدة", "Add your first unit"], why: ["بالكتابة أو بفويس، ومعاها الصور. دقيقة واحدة.", "Type it or record a voice note, and add photos. One minute."], target: "unit_new" },
+  unit: { label: ["ضيف أول وحدة", "Add your first unit"], why: ["بالكتابة أو بفويس، ومعاها الصور. في دقايق.", "Type it or record a voice note, and add photos. Done in minutes."], target: "unit_new" },
   lead: { label: ["ضيف أول ليد", "Add your first lead"], why: ["اكتب طلبه، والبرنامج يطلعلك الوحدات اللي تناسبه ويفكرك تتابعه.", "Enter what they want: you get the units that fit and follow-up reminders."], target: "lead_new" },
   share: { label: ["ابعت وحدة لليد", "Send a unit to a lead"], why: ["لينك فيه الصور والتفاصيل، وتعرف امتى اتفتح.", "One link with the photos and details, and you see when it's opened."], target: "units", needs: "unit" },
   showing: { label: ["احجز معاينة", "Book a showing"], why: ["من صفحة الليد، وتوصلك تذكرة قبل الميعاد.", "From the lead's page; you get a reminder before it."], target: "leads", needs: "lead" },

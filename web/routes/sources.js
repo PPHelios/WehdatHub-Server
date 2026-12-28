@@ -52,7 +52,7 @@ function facebookSetupCard(lang) {
   <h2>${T("ليدز فيسبوك وإنستجرام", "Facebook & Instagram leads")}</h2>
   <div class="stack">
     <div class="stack">
-      <div class="row between"><strong>${T("1. استورد من فيسبوك دلوقتي", "1. Import from Facebook now")}</strong><span class="ui-pill">${T("بنفسك · دقيقة واحدة", "Self-serve · 1 min")}</span></div>
+      <div class="row between"><strong>${T("1. استورد من فيسبوك دلوقتي", "1. Import from Facebook now")}</strong><span class="ui-pill">${T("بنفسك · في دقايق", "Self-serve · In minutes")}</span></div>
       <p class="muted">${T("نزّل ملف الليدز من Meta Leads Center وارفعه هنا — من غير أي صلاحية على صفحتك.", "Download your leads from Meta Leads Center and upload them here — no Page access needed.")}</p>
       <p>${Kit.button({ href: "/app/leads/import", label: T("استورد ليدز", "Import leads"), size: "sm" })}</p>
     </div>

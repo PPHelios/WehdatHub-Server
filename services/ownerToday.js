@@ -10,6 +10,7 @@ const Needs = require("./ownerNeeds");
 const Billing = require("./billing");
 const Credits = require("./credits");
 const Signup = require("./signup");
+const WaUsage = require("./waUsage");
 const LeadIntake = require("./leadIntake");
 const { activitySql } = require("./adminBoard");
 const Dash = require("./dashboards");
@@ -106,8 +107,28 @@ async function saveTargets(pool, owner, input) {
 }
 
 async function settings(pool) {
-  const [signupOpen, paymentChannels, saved] = await Promise.all([Signup.isOpen(pool), Billing.paymentChannels(pool), targets(pool)]);
-  return { signupOpen, paymentChannels, targets: saved };
+  const [signupOpen, paymentChannels, saved, waUsage, waEnabled, waAllowOverCap] = await Promise.all([
+    Signup.isOpen(pool),
+    Billing.paymentChannels(pool),
+    targets(pool),
+    WaUsage.usage(pool),
+    WaUsage.switchOn(pool),
+    WaUsage.allowOverCap(pool)
+  ]);
+  return {
+    signupOpen,
+    paymentChannels,
+    targets: saved,
+    whatsapp: {
+      ...waUsage,
+      enabled: waEnabled,
+      allowOverCap: waAllowOverCap,
+      authCap: WaUsage.AUTH_CAP,
+      totalCap: WaUsage.TOTAL_CAP,
+      free: WaUsage.FREE,
+      warnAt: WaUsage.WARN_AT
+    }
+  };
 }
 
 /** The numbers and what they were made from: { kpis, rows, kept, movement }. A fixed number of queries. */

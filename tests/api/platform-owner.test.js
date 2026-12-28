@@ -49,7 +49,7 @@ test("every new call answers 404 to an agency's own owner and manager, and 401 w
   const id = A();
   const calls = [
     ["get", "/today"], ["get", "/agencies"], ["get", `/agencies/${id}`], ["get", "/money"], ["get", "/growth"], ["get", "/quality"], ["get", "/problems"], ["get", "/settings"],
-    ["post", "/targets", { paying: 5 }], ["post", "/problems/state", { key: "e:x", state: "fixed" }], ["post", `/agencies/${id}/test`, { on: true }], ["post", `/agencies/${id}/source`, { source: "google" }],
+    ["post", "/targets", { paying: 5 }], ["post", "/whatsapp-auth", { enabled: true }], ["post", "/problems/state", { key: "e:x", state: "fixed" }], ["post", `/agencies/${id}/test`, { on: true }], ["post", `/agencies/${id}/source`, { source: "google" }],
     ["post", `/agencies/${id}/extend`, { months: 1, amount: 199 }], ["get", "/deletions"], ["post", `/deletions/${id}/done`]
   ];
   const others = [await login("owner"), await login("broker")];
@@ -80,7 +80,29 @@ test("the pages answer in the shapes the app reads", async () => {
   expect((await call("get", "/money", owner)).body.movement).toMatchObject({ start: 0, end: 0 });
   expect((await call("get", "/growth", owner)).body.staying).toHaveLength(6);
   expect((await call("get", "/quality", owner)).body.peopleTrend).toHaveLength(8);
-  expect((await call("get", "/settings", owner)).body).toEqual({ signupOpen: expect.any(Boolean), paymentChannels: { sms: false, telegram: false }, targets: {} });
+  expect((await call("get", "/settings", owner)).body).toEqual({
+    signupOpen: expect.any(Boolean),
+    paymentChannels: { sms: false, telegram: false },
+    targets: {},
+    whatsapp: {
+      month: expect.stringMatching(/^\d{4}-\d{2}-01$/),
+      total: 0,
+      auth: 0,
+      loginCodes: 0,
+      signupCodes: 0,
+      welcomeMsgs: 0,
+      enabled: false,
+      allowOverCap: false,
+      authCap: 900,
+      totalCap: 950,
+      free: 1000,
+      warnAt: 800
+    }
+  });
+  expect((await call("post", "/whatsapp-auth", owner, { enabled: true })).body).toEqual({ ok: true });
+  expect((await call("get", "/settings", owner)).body.whatsapp).toMatchObject({ enabled: true, allowOverCap: false });
+  expect((await call("post", "/whatsapp-auth", owner, { allowOverCap: true })).body).toEqual({ ok: true });
+  expect((await call("get", "/settings", owner)).body.whatsapp).toMatchObject({ enabled: true, allowOverCap: true });
 });
 
 test("targets: saved one by one, removed with null, and a bad one changes nothing", async () => {

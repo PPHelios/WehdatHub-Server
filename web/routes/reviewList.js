@@ -36,7 +36,7 @@ function forwardNotice(broker, number, lang) {
   const importer = WaIntake.mayImport(broker);
   return Kit.notice({
     tone: "info",
-    text: `${L(lang, `ابعت (Forward) رسايل وصور من واتساب للرقم \u2066${number}\u2069 وهتظهر هنا بعد ثواني. لحد ${max} وحدة في المرة، والوحدات لوحدها والليدز لوحدهم.`, `Forward messages and photos on WhatsApp to ${number} and they appear here in a few seconds. Up to ${max} units at a time, and units and clients separately.`)} ${importer ? L(lang, "أكتر من كده؟ استخدم استيراد واتساب.", "More than that? Use WhatsApp import.") : L(lang, "أكتر من كده؟ ابعت الباقي بعد 10 دقايق.", "More than that? Forward the rest after 10 minutes.")}`,
+    text: `${L(lang, `ابعت (Forward) رسايل وصور من واتساب للرقم \u2066${number}\u2069 وهتظهر هنا في دقايق. لحد ${max} وحدة في المرة، والوحدات لوحدها والليدز لوحدهم.`, `Forward messages and photos on WhatsApp to ${number} and they appear here in minutes. Up to ${max} units at a time, and units and clients separately.`)} ${importer ? L(lang, "أكتر من كده؟ استخدم استيراد واتساب.", "More than that? Use WhatsApp import.") : L(lang, "أكتر من كده؟ ابعت الباقي بعد 10 دقايق.", "More than that? Forward the rest after 10 minutes.")}`,
     action: importer ? Kit.button({ href: "/app/import?tab=whatsapp", label: L(lang, "استيراد من واتساب", "WhatsApp import"), variant: "quiet", size: "sm", icon: "import" }) : ""
   });
 }

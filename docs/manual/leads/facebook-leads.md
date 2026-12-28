@@ -11,7 +11,7 @@ updated: 2026-12-28
 
 عندك 3 طرق حسب اللي يناسبك دلوقتي:
 
-## 1. استيراد يدوي من فيسبوك (متاح فوراً · دقيقة واحدة · بدون أي صلاحية على صفحتك)
+## 1. استيراد يدوي من فيسبوك (متاح فوراً · في دقايق · بدون أي صلاحية على صفحتك)
 
 لو مش حابب تشارك أي صلاحية على صفحتك، أو عايز تبدأ فوراً:
 
@@ -40,7 +40,7 @@ updated: 2026-12-28
 
 ## 3. الربط التلقائي بضغطة واحدة (قريباً)
 
-الربط الذاتي بضغطة واحدة من داخل التطبيق مستني حالياً **توثيق الشركة ومراجعة Meta الرسمية للتطبيق (Business Verification & App Review)**. أول ما يخلص التوثيق هتقدر توصل صفحتك لوحدك في ثواني.
+الربط الذاتي بضغطة واحدة من داخل التطبيق مستني حالياً **توثيق الشركة ومراجعة Meta الرسمية للتطبيق (Business Verification & App Review)**. أول ما يخلص التوثيق هتقدر توصل صفحتك لوحدك في دقايق.
 
 ## روابط رسمية من Meta عشان تطمّن وتتحقق بنفسك
 
@@ -56,7 +56,7 @@ updated: 2026-12-28
 
 You have 3 options depending on what works best for you right now:
 
-## 1. Manual import from Facebook (Available now · 1 min · No Page access needed)
+## 1. Manual import from Facebook (Available now · In minutes · No Page access needed)
 
 If you prefer not to share any Page permissions, or want to start immediately:
 
@@ -85,7 +85,7 @@ New leads arrive in WehdatHub the moment a client submits your Facebook or Insta
 
 ## 3. 1-Click Auto-Connect (Coming soon)
 
-Self-serve 1-click Facebook login is waiting on **Meta's official Business Verification and App Review**. Once approved, you'll be able to connect your Page yourself in seconds.
+Self-serve 1-click Facebook login is waiting on **Meta's official Business Verification and App Review**. Once approved, you'll be able to connect your Page yourself in minutes.
 
 ## Official Meta documentation links
 
