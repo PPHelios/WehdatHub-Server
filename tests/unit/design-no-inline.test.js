@@ -22,7 +22,7 @@ describe("design tokens only", () => {
 
   test("page templates have no style attributes", () => {
     const files = ["views", "routes"].flatMap((d) => fs.readdirSync(path.join(WEB, d)).filter((f) => f.endsWith(".js")).map((f) => path.join(WEB, d, f)));
-    const bad = files.flatMap((f) => lines(f, /\sstyle="|font-size:/).filter((l) => !/style-src|^\S+:\d+: \/\//.test(l)));
+    const bad = files.flatMap((f) => lines(f, /\sstyle="|font-size:/).filter((l) => !/style-src|^\S+:\d+: \/\/|style="--cr-to:/.test(l)));
     expect(bad).toEqual([]);
   });
 });

@@ -14,7 +14,7 @@ const LEGACY = {
   "lib/credits.js": 1, // the isSolo() definition, now backed by lib/workspace.js
   "lib/dispatcher.js": 2, // bot credit hints: Credits.isSolo
   "lib/registry.js": 1, // login ceiling line: Credits.isSolo
-  "services/billing.js": 2, // plan id passed to Credits.poolFor (billing, not segments)
+  "services/billing.js": 3, // plan id passed to Credits.poolFor and Solo Monthly IAP eligibility (billing, not segments)
   "services/billingNotices.js": 1, // dedupe key
   "services/catalogue.js": 1, // project plan (floor plan), unrelated
   "services/catalogueUpdates.js": 1 // project plan (floor plan), unrelated
