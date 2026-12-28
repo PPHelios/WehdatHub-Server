@@ -92,6 +92,15 @@ test("an agency without teams gets no team group", async () => {
   }
 });
 
+test("a solo freelancer owner gets no company money group or manager attention shortcut", async () => {
+  const SearchShortcuts = require("../../services/searchShortcuts");
+  const actor = { id: h.BROKERS.owner.id, agency_id: h.AGENCY_A, role: "owner", workspace: { tier: "solo", members: 1 } };
+  const out = await SearchShortcuts.forActor(h.pool, actor);
+  expect(out.groups.map((g) => g.id)).not.toContain("money");
+  const dayItems = out.groups.find((g) => g.id === "day")?.items || [];
+  expect(dayItems.map((i) => i.id)).not.toContain("what needs my attention");
+});
+
 test("shortcuts return personalized favorites, recent queries and suggested counts", async () => {
   await h.query(
     "INSERT INTO saved_searches (agency_id, broker_id, name, filters, alerts_enabled) VALUES ($1, $2, 'My Zayed search', '{\"bedrooms_min\":3}'::jsonb, false)",

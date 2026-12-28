@@ -38,7 +38,7 @@ const table = (heads, rows, lang) => (rows.length
   : html`<p class="muted">${L(lang, "مفيش بيانات في الفترة دي.", "No data in this period.")}</p>`);
 
 function trialFunnel(trials, lang) {
-  const tierName = (tier) => tier === "team" ? L(lang, "فريق", "Team") : L(lang, "سولو", "Solo");
+  const tierName = (tier) => tier === "team" ? L(lang, "فريق", "Team") : L(lang, "فريلانسر", "Freelancer");
   const withRate = (n, denominator) => denominator ? `${num(n)} / ${num(denominator)} (${num(100 * n / denominator)}%)` : "—";
   return html`<section class="ui-card" id="trial-funnel">
     <h3>${L(lang, "متابعة التجارب", "Trial funnel")}</h3>

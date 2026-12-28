@@ -74,12 +74,12 @@ describe("ownerCharts builders", () => {
   test("planMix counts every agency by plan name, the biggest first", () => {
     const out = OwnerCharts.planMix([solo, solo, { effective: { plan: Plans.planById("team") } }, {}], "en").text;
     expect(out).toContain('data-chart="plan-mix"');
-    expect(out).toContain('aria-label="Plans: Solo 2, Team 1, No plan 1"');
+    expect(out).toContain('aria-label="Plans: Freelancer 2, Team 1, No plan 1"');
   });
 
   test("planMix with one row draws no chart, and a test agency is not in it", () => {
     expect(OwnerCharts.planMix([solo], "en")).toBe("");
-    expect(String(OwnerCharts.planMix([solo, solo, { ...solo, effective: { plan: Plans.planById("team") } }, { ...solo, is_test: true }], "en"))).toContain('aria-label="Plans: Solo 2, Team 1"');
+    expect(String(OwnerCharts.planMix([solo, solo, { ...solo, effective: { plan: Plans.planById("team") } }, { ...solo, is_test: true }], "en"))).toContain('aria-label="Plans: Freelancer 2, Team 1"');
   });
 
   test("deliveryFailures plots oldest first from the newest-first rows", () => {

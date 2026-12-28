@@ -58,7 +58,7 @@ function dealMoneySection({ lang, endpoint, hidden, data, writable, manager, sol
   const amount = (value) => html`<bdi dir="ltr">${value}</bdi>`;
   const due = (date) => html`<time dir="ltr" datetime="${date}">${date}</time>`;
   const owed = data.balances.some((row) => !row.commission_id && BigInt(row.outstanding_minor) > 0n);
-  return html`<section class="ui-card deal-money" id="deal-money"><div class="ui-card-head"><h2>${t("التحصيل والصرف", "Collections and payouts")}</h2>
+  return html`<section class="ui-card deal-money" id="deal-money"><div class="ui-card-head"><h2>${solo ? t("التحصيل", "Collections") : t("التحصيل والصرف", "Collections and payouts")}</h2>
     ${writable && owed ? form("receive_all", "", t("اتحصل كله", "All received")) : ""}</div>
     ${writable ? html`<p class="muted">${solo ? t("الصفقة بتبقى «اتحصّلت» لوحدها لما كل المبلغ المتفق عليه يتحصّل.", "The deal turns Collected by itself once every agreed amount is collected.") : t("الصفقة بتبقى «اتحصّلت» لوحدها لما كل المبلغ المتفق عليه يوصل الشركة.", "The deal turns Collected by itself once every agreed amount reaches the office.")}</p>` : ""}
     ${(data.personal || []).map((row) => {
@@ -114,14 +114,14 @@ function dealMoneySection({ lang, endpoint, hidden, data, writable, manager, sol
         </details>` : ""}
         ${manager && !row.commission_id && !row.entry_count ? html`<details><summary>${t("المبلغ المتفق عليه غلط؟", "Agreed amount wrong?")}</summary>
           ${form("void_balance", html`${balance}<label>${t("سبب الحذف", "Reason for removing")} <input name="reason" maxlength="300" required></label>`, t("امسح المبلغ المتفق عليه", "Remove this agreed amount"))}</details>` : ""}
-        ${entries.length ? html`<details><summary>${t("تصحيح التحصيل أو الدفع", "Correct a receipt or payout")}</summary>
+        ${entries.length ? html`<details><summary>${solo && entries.every((entry) => entry.kind === "collection") ? t("تصحيح التحصيل", "Correct a receipt") : t("تصحيح التحصيل أو الدفع", "Correct a receipt or payout")}</summary>
           ${entries.map((entry) => html`<details><summary>${entry.kind === "collection" ? t("تحصيل", "Receipt") : t("صرف", "Payout")} · <b dir="ltr">${moneyField(entry.amount_minor)}</b> · ${entry.on_date}</summary>
             ${form("void_entry", html`<input type="hidden" name="entryId" value="${entry.id}">
               <label>${t("سبب الإلغاء", "Reason for voiding")} <input name="reason" maxlength="300" required></label>`, t("ألغي التسجيل", "Void entry"))}</details>`)}
         </details>` : ""}` : ""}
       </div>`;
     })}
-    ${writable && manager && data.developerCommissionId && !data.balances.some((row) => row.commission_id) ?
+    ${!solo && writable && manager && data.developerCommissionId && !data.balances.some((row) => row.commission_id) ?
       form("link_developer", "", t("اربط عمولة المطور بالصرف", "Enable developer commission payouts")) : ""}
     ${writable && manager ? html`<details><summary>${t("ضيف عمولة متفق عليها", "Add agreed commission")}</summary>
       ${form("add_balance", html`<label>${t("جهة الدفع", "Payer")} <select name="payer">${Object.entries(labels).map(([key, label]) => html`<option value="${key}">${label}</option>`)}</select></label>
@@ -186,9 +186,9 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
         ${solo ? "" : html`<label>${l("نسبة نصيب البروكر (%)", "Default broker earnings rate (%)")} <input name="defaultRate" inputmode="decimal" value="${defaults.defaultRate ?? ""}"></label>`}
         ${Kit.button({ type: "submit", label: l("احفظ الإعدادات", "Save defaults") })}
       </form></details>` : ""}
-    ${[[summary.received, l("تحصيل الشركة", "Agency collections"), "received"],
-       [summary.paid, summary.scope === "agency" ? l("مدفوعات الشركة", "Agency payouts") : l("اتدفع لك", "Paid to you"), "paid"],
-       [summary.with_brokers, summary.scope === "agency" ? l("تحصيل الشهر لسه مع البروكرز", "This month's collections still with brokers") : l("تحصيل الشهر لسه معاك", "This month's collections still with you")]]
+    ${[[summary.received, solo ? l("تحصيلك", "Your collections") : l("تحصيل الشركة", "Agency collections"), "received"],
+       [summary.paid, solo ? l("مدفوعات لمكاتب خارجية", "External payouts") : summary.scope === "agency" ? l("مدفوعات الشركة", "Agency payouts") : l("اتدفع لك", "Paid to you"), "paid"],
+       ...(solo ? [] : [[summary.with_brokers, summary.scope === "agency" ? l("تحصيل الشهر لسه مع البروكرز", "This month's collections still with brokers") : l("تحصيل الشهر لسه معاك", "This month's collections still with you")]])]
       .filter(([figure]) => figure?.original.length).map(([figure, label, metric]) => html`<div class="stack ui-money-fig">
         <div class="ui-mini-head"><span>${label}</span>${drill && metric ? Kit.button({ href: `/app/deals/cash?metric=${metric}&from=${summary.from}&to=${summary.to}`, variant: "quiet", size: "sm", label: `${l("افتح القايمة بالتواريخ", "Open the dated list")} ›`, data: { "money-drill": metric } }) : ""}</div>
         <p dir="${lang === "en" ? "ltr" : "auto"}" class="ui-money-total">${moneyWords(figure.original.join(" + ") || "0 EGP", lang === "en")}
@@ -208,6 +208,7 @@ function register(web, { pool, page }) {
     const lang = langOf(req);
     const { broker } = req.session;
     const manager = isManager(broker);
+    const solo = broker.workspace?.mode === "solo";
     const n = Math.max(0, parseInt(req.query.page, 10) || 0);
     const counted = req.query.counted === "1";
     const home = counted && ["primary", "resale", "leases"].includes(req.query.home) ? req.query.home : null;
@@ -244,18 +245,18 @@ function register(web, { pool, page }) {
       nav: "deals",
       body: html`${Ui.pageHeading({ title: L(lang, "الصفقات", "Deals"), glyph: "deal", actions: html`${Kit.button({ href: "/app/deals?money=1#money-overview", variant: "quiet", icon: "chart", label: L(lang, "فلوس الشهر ده", "Money this month") })}${Kit.button({ href: "/app/deals/new", icon: "plus", label: L(lang, "سجّل صفقة", "Record deal") })}` })}
 ${overview ? moneyOverview(lang, ...overview, { drill: isAgencyOwner(broker), solo: broker.workspace?.mode === "solo" }) : ""}
-${counted ? html`<section class="ui-card" data-counted-deals><h2>${homeLabel || L(lang, "الصفقات المحتسبة", "Counted deals")} · ${scope.name || L(lang, "كل الشركة", "Whole agency")}${source ? html` · ${source === "—" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(source, lang)}` : ""}</h2>
+${counted ? html`<section class="ui-card" data-counted-deals><h2>${homeLabel || L(lang, "الصفقات المحتسبة", "Counted deals")} · ${scope.name || (solo ? L(lang, "كل صفقاتك", "All your deals") : L(lang, "كل الشركة", "Whole agency"))}${source ? html` · ${source === "—" ? L(lang, "من غير مصدر", "No source") : Stages.sourceLabel(source, lang)}` : ""}</h2>
 <p><bdi dir="ltr">${Stages.cairoDay(interval.since)} – ${Stages.cairoDay(new Date(interval.until.getTime() - 1))}</bdi> · ${L(lang, "حسب تاريخ احتساب الصفقة", "By date counted")}</p>
 ${Kit.button({ href: "/app/deals", variant: "quiet", label: L(lang, "كل الصفقات", "All deals") })}</section>` : html`<section class="ui-deals ui-card" id="totals"><div class="ui-card-head"><h2>${icon("chart", 18)} ${manager ? L(lang, "إجمالي الشهور", "Monthly totals") : L(lang, "نصيبك كل شهر", "Your share per month")}</h2></div>
 ${totals.length
   ? html`<div class="ui-kpis ui-kpis-wrap ui-metrics">${Ui.kpi({ label: L(lang, `صفقات ${monthLabel(totals[0].month)}`, `Deals in ${monthLabel(totals[0].month)}`), value: totals[0].deals })}${manager
-      ? html`${Ui.kpi({ label: L(lang, "العمولة", "Commission"), value: money(totals[0].commission, lang) })}${Ui.kpi({ label: L(lang, "للشركة", "Agency"), value: money(totals[0].agency, lang) })}`
+      ? html`${Ui.kpi({ label: L(lang, "العمولة", "Commission"), value: money(totals[0].commission, lang) })}${Ui.kpi({ label: solo ? L(lang, "الصافي", "Net") : L(lang, "للشركة", "Agency"), value: money(totals[0].agency, lang) })}`
       : Ui.kpi({ label: L(lang, "نصيبك", "Your share"), value: money(totals[0].mine, lang) })}</div>
 ${totals.length > 1 ? columns([...totals].reverse().map((t) => ({ label: monthLabel(t.month), value: manager ? t.commission : t.mine, text: money(manager ? t.commission : t.mine, lang) })), { title: manager ? L(lang, "العمولة كل شهر", "Commission per month") : L(lang, "نصيبك كل شهر", "Your share per month"), lang }) : ""}
 <details class="finance-monthly-table"><summary>${L(lang, "تفاصيل الإجمالي بالشهر", "Monthly breakdown")}</summary>
-${Ui.table({ head: [L(lang, "الشهر", "Month"), L(lang, "صفقات", "Deals"), ...(manager ? [L(lang, "إجمالي البيع", "Volume"), L(lang, "العمولة", "Commission"), L(lang, "خارجي", "External"), L(lang, "للشركة", "Agency")] : [L(lang, "نصيبك", "Your share")])],
+${Ui.table({ head: [L(lang, "الشهر", "Month"), L(lang, "صفقات", "Deals"), ...(manager ? [L(lang, "إجمالي البيع", "Volume"), L(lang, "العمولة", "Commission"), L(lang, "خارجي", "External"), solo ? L(lang, "الصافي", "Net") : L(lang, "للشركة", "Agency")] : [L(lang, "نصيبك", "Your share")])],
     body: totals.map((t) => html`<tr><td class="primary">${t.month}</td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${t.deals}</td>${manager
-      ? html`<td class="num" data-label="${L(lang, "إجمالي البيع", "Volume")}">${cell(t.volume, lang)}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${cell(t.commission, lang)}</td><td class="num" data-label="${L(lang, "خارجي", "External")}">${cell(t.external, lang)}</td><td class="num" data-label="${L(lang, "للشركة", "Agency")}">${cell(t.agency, lang)}</td>`
+      ? html`<td class="num" data-label="${L(lang, "إجمالي البيع", "Volume")}">${cell(t.volume, lang)}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${cell(t.commission, lang)}</td><td class="num" data-label="${L(lang, "خارجي", "External")}">${cell(t.external, lang)}</td><td class="num" data-label="${solo ? L(lang, "الصافي", "Net") : L(lang, "للشركة", "Agency")}">${cell(t.agency, lang)}</td>`
       : html`<td class="num" data-label="${L(lang, "نصيبك", "Your share")}">${cell(t.mine, lang)}</td>`}</tr>`) })}</details>`
   : guidedEmpty({ symbol: "deal", title: L(lang, "مفيش صفقات لسه.", "No deals yet."), text: L(lang, "ابدأ بتحديد الليد والوحدة.", "Start by choosing the client and unit."), href: "/app/deals/new", label: L(lang, "سجّل صفقة", "Record deal") })}
 </section>`}
@@ -277,7 +278,7 @@ ${rows.length
           [L(lang, "الوحدة", "Unit"), html`<bdi dir="ltr">${d.unit_code || dash}</bdi>`],
           [dateLabel, html`<bdi dir="ltr">${counted ? Stages.cairoDay(new Date(d.counted_at)) : when(d.closed_at)}</bdi>`],
           [L(lang, "السعر", "Price"), cell(d.price, lang)],
-          ...(manager ? [[L(lang, "اللي قفل", "Closed by"), d.closing_broker_name || dash], ...(d.my_share === null || d.my_share === undefined ? [] : [[L(lang, "نصيبك", "Your share"), cell(d.my_share, lang)]])] : [])
+          ...(manager && !solo ? [[L(lang, "اللي قفل", "Closed by"), d.closing_broker_name || dash], ...(d.my_share === null || d.my_share === undefined ? [] : [[L(lang, "نصيبك", "Your share"), cell(d.my_share, lang)]])] : [])
         ])}
         <footer>${Kit.button({ href: `/app/deals/${ref}`, variant: "quiet", icon: "deal", label: L(lang, "تفاصيل الصفقة", "Deal details"), attrs: { "aria-label": `${L(lang, "تفاصيل الصفقة", "Deal details")} ${ref}` } })}</footer>
       </article>`;
@@ -293,6 +294,7 @@ ${rows.length
   web.get("/deals/cash", async (req, res) => {
     const lang = langOf(req);
     const { broker } = req.session;
+    const solo = broker.workspace?.mode === "solo";
     const metric = req.query.metric;
     if (!isAgencyOwner(broker)) return res.sendStatus(403);
     const range = require("../../domain/assistantRouter").resolveInterval({ from: req.query.from, to: req.query.to, maxDays: require("../../domain/assistantRouter").MAX_FILTER_DAYS });
@@ -303,7 +305,7 @@ ${rows.length
     return page(req, res, {
       title: metric === "received" ? L(lang, "التحصيل", "Collections") : L(lang, "المدفوعات", "Payouts"),
       nav: "deals",
-      body: html`${Ui.pageHeading({ title: metric === "received" ? L(lang, "تحصيل الشركة", "Agency collections") : L(lang, "مدفوعات الشركة", "Agency payouts"), glyph: "chart" })}
+      body: html`${Ui.pageHeading({ title: metric === "received" ? (solo ? L(lang, "تحصيلك", "Your collections") : L(lang, "تحصيل الشركة", "Agency collections")) : (solo ? L(lang, "مدفوعاتك", "Your payouts") : L(lang, "مدفوعات الشركة", "Agency payouts")), glyph: "chart" })}
 <p class="muted" dir="ltr">${String(req.query.from).slice(0, 10)} → ${String(req.query.to).slice(0, 10)}</p>
 ${out.items.length
   ? html`<ul class="list finance-grid" data-cash-list>${out.items.map((row) => html`<li class="ui-card finance-record">${Ui.kpi({ label: row.day, value: html`<bdi dir="ltr">${row.amount} ${row.currency}</bdi>` })}${Kit.button({ href: `/app/deals/${Deals.refLabel(row.ref)}`, variant: "quiet", icon: "deal", label: Deals.refLabel(row.ref) })}</li>`)}</ul>`
@@ -390,7 +392,7 @@ ${notice ? Kit.notice({ tone: "bad", text: notice }) : ""}
     : ""}
   <input type="hidden" name="finance_draft" value="1">
   <label>${L(lang, "الحالة", "Status")}<select name="status">${["pending", "signed"].map((s) => html`<option value="${s}"${v.status === s ? html` selected` : ""}>${s === "pending" ? L(lang, "مسودة", "Draft") : plainStatus(s, lang)}</option>`)}</select></label>
-  <label class="check"><input type="checkbox" name="mark_sold" value="1"${v.mark_sold === "1" ? html` checked` : ""}> ${L(lang, "علّم الوحدة اتباعت (لو بتاعتك)", "Mark the unit sold (if it's yours)")}</label>
+  <label class="check"><input type="checkbox" name="mark_sold" value="1"${v.mark_sold === "1" ? html` checked` : ""}> ${solo ? L(lang, "علّم الوحدة اتباعت", "Mark the unit sold") : L(lang, "علّم الوحدة اتباعت (لو بتاعتك)", "Mark the unit sold (if it's yours)")}</label>
   <label>${L(lang, "ملاحظات", "Notes")}<textarea name="notes" maxlength="1000">${v.notes || ""}</textarea></label>
   <p class="muted">${L(lang, "المسودة بتسيب الليد والوحدة زي ما هما. بعد تأكيد التوقيع الديل بيتقفل والليد بيتسجّل إنه اشترى.", "A draft leaves the client and unit as they are. Confirming the signing marks the client Won.")}</p>
   ${confirmBoxes(values, warning, lang)}
@@ -422,6 +424,7 @@ ${notice ? Kit.notice({ tone: "bad", text: notice }) : ""}
     const lang = langOf(req);
     const { broker } = req.session;
     const manager = isManager(broker);
+    const solo = broker.workspace?.mode === "solo";
     const editable = canEditDeal(broker, deal);
     const leasePrompt = editable ? await Leases.promptFor(pool, broker, deal) : null;
     const hidden = html`<input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="version" value="${deal.version}">`;
@@ -438,7 +441,7 @@ ${notice ? Kit.notice({ tone: "bad", text: notice }) : ""}
 ${Ui.pageHeading({ title: html`<bdi>${Deals.refLabel(deal.ref)}</bdi>`, glyph: "deal", actions: dealBadge(deal.status, lang) })}
 ${leasePrompt
   ? html`<section class="ui-card" id="lease-prompt" data-lease-prompt><h2>${icon("key", 18)} ${L(lang, "الوحدة إيجار: ضيف بيانات العقد", "A rented unit: add the lease")}</h2>
-  <p class="muted">${L(lang, "مدة العقد بتحدد تذكيرات التجديد (قبل النهاية بـ 3 شهور وشهرين) ليك وللمدير.", "The lease length sets the renewal reminders (3 and 2 months before the end) for you and the managers.")}</p>
+  <p class="muted">${solo ? L(lang, "مدة العقد بتحدد تذكيرات التجديد (قبل النهاية بـ 3 شهور وشهرين).", "The lease length sets the renewal reminders (3 and 2 months before the end).") : L(lang, "مدة العقد بتحدد تذكيرات التجديد (قبل النهاية بـ 3 شهور وشهرين) ليك وللمدير.", "The lease length sets the renewal reminders (3 and 2 months before the end) for you and the managers.")}</p>
   ${Kit.button({ href: `/app/units/${encodeURIComponent(leasePrompt.code)}?lease_tenant=${encodeURIComponent(leasePrompt.tenant || "")}&lease_start=${leasePrompt.startDate}&lease_rent=${leasePrompt.rent || ""}#lease`, label: L(lang, "ضيف العقد", "Add the lease") })}</section>`
   : ""}
 <section class="ui-card deal-summary">
@@ -455,9 +458,9 @@ ${leasePrompt
     [L(lang, "الوحدة", "Unit"), html`<bdi dir="ltr">${deal.unit_code || dash}</bdi>`],
     [L(lang, "نوع الصفقة", "Deal type"), deal.deal_type === "rent" ? L(lang, "إيجار", "Rent") : L(lang, "بيع", "Sale")],
     [L(lang, "التاريخ", "Closed"), html`<bdi dir="ltr">${when(deal.closed_at)}</bdi>`],
-    [L(lang, "اللي قفل الصفقة", "Closing broker"), deal.closing_broker_name || dash]
+    ...(solo ? [] : [[L(lang, "اللي قفل الصفقة", "Closing broker"), deal.closing_broker_name || dash]])
   ])}
-  ${deal.shares.length ? html`<div class="finance-shares"><h3>${L(lang, "تقسيم العمولة", "Commission split")}</h3>${Ui.recordFacts(deal.shares.map((r) => [r.name, html`${money(r.amount, lang)} <bdi>(${Number(r.pct)}%)</bdi>`]))}</div>` : ""}
+  ${deal.shares.length && (!solo || deal.shares.length > 1) ? html`<div class="finance-shares"><h3>${L(lang, "تقسيم العمولة", "Commission split")}</h3>${Ui.recordFacts(deal.shares.map((r) => [r.name, html`${money(r.amount, lang)} <bdi>(${Number(r.pct)}%)</bdi>`]))}</div>` : ""}
   ${deal.notes ? html`<div class="finance-shares"><h3>${L(lang, "ملاحظات", "Notes")}</h3><p dir="auto">${deal.notes}</p></div>` : ""}
 </section>
 ${dealMoney}
@@ -475,7 +478,7 @@ ${editable
   </form></section>`
   : ""}
 ${manager
-  ? html`<section class="ui-card" id="correct"><div class="ui-card-head"><h2>${L(lang, "تصحيح (للمدير)", "Correct (managers)")}</h2></div>
+  ? html`<section class="ui-card" id="correct"><div class="ui-card-head"><h2>${solo ? L(lang, "تعديل بيانات الصفقة", "Edit deal") : L(lang, "تصحيح (للمدير)", "Correct (managers)")}</h2></div>
   <form method="post" action="/app/deals/${Deals.refLabel(deal.ref)}" class="ui-filter">${hidden}
     ${Ui.field(L(lang, "السعر", "Price"), html`<input name="price" inputmode="decimal" value="${Number(deal.price)}">`)}
     ${Ui.field(L(lang, "العمولة: نسبة أو مبلغ", "Commission: a % or an amount"), html`<input name="commission" value="${deal.commission_mode === "pct" ? `${Number(deal.commission_pct)}%` : Number(deal.commission_total)}">`)}

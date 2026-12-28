@@ -116,7 +116,7 @@ function whatsappAuthSection(w, lang) {
 function storePricingSection(sp, lang) {
   const { cfg, web, formula, store, isOverride } = sp;
   const fmt = (n) => (n !== null && n !== undefined ? Number(n).toLocaleString("en-US") : "—");
-  const body = html`<p class="muted">${L(lang, "المتاجر (App Store / Google Play) بتبيع باقة سولو الشهرية بس. السعر ده بيتبعت تلقائي في رسالة الترحيب (واتساب، تيليجرام، إيميل). لو سيبت خانة السعر اليدوي فاضية، السيستم هيحسبها بالمعادلة تلقائي.", "App Store / Google Play sell Solo Monthly only. Used automatically in the welcome message (WhatsApp, Telegram, email). Leave the manual override blank to use the formula.")}</p>
+  const body = html`<p class="muted">${L(lang, "المتاجر (App Store / Google Play) بتبيع باقة فريلانسر الشهرية بس. السعر ده بيتبعت تلقائي في رسالة الترحيب (واتساب، تيليجرام، إيميل). لو سيبت خانة السعر اليدوي فاضية، السيستم هيحسبها بالمعادلة تلقائي.", "App Store / Google Play sell Freelancer Monthly only. Used automatically in the welcome message (WhatsApp, Telegram, email). Leave the manual override blank to use the formula.")}</p>
   <form method="post" action="/app/owner/store-pricing" class="stack" data-store-pricing-form>
     <div class="row">
       <label>${L(lang, "عمولة المتجر (%)", "Store fee (%)")} <input name="commission_pct" type="number" step="0.01" min="0" max="89" required dir="ltr" value="${cfg.commissionPct}"></label>
@@ -127,7 +127,7 @@ function storePricingSection(sp, lang) {
     <div class="ui-table-wrap"><table class="ui-table">
       <thead><tr><th scope="col">${L(lang, "المدة", "Period")}</th><th scope="col">${L(lang, "سعر الموقع", "Web price")}</th><th scope="col">${L(lang, "بالحساب التلقائي", "Formula")}</th><th scope="col">${L(lang, "سعر يدوي (اختياري)", "Manual override (optional)")}</th><th scope="col">${L(lang, "المستخدم في الرسالة", "Sent in message")}</th></tr></thead>
       <tbody><tr data-store-period="1">
-        <td class="primary">${L(lang, "سولو شهري", "Solo Monthly")}</td>
+        <td class="primary">${L(lang, "فريلانسر شهري", "Freelancer Monthly")}</td>
         <td dir="ltr">${fmt(web[1])} ${L(lang, "ج", "EGP")}</td>
         <td dir="ltr">${fmt(formula[1])} ${L(lang, "ج", "EGP")}</td>
         <td><input name="override_1" type="number" step="1" min="1" dir="ltr" value="${cfg.overrides[1] ?? ""}" placeholder="${formula[1] ?? ""}"></td>
@@ -136,7 +136,7 @@ function storePricingSection(sp, lang) {
     </table></div>
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ أسعار المتجر", "Save store pricing") })}
   </form>`;
-  return Kit.card({ id: "store-pricing", title: L(lang, "تسعير المتاجر (سولو شهري)", "Store pricing (Solo Monthly)"), body });
+  return Kit.card({ id: "store-pricing", title: L(lang, "تسعير المتاجر (فريلانسر شهري)", "Store pricing (Freelancer Monthly)"), body });
 }
 
 /** The platform-wide switch for the AI sort of photos (services/photoSort.js): off until the owner turns it on. */
@@ -169,10 +169,10 @@ function signupSettingsSection(signup, lang) {
   return html`<section class="ui-card" id="signup-settings">
   <h2>${L(lang, "التسجيل والتجارب", "Sign-up and trials")}</h2>
   <form method="post" action="/app/owner/signup" class="stack" data-signup-form>
-    ${switchField({ name: "open", value: "1", on: signup.enabled, lang, id: "signup-switch", label: L(lang, "التسجيل في التجارب", "Trial sign-up"), sentence: L(lang, "قفل المفتاح ده بيوقف التسجيل الجديد في التجربتين.", "Turn this off to pause new Solo and Team sign-ups.") })}
+    ${switchField({ name: "open", value: "1", on: signup.enabled, lang, id: "signup-switch", label: L(lang, "التسجيل في التجارب", "Trial sign-up"), sentence: L(lang, "قفل المفتاح ده بيوقف التسجيل الجديد في التجربتين.", "Turn this off to pause new Freelancer and Team sign-ups.") })}
     <input type="hidden" name="trial_settings" value="1">
     ${Object.entries(signup.tiers).map(([tier, options]) => html`<fieldset class="stack">
-      <legend>${tier === "solo" ? L(lang, "تجربة سولو", "Solo trial") : L(lang, "تجربة فريق", "Team trial")}</legend>
+      <legend>${tier === "solo" ? L(lang, "تجربة فريلانسر", "Freelancer trial") : L(lang, "تجربة فريق", "Team trial")}</legend>
       ${switchField({ name: tier + "_enabled", value: "1", on: options.enabled, lang, id: tier + "-trial-switch", label: L(lang, "التسجيل متاح", "Sign-up enabled") })}
       <label>${L(lang, "مدة التجربة بالأيام", "Trial length in days")} <input name="${tier}_days" type="number" min="1" max="365" required value="${options.days}"></label>
       <label>${L(lang, "رصيد الذكاء الاصطناعي للشركة", "Shared AI credits")} <input name="${tier}_credits" type="number" min="0" max="2147483647" required value="${options.credits}"></label>

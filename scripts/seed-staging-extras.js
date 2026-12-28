@@ -64,11 +64,19 @@ async function seedExtras(pool, agencyId, { now = new Date(), selfPhones = [] } 
     }
   }
 
-  // Sent links, opened, with the client's answers.
+  // Sent links, opened, with the client's answers and per-open device logs.
+  const devices = ["iphone", "android", "mac", "windows"];
   for (const [i, l] of [...mine.slice(0, 6), ...others.slice(0, 4)].entries()) {
     const unit = units[(i * 7) % units.length];
     const hash = sha(`staging-link-${i}-${now.getTime()}`);
-    await pool.query("INSERT INTO share_links (token_hash, agency_id, listing_id, broker_id, channel, lang, created_at, open_count, first_opened_at, last_opened_at, lead_id, source) VALUES ($1,$2,$3,$4,'whatsapp',$5,$6,$7,$8,$8,$9,'lead')", [hash, agencyId, unit.id, l.assigned_broker_id, i % 2 ? "en" : "ar", ago(i % 9 + 1), (i % 4) + 1, ago(i % 9, 9), l.id]);
+    const opens = (i % 4) + 1;
+    const lastAt = ago(i % 9, 9);
+    const firstAt = new Date(lastAt.getTime() - (opens - 1) * 2 * 3600000);
+    await pool.query("INSERT INTO share_links (token_hash, agency_id, listing_id, broker_id, channel, lang, created_at, open_count, first_opened_at, last_opened_at, lead_id, source) VALUES ($1,$2,$3,$4,'whatsapp',$5,$6,$7,$8,$9,$10,'lead')", [hash, agencyId, unit.id, l.assigned_broker_id, i % 2 ? "en" : "ar", ago(i % 9 + 1), opens, firstAt, lastAt, l.id]);
+    for (let k = 0; k < opens; k++) {
+      const slot = k >= 2 ? 1 : 0; // a third open comes from a second device
+      await pool.query("INSERT INTO share_link_opens (token_hash, opened_at, device, visitor) VALUES ($1,$2,$3,$4)", [hash, new Date(firstAt.getTime() + k * 2 * 3600000), devices[(i + slot) % devices.length], sha(`staging-visitor-${i}-${slot}`)]);
+    }
   }
 
   // Shortlists (two or three units side by side) with what the client said about each.

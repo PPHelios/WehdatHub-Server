@@ -19,6 +19,7 @@ const Support = require("../services/ownerSupport");
 const SupportDesk = require("../services/support");
 const Backups = require("../services/backupStatus");
 const BillingNotices = require("../services/billingNotices");
+const WaUsage = require("../services/waUsage");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const answer = (res, r) => (r.error ? res.status(r.error === "not_found" ? 404 : 422).json({ error: r.error, ...(r.field ? { field: r.field } : {}) }) : res.json(r));
@@ -41,6 +42,14 @@ function register(api, { pool }) {
   api.get("/platform/quality", platform, async (req, res) => res.json(await Quality.load(pool)));
   api.get("/platform/settings", platform, async (req, res) => res.json(await Today.settings(pool)));
   api.post("/platform/targets", platform, async (req, res) => answer(res, await Today.saveTargets(pool, req.session.broker, req.body)));
+  api.post("/platform/whatsapp-auth", platform, async (req, res) => {
+    const body = req.body || {};
+    const prev = await WaUsage.setting(pool);
+    const nextEnabled = typeof body.enabled === "boolean" ? body.enabled : prev?.enabled === true;
+    const nextOver = typeof body.allowOverCap === "boolean" ? body.allowOverCap : prev?.allowOverCap === true;
+    await WaUsage.setSwitch(pool, nextEnabled, req.session.broker.id, { allowOverCap: nextOver });
+    return res.json({ ok: true });
+  });
 
   api.get("/platform/problems", platform, async (req, res) => {
     const kind = ["error", "report", "slow"].includes(req.query.kind) ? req.query.kind : null;

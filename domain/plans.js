@@ -11,7 +11,7 @@ const UNLIMITED = 1000000;
 // `prices` is the explicit table { months: EGP } a plan is sold for; a period missing from it is not offered
 // (the 6 and 12 month prices are not a formula: they are rounded by hand).
 const PLANS = [
-  { id: "solo", name: ["سولو", "Solo"], priceEgp: 199, seats: 1, units: 1000, credits: 400, prices: { 1: 199, 6: 1075, 12: 1990 } },
+  { id: "solo", name: ["فريلانسر", "Freelancer"], priceEgp: 199, seats: 1, units: 1000, credits: 400, prices: { 1: 199, 6: 1075, 12: 1990 } },
   { id: "team", name: ["فريق", "Team"], priceEgp: 599, seats: 5, units: 5000, credits: 2000, prices: { 1: 599, 6: 3235, 12: 5990 } },
   { id: "office", name: ["مكتب", "Office"], priceEgp: 1790, seats: 15, units: UNLIMITED, credits: 6000, prices: { 1: 1790, 6: 9666, 12: 17900 } },
   // Agency is sold up front only (no monthly price). Enterprise (6: 29,900, 12: 53,900) is contact-only and not in this list.
