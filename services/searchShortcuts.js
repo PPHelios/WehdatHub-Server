@@ -8,6 +8,7 @@ const Links = require("../lib/links");
 const Leads = require("./leads");
 const LeadScope = require("./leadScope");
 const { GROUPS } = require("../domain/searchQuestions");
+const { allows } = require("../domain/segments");
 
 const roleOf = (actor) => Authz.isDataEntry(actor) ? "d" : Authz.isTeamLead(actor) ? "t" : Authz.isManager(actor) ? "o" : "b";
 const MAX_PER_GROUP = 5;
@@ -88,14 +89,16 @@ async function forActor(pool, actor, { lang = "ar", scope, app = false, fromApp 
     samples(pool, actor, role, leadScope),
     extras(pool, actor, role, leadFilter)
   ]);
+  const hasTeam = !actor.workspace || allows(actor.workspace, "seeAll");
   const groups = [];
   for (const group of GROUPS) {
-    if (group.id === "money" && role !== "o") continue;
+    if (group.id === "money" && (role !== "o" || !hasTeam)) continue;
     if (group.id === "team" && !have.teams) continue;
     const need = group.id === "units" ? (have.units ? null : "unit") : ["day", "showings", "leads", "do"].includes(group.id) && !have.clients ? "client" : null;
     const items = [];
     for (const item of group.items) {
       if (!item.short || !item.who.includes(role)) continue;
+      if (!hasTeam && item.en === "what needs my attention") continue;
       const area = have.area || (!have.units ? FALLBACK_AREA : null);
       const fill = (text, i) => text.replace(/\{name\}/g, have.name || "{name}").replace(/\{client\}/g, (item.en.startsWith("assign ") ? have.other : have.client) || (i ? "a client" : "عميل"))
         .replace(/\{area\}/g, area ? area[i] : "{area}");
