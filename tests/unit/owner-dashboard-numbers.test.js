@@ -175,7 +175,7 @@ test("money: what moved since last month, and only confirmed plan money makes th
   expect(m.trend).toHaveLength(12);
   expect(m.trend.at(-2)).toEqual({ month: "2026-10", collected: 199 + 199, monthly: 1196 });
   expect(m.trend.at(-1)).toEqual({ month: "2026-11", collected: m.collected, monthly: m.monthly });
-  expect(m.byPlan.find((p) => p.id === "solo")).toEqual({ id: "solo", name: { ar: "سولو", en: "Solo" }, count: 2, egp: 398 });
+  expect(m.byPlan.find((p) => p.id === "solo")).toEqual({ id: "solo", name: { ar: "فريلانسر", en: "Freelancer" }, count: 2, egp: 398 });
 
   const g = await Growth.load(h.pool, { now: NOW });
   expect(g.lost).toEqual([{ id: gone.id, name: "Gone", month: "2026-11", egp: 199, lastSeen: null, reason: null }]);

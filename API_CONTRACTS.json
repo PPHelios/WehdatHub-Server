@@ -1896,6 +1896,7 @@
       "demoLoginAccepted": ["env", "broker", "code"],
       "LOGIN_TOKEN_TTL_MINUTES": "Number",
       "SESSION_DAYS": "Number",
+      "MAX_SESSIONS_PER_BROKER": "Number",
       "sha256": ["s"],
       "randomToken": ["bytes"],
       "safeEqual": ["a", "b"],
@@ -3523,6 +3524,7 @@
       "layout": ["params"],
       "themeToggle": ["lang"],
       "brandLink": ["href", "lang", "params"],
+      "brandStatic": ["lang"],
       "withCsrf": ["pageHtml", "csrf"],
       "navFor": ["broker"],
       "tabOf": ["path", "nav"],
@@ -3530,6 +3532,8 @@
     },
     "web/icons.js": {
       "icon": ["name", "size"],
+      "socialIcon": ["name", "size"],
+      "SOCIAL_PATHS": "Object",
       "MARK": "Object",
       "PATHS": "Object",
       "SPRITE": "String"
