@@ -9,7 +9,14 @@ const BRAND = Object.freeze({
   name: "Wehdat Hub",
   colors: Object.freeze({ brand: Tokens.COLORS.light.brand, accent: Tokens.COLORS.light.accent, ink: Tokens.COLORS.light.ink, bg: Tokens.COLORS.light.bg }),
   // Under web/static/ (served at /app/static/).
-  logo: "icons/icon.svg"
+  logo: "icons/icon.svg",
+  social: Object.freeze([
+    Object.freeze({ name: "Facebook", url: "https://www.facebook.com/profile.php?id=61597657786057" }),
+    Object.freeze({ name: "Instagram", url: "https://www.instagram.com/wehdat_hub/" }),
+    Object.freeze({ name: "LinkedIn", url: "https://www.linkedin.com/company/147010268/" }),
+    Object.freeze({ name: "YouTube", url: "https://www.youtube.com/@wehdatHub" }),
+    Object.freeze({ name: "TikTok", url: "https://www.tiktok.com/@wehdathub" })
+  ])
 });
 
 /** The CSS custom properties every page starts from, light and dark (domain/designTokens.js; app.css never names a colour). */

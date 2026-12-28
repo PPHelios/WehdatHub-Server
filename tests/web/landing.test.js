@@ -72,8 +72,8 @@ test("GET / serves the static landing: #wh-data JSON with the live plans, no inl
   expect(ld.offers.map((o) => o.name)).toEqual(["Solo", "Team", "Office", "Agency"]);
   expect(res.text).not.toMatch(/__[A-Z]+__/);
   expect(res.text).not.toMatch(/<style\b/);
-  // Only the canonical and language links point at the public address; nothing loads from another site.
-  expect(res.text.replace(/<link rel="(?:canonical|alternate)"[^>]*>/g, "")).not.toMatch(/(?:src|href)="https?:\/\//);
+  // Only the canonical/language links and footer social links point outside; nothing loads from another site.
+  expect(res.text.replace(/<link rel="(?:canonical|alternate)"[^>]*>|<nav aria-label="Social">[\s\S]*?<\/nav>/g, "")).not.toMatch(/(?:src|href)="https?:\/\//);
   expect(res.headers["content-security-policy"]).toContain("script-src 'self'");
   const assets = [...res.text.matchAll(/(?:src|href)="(\/app\/static\/[^"]+)"/g)].map((m) => m[1]);
   expect(assets.length).toBeGreaterThanOrEqual(4);

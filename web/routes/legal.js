@@ -25,22 +25,22 @@ const TERMS = {
   path: "/terms",
   title: ["شروط الخدمة", "Terms of Service"],
   description: ["شروط استخدام وحدات هب: الاشتراك والدفع والحساب ومسؤوليات المستخدم.", "The terms for using Wehdat Hub: subscription, payment, your account and your responsibilities."],
-  updated: ["آخر تحديث: ٢٧ ديسمبر ٢٠٢٦", "Last updated: 27 December 2026"],
+  updated: ["آخر تحديث: ٢٨ ديسمبر ٢٠٢٦", "Last updated: 28 December 2026"],
   sections: [
     {
       h: ["١. قبول الشروط", "1. Acceptance of Terms"],
-      ar: ["إنشاء حساب أو تسجيل الدخول أو استخدام «وحدات هب» (Wehdat Hub)، سواء عبر تطبيق الهاتف (أندرويد أو iOS) أو لوحة التحكم على الويب أو تطبيق تيليجرام المصغّر أو البوتات المرتبطة (مجتمعةً «المنصة»)، يعني موافقتك على هذه الشروط. إذا كنت تسجل نيابةً عن شركة عقارية أو وساطة أو جهة اعتبارية («الشركة»)، فإنك تُقر بأن لديك الصلاحية القانونية لإلزامها بهذه الشروط.", "المنصة للاستخدام التجاري والمهني فقط في مجال العقارات، وليست مخصصة للاستخدام الشخصي للمستهلكين.", "من يدير المنصة: يدير «وحدات هب» حاليًا مؤسسها بصفته الشخصية من جمهورية مصر العربية، ولم تُؤسَّس شركة بعد. عند تأسيس شركة سنحدّث هذه الصفحة باسمها وعنوانها ونُخطر مديري الشركات."],
-      en: ["By creating an account, accessing, or using the Wehdat Hub mobile app (Android or iOS), web dashboard, Telegram mini app, or linked bots (together, the \"Platform\"), you agree to these Terms. If you register on behalf of a real estate agency, brokerage or other entity (the \"Agency\"), you confirm that you have the legal authority to bind the Agency to these Terms.", "The Platform is for commercial and professional real estate use only, and is not intended for personal consumer use.", "Who runs the Platform: Wehdat Hub is currently run by its founder as an individual, from the Arab Republic of Egypt. No company has been formed yet. When one is, we will update this page with its name and address and notify agency administrators."]
+      ar: ["إنشاء حساب أو تسجيل الدخول أو استخدام «وحدات هب» (Wehdat Hub)، سواء عبر تطبيق الهاتف (أندرويد أو iOS) أو لوحة التحكم على الويب أو تطبيق تيليجرام المصغّر أو البوتات المرتبطة (مجتمعةً «المنصة»)، يعني موافقتك على هذه الشروط. تنطبق هذه الشروط على كل من الشركات العقارية والبروكرز المستقلين، وأي إشارة إلى «الشركة» أو «مساحة العمل» تشمل الجهتين. إذا كنت تسجل نيابةً عن شركة عقارية أو وساطة أو جهة اعتبارية، فإنك تُقر بأن لديك الصلاحية القانونية لإلزامها بهذه الشروط.", "المنصة للاستخدام التجاري والمهني فقط في مجال العقارات، وليست مخصصة للاستخدام الشخصي للمستهلكين."],
+      en: ["By creating an account, accessing, or using the Wehdat Hub mobile app (Android or iOS), web dashboard, Telegram mini app, or linked bots (together, the \"Platform\"), you agree to these Terms. These Terms apply to both real estate agencies and solo brokers, and any reference to the \"Agency\" or \"Workspace\" covers both. If you register on behalf of a real estate agency, brokerage or other entity, you confirm that you have the legal authority to bind it to these Terms.", "The Platform is for commercial and professional real estate use only, and is not intended for personal consumer use."]
     },
     {
       h: ["٢. طبيعة الخدمة وإخلاء المسؤولية", "2. Description of the Service and Disclaimer"],
-      ar: ["تقدم «وحدات هب» برمجيات للشركات العقارية لإدارة مخزون الوحدات، وإدارة علاقات العملاء (CRM)، ومتابعة مراحل الصفقات، وأتمتة الرسائل.", "«وحدات هب» منصة تقنية فقط. ليست وسيطًا عقاريًا مرخصًا، ولا جهة تقييم أو ضمان، ولا طرفًا في أي صفقة عقارية. لا تتحقق المنصة من صحة أي عقار أو سعر أو ملكية أو اتفاق عمولة يتم عبرها، ولا تضمنها.", "لا نضمن نتائج تجارية: لا تضمن «وحدات هب» جودة العملاء المحتملين أو معدلات الاستجابة أو إتمام الصفقات أو تحقيق أي عوائد أو مبيعات.", "صفحات الوحدات المشاركة أو العامة: أي صفحة وحدة يشاركها بروكر أو شركة تعرض بيانات أعدّتها الشركة وتتحكم فيها وحدها، وليست من إعداد «وحدات هب»."],
-      en: ["Wehdat Hub provides business software for real estate agencies to manage unit inventory, customer relationships (CRM), deal stages and message automation.", "Wehdat Hub is a technology provider only. It is not a licensed real estate broker, appraiser, escrow agent or party to any property transaction. It does not inspect, verify or guarantee any listing, price, ownership claim or commission agreement made through the Platform.", "No guarantee of commercial outcomes: Wehdat Hub does not guarantee lead quality, response rates, closed deals or any revenue or sales volume.", "Shared or public unit pages: any unit page shared by a broker or agency displays information authored and controlled solely by that Agency, not by Wehdat Hub."]
+      ar: ["تقدم «وحدات هب» برمجيات للشركات العقارية والبروكرز المستقلين لإدارة مخزون الوحدات، وإدارة علاقات العملاء (CRM)، ومتابعة مراحل الصفقات، وأتمتة الرسائل.", "«وحدات هب» منصة تقنية فقط. ليست وسيطًا عقاريًا مرخصًا، ولا جهة تقييم أو ضمان، ولا طرفًا في أي صفقة عقارية. لا تتحقق المنصة من صحة أي عقار أو سعر أو ملكية أو اتفاق عمولة يتم عبرها، ولا تضمنها.", "لا نضمن نتائج تجارية: لا تضمن «وحدات هب» جودة العملاء المحتملين أو معدلات الاستجابة أو إتمام الصفقات أو تحقيق أي عوائد أو مبيعات.", "صفحات الوحدات المشاركة أو العامة: أي صفحة وحدة يشاركها بروكر أو شركة تعرض بيانات أعدّتها الشركة وتتحكم فيها وحدها، وليست من إعداد «وحدات هب»."],
+      en: ["Wehdat Hub provides business software for real estate agencies and solo brokers to manage unit inventory, customer relationships (CRM), deal stages and message automation.", "Wehdat Hub is a technology provider only. It is not a licensed real estate broker, appraiser, escrow agent or party to any property transaction. It does not inspect, verify or guarantee any listing, price, ownership claim or commission agreement made through the Platform.", "No guarantee of commercial outcomes: Wehdat Hub does not guarantee lead quality, response rates, closed deals or any revenue or sales volume.", "Shared or public unit pages: any unit page shared by a broker or agency displays information authored and controlled solely by that Agency, not by Wehdat Hub."]
     },
     {
       h: ["٣. الحسابات والأمان", "3. Accounts and Security"],
-      ar: ["التسجيل: يجب تقديم بيانات صحيحة ومحدثة عن الشركة وأرقام التواصل والمسؤولين.", "مسؤولية الحساب: تتحمل الشركة مسؤولية كل ما يتم عبر حسابات فريقها (المالك، المديرين، البروكرز).", "الاستخدام المصرح به: يُحظر مشاركة بيانات الدخول مع أطراف خارج الفريق، أو تجاوز صلاحيات الحساب.", "النزاعات الداخلية داخل الشركة: لا تتحمل «وحدات هب» مسؤولية أي نزاع بين مالك الشركة والمديرين والبروكرز الحاليين أو السابقين حول صلاحيات الوصول أو ملكية العملاء أو العمولات. في هذه الحالات تتبع المنصة تعليمات مالك الشركة المسجل."],
-      en: ["Registration: you must provide accurate, current and complete details about the Agency, contact numbers and administrators.", "Account responsibility: each Agency is responsible for all activity under its staff accounts (owners, managers, brokers).", "Authorised use: sharing sign-in details outside the authorised team, or bypassing access permissions, is prohibited.", "Internal agency disputes: Wehdat Hub is not responsible for disputes between an agency owner, managers and current or departing brokers over account access, lead ownership or commissions. In such cases the Platform follows the instructions of the registered agency owner."]
+      ar: ["التسجيل: يجب تقديم بيانات صحيحة ومحدثة عن الشركة أو البروكر المستقل وأرقام التواصل والمسؤولين (إن وجدوا).", "مسؤولية الحساب: تتحمل الشركة أو البروكر المستقل مسؤولية كل ما يتم عبر حسابه أو حسابات فريقه (المالك، المديرين، البروكرز).", "الاستخدام المصرح به: يُحظر مشاركة بيانات الدخول مع أطراف خارج الفريق، أو تجاوز صلاحيات الحساب.", "النزاعات الداخلية داخل الشركة: لا تتحمل «وحدات هب» مسؤولية أي نزاع بين مالك الشركة والمديرين والبروكرز الحاليين أو السابقين حول صلاحيات الوصول أو ملكية العملاء أو العمولات. في هذه الحالات تتبع المنصة تعليمات مالك الشركة المسجل."],
+      en: ["Registration: you must provide accurate, current and complete details about the Agency or solo broker, contact numbers and administrators (if any).", "Account responsibility: each Agency or solo broker is responsible for all activity under its account or staff accounts (owners, managers, brokers).", "Authorised use: sharing sign-in details outside the authorised team, or bypassing access permissions, is prohibited.", "Internal agency disputes: Wehdat Hub is not responsible for disputes between an agency owner, managers and current or departing brokers over account access, lead ownership or commissions. In such cases the Platform follows the instructions of the registered agency owner."]
     },
     {
       h: ["٤. الوحدات ومحتوى الشركة", "4. Listings and Agency Content"],
@@ -65,8 +65,8 @@ const TERMS = {
     },
     {
       h: ["٧. الملكية الفكرية", "7. Intellectual Property"],
-      ar: ["كل حقوق الملكية والعلامات التجارية والبرمجيات وتصميم الواجهات والخوارزميات والشعارات الخاصة بـ«وحدات هب» ملك حصري لها. يُمنح المستخدم ترخيصًا محدودًا وقابلًا للإلغاء وغير حصري لاستخدام المنصة في العمليات الداخلية للشركة فقط."],
-      en: ["All rights in Wehdat Hub's trademarks, software, interface designs, algorithms and logos belong exclusively to Wehdat Hub. Users receive a limited, revocable, non-exclusive licence to use the Platform for the Agency's internal business only."]
+      ar: ["كل حقوق الملكية والعلامات التجارية والبرمجيات وتصميم الواجهات والخوارزميات والشعارات الخاصة بـ«وحدات هب» ملك حصري لها. يُمنح المستخدم ترخيصًا محدودًا وقابلًا للإلغاء وغير حصري لاستخدام المنصة في العمليات الداخلية للشركة أو عمل البروكر المستقل فقط."],
+      en: ["All rights in Wehdat Hub's trademarks, software, interface designs, algorithms and logos belong exclusively to Wehdat Hub. Users receive a limited, revocable, non-exclusive licence to use the Platform for the Agency's or solo broker's real estate business only."]
     },
     {
       h: ["٨. توافر الخدمة وحدود المسؤولية", "8. Service Availability and Limitation of Liability"],
@@ -75,7 +75,7 @@ const TERMS = {
     },
     {
       h: ["٩. إنهاء الاستخدام", "9. Termination"],
-      ar: ["يحق لـ«وحدات هب» تعليق أو إغلاق أي حساب ينتهك هذه الشروط، أو يكشط البيانات، أو يحاول اختراق الأنظمة، أو لا يسدد الرسوم المستحقة. عند الإنهاء، يحق للشركة طلب تصدير بياناتها وفق سياسة الخصوصية."],
+      ar: ["يحق لـ«وحدات هب» تعليق أو إغلاق أي حساب ينتهك هذه الشروط، أو يستخرج البيانات آليًا، أو يحاول اختراق الأنظمة، أو لا يسدد الرسوم المستحقة. عند الإنهاء، يحق للشركة طلب تصدير بياناتها وفق سياسة الخصوصية."],
       en: ["Wehdat Hub may suspend or close any account that breaches these Terms, scrapes data, attempts to breach the systems, or does not pay fees due. On termination, the Agency may request an export of its data as described in the Privacy Policy."]
     },
     {
@@ -85,8 +85,8 @@ const TERMS = {
     },
     {
       h: ["١١. إحصاءات السوق المجمّعة", "11. Aggregated Market Statistics"],
-      ar: ["تنشئ «وحدات هب» إحصاءات مجمّعة ومجهولة من النشاط داخل المنصة (الوحدات وأسعارها وعمليات البحث وأعداد العملاء والصفقات)، بلا أي بيانات شخصية وبلا ذكر لاسم أي شركة. لا نعرض رقمًا إلا إذا كان وراءه عدد كافٍ من الشركات والسجلات (حد أدنى للمجموعة).", "نستخدم هذه الإحصاءات لتحسين الخدمة ولتقديم تقارير السوق للشركات. تبقى بيانات شركتك الخاصة سرّية عنك وحدك، ولا يراها غيرك إلا ضمن رقم مجمّع. لا نبيع البيانات الشخصية. بالاستمرار في استخدام المنصة توافق على هذا الاستخدام."],
-      en: ["Wehdat Hub creates anonymised aggregate statistics from activity in the Platform (listings and their prices, searches, and counts of leads and deals), with no personal data and no agency identity. We show a figure only when enough agencies and records stand behind it (a minimum group size).", "We use these statistics to improve the service and to offer market reports to agencies. Your agency's own data stays private to you and is seen by others only inside an aggregate figure. We do not sell personal data. By continuing to use the Platform you accept this use."]
+      ar: ["تنشئ «وحدات هب» إحصاءات مجمّعة ومجهولة من النشاط داخل المنصة (الوحدات وأسعارها وعمليات البحث وأعداد العملاء والصفقات)، بلا أي بيانات شخصية وبلا ذكر لاسم أي شركة أو بروكر. لا نعرض رقمًا إلا إذا كان وراءه عدد كافٍ من الشركات والسجلات (حد أدنى للمجموعة).", "نستخدم هذه الإحصاءات لتحسين الخدمة ولتقديم تقارير السوق للشركات. تبقى بياناتك الخاصة سرّية عنك وحدك، ولا يراها غيرك إلا ضمن رقم مجمّع. لا نبيع البيانات الشخصية. بالاستمرار في استخدام المنصة توافق على هذا الاستخدام."],
+      en: ["Wehdat Hub creates anonymised aggregate statistics from activity in the Platform (listings and their prices, searches, and counts of leads and deals), with no personal data and no agency or broker identity. We show a figure only when enough agencies and records stand behind it (a minimum group size).", "We use these statistics to improve the service and to offer market reports to agencies. Your own data stays private to you and is seen by others only inside an aggregate figure. We do not sell personal data. By continuing to use the Platform you accept this use."]
     },
     {
       h: ["١٢. متاجر التطبيقات", "12. App Stores"],
@@ -110,7 +110,7 @@ const TERMS = {
     },
     {
       h: ["١٦. الاستخدام المقبول", "16. Acceptable Use"],
-      ar: ["يُحظر: رفع أرقام أو بيانات حُصل عليها دون وجه حق؛ الاتصال أو المراسلة التسويقية دون موافقة أو دون وسيلة لإلغائها؛ عرض وحدات وهمية أو دون تفويض؛ رفع بيانات حساسة لا يتطلبها العمل (مثل صور البطاقات أو الصحة)؛ نسخ المنصة أو كشطها أو هندستها عكسيًا أو إعادة بيعها؛ أو أي استخدام مخالف للقانون. يحق لنا إيقاف الحساب فورًا عند المخالفة."],
+      ar: ["يُحظر: رفع أرقام أو بيانات حُصل عليها دون وجه حق؛ الاتصال أو المراسلة التسويقية دون موافقة أو دون وسيلة لإلغائها؛ عرض وحدات وهمية أو دون تفويض؛ رفع بيانات حساسة لا يتطلبها العمل (مثل صور البطاقات أو الصحة)؛ نسخ المنصة أو استخراج بياناتها آليًا أو هندستها عكسيًا أو إعادة بيعها؛ أو أي استخدام مخالف للقانون. يحق لنا إيقاف الحساب فورًا عند المخالفة."],
       en: ["You may not: upload numbers or data obtained unlawfully; call or message for marketing without consent or an opt-out; list fake units or units you are not authorised to market; upload sensitive data the work does not need (such as ID card images or health data); copy, scrape, reverse engineer or resell the Platform; or break the law. We may suspend an account at once for a breach."]
     },
     {
@@ -119,9 +119,9 @@ const TERMS = {
       en: ["The Agency will compensate Wehdat Hub and its founder for any claim, fine or cost arising from its content, its contact with clients and owners, or its breach of these Terms or the law."]
     },
     {
-      h: ["١٨. المعالجة نيابة عن الشركة", "18. Processing on the Agency's Behalf"],
-      ar: ["الشركة هي المتحكم في بيانات عملائها وملاكها، وتُقر بأن لديها موافقتهم وأساسًا قانونيًا لمعالجتها ونقلها خارج مصر وفقًا لقانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠ ولائحته التنفيذية. تعالج «وحدات هب» هذه البيانات لتقديم الخدمة فقط ووفق تعليمات الشركة، وتستعين بمزودي الخدمة الموضحين في سياسة الخصوصية، وتُبلغ الشركة دون تأخير بأي اختراق يمس بياناتها، وتساعدها في طلبات أصحاب البيانات.", "طلبات المشترين والعملاء والملاك: يجب على أي مشتري أو عميل محتمل أو مالك عقار أُدخلت بياناته بواسطة الشركة أن يوجّه طلبات الاطلاع أو التصحيح أو الحذف أو أي شكاوى تتعلق بالإعلانات أو البيانات إلى الشركة التي أدخلتها مباشرةً، وتساعدها «وحدات هب» بصفتها معالجًا تقنيًا."],
-      en: ["The Agency is the controller of its clients' and owners' data and confirms it has their consent and a legal basis to process it and transfer it outside Egypt under Egyptian Personal Data Protection Law No. 151 of 2020 and its executive regulations. Wehdat Hub processes it only to provide the service and on the Agency's instructions, uses the categories of providers described in the Privacy Policy, tells the Agency without undue delay about a breach affecting its data, and helps with data subjects' requests.", "Buyer, lead and owner requests: buyers, prospective leads and property owners whose details were entered by an Agency must direct any access, correction, deletion or listing complaints directly to that Agency. Wehdat Hub assists the Agency solely as its technical processor."]
+      h: ["١٨. المعالجة نيابة عن الشركة أو البروكر المستقل", "18. Processing on Behalf of the Agency or Solo Broker"],
+      ar: ["الشركة أو البروكر المستقل هو المتحكم في بيانات عملائه وملاكه، ويُقر بأن لديه موافقتهم وأساسًا قانونيًا لمعالجتها ونقلها خارج مصر وفقًا لقانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠ ولائحته التنفيذية. تعالج «وحدات هب» هذه البيانات لتقديم الخدمة فقط ووفق تعليمات الشركة أو البروكر، وتستعين بمزودي الخدمة الموضحين في سياسة الخصوصية، وتُبلغه دون تأخير بأي اختراق يمس بياناته، وتساعده في طلبات أصحاب البيانات.", "طلبات المشترين والعملاء والملاك: يجب على أي مشتري أو عميل محتمل أو مالك عقار أُدخلت بياناته بواسطة شركة أو بروكر أن يوجّه طلبات الاطلاع أو التصحيح أو الحذف أو أي شكاوى تتعلق بالإعلانات أو البيانات إلى الشركة أو البروكر الذي أدخلها مباشرةً، وتساعده «وحدات هب» بصفتها معالجًا تقنيًا."],
+      en: ["The Agency or solo broker is the controller of its clients' and owners' data and confirms it has their consent and a legal basis to process it and transfer it outside Egypt under Egyptian Personal Data Protection Law No. 151 of 2020 and its executive regulations. Wehdat Hub processes it only to provide the service and on the Agency's or solo broker's instructions, uses the categories of providers described in the Privacy Policy, notifies them without undue delay about a breach affecting their data, and helps with data subjects' requests.", "Buyer, lead and owner requests: buyers, prospective leads and property owners whose details were entered by an Agency or solo broker must direct any access, correction, deletion or listing complaints directly to that Agency or solo broker. Wehdat Hub assists them solely as their technical processor."]
     },
     {
       h: ["١٩. بعد انتهاء الاشتراك", "19. After a Subscription Ends"],
@@ -135,13 +135,13 @@ const TERMS = {
     },
     {
       h: ["٢١. نقل الاتفاقية والتنازل", "21. Assignment and Transfer"],
-      ar: ["يجوز لـ«وحدات هب» نقل هذه الاتفاقية وجميع الحقوق والالتزامات الناشئة عنها، أو التنازل عنها، إلى شركة تُؤسَّس حديثًا أو جهة تابعة أو خلف قانوني، وذلك عند تحديث هذه الشروط أو إخطار الشركات. ويُعد استمرارك في استخدام المنصة قبولًا لهذا النقل."],
-      en: ["Wehdat Hub may transfer or assign this agreement, and all rights and obligations under it, to a newly formed company, affiliate or successor entity upon updating these Terms or notifying agencies. Continued use of the Platform confirms your acceptance of the transfer."]
+      ar: ["يجوز لـ«وحدات هب» نقل هذه الاتفاقية وجميع الحقوق والالتزامات الناشئة عنها، أو التنازل عنها، إلى شركة تُؤسَّس حديثًا أو جهة تابعة أو خلف قانوني، وذلك عند تحديث هذه الشروط أو إخطار أصحاب الحسابات. ويُعد استمرارك في استخدام المنصة قبولًا لهذا النقل."],
+      en: ["Wehdat Hub may transfer or assign this agreement, and all rights and obligations under it, to a newly formed company, affiliate or successor entity upon updating these Terms or notifying account holders. Continued use of the Platform confirms your acceptance of the transfer."]
     },
     {
       h: ["٢٢. التواصل", "22. Contact"],
-      ar: ["للاستفسارات القانونية والتعاقدية وإشعارات الخدمة: " + CONTACT + ".", "الطرف المتعاقد معك هو مؤسس «وحدات هب» بصفته الشخصية حتى تأسيس شركة (انظر البند ١)."],
-      en: ["For legal questions, contract clarifications and service notices: " + CONTACT + ".", "Your contract is with Wehdat Hub's founder as an individual until a company is formed (see section 1)."]
+      ar: ["للاستفسارات القانونية والتعاقدية وإشعارات الخدمة: " + CONTACT + "."],
+      en: ["For legal questions, contract clarifications and service notices: " + CONTACT + "."]
     }
   ]
 };
@@ -150,7 +150,7 @@ const PRIVACY = {
   path: "/privacy",
   title: ["سياسة الخصوصية", "Privacy Policy"],
   description: ["وحدات هب بتجمع إيه من بياناتك، بتستخدمها إزاي، وإزاي تمسحها.", "What data Wehdat Hub collects, how it is used and how to delete it."],
-  updated: ["تاريخ السريان: ٢٧ ديسمبر ٢٠٢٦", "Effective date: 27 December 2026"],
+  updated: ["تاريخ السريان: ٢٨ ديسمبر ٢٠٢٦", "Effective date: 28 December 2026"],
   sections: [
     {
       h: ["١. المقدمة ونطاق التطبيق", "1. Introduction and Scope"],
@@ -159,13 +159,13 @@ const PRIVACY = {
     },
     {
       h: ["٢. المتحكم والمعالج", "2. Controller and Processor"],
-      ar: ["من يدير المنصة: يدير «وحدات هب» حاليًا مؤسسها بصفته الشخصية من جمهورية مصر العربية، ولم تُؤسَّس شركة بعد. عند تأسيس شركة سنحدّث هذه الصفحة باسمها وعنوانها ونُخطر مديري الشركات.", "«وحدات هب» متحكم في بيانات الحسابات المسجلة للمستخدمين (البروكرز، المديرين، مسؤولي الشركات) لإدارة الاشتراكات والحماية وتقديم الدعم.", "عندما ترفع الشركة بيانات العملاء وأرقام المشترين المحتملين وتفاصيل الوحدات وأرقام الملاك («محتوى الشركة»)، تكون الشركة هي المتحكم في هذه البيانات، و«وحدات هب» تعالجها وفق تعليماتها فقط. الشركة مسؤولة عن الحصول على الموافقات اللازمة من الملاك والعملاء.", "المشترون والعملاء والملاك لا يرسلون بياناتهم مباشرةً إلى «وحدات هب»؛ الشركة أو البروكر هو الذي يجمعها ويدخلها. لذلك يجب توجيه أي طلبات أو شكاوى تخص تلك البيانات إلى الشركة التي أضافتها."],
-      en: ["Who runs the Platform: Wehdat Hub is currently run by its founder as an individual, from the Arab Republic of Egypt. No company has been formed yet. When one is, we will update this page with its name and address and notify agency administrators.", "Wehdat Hub is the controller of the account data of its users (brokers, team leads, agency managers), used to manage subscriptions, keep the Platform secure and provide support.", "When an Agency uploads client records, prospective buyers' details, unit listings and owner contact details (\"Agency Content\"), the Agency is the controller of that data. Wehdat Hub processes it only on the Agency's instructions. The Agency is responsible for obtaining the consents required from owners and clients.", "Buyers, leads and property owners do not submit their data directly to Wehdat Hub; the Agency or broker collects and enters it. Any requests or complaints about that data should therefore be directed to the Agency that added it."]
+      ar: ["في هذه السياسة، نقصد بـ«مساحة العمل» (أو «العميل») أي شركة عقارية أو بروكر مستقل يستخدم «وحدات هب».", "«وحدات هب» متحكم في بيانات حسابات المستخدمين المسجّلين (سواء بروكر مستقل أو فريق شركة من ملاك ومديرين وبروكرز) لإدارة الاشتراكات وحماية الحسابات وتقديم الدعم.", "عندما ترفع مساحة العمل بيانات العملاء وأرقام المشترين المحتملين وتفاصيل الوحدات وأرقام الملاك («محتوى مساحة العمل»)، تظل الشركة أو البروكر المستقل هو المتحكم في هذه البيانات، وتعالجها «وحدات هب» لتشغيل الخدمة وفق تعليماته فقط. وتتحمّل مساحة العمل مسؤولية الحصول على الموافقات اللازمة من الملاك والعملاء.", "المشترون والعملاء والملاك لا يرسلون بياناتهم مباشرةً إلى «وحدات هب»؛ الشركة أو البروكر هو الذي يجمعها ويدخلها. لذلك يجب توجيه أي طلبات أو شكاوى تخص تلك البيانات إلى الشركة أو البروكر الذي أضافها."],
+      en: ["In this policy, \"Workspace\" (or \"Customer\") means any real estate agency or solo broker using Wehdat Hub.", "Wehdat Hub is the controller of the account data of registered users (whether a solo broker or an agency team of owners, managers and brokers), used to manage subscriptions, keep accounts secure and provide support.", "When a Workspace uploads client records, prospective buyers' details, unit listings and owner contact details (\"Workspace Content\"), the agency or solo broker remains the controller of that data. Wehdat Hub processes it only to operate the service on their instructions. The Workspace is responsible for obtaining the consents required from owners and clients.", "Buyers, leads and property owners do not submit their data directly to Wehdat Hub; the agency or broker collects and enters it. Any requests or complaints about that data should therefore be directed to the agency or broker that added it."]
     },
     {
       h: ["٣. البيانات التي نجمعها", "3. Information We Collect"],
-      ar: ["بيانات الحساب: الاسم الكامل، البريد الإلكتروني للعمل، رقم الهاتف، معرّف حساب تيليجرام، الشركة، والدور (مالك، مدير، قائد فريق، بروكر).", "الوحدات والملاك: مواصفات الوحدات والصور وخطط السداد والأسعار وأرقام الملاك التي يدخلها فريق الشركة.", "العملاء وإدارة العلاقات: أسماء المشترين المحتملين وأرقامهم وميزانياتهم ومتطلباتهم وحالة الصفقات، وتأتي عن طريق الإدخال المباشر أو ملفات إكسل وCSV أو تصدير محادثات واتساب أو نماذج إعلانات منصات التواصل أو أدوات الأتمتة.", "الرسائل الصوتية والنصوص: الرسائل المرسلة عبر بوت تيليجرام أو التطبيق لتحويلها تلقائيًا إلى بيانات منظمة.", "بيانات الجهاز والتشخيص: طراز الجهاز، وإصدار نظام التشغيل (أندرويد أو iOS)، ورموز الإشعارات، وعنوان IP، وتقارير الأعطال، وبيانات استخدام المميزات.", "أذونات الجهاز: الكاميرا ومكتبة الصور لإرفاق صور الوحدات، والميكروفون للرسائل الصوتية، وFace ID أو بصمة الجهاز لتسجيل الدخول بمفاتيح المرور. نستخدم كل إذن فقط عندما تطلب الميزة المرتبطة به. يتم التحقق بالبصمة أو الوجه على جهازك، ولا نستلم بيانات بيومترية.", "الموقع: يُجمع فقط عندما تشاركه بنفسك أثناء استخدام التطبيق، مثل تحديد نقطة لقاء أو موقع وحدة على الخريطة. لا نتتبع الموقع في الخلفية."],
-      en: ["Account details: full name, work email, phone number, Telegram user ID, agency and role (owner, manager, team lead, broker).", "Units and owners: unit details, photos, payment plans, prices and owner contact details entered by your team.", "Clients and CRM: prospective buyers' names, phone numbers, budgets, requirements and deal stages, entered directly, imported from Excel or CSV files, WhatsApp chat exports, social media lead forms or automation tools.", "Voice notes and text: messages sent through the Telegram bot or the app, converted automatically into structured records.", "Device and diagnostics: device model, OS version (Android or iOS), notification tokens, IP address, crash reports and feature usage.", "Device permissions: camera and photo library to attach unit photos, microphone for voice notes, and Face ID or fingerprint to sign in with passkeys. Each is used only when you use the feature that needs it. Face and fingerprint checks happen on your device; we never receive biometric data.", "Location: collected only when you share it yourself while using the app, for example to set a meeting point or place a unit on the map. We do not track location in the background."]
+      ar: ["بيانات الحساب: الاسم الكامل، البريد الإلكتروني للعمل، رقم الهاتف، معرّف حساب تيليجرام، الشركة (إن وجدت)، والدور (مالك، مدير، قائد فريق، بروكر).", "الوحدات والملاك: مواصفات الوحدات والصور وخطط السداد والأسعار وأرقام الملاك التي يدخلها البروكر أو فريق الشركة.", "العملاء وإدارة العلاقات: أسماء المشترين المحتملين وأرقامهم وميزانياتهم ومتطلباتهم وحالة الصفقات، وتأتي عن طريق الإدخال المباشر أو ملفات إكسل وCSV أو تصدير محادثات واتساب أو نماذج إعلانات منصات التواصل أو أدوات الأتمتة.", "الرسائل الصوتية والنصوص: الرسائل المرسلة عبر بوت تيليجرام أو التطبيق لتحويلها تلقائيًا إلى بيانات منظمة.", "بيانات الجهاز والتشخيص: طراز الجهاز، وإصدار نظام التشغيل (أندرويد أو iOS)، ورموز الإشعارات، وعنوان IP، وتقارير الأعطال، وبيانات استخدام المميزات.", "أذونات الجهاز: الكاميرا ومكتبة الصور لإرفاق صور الوحدات، والميكروفون للرسائل الصوتية وميزة «اسأل»، وFace ID أو بصمة الجهاز لتسجيل الدخول بمفاتيح المرور. نستخدم كل إذن فقط عندما تطلب الميزة المرتبطة به. يتم التحقق بالبصمة أو الوجه على جهازك، ولا نستلم بيانات بيومترية.", "الموقع: يُجمع فقط عندما تشاركه بنفسك أثناء استخدام التطبيق، مثل تحديد نقطة لقاء أو موقع وحدة على الخريطة. لا نتتبع الموقع في الخلفية."],
+      en: ["Account details: full name, work email, phone number, Telegram user ID, agency (if applicable) and role (owner, manager, team lead, broker).", "Units and owners: unit details, photos, payment plans, prices and owner contact details entered by you or your team.", "Clients and CRM: prospective buyers' names, phone numbers, budgets, requirements and deal stages, entered directly, imported from Excel or CSV files, WhatsApp chat exports, social media lead forms or automation tools.", "Voice notes and text: messages sent through the Telegram bot or the app, converted automatically into structured records.", "Device and diagnostics: device model, OS version (Android or iOS), notification tokens, IP address, crash reports and feature usage.", "Device permissions: camera and photo library to attach unit photos, microphone for voice notes and the Ask feature, and Face ID or fingerprint to sign in with passkeys. Each is used only when you use the feature that needs it. Face and fingerprint checks happen on your device; we never receive biometric data.", "Location: collected only when you share it yourself while using the app, for example to set a meeting point or place a unit on the map. We do not track location in the background."]
     },
     {
       h: ["٤. كيف نستخدم البيانات", "4. How We Use the Data"],
@@ -194,8 +194,8 @@ const PRIVACY = {
     },
     {
       h: ["٩. حذف الحساب والبيانات", "9. Deleting Your Account and Data"],
-      ar: ["يحق لأي مستخدم أو شركة طلب الحذف النهائي للحساب وكل البيانات المرتبطة به، دون الحاجة إلى فتح التطبيق أو إعادة تثبيته.", "طريقة الطلب: من التطبيق (أندرويد أو iOS): الإعدادات ← إعدادات التطبيق ← «حذف الحساب». من لوحة التحكم على الويب: سجّل الدخول ← الإعدادات ← «حذف الحساب». أو افتح صفحة «حذف الحساب» العامة من الزر أدناه، وفيها الخطوات وما يُحذف وما يبقى.", "أو أرسل بريدًا إلى " + CONTACT + " من البريد المسجل في حسابك، بعنوان «طلب حذف الحساب - وحدات هب»، واذكر اسمك ورقم الهاتف المسجل واسم الشركة.", "المدة: عند الحذف من التطبيق أو الموقع يُغلق حسابك فورًا ويُسجَّل خروجك من كل الأجهزة. نحذف بيانات الحساب ومعرّفات الأجهزة خلال ٣٠ يومًا، ويظهر لك تأكيد الطلب على الشاشة. إذا كنت تعمل بمفردك تُحذف كل بياناتك معه خلال المدة نفسها. إذا كنت مالك شركة فيها فريق تؤكد الطلب بكود نرسله لك، دون مكالمة، ثم نحذف كل بيانات الشركة خلال ٣٠ يومًا. تختفي البيانات المحذوفة من النسخ الاحتياطية ضمن دورة الاحتفاظ المعتادة لدينا.", "محتوى الشركة: الوحدات وقوائم العملاء المملوكة للشركة تبقى تحت إدارة مالك الشركة، ولا تُحذف إلا إذا طلب مالك الشركة حذف المؤسسة كاملة."],
-      en: ["Any user or agency may request permanent deletion of their account and all personal data linked to it, without needing to open or reinstall the app.", "How to request: in the app (Android or iOS), go to Settings → App settings → \"Delete account\". On the web dashboard, sign in and go to Settings → \"Delete account\". Or open the public \"Delete account\" page with the button below, which shows the steps and what is deleted and kept.", "Or email " + CONTACT + " from the address on your account with the subject \"Account Deletion Request - Wehdat Hub\", and include your full name, the registered phone number and the agency name.", "Timing: when you delete from the app or the website, your account is closed at once and you are signed out on every device. We delete the account data and device tokens within 30 days, and the screen confirms your request. If you work on your own, all your data is deleted with it in the same period. If you own an agency with a team, you confirm with a code we send you, with no call needed, and we then delete all the agency's data within 30 days. Deleted data leaves our backups within our regular backup retention cycle.", "Agency content: units and client lists owned by the Agency stay under the Agency owner's control, and are removed only if the Agency owner asks for the whole organisation to be deleted."]
+      ar: ["يحق لأي مستخدم أو شركة طلب الحذف النهائي للحساب وكل البيانات المرتبطة به، دون الحاجة إلى فتح التطبيق أو إعادة تثبيته.", "طريقة الطلب: من التطبيق (أندرويد أو iOS): الإعدادات ← إعدادات التطبيق ← «حذف الحساب». من لوحة التحكم على الويب: سجّل الدخول ← الإعدادات ← «حذف الحساب». أو افتح صفحة «حذف الحساب» العامة من الزر أدناه، وفيها الخطوات وما يُحذف وما يبقى.", "أو أرسل بريدًا إلى " + CONTACT + " من البريد المسجل في حسابك، بعنوان «طلب حذف الحساب - وحدات هب»، واذكر اسمك ورقم الهاتف المسجل واسم الشركة (إن وجدت).", "المدة: عند الحذف من التطبيق أو الموقع يُغلق حسابك فورًا ويُسجَّل خروجك من كل الأجهزة. نحذف بيانات الحساب ومعرّفات الأجهزة خلال ٣٠ يومًا، ويظهر لك تأكيد الطلب على الشاشة. إذا كنت تعمل بمفردك تُحذف كل بياناتك معه خلال المدة نفسها. إذا كنت مالك شركة فيها فريق تؤكد الطلب بكود نرسله لك، دون مكالمة، ثم نحذف كل بيانات الشركة خلال ٣٠ يومًا. تختفي البيانات المحذوفة من النسخ الاحتياطية ضمن دورة الاحتفاظ المعتادة لدينا.", "محتوى الشركة: الوحدات وقوائم العملاء المملوكة للشركة تبقى تحت إدارة مالك الشركة، ولا تُحذف إلا إذا طلب مالك الشركة حذف المؤسسة كاملة."],
+      en: ["Any user or agency may request permanent deletion of their account and all personal data linked to it, without needing to open or reinstall the app.", "How to request: in the app (Android or iOS), go to Settings → App settings → \"Delete account\". On the web dashboard, sign in and go to Settings → \"Delete account\". Or open the public \"Delete account\" page with the button below, which shows the steps and what is deleted and kept.", "Or email " + CONTACT + " from the address on your account with the subject \"Account Deletion Request - Wehdat Hub\", and include your full name, the registered phone number and the agency name (if applicable).", "Timing: when you delete from the app or the website, your account is closed at once and you are signed out on every device. We delete the account data and device tokens within 30 days, and the screen confirms your request. If you work on your own, all your data is deleted with it in the same period. If you own an agency with a team, you confirm with a code we send you, with no call needed, and we then delete all the agency's data within 30 days. Deleted data leaves our backups within our regular backup retention cycle.", "Agency content: units and client lists owned by the Agency stay under the Agency owner's control, and are removed only if the Agency owner asks for the whole organisation to be deleted."]
     },
     {
       h: ["١٠. حقوقك", "10. Your Rights"],
@@ -209,8 +209,8 @@ const PRIVACY = {
     },
     {
       h: ["١٢. الإحصاءات المجمّعة", "12. Aggregated Statistics"],
-      ar: ["نُنشئ إحصاءات مجمّعة ومجهولة من نشاط المنصة (أعداد وأسعار الوحدات، وعمليات البحث، وأعداد العملاء والصفقات) من غير أي بيانات شخصية ومن غير هوية الشركة، ولا نعرض أي رقم إلا إذا كان وراءه عدد كافٍ من الشركات والسجلات. لا نحفظ في هذه الإحصاءات الأسماء ولا أرقام الهواتف ولا نصوص البحث ولا الملاحظات.", "نستخدمها لتحسين الخدمة ولتقديم تقارير السوق. بيانات كل شركة تبقى خاصة بها، ولا نبيع بيانات شخصية. للاستفسار عن ذلك: " + CONTACT + "."],
-      en: ["We create anonymised aggregate statistics from activity in the Platform (numbers and prices of units, searches, and counts of leads and deals) with no personal data and no agency identity, and we show a figure only when enough agencies and records stand behind it. These statistics never hold names, phone numbers, search text or notes.", "We use them to improve the service and to offer market reports. Each agency's own data stays private to it, and we do not sell personal data. Questions about this: " + CONTACT + "."]
+      ar: ["نُنشئ إحصاءات مجمّعة ومجهولة من نشاط المنصة (أعداد وأسعار الوحدات، وعمليات البحث، وأعداد العملاء والصفقات) من غير أي بيانات شخصية ومن غير هوية الشركة أو البروكر، ولا نعرض أي رقم إلا إذا كان وراءه عدد كافٍ من الشركات والسجلات. لا نحفظ في هذه الإحصاءات الأسماء ولا أرقام الهواتف ولا نصوص البحث ولا الملاحظات.", "نستخدمها لتحسين الخدمة ولتقديم تقارير السوق. بيانات كل حساب تبقى خاصة به، ولا نبيع بيانات شخصية. للاستفسار عن ذلك: " + CONTACT + "."],
+      en: ["We create anonymised aggregate statistics from activity in the Platform (numbers and prices of units, searches, and counts of leads and deals) with no personal data and no agency or broker identity, and we show a figure only when enough agencies and records stand behind it. These statistics never hold names, phone numbers, search text or notes.", "We use them to improve the service and to offer market reports. Each workspace's own data stays private to it, and we do not sell personal data. Questions about this: " + CONTACT + "."]
     },
     {
       h: ["١٣. التعديلات", "13. Changes"],
@@ -220,9 +220,14 @@ const PRIVACY = {
   ]
 };
 
+const OPERATOR_NOTE = [
+  "الجهة المشغّلة: يُدار «وحدات هب» حاليًا بواسطة مؤسسه بصفته الشخصية من جمهورية مصر العربية، وسيتم تحديث هذه الصفحة وإخطار أصحاب الحسابات فور تأسيس الشركة رسميًا.",
+  "Operator: Wehdat Hub is currently run by its founder as an individual from the Arab Republic of Egypt. We will update this page and notify account holders once a company is formally established."
+];
+
 const DELETE_SUBJECT = { ar: "طلب حذف الحساب - وحدات هب", en: "Account Deletion Request - Wehdat Hub" };
 
-function pageBody(doc, lang, other, { fromApp = false } = {}) {
+function pageBody(doc, lang, other, { fromApp = false, assets } = {}) {
   const base = doc.path;
   const appQ = fromApp ? "&app=1" : "";
   const sections = doc.sections.map(
@@ -232,13 +237,27 @@ function pageBody(doc, lang, other, { fromApp = false } = {}) {
         : ""
     }</section>`
   );
-  return html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="${base}?lang=${other}${appQ}" data-lang-switch hreflang="${other}">${other === "en" ? "English" : "العربية"}</a>${fromApp ? "" : Kit.button({ href: "/app/", label: T(lang, ["دخول", "Sign in"]), size: "sm" })}</nav>
+  return html`<nav class="top lp-top"><span class="brand"><img class="mark" src="${assets(BRAND.logo)}" alt="" width="24" height="24">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="${base}?lang=${other}${appQ}" data-lang-switch hreflang="${other}">${other === "en" ? "English" : "العربية"}</a>${fromApp ? "" : Kit.button({ href: "/app/", label: T(lang, ["دخول", "Sign in"]), size: "sm" })}</nav>
 <article class="ui-card stack privacy reading-page">
   ${Kit.pageHeading({ title: T(lang, doc.title) })}
   <p class="muted">${T(lang, doc.updated)}</p>
   ${sections}
+  <p class="muted">${T(lang, OPERATOR_NOTE)}</p>
 </article>
-<footer class="lp-foot"><span>${BRAND.name}</span>${fromApp ? "" : html`<a href="/?lang=${lang}">${T(lang, ["الرئيسية", "Home"])}</a>`}<a href="/privacy?lang=${lang}${appQ}">${T(lang, ["الخصوصية", "Privacy"])}</a><a href="/terms?lang=${lang}${appQ}">${T(lang, ["الشروط", "Terms"])}</a><a href="mailto:${CONTACT}">${CONTACT}</a></footer>`;
+<footer class="lp-foot">
+  <div class="lp-foot-brand">
+    <span class="brand"><img class="mark" src="${assets(BRAND.logo)}" alt="" width="20" height="20">${lang === "en" ? BRAND.name : "وحدات هب"}</span>
+    <a href="mailto:${CONTACT}">${CONTACT}</a>
+  </div>
+  <nav class="lp-foot-links" aria-label="${T(lang, ["روابط الصفحة", "Footer links"])}">
+    ${fromApp ? "" : html`<a href="/?lang=${lang}">${T(lang, ["الرئيسية", "Home"])}</a>`}
+    <a href="/privacy?lang=${lang}${appQ}">${T(lang, ["سياسة الخصوصية", "Privacy Policy"])}</a>
+    <a href="/terms?lang=${lang}${appQ}">${T(lang, ["شروط الخدمة", "Terms of Service"])}</a>
+  </nav>
+  <nav class="lp-foot-social" aria-label="${T(lang, ["تابعنا", "Follow us"])}">
+    ${BRAND.social.map((s) => html`<a href="${s.url}" target="_blank" rel="noopener noreferrer">${s.name}</a>`)}
+  </nav>
+</footer>`;
 }
 
 /** Description, canonical address and both languages for a public page in search results. */
@@ -270,8 +289,9 @@ function mountLegal(app, { assets }) {
             robots: "index, follow",
             scripts: false,
             manifest: false,
+            theme: true,
             head: html`${searchHead(doc.path, lang, T(lang, doc.description))}<script defer src="${assets.url("landing/tags.js")}"></script>`,
-            body: pageBody(doc, lang, other, { fromApp })
+            body: pageBody(doc, lang, other, { fromApp, assets: assets.url })
           })
         );
     return res.status(200).type("html").send(fromApp ? AppBare.bare(out) : out);
@@ -280,4 +300,4 @@ function mountLegal(app, { assets }) {
   app.get("/terms", publicSecurityHeaders, serve(TERMS));
 }
 
-module.exports = { mountLegal, searchHead, PRIVACY, TERMS, CONTACT };
+module.exports = { mountLegal, searchHead, PRIVACY, TERMS, OPERATOR_NOTE, CONTACT };

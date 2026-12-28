@@ -786,7 +786,15 @@ fieldset.plancard .period input { position: static; opacity: 1; inset: auto; mar
 
 /* Landing trial request card */
 
-.lp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 4px 32px; margin-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-body-sm); }
+.lp-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 20px 32px; max-inline-size: 76ch; margin: 20px auto 0; padding: 24px 4px 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-body-sm); }
+.lp-foot-brand { display: grid; gap: 8px; }
+.lp-foot-brand .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); }
+.lp-foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.lp-foot a { color: var(--brand); text-decoration: none; font-weight: 500; }
+.lp-foot a:hover { text-decoration: underline; }
+.lp-foot-social { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; inline-size: 100%; padding-top: 12px; border-top: 1px solid var(--line); }
+.lp-foot-social a { color: var(--muted); font-weight: 500; }
+.lp-foot-social a:hover { color: var(--brand); }
 
 /* Sign in and sign up */
 .auth { max-width: 460px; margin: 24px auto; padding: 28px 24px; border-radius: 22px; }

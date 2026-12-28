@@ -3,7 +3,7 @@
 // and Privacy 9 names every way to delete an account.
 "use strict";
 
-const { PRIVACY, TERMS } = require("../../web/routes/legal");
+const { PRIVACY, TERMS, OPERATOR_NOTE } = require("../../web/routes/legal");
 
 const text = (doc, lang) => doc.sections.map((s) => s[lang].join(" ")).join(" ");
 
@@ -13,10 +13,8 @@ describe("legal pages", () => {
   });
 
   test("both pages say no company is formed yet, in both languages", () => {
-    for (const doc of [PRIVACY, TERMS]) {
-      expect(text(doc, "en")).toMatch(/No company has been formed yet/);
-      expect(text(doc, "ar")).toMatch(/لم تُؤسَّس شركة بعد/);
-    }
+    expect(OPERATOR_NOTE[1]).toMatch(/run by its founder as an individual.*once a company is formally established/i);
+    expect(OPERATOR_NOTE[0]).toMatch(/مؤسسه بصفته الشخصية.*فور تأسيس الشركة رسميًا/);
   });
 
   test("Egyptian law governs and Privacy has generic Law 151/2020 cross-border transfer wording without vendor leaks", () => {
