@@ -2,6 +2,7 @@
 "use strict";
 
 const Seg = require("../../domain/segments");
+const Stages = require("../../domain/leadStages");
 const Workspace = require("../../lib/workspace");
 const PlanGuard = require("../../lib/planGuard");
 
@@ -116,5 +117,22 @@ describe("workspace.stateOf memo", () => {
   test("no agency id is a lone solo workspace", async () => {
     expect(await Workspace.stateOf(pool, null)).toMatchObject({ tier: "solo", mode: "solo" });
     expect(calls).toBe(0);
+  });
+});
+
+describe("visibleStages", () => {
+  test("solo shows 6 stages by default, adds junk when requested or current, preserves unexpected currentStage", () => {
+    const solo = { tier: "solo", members: 1 };
+    expect(Stages.visibleStages(solo)).toEqual(["new", "contacted", "viewing", "negotiation", "won", "lost"]);
+    expect(Stages.visibleStages(solo, { includeJunk: true })).toEqual(["new", "contacted", "viewing", "negotiation", "won", "lost", "junk"]);
+    expect(Stages.visibleStages(solo, { currentStage: "junk" })).toEqual(["new", "contacted", "viewing", "negotiation", "won", "lost", "junk"]);
+    expect(Stages.visibleStages(solo, { currentStage: "reservation" })).toEqual(["new", "contacted", "viewing", "negotiation", "won", "lost", "reservation"]);
+    expect(Stages.visibleStages(solo, { includeJunk: true, currentStage: "junk" })).toEqual(["new", "contacted", "viewing", "negotiation", "won", "lost", "junk"]);
+  });
+  test("team, agency, or missing workspace shows all 10 stages", () => {
+    expect(Stages.visibleStages({ tier: "team", members: 3 })).toEqual(Stages.STAGES);
+    expect(Stages.visibleStages({ tier: "team", members: 1 })).toEqual(Stages.STAGES);
+    expect(Stages.visibleStages({ tier: "agency", members: 20 })).toEqual(Stages.STAGES);
+    expect(Stages.visibleStages(null)).toEqual(Stages.STAGES);
   });
 });

@@ -335,8 +335,11 @@ ${n || hasMore ? html`<nav class="row between">${n ? html`<a href="${queuePath}$
     const { broker } = req.session;
     const manager = isManager(broker);
     const brokerId = manager && req.query.broker ? (req.query.broker === "me" && isAgencyOwner(broker) ? broker.id : String(req.query.broker)) : null;
-    const open = Stages.STAGES.filter((s) => !Stages.isClosed(s));
-    const cols = await Promise.all(Stages.STAGES.map(async (s) => [s, await Leads.listLeads(pool, broker, { stage: s, brokerId, limit: Stages.isClosed(s) ? 10 : 40, offset: 0 })]));
+    const boardStages = Stages.visibleStages(broker.workspace, { includeJunk: true });
+    const fetchedCols = await Promise.all(boardStages.map(async (s) => [s, await Leads.listLeads(pool, broker, { stage: s, brokerId, limit: Stages.isClosed(s) ? 10 : 40, offset: 0 })]));
+    const fullStages = !broker.workspace || require("../../domain/segments").allows(broker.workspace, "fullLeadStages");
+    const cols = fullStages ? fetchedCols : fetchedCols.filter(([s, r]) => s !== "junk" || r.rows.length > 0);
+    const open = cols.map(([s]) => s).filter((s) => !Stages.isClosed(s));
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const moved = /^L-\d{4,6}$/.test(String(req.query.moved || "")) ? req.query.moved : null;
     const stageText = (stage) => Stages.stageLabel(stage, lang);
@@ -507,6 +510,7 @@ ${rows.length
     if (!(await ReadCaps.allowListRows(res, pool, broker, "leads", rows.length, lang, rows.map((r) => r.id)))) return;
     const portalHtml = tab === "portal" ? await Portal.panel(pool, broker, lang, { notice: Portal.noticeFor(lang, req.query) }) : "";
     const pipe = manager ? await Leads.pipeline(pool, broker) : null;
+    const visibleStages = Stages.visibleStages(broker.workspace, { includeJunk: (pipe?.stages?.junk || 0) > 0 || tab === "junk" });
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
     const lateByBroker = new Map(tab === "overdue" && pipe ? pipe.overdue.map(o => [o.broker_id, o.n]) : []);
     const lateCount = id => lateByBroker.has(id) ? " · " + lateByBroker.get(id) + L(lang, " متأخر", " late") : "";
@@ -591,7 +595,7 @@ ${tab === "portal" ? "" : html`<form method="get" action="/app/leads" class="wor
   </div>
   <div class="row sheet-actions">${Kit.button({ label: L(lang, "تطبيق", "Apply") })}${Kit.button({ href: "/app/leads", label: L(lang, "مسح", "Clear"), variant: "quiet" })}</div>` })}
 </form>`}
-${tab === "portal" ? "" : html`<ul class="chipbar ui-filter-links"${pipe ? html` id="pipeline"` : ""} aria-label="${L(lang, "المراحل", "Stages")}">${(HOME_TABS.includes(tab) ? [...HOME_TABS, ...TABS] : TABS).filter((t) => t !== "private" && t !== "portal" && !(counters && ["due_today", "overdue", "no_answer"].includes(t))).map((t) => html`<li${Stages.STAGES.includes(t) ? html` data-stage="${t}"` : ""}><a href="${qs({ tab: t, page: "" })}"${t === tab ? html` aria-current="page"` : ""}>${Stages.TAB_ICONS[t] ? `${Stages.TAB_ICONS[t]} ` : ""}${tabLabel(t)}${pipe && Stages.STAGES.includes(t) ? html` <b>${pipe.stages[t]}</b>` : ""}</a></li>`)}</ul>`}
+${tab === "portal" ? "" : html`<ul class="chipbar ui-filter-links"${pipe ? html` id="pipeline"` : ""} aria-label="${L(lang, "المراحل", "Stages")}">${(HOME_TABS.includes(tab) ? [...HOME_TABS, ...TABS] : TABS).filter((t) => t !== "private" && t !== "portal" && !(counters && ["due_today", "overdue", "no_answer"].includes(t)) && !(Stages.STAGES.includes(t) && !visibleStages.includes(t))).map((t) => html`<li${Stages.STAGES.includes(t) ? html` data-stage="${t}"` : ""}><a href="${qs({ tab: t, page: "" })}"${t === tab ? html` aria-current="page"` : ""}>${Stages.TAB_ICONS[t] ? `${Stages.TAB_ICONS[t]} ` : ""}${tabLabel(t)}${pipe && Stages.STAGES.includes(t) ? html` <b>${pipe.stages[t]}</b>` : ""}</a></li>`)}</ul>`}
 
 ${tab === "portal" ? portalHtml : rows.length
   ? html`<nav class="ui-seg" aria-label="${L(lang, "طريقة العرض", "View")}"><a href="${qs({ view: "", page: "" })}"${table ? "" : html` aria-current="page"`}>${L(lang, "كروت", "Cards")}</a><a href="${qs({ view: "table", page: "" })}"${table ? html` aria-current="page"` : ""}>${L(lang, "جدول", "Table")}</a></nav>
@@ -861,16 +865,20 @@ ${canAct && req.query.suggest === "negotiation" ? Kit.notice({ tone: "info", dat
 ${!canAct ? "" : html`<details class="ui-card stage-line" id="stage"${liveDeal || req.query.suggest === "negotiation" ? html` open` : ""}><summary><span>${L(lang, "المرحلة", "Stage")}: <strong>${Stages.stageLabel(lead.stage, lang)}</strong></span></summary>
   <form method="post" action="${path}/stage" id="change-stage">${hidden}</form>
   <div class="stage-choices" role="group" aria-label="${L(lang, "المرحلة", "Stage")}">
-    ${Stages.STAGES.map(s => s === "lost"
-      ? html`<details class="stage-loss"${liveDeal ? html` open` : ""}><summary class="ui-chip stage-choice"${lead.stage === s ? html` aria-current="step"` : ""}>${Stages.stageLabel(s, lang)}</summary>
-        <form method="post" action="${path}/stage">${hidden}<input type="hidden" name="stage" value="lost">
-          <label>${L(lang, "ليه الليد ما تمّش؟", "Why lost")}<input name="lost_reason" list="lost-reason-presets" required pattern=".*\\S.*" maxlength="200" value="${(liveDeal && req.body.lost_reason) || lead.lost_reason || ""}"></label>
-          ${liveDeal ? html`<label class="check"><input type="checkbox" name="confirm_live_deal" value="1" required> ${L(lang, "أيوه، سجّلها ما تمّتش والصفقة تفضل زي ما هي", "Yes, mark it lost and keep the deal")}</label>` : ""}
-          <datalist id="lost-reason-presets">${Stages.LOST_REASONS.map(([, ar, en]) => html`<option value="${lang === "en" ? en : ar}"></option>`)}</datalist>
-          <p class="ui-form-hint">${L(lang, "لو هيأجّل الشرا بس لسه مهتم، اختار «فرصة مستقبلية» بدل «ما تمّتش».", "If they're just postponing, use 'Future opportunity' instead of 'Lost'.")}</p>
-          ${Kit.button({ label: L(lang, "تأكيد إن الديل ما تمّش", "Confirm lost") })}
-        </form></details>`
-      : Kit.chip({ text: Stages.stageLabel(s, lang), type: "submit", name: "stage", value: s, pressed: s === lead.stage, disabled: s === lead.stage, cls: "stage-choice", attrs: { form: "change-stage" } }))}
+    ${(() => {
+      const stageChoices = Stages.visibleStages(broker.workspace, { currentStage: lead.stage });
+      const showFutureHint = stageChoices.includes("future_opportunity");
+      return stageChoices.map(s => s === "lost"
+        ? html`<details class="stage-loss"${liveDeal ? html` open` : ""}><summary class="ui-chip stage-choice"${lead.stage === s ? html` aria-current="step"` : ""}>${Stages.stageLabel(s, lang)}</summary>
+          <form method="post" action="${path}/stage">${hidden}<input type="hidden" name="stage" value="lost">
+            <label>${L(lang, "ليه الليد ما تمّش؟", "Why lost")}<input name="lost_reason" list="lost-reason-presets" required pattern=".*\\S.*" maxlength="200" value="${(liveDeal && req.body.lost_reason) || lead.lost_reason || ""}"></label>
+            ${liveDeal ? html`<label class="check"><input type="checkbox" name="confirm_live_deal" value="1" required> ${L(lang, "أيوه، سجّلها ما تمّتش والصفقة تفضل زي ما هي", "Yes, mark it lost and keep the deal")}</label>` : ""}
+            <datalist id="lost-reason-presets">${Stages.LOST_REASONS.map(([, ar, en]) => html`<option value="${lang === "en" ? en : ar}"></option>`)}</datalist>
+            ${showFutureHint ? html`<p class="ui-form-hint">${L(lang, "لو هيأجّل الشرا بس لسه مهتم، اختار «فرصة مستقبلية» بدل «ما تمّتش».", "If they're just postponing, use 'Future opportunity' instead of 'Lost'.")}</p>` : ""}
+            ${Kit.button({ label: L(lang, "تأكيد إن الديل ما تمّش", "Confirm lost") })}
+          </form></details>`
+        : Kit.chip({ text: Stages.stageLabel(s, lang), type: "submit", name: "stage", value: s, pressed: s === lead.stage, disabled: s === lead.stage, cls: "stage-choice", attrs: { form: "change-stage" } }));
+    })()}
   </div>
 </details>`}
 ${canAct ? V.nextActionCard(require("../../domain/leadNextAction").forLead(lead, { viewing, showingAt, lang }), lead, lang) : ""}

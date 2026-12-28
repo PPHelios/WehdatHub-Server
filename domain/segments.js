@@ -46,7 +46,8 @@ const FEATURES = Object.freeze({
   dataEntry: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },
   sources: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },
   winLoss: { minTier: "agency", needsPeers: false, ...ALL_SURFACES },
-  privateUnits: { minTier: "team", needsPeers: false, ...ALL_SURFACES }
+  privateUnits: { minTier: "team", needsPeers: false, ...ALL_SURFACES },
+  fullLeadStages: { minTier: "team", needsPeers: false, ...ALL_SURFACES }
 });
 
 /** Does this workspace ({ tier, members }) get the feature? An unknown feature is never allowed. */

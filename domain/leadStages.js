@@ -1,7 +1,17 @@
 // domain/leadStages.js — The lead pipeline (Q4): stages, kinds, lawful bases and their rules (pure)
 "use strict";
 
+const Segments = require("./segments");
+
 const STAGES = ["new", "contacted", "interested", "viewing", "negotiation", "reservation", "won", "lost", "future_opportunity", "junk"];
+const SOLO_STAGES = ["new", "contacted", "viewing", "negotiation", "won", "lost"];
+
+function visibleStages(ws, { includeJunk = false, currentStage = null } = {}) {
+  if (!ws || Segments.allows(ws, "fullLeadStages")) return STAGES;
+  const out = includeJunk ? [...SOLO_STAGES, "junk"] : [...SOLO_STAGES];
+  if (currentStage && STAGES.includes(currentStage) && !out.includes(currentStage)) out.push(currentStage);
+  return out;
+}
 const STAGE_LABELS = {
   new: ["🆕 جديد", "🆕 New"],
   contacted: ["📞 اتكلمنا", "📞 Contacted"],
@@ -198,6 +208,8 @@ const stageAfterContact = (stage) => (stage === "new" ? "contacted" : stage);
 module.exports = {
   TAB_ICONS,
   STAGES,
+  SOLO_STAGES,
+  visibleStages,
   CLOSED,
   CLOSED_SQL,
   CALL_OUTCOMES,
