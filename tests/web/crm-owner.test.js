@@ -30,13 +30,13 @@ afterAll(async () => {
 
 const barOf = (text) => (text.match(/<nav class="tabbar[^"]*"[\s\S]*?<\/nav>/) || [""])[0];
 
-test("the CRM owner starts on their own home and has their own bar and menu", async () => {
+test("the CRM owner opens straight to the Board and has their own bar and menu", async () => {
   const crm = await signIn(h, "admin");
-  const home = await crm.agent.get("/app/?lang=en");
+  const start = await crm.agent.get("/app/?lang=en");
+  expect(start.status).toBe(302);
+  expect(start.headers.location).toBe("/app/owner/board?lang=en");
+  const home = await crm.agent.get(start.headers.location);
   expect(home.status).toBe(200);
-  expect(home.text).toMatch(/href="\/app\/owner"/);
-  expect(home.text).toMatch(/href="\/app\/owner\/board"/);
-  expect(home.text).toMatch(/Latest app alerts/);
   expect(home.text).not.toMatch(/Needs you now|Follow-ups today/);
   const bar = barOf((await crm.agent.get("/app/owner?lang=en")).text);
   expect([...bar.matchAll(/data-tab="([a-z]+)"/g)].map((m) => m[1])).toEqual(["owner", "agencies", "money", "problems", "growth", "more"]);

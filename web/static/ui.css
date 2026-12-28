@@ -33,7 +33,7 @@
 .ui-btn:not(.quiet):not(:disabled):active { box-shadow: var(--ui-btn-press); }
 .ui-btn:focus-visible, .ui-iconbtn:focus-visible, .ui-seg a:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
 .ui-iconbtn { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border-radius: 50%; border: var(--ui-hair); background: var(--card); color: var(--ink); cursor: pointer; text-decoration: none; transition: background var(--ui-d-1); }
-.ui-iconbtn:hover { background: var(--ui-fill); }
+.ui-iconbtn:hover, button.ui-iconbtn:hover:not(:disabled) { background: var(--ui-fill); color: var(--ink); filter: none; box-shadow: none; }
 
 /* ---------- Card shell + grid ---------- */
 .ui-card { background: var(--card); border: 1px solid var(--card-edge, var(--line)); border-radius: var(--ui-r-xl); padding: var(--ui-4); box-shadow: var(--ui-sh-1); min-inline-size: 0; }

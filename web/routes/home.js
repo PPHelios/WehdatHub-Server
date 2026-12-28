@@ -95,33 +95,15 @@ ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sectio
 </div>`
     });
   });
-  async function crmHome(req, res) {
-    const { broker } = req.session;
-    const en = broker.preferred_lang === "en";
-    const alerts = await require("../../lib/notifications").recentOfKind(pool, broker, "system_alert", 8);
-    const when = (d) => new Date(d).toLocaleString(en ? "en-GB" : "ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
-    return page(req, res, {
-      title: en ? "App" : "التطبيق",
-      body: html`${Kit.pageHeading({ title: en ? "Wehdat Hub app" : "تطبيق وحدات هب" })}
-<div class="tiles">
-  <a class="tile-link" href="/app/owner">${icon("chart", 28)}<span><b>${en ? "Tracking" : "المتابعة"}</b><span class="muted">${en ? "Agencies, plans, credits, payments" : "الشركات والباقات والرصيد والمدفوعات"}</span></span></a>
-  <a class="tile-link" href="/app/failures">${icon("gauge", 28)}<span><b>${en ? "Failures" : "الأخطاء"}</b><span class="muted">${en ? "Failed and refused actions, with reasons" : "العمليات اللي فشلت أو اترفضت بالسبب"}</span></span></a>
-  <a class="tile-link" href="/app/owner/board">${icon("gauge", 28)}<span><b>${en ? "Board" : "اللوحة"}</b><span class="muted">${en ? "Money, AI, performance, search, operations" : "الفلوس والذكاء الاصطناعي والأداء والبحث والتشغيل"}</span></span></a>
-</div>
-<section class="ui-card" data-app-alerts>
-  <h2>${en ? "Latest app alerts" : "آخر تنبيهات التطبيق"}</h2>
-  ${alerts.length
-    ? html`<ul class="rows">${alerts.map((a) => html`<li><a class="listrow" href="/app/notifications"><span>${a.title}</span><span class="muted" dir="ltr">${when(a.created_at)}</span></a></li>`)}</ul>`
-    : html`<p class="muted">${en ? "Nothing to report." : "مفيش حاجة تستدعي الانتباه."}</p>`}
-</section>`
-    });
-  }
   // Open pages refresh their CSRF token from here (web/static/app.js) so a form left open still saves.
   web.get("/csrf", (req, res) => res.json({ csrf: req.session.csrf }));
   web.get("/", async (req, res) => {
     const { broker, agency } = req.session;
-    // The CRM owner has no agency work to start the day with: their first page is the app's tracking and its alerts.
-    if (require("../../lib/authz").isCrmOwner(broker)) return crmHome(req, res);
+    // The CRM owner has no agency work to start the day with: open straight to the Board.
+    if (require("../../lib/authz").isCrmOwner(broker)) {
+      const lang = req.query.lang === "en" || req.query.lang === "ar" ? `?lang=${req.query.lang}` : "";
+      return res.redirect(302, `/app/owner/board${lang}`);
+    }
     const en = broker.preferred_lang === "en";
     const now = new Date();
     const work = TodayCards.priorities(pool, broker, now, req.query.scope, en, req.query.search === "1");

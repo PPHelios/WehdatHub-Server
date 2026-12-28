@@ -433,4 +433,4 @@ function withCsrf(pageHtml, csrf) {
   );
 }
 
-module.exports = { isBlankFigure, sideMenu, tabsFor, moreGroups, SafeHtml, html, raw, phoneLtr, phoneOrText, escapeHtml, jsonAttr, layout, themeToggle, brandLink, withCsrf, navFor, tabOf, HTMX_CONFIG };
+module.exports = { isBlankFigure, sideMenu, tabsFor, moreGroups, SafeHtml, html, raw, phoneLtr, phoneOrText, escapeHtml, jsonAttr, layout, themeToggle, brandLink, brandStatic, withCsrf, navFor, tabOf, HTMX_CONFIG };

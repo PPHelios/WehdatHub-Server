@@ -6,7 +6,8 @@ const Kit = require("../views/kit");
 
 const { BRAND } = require("../../domain/brand");
 const { publicSecurityHeaders } = require("../security");
-const { html, layout } = require("../html");
+const { html, layout, brandLink, brandStatic, themeToggle } = require("../html");
+const { socialIcon } = require("../icons");
 
 // DRAFT (26 Dec 2026): updated to strengthen B2B/founder protection, clarify agency-entered data boundaries,
 // add assignment/transfer wording (Terms 21) and Law 151/2020 cross-border transfer wording, and replace specific
@@ -237,7 +238,7 @@ function pageBody(doc, lang, other, { fromApp = false, assets } = {}) {
         : ""
     }</section>`
   );
-  return html`<nav class="top lp-top"><span class="brand"><img class="mark" src="${assets(BRAND.logo)}" alt="" width="24" height="24">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="${base}?lang=${other}${appQ}" data-lang-switch hreflang="${other}">${other === "en" ? "English" : "العربية"}</a>${fromApp ? "" : Kit.button({ href: "/app/", label: T(lang, ["دخول", "Sign in"]), size: "sm" })}</nav>
+  return html`<nav class="top lp-top">${fromApp ? brandStatic(lang) : brandLink(`/?lang=${lang}`, lang, { label: true })}<a class="logout" href="${base}?lang=${other}${appQ}" data-lang-switch hreflang="${other}">${other === "en" ? "English" : "العربية"}</a>${themeToggle(lang)}${fromApp ? "" : Kit.button({ href: "/app/", label: T(lang, ["دخول", "Sign in"]), size: "sm" })}</nav>
 <article class="ui-card stack privacy reading-page">
   ${Kit.pageHeading({ title: T(lang, doc.title) })}
   <p class="muted">${T(lang, doc.updated)}</p>
@@ -246,7 +247,7 @@ function pageBody(doc, lang, other, { fromApp = false, assets } = {}) {
 </article>
 <footer class="lp-foot">
   <div class="lp-foot-brand">
-    <span class="brand"><img class="mark" src="${assets(BRAND.logo)}" alt="" width="20" height="20">${lang === "en" ? BRAND.name : "وحدات هب"}</span>
+    ${fromApp ? brandStatic(lang) : brandLink(`/?lang=${lang}`, lang, { label: true })}
     <a href="mailto:${CONTACT}">${CONTACT}</a>
   </div>
   <nav class="lp-foot-links" aria-label="${T(lang, ["روابط الصفحة", "Footer links"])}">
@@ -255,7 +256,7 @@ function pageBody(doc, lang, other, { fromApp = false, assets } = {}) {
     <a href="/terms?lang=${lang}${appQ}">${T(lang, ["شروط الخدمة", "Terms of Service"])}</a>
   </nav>
   <nav class="lp-foot-social" aria-label="${T(lang, ["تابعنا", "Follow us"])}">
-    ${BRAND.social.map((s) => html`<a href="${s.url}" target="_blank" rel="noopener noreferrer">${s.name}</a>`)}
+    ${BRAND.social.map((s) => html`<a href="${s.url}" target="_blank" rel="noopener noreferrer" aria-label="${s.name}" title="${s.name}">${socialIcon(s.name, 20)}</a>`)}
   </nav>
 </footer>`;
 }

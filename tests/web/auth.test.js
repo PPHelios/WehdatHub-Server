@@ -180,6 +180,33 @@ describe("sessions and CSRF", () => {
     expect((await agent.get("/app/")).status).toBe(303);
   });
 
+  test("a broker can hold up to 3 active sessions; a 4th revokes the least recently used one without touching others", async () => {
+    const broker = h.BROKERS.broker;
+    const other = h.BROKERS.colleague;
+    const otherSession = await WebAuth.createSession(h.pool, other, { userAgent: "colleague-phone" });
+
+    const s1 = await WebAuth.createSession(h.pool, broker, { userAgent: "phone" });
+    const s2 = await WebAuth.createSession(h.pool, broker, { userAgent: "tablet" });
+    const s3 = await WebAuth.createSession(h.pool, broker, { userAgent: "laptop" });
+
+    // All 3 remain active (checked while fresh so getSession doesn't trigger a background last_seen_at update).
+    expect(await WebAuth.getSession(h.pool, s1.sid)).not.toBeNull();
+    expect(await WebAuth.getSession(h.pool, s2.sid)).not.toBeNull();
+    expect(await WebAuth.getSession(h.pool, s3.sid)).not.toBeNull();
+
+    // Order by last_seen_at so s2 is least recently used even though s1 was created first.
+    await h.query("UPDATE web_sessions SET created_at = NOW() - INTERVAL '30 minutes', last_seen_at = NOW() - INTERVAL '5 minutes' WHERE id_hash = $1", [WebAuth.sha256(s1.sid)]);
+    await h.query("UPDATE web_sessions SET created_at = NOW() - INTERVAL '20 minutes', last_seen_at = NOW() - INTERVAL '20 minutes' WHERE id_hash = $1", [WebAuth.sha256(s2.sid)]);
+    await h.query("UPDATE web_sessions SET created_at = NOW() - INTERVAL '10 minutes', last_seen_at = NOW() - INTERVAL '10 minutes' WHERE id_hash = $1", [WebAuth.sha256(s3.sid)]);
+    const s4 = await WebAuth.createSession(h.pool, broker, { userAgent: "desktop" });
+
+    expect(await WebAuth.getSession(h.pool, s2.sid)).toBeNull();
+    expect(await WebAuth.getSession(h.pool, s1.sid)).not.toBeNull();
+    expect(await WebAuth.getSession(h.pool, s3.sid)).not.toBeNull();
+    expect(await WebAuth.getSession(h.pool, s4.sid)).not.toBeNull();
+    expect(await WebAuth.getSession(h.pool, otherSession.sid)).not.toBeNull();
+  });
+
   test("after sign-in only same-site /app/ paths are followed", () => {
     expect(S.safeNext("/app/search?q=1")).toBe("/app/search?q=1");
     for (const bad of ["https://evil.example", "//evil.example", "/\\evil", "/app/logout", "/other", "javascript:alert(1)", null]) {

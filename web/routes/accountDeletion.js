@@ -115,8 +115,12 @@ function mountPublic(app, { assets }) {
     const other = lang === "en" ? "ar" : "en";
     const done = req.query.done === "account";
     const title = L(lang, "حذف الحساب", "Delete your account");
-    res.set("Cache-Control", done ? "no-store" : "public, max-age=3600");
-    const body = html`<nav class="top lp-top"><span class="brand">${lang === "en" ? BRAND.name : "وحدات هب"}</span><a class="logout" href="/delete-account?lang=${other}" hreflang="${other}">${other === "en" ? "English" : "العربية"}</a></nav>
+    const fromApp = AppBare.fromApp(req);
+    const appQ = fromApp ? "&app=1" : "";
+    res.set("Cache-Control", done || fromApp ? "private, no-store" : "public, max-age=3600");
+    if (!done && !fromApp) res.vary("Referer");
+    const { brandLink, brandStatic, themeToggle } = require("../html");
+    const body = html`<nav class="top lp-top">${fromApp ? brandStatic(lang) : brandLink(`/?lang=${lang}`, lang, { label: true })}<a class="logout" href="/delete-account?lang=${other}${appQ}" data-lang-switch hreflang="${other}">${other === "en" ? "English" : "العربية"}</a>${themeToggle(lang)}</nav>
 <article class="ui-card stack privacy reading-page" data-delete-account-page>
   ${Kit.pageHeading({ title: `${title} · ${BRAND.name}` })}
   ${done ? Kit.notice({ tone: "ok", text: L(lang, "حسابك اتقفل ووصلنا طلب الحذف. هنمسح بياناتك خلال ٣٠ يوم .", "Your account is closed and we received your deletion request. We will delete your data within 30 days.") }) : ""}
@@ -137,12 +141,12 @@ function mountPublic(app, { assets }) {
     <li>${L(lang, "نسخ الباك أب بتتمسح لوحدها خلال ٣٠ يوم.", "Backup copies expire on their own within 30 days.")}</li>
     <li>${L(lang, "إحصاءات مجمّعة من غير أي اسم أو رقم.", "Aggregate statistics with no name or number in them.")}</li>
   </ul>
-  <p><a href="/privacy?lang=${lang}">${L(lang, "سياسة الخصوصية", "Privacy Policy")}</a></p>
+  <p><a href="/privacy?lang=${lang}${appQ}">${L(lang, "سياسة الخصوصية", "Privacy Policy")}</a></p>
 </article>`;
     return res
       .status(200)
       .type("html")
-      .send(((out) => (AppBare.fromApp(req) ? AppBare.bare(out) : out))(String(layout({ assets: assets.url, lang, title, robots: "index, follow", scripts: false, manifest: false, head: searchHead("/delete-account", lang, L(lang, "إزاي تطلب حذف حسابك وبياناتك من وحدات هب، وإيه اللي بيتمسح.", "How to delete your Wehdat Hub account and data, and what is removed.")), body }))));
+      .send(((out) => (fromApp ? AppBare.bare(out) : out))(String(layout({ assets: assets.url, lang, title, robots: "index, follow", scripts: false, manifest: false, theme: true, head: searchHead("/delete-account", lang, L(lang, "إزاي تطلب حذف حسابك وبياناتك من وحدات هب، وإيه اللي بيتمسح.", "How to delete your Wehdat Hub account and data, and what is removed.")), body }))));
   });
 }
 
