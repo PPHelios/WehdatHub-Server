@@ -135,13 +135,13 @@ function creditRingSvg({ personal, agency, split, lang }) {
       <circle class="cr-track" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${halfLen.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-aStart).toFixed(2)}"/>
       <circle class="cr-halo is-${pLvl}" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${pFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-pStart).toFixed(2)}"/>
       <circle class="cr-halo is-${aLvl}" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${aFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-aFrom).toFixed(2)}"/>
-      <circle class="cr-arc is-${pLvl}" cx="${c}" cy="${c}" r="${r}" style="--cr-to:${pFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dasharray="${pFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-pStart).toFixed(2)}"/>
-      <circle class="cr-arc is-${aLvl}" cx="${c}" cy="${c}" r="${r}" style="--cr-to:${aFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dasharray="${aFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-aFrom).toFixed(2)}"/>
+      <circle class="cr-arc is-${pLvl}" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${pFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-pStart).toFixed(2)}"/>
+      <circle class="cr-arc is-${aLvl}" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${aFill.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-aFrom).toFixed(2)}"/>
       <circle class="cr-hi" cx="${c}" cy="${c}" r="${r - 1.1}" stroke-dasharray="${Math.max(0, pFill * 0.92).toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-(pStart + 1.5)).toFixed(2)}"/>`
     : `<g transform="rotate(180 ${c} ${c})">
       <circle class="cr-track" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${trkDash}"/>
       <circle class="cr-halo is-${pLvl}" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${pDash}"/>
-      <circle class="cr-arc is-${pLvl}" cx="${c}" cy="${c}" r="${r}" style="--cr-to:${pDash}" stroke-dasharray="${pDash}"/>
+      <circle class="cr-arc is-${pLvl}" cx="${c}" cy="${c}" r="${r}" stroke-dasharray="${pDash}"/>
       <circle class="cr-hi" cx="${c}" cy="${c}" r="${r - 1.1}" stroke-dasharray="${closed ? (circ + 0.5).toFixed(2) : Math.max(0, pFill - 3).toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${closed ? "0" : "-1.5"}"/>
     </g>`;
   return html`<span class="wh-credit-ring" data-credit-ring role="img" aria-label="${label}"><svg viewBox="0 0 ${size} ${size}" aria-hidden="true">

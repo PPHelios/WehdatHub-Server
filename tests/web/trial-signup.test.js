@@ -74,7 +74,7 @@ test("happy path: app sign-up -> Telegram link -> own contact -> approved trial 
 
   const out = await h.tg(8801, contact("+201055556666", 8801));
   expect(texts(out)).toMatch(/\/app\/login\/confirm\?t=/);
-  expect(out.find((entry) => entry.text?.includes("/app/billing"))?.text).toMatch(/Best price directly on web/);
+  expect(out.find((entry) => entry.text?.includes("/app/billing"))?.text).toMatch(/subscribing directly on our website costs less/);
   expect(texts(ask)).not.toContain("/app/billing");
   const [a] = await h.query("SELECT id, plan, approval, pilot, trial_ends_at, paid_until FROM agencies WHERE name = 'Delta Homes'");
   expect(a).toMatchObject({ plan: "trial", approval: "approved", pilot: false, paid_until: null });
@@ -441,7 +441,7 @@ describe("agency API whitelist", () => {
       for (const bad of FORBIDDEN) expect([bad, keys.has(bad)]).toEqual([bad, false]);
       expect(body.allowance).not.toHaveProperty("agency");
       expect(body.allowance.seats).toEqual({ used: expect.any(Number), limit: 7 }); // Team 5 + 2 extra
-      expect(Object.keys(body.allowance).sort()).toEqual(["credits", "ladder", "plan", "seats", "source", "units", "until"]);
+      expect(Object.keys(body.allowance).sort()).toEqual(["credits", "ladder", "plan", "seats", "source", "store", "units", "until"]);
     }
     expect(plan.body.payments[0].reference).toBe("WH-TEST-1");
     expect(plan.body.payments[0]).not.toHaveProperty("detail");
