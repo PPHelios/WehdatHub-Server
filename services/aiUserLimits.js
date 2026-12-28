@@ -73,11 +73,13 @@ async function people(db, agencyId, { now = new Date() } = {}) {
   return out;
 }
 
-/** What a screen needs about this person: their own standing, whether they may edit, and (managers) everyone. */
+/** What a screen needs about this person: their own standing, whether they may edit, and (managers, non-solo) everyone. */
 async function overview(db, broker, { now = new Date() } = {}) {
-  const [set, me, canEdit] = await Promise.all([settingsOf(db, broker.agency_id), standing(db, broker.agency_id, broker.id, { now }), mayEdit(db, broker)]);
+  const ws = broker?.workspace ?? (broker?.agency_id ? await require("../lib/workspace").stateOf(db, broker.agency_id, broker) : null);
+  const solo = ws?.mode === "solo" || ws?.solo === true;
+  const [set, me, canEdit] = await Promise.all([settingsOf(db, broker.agency_id), standing(db, broker.agency_id, broker.id, { now }), solo ? false : mayEdit(db, broker)]);
   const out = { mode: set.mode, defaultCredits: set.defaultCredits, managerCanEdit: set.managerCanEdit, canEdit, mine: { allowance: me.allowance, used: me.used, remaining: me.remaining } };
-  if (isManagerRole(broker)) out.people = await people(db, broker.agency_id, { now });
+  if (isManagerRole(broker) && !solo) out.people = await people(db, broker.agency_id, { now });
   return out;
 }
 

@@ -114,13 +114,15 @@ async function crossSheetContext(db, agencyId, sheetId, phones) {
 async function nextRow(pool, actor, sheetId, { now = new Date(), countOnly = false } = {}) {
   const empty = { row: null, assigned: 0, worked: 0, due: 0, scheduled: 0, dropped: 0 };
   if (sheetId !== null && !UUID_RE.test(String(sheetId || ""))) return empty;
+  const solo = actor.workspace?.mode === "solo";
   const { rows: [queue] } = await pool.query(
     `WITH assigned AS (
        SELECT r.id, r.sheet_id, r.status, r.callback_at, r.last_called_at, r.row_num, r.no_answer_count,
               r.phone_e164, r.phone2_e164, ${callSlotSql("r")} AS slot
          FROM cold_call_rows r
          JOIN cold_call_sheets s ON s.agency_id = r.agency_id AND s.id = r.sheet_id AND s.status = 'active'
-        WHERE r.agency_id = $1 AND ($2::uuid IS NULL OR r.sheet_id = $2) AND r.assigned_broker_id = $3
+        WHERE r.agency_id = $1 AND ($2::uuid IS NULL OR r.sheet_id = $2)
+          AND (r.assigned_broker_id = $3 OR ($6::boolean AND r.assigned_broker_id IS NULL))
      ), eligible AS (
        SELECT a.* FROM assigned a
         WHERE a.slot IS NOT NULL AND (
@@ -133,7 +135,7 @@ async function nextRow(pool, actor, sheetId, { now = new Date(), countOnly = fal
                 SELECT 1 FROM cold_call_rows o
                   JOIN cold_call_sheets os ON os.agency_id = o.agency_id AND os.id = o.sheet_id AND os.status = 'active'
                  WHERE o.agency_id = $1 AND o.id <> a.id AND o.status = 'call_back'
-                   AND o.assigned_broker_id IS NOT NULL
+                   AND (o.assigned_broker_id IS NOT NULL OR $6::boolean)
                    AND (o.phone_e164 IN (a.phone_e164, a.phone2_e164) OR o.phone2_e164 IN (a.phone_e164, a.phone2_e164))))
         )
      )
@@ -156,12 +158,12 @@ async function nextRow(pool, actor, sheetId, { now = new Date(), countOnly = fal
                  OR (status IN ('unworked', 'no_answer', 'call_back') AND slot IS NULL)
                  OR (status = 'no_answer' AND no_answer_count >= $5)) AS dropped,
             (SELECT id FROM next) AS id, (SELECT sheet_id FROM next) AS sheet_id`,
-    [actor.agency_id, sheetId, actor.id, now.toISOString(), MAX_NO_ANSWER]
+    [actor.agency_id, sheetId, actor.id, now.toISOString(), MAX_NO_ANSWER, solo]
   );
   const { id, sheet_id: nextSheetId, ...counts } = queue;
   if (countOnly) return { ...counts, row: null, nextSheetId };
   const row = id ? await getRow(pool, actor, id) : null;
-  return { ...counts, row: row?.assigned_broker_id === actor.id ? row : null };
+  return { ...counts, row: row && (row.assigned_broker_id === actor.id || (solo && row.assigned_broker_id == null)) ? row : null };
 }
 
 async function getRow(pool, actor, rowId) {

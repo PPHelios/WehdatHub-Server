@@ -233,7 +233,7 @@ function buildMarquee(){
 let period=1;
 /* Plan data: window.WH_PLANS if present, else the fallback below (mirrors WehdatHub-Server/domain/plans.js). */
 const FALLBACK={
- plans:[{id:'solo',name:['سولو','Solo'],seats:1,units:1000,credits:400,prices:{1:199}},
+ plans:[{id:'solo',name:['فريلانسر','Freelancer'],seats:1,units:1000,credits:400,prices:{1:199}},
   {id:'team',name:['فريق','Team'],seats:5,units:5000,credits:2000,prices:{1:599}},
   {id:'office',name:['مكتب','Office'],seats:15,units:'unlimited',credits:6000,prices:{1:1790,6:9666,12:17900}},
   {id:'agency',name:['شركة','Agency'],seats:25,units:'unlimited',credits:10000,prices:{6:16146,12:29900}}],

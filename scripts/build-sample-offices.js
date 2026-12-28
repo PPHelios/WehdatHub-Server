@@ -85,6 +85,7 @@ function unitText(u, lang) {
   };
 }
 const DISTRICT_AR = { "New Cairo": "التجمع", "Sheikh Zayed": "الشيخ زايد", "6th of October": "أكتوبر", "New Capital": "العاصمة الإدارية", "North Coast": "الساحل الشمالي", "Nasr City": "مدينة نصر" };
+const DISTRICT_EN = { "القاهرة الجديدة": "New Cairo", ...Object.fromEntries(Object.entries(DISTRICT_AR).map(([en, ar]) => [ar, en])) };
 
 /* ---------- the smaller cut of the large set ---------- */
 
@@ -105,6 +106,12 @@ function cut({ key, kind, lang }) {
   const wanted = { signed: 2, paid: solo ? 3 : 6, pending: 2, cancelled: 1 };
   const deals = g.deals.filter((d) => wanted[d.status]-- > 0);
   const units = g.units.filter((u) => deals.some((d) => d.unit === u.code));
+  // Keep 5+ active resale units in the same place(s) so "Prices per m²" is populated.
+  for (const place of solo ? ["Mivida"] : ["Mivida", "Sheikh Zayed", "Marassi"]) {
+    for (const u of g.units.filter((x) => x.st === "active" && !x.cur && x.market === "resale" && !x.rent && (x.compound || x.district) === place).slice(0, 6)) {
+      if (!units.includes(u)) units.push(u);
+    }
+  }
   for (const u of g.units.filter((x) => x.st === "active" && !x.cur)) if (units.length < size.units && !units.includes(u)) units.push(u);
   const leads = g.leads.filter((l) => deals.some((d) => d.ref === l.ref));
   for (const l of [...g.leads].sort((a, b) => a.ago - b.ago)) if (leads.length < size.leads && !leads.includes(l) && l.stage !== "junk" && (l.who || !solo)) leads.push(l);
@@ -146,6 +153,11 @@ async function dump(pool, agencyId) {
     const { rows } = await pool.query(`SELECT to_jsonb(x) AS r FROM "${t}" x WHERE ${key} = $1 ORDER BY ${t === "cold_call_rows" ? "created_at, row_num" : "ctid"}`, [agencyId]);
     if (rows.length) out[t] = { columns: list.filter((c) => !c.gen).map((c) => c.c), rows: rows.map((x) => x.r) };
   }
+  const { rows: openRows } = await pool.query(
+    `SELECT to_jsonb(o) AS r FROM share_link_opens o JOIN share_links s ON s.token_hash = o.token_hash WHERE s.agency_id = $1 ORDER BY o.opened_at, o.id`,
+    [agencyId]
+  );
+  if (openRows.length) out.share_link_opens = { columns: tables.get("share_link_opens").filter((c) => !c.gen).map((c) => c.c), rows: openRows.map((x) => x.r) };
   return out;
 }
 
@@ -187,13 +199,19 @@ async function buildOffice(o) {
     if (pair) return pair[o.lang === "ar" ? 0 : 1];
     return v.replace(UUIDS, (id) => newId.get(id) || id).replace(/(\+?20|\b0)(1[0125]\d{8})(?!\d)/g, (_, pre, digits) => pre + phone(digits));
   };
+  const linkTokens = new Map();
+  if (tables.share_links) tables.share_links.rows.forEach((r, i) => linkTokens.set(r.token_hash, sha(`sample-${o.key}-share_links-${i}-token_hash`)));
   for (const [t, x] of Object.entries(tables)) {
     x.rows = x.rows.map((r, i) => {
       const row = convert(r);
       if (typeof row.id === "number") row.id += OFFICES.indexOf(o) * 100000; // counted from 1 in each office's own database
       if (row.expires_at) row.expires_at = `${row.expires_at.slice(0, 10)}T00:00:00Z`;
-      if (t === "listings" && o.lang === "en" && row.compound_en) row.compound = row.compound_en;
-      for (const c of ["token_hash", "code_hash"]) if (row[c]) row[c] = sha(`sample-${o.key}-${t}-${i}-${c}`);
+      if (t === "listings" && o.lang === "en") {
+        if (row.compound_en) row.compound = row.compound_en;
+        if (DISTRICT_EN[row.district]) row.district = DISTRICT_EN[row.district];
+      }
+      if (t === "share_link_opens") row.token_hash = linkTokens.get(row.token_hash) || sha(`sample-${o.key}-${t}-${i}-token_hash`);
+      else for (const c of ["token_hash", "code_hash"]) if (row[c]) row[c] = sha(`sample-${o.key}-${t}-${i}-${c}`);
       return row;
     });
   }

@@ -69,7 +69,7 @@ test("GET / serves the static landing: #wh-data JSON with the live plans, no inl
   expect(res.text).toContain('hreflang="en" href="https://wehdathub.com/?lang=en"');
   const ld = JSON.parse(res.text.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   expect(ld["@type"]).toBe("SoftwareApplication");
-  expect(ld.offers.map((o) => o.name)).toEqual(["Solo", "Team", "Office", "Agency"]);
+  expect(ld.offers.map((o) => o.name)).toEqual(["Freelancer", "Team", "Office", "Agency"]);
   expect(res.text).not.toMatch(/__[A-Z]+__/);
   expect(res.text).not.toMatch(/<style\b/);
   // Only the canonical/language links and footer social links point outside; nothing loads from another site.

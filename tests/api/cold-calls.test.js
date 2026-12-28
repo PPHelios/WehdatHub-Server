@@ -585,3 +585,16 @@ test("the personal queue counts eligible rows across sheets and advances to the 
   expect(after.body.due).toBe(1);
   expect(after.body.row.sheet_id).toBe(sheets.find((id) => id !== first.body.row.sheet_id));
 });
+
+test("nextRow includes unassigned rows only in solo mode", async () => {
+  const plan = await ColdCalls.planSheet(h.pool, manager, {
+    rows: [{ rowNumber: 1, cells: { name: "Unassigned Solo Contact", phone: "01070707955" } }]
+  });
+  const { sheet } = await ColdCalls.createSheet(h.pool, manager, plan);
+  const teamQueue = await ColdCalls.nextRow(h.pool, { ...manager, workspace: { mode: "team" } }, sheet.id);
+  expect(teamQueue.due).toBe(0);
+  expect(teamQueue.row).toBeNull();
+  const soloQueue = await ColdCalls.nextRow(h.pool, { ...manager, workspace: { mode: "solo" } }, sheet.id);
+  expect(soloQueue.due).toBe(1);
+  expect(soloQueue.row).toMatchObject({ name: "Unassigned Solo Contact", assigned_broker_id: null });
+});
