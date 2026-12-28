@@ -68,7 +68,7 @@ function avatarCard(lang, url, notice) {
   const msg = { saved: ["الصورة اتحفظت.", "Photo saved."], removed: ["الصورة اتشالت.", "Photo removed."], bad: ["الصورة مش مفهومة. حمّل PNG أو JPG أو WebP أقل من 2 ميجا.", "Unreadable image. Upload a PNG, JPG or WebP under 2 MB."], failed: ["الصورة ماتحفظتش؛ جرّب تاني.", "The photo was not saved; try again."] }[notice];
   return html`<section class="ui-card stack" id="profile-photo" data-profile-photo>
   <h2>${L(lang, "صورتي", "My photo")}</h2>
-  <p class="muted">${L(lang, "بتظهر جنب اسمك.", "Shown next to your name.")}</p>
+  <p class="muted">${L(lang, "بتظهر جنب اسمك في الفريق وعلى لينكات الوحدات وعروض الدفع اللي بتبعتها لليدز.", "Shown next to your name in the team and on the unit links and payment offers you send to leads.")}</p>
   ${msg ? Kit.notice({ tone: "auto", text: L(lang, ...msg), data: { "avatar-notice": notice } }) : ""}
   <div class="avatar-form">${url ? html`<img src="${url}" alt="" data-avatar-img>` : html`<span class="avatar-empty" data-avatar-none role="img" aria-label="${L(lang, "لسه مفيش صورة.", "No photo yet.")}">${require("../icons").icon("photos", 24)}</span>`}
   <form method="post" action="/app/settings/avatar" enctype="multipart/form-data" class="ui-row avatar-upload">

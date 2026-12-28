@@ -19,6 +19,7 @@ const HREFS = {
   team_style: "/app/team#team-style",
   team_rules: "/app/team#rules",
   agency_logo: "/app/settings#brand",
+  profile_photo: "/app/settings#profile-photo",
   agency_permissions: "/app/settings#who-can",
   plan_permissions: "/app/settings#billing-permissions",
   ai_credits: "/app/usage#ai-limits",
@@ -40,6 +41,7 @@ const STEPS = {
   permissions: { label: ["راجع صلاحيات الفريق", "Review team permissions"], why: ["حدد مين يشوف بيانات المُلّاك والليدز ومين يضيف ويعدّل الوحدات.", "Choose who sees owner details and leads, and who can add or edit units."], target: "agency_permissions", seen: true },
   plan_permissions: { label: ["صلاحيات المديرين في الباقة", "Set manager plan permissions"], why: ["حدد إذا المديرين يقدروا يجددوا الباقة أو يشتروا رصيد ذكاء اصطناعي.", "Decide whether managers can renew the plan or buy AI credit bundles."], target: "plan_permissions", seen: true },
   logo: { label: ["ارفع لوجو الشركة", "Upload agency logo"], why: ["بيظهر على صفحات الوحدات والفلايرز وجداول الدفع اللي بتبعتها لليدز.", "Shown on shared unit pages, flyers and payment-schedule PDFs."], target: "agency_logo", seen: true, optional: true },
+  profile_photo: { label: ["ضيف صورتك الشخصية", "Add your profile photo"], why: ["بتظهر جنب اسمك في الفريق وعلى لينكات الوحدات وعروض الدفع اللي بتبعتها لليدز.", "Shown next to your name in the team and on the unit links and payment offers you send to leads."], target: "profile_photo", seen: true, optional: true },
   notifications: { label: ["فعّل الإشعارات على الجهاز ده", "Turn on notifications on this device"], why: ["عشان يوصلك تنبيه أول ما ينزل ليد جديد أو ييجي ميعاد متابعة.", "So you get alerted right away for new leads and due follow-ups."], target: "notifications_setup", seen: true, optional: true },
   lead_routing: { label: ["ظبّط توزيع الليدز وقاعدة الرد", "Set lead routing & response rule"], why: ["حدد هل الليدز تتوزع بالدور وإيه اللي يحصل لو بروكر اتأخر في الرد.", "Choose whether leads rotate automatically and what happens on late replies."], target: "team_rules", seen: true, optional: true },
   vip_owners: { label: ["اعرف المُلّاك الـ VIP (السريين)", "Protect VIP (private) owners"], why: ["علّم أي مالك كـ VIP من صفحة المُلّاك عشان رقمه وبياناته تفضل مخفية وتبان ليك إنت بس.", "Mark an owner as VIP on the Owners page so their phone and details stay hidden from the team and visible only to you."], target: "owners", seen: true, optional: true },
@@ -58,9 +60,9 @@ const STEPS = {
 
 const LISTS = {
   solo: ["unit", "lead", "share", "showing", "logo", "notifications"],
-  owner: ["invite", "permissions", "plan_permissions", "unit", "lead", "assign", "logo", "notifications", "lead_routing", "vip_owners", "ai_credits"],
-  manager: ["team", "assign", "late", "dashboard", "notifications"],
-  broker: ["lead_open", "call", "search", "share", "notifications"],
+  owner: ["invite", "permissions", "plan_permissions", "unit", "lead", "assign", "logo", "profile_photo", "notifications", "lead_routing", "vip_owners", "ai_credits"],
+  manager: ["team", "assign", "late", "dashboard", "profile_photo", "notifications"],
+  broker: ["lead_open", "call", "search", "share", "profile_photo", "notifications"],
   data_entry: ["unit", "photos", "details"]
 };
 

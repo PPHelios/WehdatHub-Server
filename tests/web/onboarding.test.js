@@ -36,9 +36,9 @@ test("rules: each kind of account has its own list; a step whose first step is m
   const finished = Checklist.build({ kind: "solo", done: { unit: true, lead: true, share: true, showing: true, logo: true, notifications: true }, telegram: true });
   expect(finished).toMatchObject({ done: 4, finished: true, next: "telegram" });
   const teamOwner = Checklist.build({ kind: "owner", mode: "team", done: {} }, "en");
-  expect(teamOwner.steps.map((s) => s.id)).toEqual(["invite", "team_style", "plan_permissions", "unit", "lead", "assign", "logo", "notifications", "lead_routing", "vip_owners", "ai_credits"]);
+  expect(teamOwner.steps.map((s) => s.id)).toEqual(["invite", "team_style", "plan_permissions", "unit", "lead", "assign", "logo", "profile_photo", "notifications", "lead_routing", "vip_owners", "ai_credits"]);
   const agencyOwner = Checklist.build({ kind: "owner", mode: "agency", done: {} }, "en");
-  expect(agencyOwner.steps.map((s) => s.id)).toEqual(["invite", "permissions", "plan_permissions", "unit", "lead", "assign", "logo", "notifications", "lead_routing", "vip_owners", "ai_credits"]);
+  expect(agencyOwner.steps.map((s) => s.id)).toEqual(["invite", "permissions", "plan_permissions", "unit", "lead", "assign", "logo", "profile_photo", "notifications", "lead_routing", "vip_owners", "ai_credits"]);
   for (const s of Object.values(Checklist.STEPS)) expect(Checklist.HREFS[s.target]).toBeTruthy();
 });
 
