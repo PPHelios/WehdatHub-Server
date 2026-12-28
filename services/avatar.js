@@ -16,7 +16,7 @@ async function setAvatar(pool, broker, file, via = "app") {
   } catch {
     return { error: "bad_image" };
   }
-  const path = await Supabase.uploadListingImage(broker.agency_id, `avatars/${broker.agency_id}/${broker.id}-${Date.now()}.jpg`, jpeg);
+  const path = await Supabase.uploadListingImage(broker.agency_id, `avatars/${broker.agency_id}/${broker.id}-${Date.now()}.jpg`, jpeg, undefined, { thumb: false });
   if (!path) return { error: "storage_unavailable" };
   const old = (await pool.query("SELECT avatar_path FROM brokers WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id])).rows[0]?.avatar_path;
   await pool.query("UPDATE brokers SET avatar_path = $3, avatar_updated_at = now() WHERE id = $1 AND agency_id = $2", [broker.id, broker.agency_id, path]);
