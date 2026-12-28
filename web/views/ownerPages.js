@@ -190,8 +190,28 @@ function growth(d, lang) {
   const lostHeads = [T(lang, "agency"), L(lang, "الشهر", "Month"), T(lang, "monthlyValue"), T(lang, "lastSeenHead"), T(lang, "leaveHead")];
   const drop = d.dropoff;
   const trialPlanHeads = [T(lang, "plan"), { text: L(lang, "تجارب", "Trials"), num: true }, { text: L(lang, "دفعوا", "Paid"), num: true }];
+  const st = d.signupTrack;
+  const stLabel = (id) => ({
+    signup_page_view: L(lang, "فتح صفحة التحميل", "Download page views"),
+    signup_install_click: L(lang, "ضغط زر التحميل", "Store button clicks"),
+    signup_started: L(lang, "بدء التسجيل في التطبيق", "Started sign-up in app"),
+    signup_submitted: L(lang, "إرسال بيانات التسجيل", "Sign-up submitted"),
+    signup_verified: L(lang, "تأكيد الحساب", "Sign-up verified")
+  }[id] || id);
+  const stReason = (r) => ({
+    phone_taken: L(lang, "الرقم مسجّل بالفعل", "Phone already registered"),
+    trial_used: L(lang, "التجربة مستخدمة قبل كده", "Trial already used"),
+    closed: L(lang, "التسجيل مقفول", "Sign-up closed"),
+    telegram_off: L(lang, "تيليجرام غير متاح", "Telegram unavailable"),
+    whatsapp_off: L(lang, "واتساب غير متاح", "WhatsApp unavailable"),
+    invalid_code: L(lang, "كود غير صحيح", "Invalid code"),
+    expired: L(lang, "الكود منتهي", "Code expired"),
+    too_many: L(lang, "محاولات كتير", "Too many attempts"),
+    other: L(lang, "سبب تاني", "Other")
+  }[r] || r);
   return html`${UI.card({ title: T(lang, "funnel"), id: "owner-funnel", body: UI.hbars(d.funnel.map((f) => ({ label: word(lang, "fn", f.id), value: f.n, text: num(f.n) })), { title: T(lang, "funnel"), name: "funnel", heads: [L(lang, "الخطوة", "Step"), L(lang, "شركات", "Agencies")], lang }),
     actions: Kit.button({ href: `${OwnerBar.boardLink("health", 30)}#trial-funnel`, variant: "quiet", size: "sm", label: L(lang, "تفاصيل التجارب", "Trial details") }) })}
+${st ? UI.card({ title: L(lang, "مسار التحميل والتسجيل (30 يوم)", "Download & sign-up funnel (30d)"), id: "signup-track", body: html`${st.steps.some((s) => s.n > 0) ? UI.hbars(st.steps.map((s) => ({ label: stLabel(s.id), value: s.n, text: num(s.n) })), { title: L(lang, "مسار التسجيل", "Sign-up funnel"), name: "signup-track", heads: [L(lang, "الخطوة", "Step"), L(lang, "مرات", "Count")], lang }) : none}${st.failures.length ? html`<p class="muted ui-small">${L(lang, "أسباب التوقف أو الفشل:", "Top stop / failure reasons:")}</p>${UI.kv(st.failures.map((f) => [stReason(f.reason), num(f.n)]))}` : ""}` }) : ""}
 <div class="ui-card-grid">
 ${UI.card({ title: T(lang, "staying"), sub: T(lang, "stayingHint"), id: "staying", body: d.staying.length ? UI.table({ head: stayHeads, body: d.staying.map((s) => html`<tr data-staying="${s.month}"><td class="primary">${monthText(lang, s.month)}</td><td class="num" data-label="${stayHeads[1]}">${num(s.size)}</td>${months.map(([k], i) => html`<td class="num" data-label="${stayHeads[i + 2]}">${s[k] === null ? "—" : num(s[k])}</td>`)}</tr>`) }) : none })}
 ${UI.card({ title: T(lang, "sources"), id: "sources", body: d.sources.length ? UI.table({ head: sourceHeads, body: d.sources.map((s) => html`<tr data-source="${s.id}"><td class="primary">${word(lang, "so", s.id)}</td><td class="num" data-label="${sourceHeads[1]}">${num(s.signups)}</td><td class="num" data-label="${sourceHeads[2]}">${num(s.paid)}</td></tr>`) }) : none })}
@@ -227,7 +247,14 @@ ${UI.card({ title: T(lang, "peopleTrend"), id: "people-trend", body: OwnerCharts
 ${UI.card({ title: T(lang, "slow"), id: "slow", body: d.slowScreens.length ? UI.table({ head: slowHeads, body: d.slowScreens.map((s) => html`<tr><td class="primary"><bdi dir="ltr">${s.screen || "—"} (${s.channel})</bdi></td><td class="num" data-label="${slowHeads[1]}">${seconds(s.p50)}</td><td class="num" data-label="${slowHeads[2]}">${seconds(s.p95)}</td><td class="num" data-label="${slowHeads[3]}">${num(s.n)}</td></tr>`) }) : none })}
 ${UI.card({ title: T(lang, "features"), id: "owner-actions", body: d.features.length ? UI.table({ head: featureHeads, body: d.features.map((f) => html`<tr data-action-count="${f.id}"><td class="primary">${word(lang, "act", f.id)}</td><td class="num" data-label="${featureHeads[1].text}">${num(f.people)}</td><td class="num" data-label="${featureHeads[2].text}">${num(f.uses)}</td></tr>`) }) : none })}
 ${UI.card({ title: T(lang, "appVersions"), id: "versions", body: d.versions.length ? UI.table({ head: versionHeads, body: d.versions.map((v) => html`<tr><td class="primary">${v.platform}</td><td data-label="${versionHeads[1]}"><bdi dir="ltr">${v.version}</bdi></td><td class="num" data-label="${versionHeads[2]}">${num(v.people)}</td></tr>`) }) : none })}
-</div>`;
+</div>
+${d.guide ? UI.card({ title: L(lang, "استخدام الدليل (30 يوم)", "Guide usage (30d)"), id: "guide-usage", body: html`${UI.kv([
+  [L(lang, "إجمالي الفتح", "Total views"), num(d.guide.total)],
+  [L(lang, "مستخدمين مسجلين", "Signed-in views"), num(d.guide.signedInViews)],
+  [L(lang, "زوار قبل الدخول", "Guest views"), num(d.guide.guests)]
+])}
+${d.guide.top.length ? UI.table({ head: [L(lang, "القسم", "Topic"), { text: L(lang, "مشاهدات", "Views"), num: true }, { text: L(lang, "مستخدمين", "Users"), num: true }], body: d.guide.top.map((g) => html`<tr data-guide-part="${g.part}"><td class="primary">${L(lang, g.label[0], g.label[1])}</td><td class="num" data-label="${L(lang, "مشاهدات", "Views")}">${num(g.views)}</td><td class="num" data-label="${L(lang, "مستخدمين", "Users")}">${num(g.users)}</td></tr>`) }) : none}
+${d.guide.unused.length ? html`<p class="muted ui-small">${L(lang, `أقسام محدش فتحها (${num(d.guide.unused.length)}): `, `Unused topics (${num(d.guide.unused.length)}): `)}${d.guide.unused.map((u) => L(lang, u.label[0], u.label[1])).join(L(lang, "، ", ", "))}</p>` : ""}` }) : ""}`;
 }
 
 // More

@@ -251,6 +251,17 @@ function register(web, { page, assets, pool }) {
     const title = p ? (req.lang === "en" ? p.title_en : p.title_ar)
       : slug ? T(req.lang, ["الاشتراك والرصيد", "Subscription & credits"]) : T(req.lang, ["دليل سريع", "Quick guide"]);
     const who = await reader(pool, req);
+    const part = slug || (activeTab === 5 ? "questions" : activeTab === 0 ? "bot" : "start");
+    res.on("finish", () => {
+      if (res.statusCode < 400 && !who?.view_of && !who?.test_real) {
+        require("../../lib/usageLog").recordQuiet(pool, {
+          agencyId: who?.agency_id || null,
+          brokerId: who?.id || null,
+          channel: fromApp ? "app" : "web",
+          events: [{ event: "guide_view", ok: true, ms: null, meta: { part, role: who?.role || "guest" } }]
+        });
+      }
+    });
     const trials = slug === "subscription" ? await openTrials(pool) : [];
     // The photo sort text shows only while the switch is on: the platform's, and the reader's agency's when signed in.
     const PhotoSort = require("../../services/photoSort");

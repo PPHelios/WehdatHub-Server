@@ -77,6 +77,22 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     return res.json({ ...settings, waAvailable, tgAvailable: telegram });
   });
 
+  // Lightweight pre-login beacon when a user taps "Start free trial" in the app; never blocks the UI.
+  const startCap = new Map();
+  api.post("/auth/signup/start", (req, res) => {
+    const UsageLog = require("../lib/usageLog");
+    if (UsageLog.allowBeacon(startCap, req.ip)) {
+      const appPlatform = String(req.get("X-App-Platform") || "").slice(0, 16);
+      UsageLog.recordQuiet(pool, {
+        agencyId: null,
+        brokerId: null,
+        channel: "app",
+        events: [{ event: "signup_started", ok: true, ms: null, meta: appPlatform ? { platform: appPlatform } : null }]
+      });
+    }
+    return res.status(204).end();
+  });
+
   api.post("/auth/signup", async (req, res) => {
     const TrialSignup = require("../services/trialSignup");
     const body = req.body || {};
@@ -87,11 +103,15 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     const agency = String(body.agency || "").trim().slice(0, 120) || (tier === "solo" ? name : "");
     const channel = body.channel === "whatsapp" ? "whatsapp" : "telegram";
     if (channel === "whatsapp" && body.flow !== "code") return res.status(503).json({ error: "whatsapp_off" });
+    const UsageLog = require("../lib/usageLog");
     const r = await TrialSignup.start(pool, { agency, name, phone: body.phone, email: body.email, lang: body.lang, tier, referral: body.referral, source: body.source, channel }, { waNumber });
+    const appPlatform = String(req.get("X-App-Platform") || "").slice(0, 16);
     if (r.error) {
+      UsageLog.recordQuiet(pool, { agencyId: null, brokerId: null, channel: "app", events: [{ event: "signup_submitted", ok: false, ms: null, meta: { reason: String(r.error).slice(0, 40), kind: tier, ...(appPlatform ? { platform: appPlatform } : {}) } }] });
       const status = r.error === "closed" ? 403 : r.error === "phone_taken" || r.error === "trial_used" ? 409 : r.error === "telegram_off" || r.error === "whatsapp_off" ? 503 : 422;
       return res.status(status).json({ error: r.error });
     }
+    UsageLog.recordQuiet(pool, { agencyId: null, brokerId: null, channel: "app", events: [{ event: "signup_submitted", ok: true, ms: null, meta: { kind: tier, ...(appPlatform ? { platform: appPlatform } : {}) } }] });
     return res.json({ ok: true, channel: r.channel, verifyUrl: r.url, pollToken: r.pollToken, phone: r.phone, codeMinutes: WebAuth.LOGIN_CODE_TTL_MINUTES });
   });
 
@@ -104,8 +124,15 @@ function register(api, { pool, config = require("../config").getConfig() }) {
 
   api.post("/auth/signup/verify", async (req, res) => {
     if (!(await confirmGate(req, res))) return undefined;
+    const UsageLog = require("../lib/usageLog");
+    const appPlatform = String(req.get("X-App-Platform") || "").slice(0, 16);
     const r = await require("../services/trialSignup").confirmSignup(pool, req.body?.pollToken, req.body?.code);
-    return r.ok ? openSession(req, res, r.broker, "api_signup_wa_code") : codeError(res, r.error);
+    if (r.ok) {
+      UsageLog.recordQuiet(pool, { agencyId: r.broker.agency_id, brokerId: r.broker.id, channel: "app", events: [{ event: "signup_verified", ok: true, ms: null, meta: appPlatform ? { platform: appPlatform } : null }] });
+      return openSession(req, res, r.broker, "api_signup_wa_code");
+    }
+    UsageLog.recordQuiet(pool, { agencyId: null, brokerId: null, channel: "app", events: [{ event: "signup_verified", ok: false, ms: null, meta: { reason: String(r.error || "failed").slice(0, 40), ...(appPlatform ? { platform: appPlatform } : {}) } }] });
+    return codeError(res, r.error);
   });
 
   api.post("/auth/whatsapp-login/start", async (req, res) => {

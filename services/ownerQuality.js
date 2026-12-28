@@ -26,9 +26,42 @@ async function peopleTrend(pool, now) {
   return weeks.map((week) => ({ week, people: by.get(week)?.people || 0, agencies: by.get(week)?.agencies || 0 }));
 }
 
+/** Guide views and section adoption (last 30 days): total, signed-in vs guest, top sections, and unused known sections. */
+async function guideUsage(pool, now) {
+  const Manual = require("../web/manualPages");
+  const since = new Date(now.getTime() - 30 * DAY).toISOString();
+  const { rows } = await pool.query(
+    `SELECT coalesce(nullif(meta->>'part', ''), 'start') AS part,
+            count(*)::int AS views,
+            count(*) FILTER (WHERE broker_id IS NULL)::int AS guests,
+            count(DISTINCT broker_id) FILTER (WHERE broker_id IS NOT NULL)::int AS users
+       FROM usage_events
+      WHERE created_at >= $1 AND event = $2 AND ${notTest("usage_events.agency_id")}
+        AND (broker_id IS NULL OR NOT (broker_id = ANY($3::uuid[])))
+      GROUP BY 1
+      ORDER BY views DESC, part`,
+    [since, UsageLog.GUIDE_EVENT, Dash.ownerIds()]
+  );
+  const total = rows.reduce((n, r) => n + r.views, 0);
+  const guests = rows.reduce((n, r) => n + r.guests, 0);
+  const seen = new Set(rows.map((r) => r.part));
+  const known = ["start", "questions", "subscription", "bot", ...Manual.PAGES.map((p) => p.slug)];
+  const labels = new Map([
+    ["start", ["ابدأ من هنا", "Start here"]],
+    ["questions", ["أسئلة البحث", "Search questions"]],
+    ["subscription", ["الاشتراك والرصيد", "Subscription & credits"]],
+    ["bot", ["تيليجرام (الدخول)", "Telegram (sign-in)"]],
+    ...Manual.PAGES.map((p) => [p.slug, [p.label_ar, p.label_en]])
+  ]);
+  const labelOf = (part) => labels.get(part) || [part, part];
+  const top = rows.slice(0, 10).map((r) => ({ part: r.part, label: labelOf(r.part), views: r.views, users: r.users }));
+  const unused = known.filter((k) => !seen.has(k)).map((part) => ({ part, label: labelOf(part) }));
+  return { total, guests, signedInViews: total - guests, top, unused };
+}
+
 async function load(pool, { now = new Date() } = {}) {
   const since7 = new Date(now.getTime() - 7 * DAY).toISOString();
-  const [screens, delivery, search, { rows: versions }, features, trend, { rows: [reports] }] = await Promise.all([
+  const [screens, delivery, search, { rows: versions }, features, trend, { rows: [reports] }, guide] = await Promise.all([
     AdminBoard.screenSpeed(pool, since7),
     Dash.deliveryHealth(pool, now),
     Review.summary(pool, Period.parse("7d", now)),
@@ -42,7 +75,8 @@ async function load(pool, { now = new Date() } = {}) {
     ),
     UsageLog.actionCounts(pool, { now }),
     peopleTrend(pool, now),
-    pool.query(`SELECT count(*)::int AS open, min(created_at) AS oldest FROM error_events WHERE kind = 'report' AND resolved_at IS NULL AND ${notTest("error_events.agency_id")}`)
+    pool.query(`SELECT count(*)::int AS open, min(created_at) AS oldest FROM error_events WHERE kind = 'report' AND resolved_at IS NULL AND ${notTest("error_events.agency_id")}`),
+    guideUsage(pool, now)
   ]);
   const sum = (key) => delivery.days.reduce((n, d) => n + d[key], 0);
   return {
@@ -53,8 +87,9 @@ async function load(pool, { now = new Date() } = {}) {
     features: features.map((f) => ({ id: f.key, people: f.people, uses: f.web + f.app })),
     peopleTrend: trend,
     reports: { open: reports.open, oldestAt: reports.oldest ? new Date(reports.oldest).toISOString() : null },
-    crashUrl: getConfig().owner.crashUrl || null
+    crashUrl: getConfig().owner.crashUrl || null,
+    guide
   };
 }
 
-module.exports = { peopleTrend, load };
+module.exports = { peopleTrend, guideUsage, load };
