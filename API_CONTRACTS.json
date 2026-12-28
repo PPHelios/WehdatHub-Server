@@ -1839,12 +1839,16 @@
     },
     "lib/usageLog.js": {
       "APP_EVENTS": "Set",
+      "SIGNUP_EVENTS": "Array",
+      "GUIDE_EVENT": "String",
       "KEY_ACTIONS": "Array",
       "ACTIVE": "String",
       "DID": "String",
       "USED_EVENTS": "Array",
       "cleanBatch": ["body"],
       "record": ["pool", "params"],
+      "recordQuiet": ["pool", "payload"],
+      "allowBeacon": ["cap", "ip", "limit"],
       "track": ["pool"],
       "markActive": ["pool", "broker", "channel", "now"],
       "countActions": ["pool", "channel"],
@@ -1939,11 +1943,11 @@
     "services/accountDeletion.js": {
       "ERASE_DAYS": "Number",
       "openRequests": ["db"],
-      "activeStoreProvider": ["pool", "agencyId", "now"],
       "markHandled": ["db", "owner", "id", "params"],
       "requestDeletion": ["pool", "broker", "params"],
       "sendCode": ["pool", "broker", "params"],
       "scopeOf": ["pool", "broker"],
+      "activeStoreProvider": ["pool", "agencyId", "now"],
       "CONFIRM_WORDS": "Array"
     },
     "services/activityLog.js": {
@@ -4557,10 +4561,12 @@
       "featureDropoff": ["pool", "now"],
       "churnReasons": ["pool"],
       "trialByPlan": ["pool", "now"],
+      "signupTrack": ["pool", "now"],
       "load": ["pool", "params"]
     },
     "services/ownerQuality.js": {
       "peopleTrend": ["pool", "now"],
+      "guideUsage": ["pool", "now"],
       "load": ["pool", "params"]
     },
     "services/ownerProblems.js": {
