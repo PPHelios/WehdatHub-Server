@@ -18,7 +18,8 @@ const CSP = [
   // Telegram Web shows the Mini App (the website opened from the bot) in an iframe; nobody else may frame us.
   "frame-ancestors 'self' https://web.telegram.org",
   "manifest-src 'self'",
-  "worker-src 'self'"
+  // heic-to decodes HEIC photos inside a blob: worker (script-src stays 'self').
+  "worker-src 'self' blob:"
 ].join("; ");
 
 /**

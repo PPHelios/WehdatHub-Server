@@ -34,9 +34,8 @@ Secrets are set in Coolify (`wehdathub-app` → Environment Variables). In produ
 | `WHATSAPP_PHONE_NUMBER_ID` | yes | — | The bot number's id. |
 | `WHATSAPP_API_VERSION` | no | `v25.0` | Graph API version (v25.0 released February 2026; Meta supports a version for about two years, so bump it yearly and check the WhatsApp changelog first). |
 | `GEMINI_API_KEY` | yes | — | Production Gemini key (billing on, budget alert set). The eval never uses it. |
-| `SUPABASE_URL` | yes for photos | — | Storage project URL (public bucket `listing-images`; the old private bucket `chat-imports` from migration 026 is no longer used and can be deleted in the dashboard). Without it storage runs in a mock mode: photos are not kept. |
-| `SUPABASE_SERVICE_ROLE_KEY` | yes for photos | — | Storage key (server only; never in the browser). `SUPABASE_ANON_KEY` is a fallback. |
-| `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` / `R2_PUBLIC_URL` | no | (unset) | Cloudflare R2 storage. When **all five** are set, files go to R2 instead of Supabase Storage (see 2b); unset any one to roll back to Supabase. `R2_PUBLIC_URL` is the bucket's public address (custom domain or `r2.dev`), no trailing slash needed. The key pair is an R2 API token with Object Read & Write on that bucket (server only). |
+| `SUPABASE_URL` | no | — | Optional. Only used to rewrite legacy Supabase Storage photo links (`…/storage/v1/object/public/listing-images/<key>`) to R2. |
+| `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` / `R2_PUBLIC_URL` | yes | — | Cloudflare R2 storage (required in production). `R2_PUBLIC_URL` is the bucket's public address (custom domain or `r2.dev`), no trailing slash needed. The key pair is an R2 API token with Object Read & Write on that bucket (server only). |
 | `R2_JURISDICTION` | no | (unset) | `eu` for a bucket created in the EU jurisdiction (endpoint `<account>.eu.r2.cloudflarestorage.com`). |
 | `R2_PRIVATE_BUCKET` | no | (unset) | A second R2 bucket with **no** public address, for unit document photos and internal project files (needs all five `R2_*`; the same API token must have Object Read \& Write on it). They are then shown through links that work for 10 minutes. Unset = they stay in the main bucket. After setting it, move the existing files: `node --env-file=.env scripts/move-private-files.js` counts them, `--apply` moves them. Do not unset it later: moved files live only there. |
 | `MALLOC_ARENA_MAX` | no | `2` (blueprint) | Keeps flyer rendering around 250 MB peak RSS. |
@@ -133,7 +132,6 @@ The old Render service and its `wehdathub.onrender.com` address are retired (202
 * **Switch:** set all five `R2_*` settings (section 1). Object keys are the same as in Supabase (`listings/…`, `thumbs/…`, `<agency>/brand/…`), so the database is not rewritten. Old rows that still hold a full Supabase link (`…/storage/v1/object/public/listing-images/<key>`) are shown from R2 under the same key. Rollback: unset an `R2_*` setting and redeploy; files written to R2 meanwhile must be copied back by hand.
 * **Bucket access:** the bucket must be public for reading, through a custom domain (preferred; Cloudflare caches it) or the `r2.dev` address. `R2_PUBLIC_URL` is that address.
 * **CORS (needed for direct photo uploads from the website):** on the bucket, allow `PUT` from the site origin (`PUBLIC_BASE_URL`), allowed headers `content-type`, `cache-control`, `x-upsert`. The app does not need CORS. Signed upload links are presigned `PUT` URLs valid 2 hours that sign only the host.
-* **Copy existing files first:** `node --env-file=.env scripts/copy-storage-to-r2.js --dry-run`, then without `--dry-run`. It needs the Supabase and R2 settings, copies every object of `listing-images` one at a time under the same key and content type, skips keys already in R2 and prints counts only. Run it again right before switching, so files uploaded meanwhile are copied too.
 
 ## 3. Migrations
 
@@ -186,7 +184,7 @@ The first account a sign-up creates is the agency's **owner** (role `owner`). Mi
 | `WHATSAPP_APP_SECRET` | Meta app → Settings → Basic → reset the app secret → update in Coolify at once → redeploy. | Webhooks signed with the new secret get 401 until the deploy is live; Meta retries them. |
 | `WHATSAPP_VERIFY_TOKEN` | Change in Coolify, redeploy, then re-verify the webhook in Meta with the new value. | Only used when (re)subscribing. |
 | `GEMINI_API_KEY` | Google AI Studio → create a key in the billed project → update in Coolify → redeploy → delete the old key. | While no key works, search falls back to the local parser and adding by AI asks to retry. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project settings → API → roll the key → update in Coolify → redeploy (R2: rotate the R2 API token in Cloudflare and update `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`). | Photo uploads fail until updated. |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | Rotate the R2 API token in Cloudflare and update both values in Coolify → redeploy. | Photo uploads fail until updated. |
 | `LEAD_HASH_KEY` | Only if it leaked. Set the new value in Coolify and redeploy. | Clients erased before the change are no longer recognized on re-capture. |
 | `DATABASE_URL` password | Change the `wehdathub-db` password in Coolify (database → General) → update `DATABASE_URL` in `wehdathub-app` → redeploy both. | The service cannot start without it. |
 

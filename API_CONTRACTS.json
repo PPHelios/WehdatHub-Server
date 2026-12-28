@@ -1709,7 +1709,6 @@
       "middleware": ["pool"]
     },
     "lib/supabase.js": {
-      "supabase": "Object",
       "r2File": ["key"],
       "photoUrl": ["value"],
       "thumbKey": ["value"],
@@ -1723,7 +1722,7 @@
       "imageType": ["head"],
       "IMAGE_TYPE": "Object",
       "downloadListingImage": ["keyOrUrl"],
-      "uploadListingImage": ["agencyId", "storagePath", "buffer", "timings"],
+      "uploadListingImage": ["agencyId", "storagePath", "buffer", "timings", "params"],
       "uploadFlyerImage": ["agencyId", "storagePath", "buffer"],
       "uploadAgencyLogo": ["agencyId", "storagePath", "buffer"],
       "uploadProjectFile": ["agencyId", "storagePath", "buffer", "contentType", "params"],

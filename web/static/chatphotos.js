@@ -573,20 +573,22 @@
 
   // ---- shrinking and sending ----------------------------------------------------------------------------------
   // HEIC/HEIF (an iPhone photo sent as it is): read natively where the browser can, else converted to JPEG here.
+  var heicLoad = null;
   function loadHeic() {
-    return new Promise(function (resolve, reject) {
-      if (window.heic2any) return resolve(window.heic2any);
-      var tag = document.createElement("script");
-      tag.src = root.getAttribute("data-heic-url");
-      tag.onload = function () { resolve(window.heic2any); };
-      tag.onerror = function () { reject(new Error("heic_lib")); };
-      document.head.appendChild(tag);
-    });
+    if (!heicLoad) {
+      heicLoad = import(root.getAttribute("data-heic-url")).then(function (mod) {
+        if (!mod || typeof mod.heicTo !== "function") throw new Error("heic_lib");
+        return mod.heicTo;
+      }, function () {
+        heicLoad = null;
+        throw new Error("heic_lib");
+      });
+    }
+    return heicLoad;
   }
   async function toJpeg(blob) {
-    var heic = await loadHeic();
-    var out = await heic({ blob: blob, toType: "image/jpeg", quality: 0.82 });
-    return Array.isArray(out) ? out[0] : out;
+    var heicTo = await loadHeic();
+    return heicTo({ blob: blob, type: "image/jpeg", quality: 0.82 });
   }
   async function shrink(blob, name) {
     var bmp;

@@ -783,7 +783,7 @@ function register(web, { pool, page, assets }) {
     const chatUpload = html`<div class="ui-card stack" data-cp data-lang="${lang}" data-csrf="${req.session.csrf}"
       data-codes-url="/app/import/match/codes" data-plan-url="/app/import/match/plan" data-decisions-url="/app/import/decisions"
       data-summary-url="/app/import/match/summary" data-editor-url="/app/import/match/editor"
-      data-plan-photo-url="/app/import/match/p/{id}/photo/{row}" data-log-url="/app/import/match/log" data-heic-url="${assets.url("heic2any.js")}">
+      data-plan-photo-url="/app/import/match/p/{id}/photo/{row}" data-log-url="/app/import/match/log" data-heic-url="${assets.url("heic-to.js")}">
   <h2>${L(lang, "وحدات من شات واتساب", "Import listings from WhatsApp")}</h2>
   <p class="muted">${L(lang, "صدّر الشات من واتساب. اختار «إرفاق الوسائط» لملف ZIP بالصور، أو «بدون وسائط» لملف TXT.", "Export the chat from WhatsApp. Choose Attach media for a ZIP with photos, or Without media for a TXT file.")}</p>
   <div class="import-inputs">

@@ -78,7 +78,7 @@ const FILES = {
   "chatphotos.js": path.join(STATIC_DIR, "chatphotos.js"),
   "chatreview.js": path.join(STATIC_DIR, "chatreview.js"),
   "wordfields.js": path.join(STATIC_DIR, "wordfields.js"),
-  "heic2any.js": require.resolve("heic2any/dist/heic2any.min.js"),
+  "heic-to.js": require.resolve("heic-to/csp"),
   // The add/edit unit form's photo tray (zip of one unit's photos, ticks, order).
   "unitPhotos.js": path.join(STATIC_DIR, "unitPhotos.js"),
   // The add/edit unit form's one box: place and feature chips (docs/plans/unified-unit-box.md).
@@ -146,7 +146,7 @@ for (const dir of ["units", "people"]) {
 }
 
 // Fetched when the Map page opens, not with every install of the app.
-const LAZY = new Set(["heic2any.js", "leaflet.js", "leaflet.css", "protomaps-leaflet.js", "map.js", "pinreview.js", "compare.js"]);
+const LAZY = new Set(["heic-to.js", "leaflet.js", "leaflet.css", "protomaps-leaflet.js", "map.js", "pinreview.js", "compare.js"]);
 
 const hash = (buf) => crypto.createHash("sha256").update(buf).digest("hex").slice(0, 10);
 
