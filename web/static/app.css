@@ -21,7 +21,7 @@
    Telegram's theme inside the Mini App (app.js sets data-theme). */
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-block-start: 72px; } /* the sticky header (58px) must not cover what a link or focus jumps to */
+html { scroll-behavior: smooth; scroll-padding-block-start: 72px; scroll-padding-block-end: calc(var(--tabbar-h) + var(--bottom-safe) + 72px); } /* sticky header (58px) and bottom tab/save bars must not cover what a link or focus jumps to */
 html, body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 /* Light workspace canvas and primary actions. Keep solid surface tokens for overlays. */
 /* Match the mobile header's 14% mint wash and 12% accent, including its RTL position. */

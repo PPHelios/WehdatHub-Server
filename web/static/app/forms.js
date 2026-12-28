@@ -317,7 +317,59 @@
     if (e.target.closest && e.target.closest("[data-board] .bmove") && !window.whServerSays(e.detail && e.detail.xhr)) toast(EN ? "Not moved. Refresh and try again." : "ما اتنقلش. حدّث الصفحة وجرب تاني.", true);
   });
   // After a move, bring the moved card into view (the board's columns scroll sideways).
+  var NON_TEXT_INPUTS = { hidden: 1, checkbox: 1, radio: 1, submit: 1, button: 1, reset: 1, file: 1, image: 1, range: 1, color: 1 };
+  function isEditableField(el) {
+    if (!el || el.disabled || el.readOnly) return false;
+    if (el.tagName === "INPUT" && NON_TEXT_INPUTS[(el.type || "text").toLowerCase()]) return false;
+    return !el.getClientRects || el.getClientRects().length > 0;
+  }
+  function applyEnterKeyHints(root) {
+    var forms = (root || document).querySelectorAll("form");
+    for (var i = 0; i < forms.length; i++) {
+      var form = forms[i];
+      var nodes = form.querySelectorAll("input, textarea");
+      var fields = [];
+      for (var j = 0; j < nodes.length; j++) {
+        if (isEditableField(nodes[j])) fields.push(nodes[j]);
+      }
+      var isGet = (form.getAttribute("method") || "get").toLowerCase() === "get";
+      var inputCount = 0;
+      for (var k = 0; k < fields.length; k++) {
+        if (fields[k].tagName === "INPUT") inputCount++;
+      }
+      for (var m = 0; m < fields.length; m++) {
+        var el = fields[m];
+        if (el.tagName !== "INPUT" || el.hasAttribute("enterkeyhint")) continue;
+        if ((el.type || "").toLowerCase() === "search" || (isGet && inputCount === 1 && fields.length === 1)) {
+          el.setAttribute("enterkeyhint", "search");
+        } else {
+          el.setAttribute("enterkeyhint", m === fields.length - 1 ? "done" : "next");
+        }
+      }
+    }
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" || e.isComposing || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    var el = e.target;
+    if (!el || el.tagName !== "INPUT" || el.getAttribute("enterkeyhint") !== "next") return;
+    if (el.getAttribute("aria-expanded") === "true") return;
+    var form = el.form || (el.closest ? el.closest("form") : null);
+    if (!form) return;
+    var nodes = form.querySelectorAll("input, textarea, select");
+    var found = false;
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (n === el) { found = true; continue; }
+      if (!found || !isEditableField(n)) continue;
+      e.preventDefault();
+      n.focus();
+      try { n.scrollIntoView({ block: "center" }); } catch (err) {}
+      return;
+    }
+  });
+  applyEnterKeyHints(document);
   document.addEventListener("htmx:afterSettle", function () {
+    applyEnterKeyHints(document);
     var moved = document.querySelector("#board .bcard.is-moved, #board .bcard[style*='moved-card']");
     if (moved) moved.scrollIntoView({ inline: "center", block: "nearest" });
   });
