@@ -42,13 +42,27 @@ function whatHappens(lang, scope) {
 
 const emailInstead = (lang) => html` <a href="${mailto(lang)}">${CONTACT}</a>`;
 
+function storeWarning(lang, storeProvider) {
+  if (!storeProvider) return "";
+  const storeName = storeProvider === "play_store" ? "Google Play" : "App Store";
+  return Kit.notice({
+    tone: "warn",
+    text: L(
+      lang,
+      `تنبيه مهم: عندك اشتراك نشط في ${storeName}. حذف الحساب مش هيلغي الاشتراك تلقائيًا — لازم تلغيه من إعدادات المتجر عشان متتحاسبش تاني.`,
+      `Important: You have an active ${storeName} subscription. Deleting your account does not cancel it automatically — cancel it in your store settings to stop future charges.`
+    )
+  });
+}
+
 /** requestId: the code was sent, so the form asks for it (the owner of an agency with a team only). */
-function confirmForm(lang, scope, { error = null, requestId = null } = {}) {
+function confirmForm(lang, scope, { error = null, requestId = null, storeProvider = null } = {}) {
   const needsCode = scope === "agency";
   return html`<p class="muted"><a href="/app/settings#delete-account">${L(lang, "الإعدادات · الحساب والأمان", "Settings · Account security")}</a></p>
 ${Kit.pageHeading({ title: L(lang, "حذف الحساب", "Delete account"), glyph: "trash" })}
 <section class="ui-card stack" data-delete-account="${scope}">
   ${whatHappens(lang, scope)}
+  ${storeWarning(lang, storeProvider)}
   ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   ${requestId && !error ? Kit.notice({ tone: "ok", text: L(lang, "بعتنالك الكود على تيليجرام. صالح 5 دقايق.", "We sent you the code on Telegram. It works for 5 minutes.") }) : ""}
   <form method="post" action="/app/settings/delete-account" class="stack">
@@ -69,7 +83,8 @@ function register(web, { pool, page }) {
   web.get("/settings/delete-account", async (req, res) => {
     const lang = langOf(req);
     const scope = await AccountDeletion.scopeOf(pool, req.session.broker);
-    return page(req, res, { title: L(lang, "حذف الحساب", "Delete account"), nav: "settings", body: confirmForm(lang, scope) });
+    const storeProvider = await AccountDeletion.activeStoreProvider(pool, req.session.broker.agency_id);
+    return page(req, res, { title: L(lang, "حذف الحساب", "Delete account"), nav: "settings", body: confirmForm(lang, scope, { storeProvider }) });
   });
 
   web.post("/settings/delete-account", async (req, res) => {
@@ -77,7 +92,8 @@ function register(web, { pool, page }) {
     const broker = req.session.broker;
     const title = L(lang, "حذف الحساب", "Delete account");
     const scope = await AccountDeletion.scopeOf(pool, broker);
-    const form = (opts, status = 200) => page(req, res, { title, nav: "settings", body: confirmForm(lang, scope, opts) }, status);
+    const storeProvider = await AccountDeletion.activeStoreProvider(pool, broker.agency_id);
+    const form = (opts, status = 200) => page(req, res, { title, nav: "settings", body: confirmForm(lang, scope, { storeProvider, ...opts }) }, status);
     const typed = String(req.body?.requestId || "").slice(0, 100) || null;
     const wantsCode = req.body?.step === "code" || (scope === "agency" && !req.body?.code);
     const out = wantsCode

@@ -162,3 +162,70 @@ test("the CRM owner sees each request with its due date and closes it when the d
     delete process.env.OWNER_BROKER_IDS;
   }
 });
+
+test("erasing a confirmed agency deletion removes its logo, broker avatars, and listing images from storage", async () => {
+  const AccountDeletion = require("../../services/accountDeletion");
+  const Supabase = require("../../lib/supabase");
+  const spy = jest.spyOn(Supabase, "deleteStorageFiles");
+  try {
+    const o = await h.seedBroker("owner");
+    const logo = `logos/${o.agency_id}/brand.png`;
+    const avatar = `avatars/${o.id}.jpg`;
+    const listingImg = `listings/${o.agency_id}/u1.jpg`;
+    await h.query("UPDATE agencies SET logo_url = $2 WHERE id = $1", [o.agency_id, logo]);
+    await h.query("UPDATE brokers SET is_active = false WHERE agency_id = $1 AND id <> $2", [o.agency_id, o.id]);
+    await h.query("UPDATE brokers SET avatar_path = $2 WHERE id = $1", [o.id, avatar]);
+    const listing = await h.insertListing({ agency_id: o.agency_id, broker_id: o.id, code: "DEL-1" });
+    await h.query("INSERT INTO listing_images (listing_id, agency_id, position, url) VALUES ($1, $2, 0, $3)", [listing.id, o.agency_id, listingImg]);
+
+    await AccountDeletion.requestDeletion(h.pool, o, { source: "web", confirm: "DELETE" });
+    const [reqRow] = await h.query("SELECT id FROM account_deletion_requests WHERE broker_id = $1", [o.id]);
+    const out = await AccountDeletion.markHandled(h.pool, h.BROKERS.rival, reqRow.id);
+    expect(out).toEqual({ ok: true, erased: true });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][0]).toEqual(expect.arrayContaining([logo, avatar, listingImg]));
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("erasing a confirmed member deletion removes their avatar from storage", async () => {
+  const AccountDeletion = require("../../services/accountDeletion");
+  const Supabase = require("../../lib/supabase");
+  const spy = jest.spyOn(Supabase, "deleteStorageFiles");
+  try {
+    const avatar = `avatars/${h.BROKERS.colleague.id}.jpg`;
+    await h.query("UPDATE brokers SET avatar_path = $2 WHERE id = $1", [h.BROKERS.colleague.id, avatar]);
+    await AccountDeletion.requestDeletion(h.pool, h.BROKERS.colleague, { source: "app", confirm: "DELETE" });
+    const [reqRow] = await h.query("SELECT id FROM account_deletion_requests WHERE broker_id = $1", [h.BROKERS.colleague.id]);
+    const out = await AccountDeletion.markHandled(h.pool, h.BROKERS.rival, reqRow.id);
+    expect(out).toEqual({ ok: true, erased: true });
+    expect(spy).toHaveBeenCalledWith([avatar]);
+    const [b] = await h.query("SELECT avatar_path FROM brokers WHERE id = $1", [h.BROKERS.colleague.id]);
+    expect(b.avatar_path).toBeNull();
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("web delete-account page warns about an active auto-renewing store subscription only when one is active", async () => {
+  const { agent } = await signIn(h, "broker");
+  const plain = await agent.get("/app/settings/delete-account?lang=en");
+  expect(plain.status).toBe(200);
+  expect(plain.text).not.toContain("Google Play subscription");
+
+  const future = new Date(Date.now() + 7 * 86400000).toISOString();
+  await h.query(
+    "UPDATE agencies SET store_provider = 'play_store', store_status = 'active', store_auto_renew = true, store_expires_at = $2 WHERE id = $1",
+    [h.BROKERS.broker.agency_id, future]
+  );
+  const en = await agent.get("/app/settings/delete-account?lang=en");
+  expect(en.status).toBe(200);
+  expect(en.text).toContain("Google Play");
+  expect(en.text).toContain("does not cancel it automatically");
+
+  const ar = await agent.get("/app/settings/delete-account?lang=ar");
+  expect(ar.status).toBe(200);
+  expect(ar.text).toContain("Google Play");
+  expect(ar.text).toContain("مش هيلغي الاشتراك تلقائيًا");
+});

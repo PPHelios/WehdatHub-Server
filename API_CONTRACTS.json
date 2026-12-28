@@ -1939,6 +1939,7 @@
     "services/accountDeletion.js": {
       "ERASE_DAYS": "Number",
       "openRequests": ["db"],
+      "activeStoreProvider": ["pool", "agencyId", "now"],
       "markHandled": ["db", "owner", "id", "params"],
       "requestDeletion": ["pool", "broker", "params"],
       "sendCode": ["pool", "broker", "params"],

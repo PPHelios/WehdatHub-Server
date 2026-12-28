@@ -126,15 +126,32 @@ async function openRequests(db) {
   return rows;
 }
 
+/** Returns the active auto-renewing store provider ("play_store" | "app_store") for an agency, or null. */
+async function activeStoreProvider(pool, agencyId, now = new Date()) {
+  if (!agencyId) return null;
+  const { rows } = await pool.query(
+    "SELECT store_provider, store_status, store_auto_renew, store_expires_at FROM agencies WHERE id = $1",
+    [agencyId]
+  );
+  const ag = rows[0];
+  return ag?.store_auto_renew &&
+    ["active", "grace", "paused"].includes(ag.store_status) &&
+    ag.store_expires_at &&
+    new Date(ag.store_expires_at) > now
+    ? ag.store_provider
+    : null;
+}
+
 // Kept when an agency is erased: the money it paid (without proofs) and the deletion request itself.
 const KEEP = new Set(["agencies", "payments", "agency_months", "account_deletion_requests"]);
-const PHOTOS = [["listing_images", "url"], ["project_images", "url"]];
+const PHOTOS = [["listing_images", "url"], ["project_images", "url"], ["brokers", "avatar_path"]];
 
 /** Deletes every row of the agency (any table with agency_id) and blanks its name and contacts. Returns the stored files to remove. */
 async function eraseAgency(pool, agencyId) {
   return withTransaction(pool, async (client) => {
-    await client.query("SELECT 1 FROM agencies WHERE id = $1 FOR UPDATE", [agencyId]);
+    const { rows: ag } = await client.query("SELECT logo_url FROM agencies WHERE id = $1 FOR UPDATE", [agencyId]);
     const files = [];
+    if (ag[0]?.logo_url) files.push(ag[0].logo_url);
     for (const [table, column] of PHOTOS) {
       const { rows } = await client.query(`SELECT x.${column} AS file FROM ${table} x WHERE x.agency_id = $1`, [agencyId]);
       files.push(...rows.map((r) => r.file).filter(Boolean));
@@ -171,13 +188,16 @@ async function eraseAgency(pool, agencyId) {
   });
 }
 
-/** One member's own account: the name and every way to reach them go; their work stays with the agency. */
-const eraseMember = (db, brokerId) =>
-  db.query(
+/** One member's own account: the name and every way to reach them go; their work stays with the agency. Returns the stored files to remove. */
+async function eraseMember(db, brokerId) {
+  const { rows } = await db.query("SELECT avatar_path FROM brokers WHERE id = $1", [brokerId]);
+  await db.query(
     `UPDATE brokers SET name = 'Deleted user', phone_number = 'deleted-' || substr(id::text, 1, 12), contact_phone = NULL, telegram_user_id = NULL, telegram_chat_id = NULL,
             avatar_path = NULL, is_active = false WHERE id = $1`,
     [brokerId]
   );
+  return rows[0]?.avatar_path ? [rows[0].avatar_path] : [];
+}
 
 /**
  * The platform owner closes a request. A confirmed one is erased first, for good; one never confirmed only leaves the list.
@@ -196,7 +216,8 @@ async function markHandled(db, owner, id, { now = new Date() } = {}) {
     await require("../lib/supabase").deleteStorageFiles(files).catch((err) => console.warn("Erase files failed:", err.message));
     erased = true;
   } else if (r.confirmed_at && r.broker_id) {
-    await eraseMember(db, r.broker_id);
+    const files = await eraseMember(db, r.broker_id);
+    if (files.length) await require("../lib/supabase").deleteStorageFiles(files).catch((err) => console.warn("Erase files failed:", err.message));
     erased = true;
   }
   const { rows } = await db.query("UPDATE account_deletion_requests SET handled_at = $2 WHERE id = $1 AND handled_at IS NULL RETURNING agency_id, scope", [id, now.toISOString()]);
@@ -205,4 +226,4 @@ async function markHandled(db, owner, id, { now = new Date() } = {}) {
   return { ok: true, erased };
 }
 
-module.exports = { ERASE_DAYS, openRequests, markHandled, requestDeletion, sendCode, scopeOf, CONFIRM_WORDS };
+module.exports = { ERASE_DAYS, openRequests, markHandled, requestDeletion, sendCode, scopeOf, activeStoreProvider, CONFIRM_WORDS };
