@@ -115,6 +115,14 @@ const SECTIONS = [
       ["دوس المايك، اتكلم، ودوس تاني عشان يدور.", "Tap the mic, speak, then tap again to search."],
       ["راجع الكلام المكتوب قبل ما تعتمد على النتايج.", "Check the written words before you rely on the results."]
     ]
+  },
+  {
+    id: "support",
+    title: ["الدعم الفني والاقتراحات", "Support & suggestions"],
+    items: [
+      ["من الإعدادات افتح «الدعم والاقتراحات» وابعت طلبك أو اقتراحك مع سكرين شوت لو محتاج. هيجيلك إشعار أول ما نرد عليك.", "Open \"Support & Suggestions\" from Settings to send a request or idea with an optional screenshot. You'll get a notification as soon as we reply."],
+      ["مش عارف تسجّل دخول؟ تقدر تبعتلنا مباشرة من صفحة الدخول تحت زرار الدخول: اكتب رقم موبايلك ووصف المشكلة وهنتواصل معاك قريب.", "Locked out or trouble signing in? Send us a message straight from the login screen right below the sign-in button with your phone number and message, and we'll get back to you soon."]
+    ]
   }
 ];
 

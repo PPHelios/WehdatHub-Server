@@ -427,6 +427,7 @@ ${planHtml}
 <section class="ui-card stack" id="support">
   ${shortcutList([
     { href: "/app/guide", glyph: "help", title: L(lang, "افتح الدليل", "Open guide"), description: L(lang, "إزاي تستخدم كل صفحة.", "How each page works.") },
+    !crm && { href: "/app/support", glyph: "chat", title: L(lang, "الدعم والاقتراحات", "Support & Suggestions"), description: L(lang, "ابعتلنا مشكلة أو اقتراح وهيرجعلك إشعار بالرد.", "Send a problem or idea and get notified when we reply.") },
     { href: "/app/usage", glyph: "chart", title: L(lang, "الاستهلاك", "Usage"), description: L(lang, "رصيد الذكاء الاصطناعي اللي استخدمته.", "The AI credits you've used.") },
     !dataEntry && !crm && { href: "/app/report", glyph: "clipboard", title: L(lang, "بلّغ عن مشكلة", "Report a problem"), description: L(lang, "قولنا إيه اللي مش شغّال.", "Tell us what isn't working.") },
     !crm && broker.sample_ready && { href: "/app/sample", glyph: "building", title: L(lang, "مكتب تجريبي", "Sample office"), description: L(lang, "شوف شكل التطبيق وهو مليان بيانات.", "See how it looks with data in it.") },

@@ -16,6 +16,7 @@ const Referrals = require("../services/referrals");
 const Billing = require("../services/billing");
 const Switches = require("../services/platformSwitches");
 const Support = require("../services/ownerSupport");
+const SupportDesk = require("../services/support");
 const Backups = require("../services/backupStatus");
 const BillingNotices = require("../services/billingNotices");
 
@@ -134,6 +135,40 @@ function register(api, { pool }) {
     if (!UUID.test(req.params.id)) return answer(res, NOT_FOUND);
     if (req.body?.source === undefined) return answer(res, { error: "invalid", field: "source" });
     return answer(res, await OwnerAgencies.setSource(pool, req.session.broker, req.params.id, req.body.source));
+  });
+
+  // Support desk (tickets, search/autocomplete, labels, 4h overdue KPIs, weekly/monthly/yearly trends).
+  api.get("/platform/support/summary", platform, async (_req, res) => res.json(await SupportDesk.summary(pool)));
+  api.get("/platform/support/trends", platform, async (req, res) => res.json(await SupportDesk.trends(pool, String(req.query.period || "weekly"))));
+  api.get("/platform/support/autocomplete", platform, async (req, res) => res.json({ items: await SupportDesk.autocomplete(pool, String(req.query.q || "")) }));
+  api.get("/platform/support", platform, async (req, res) => {
+    res.json(await SupportDesk.listForOwner(pool, {
+      status: String(req.query.status || "open"),
+      label: String(req.query.label || ""),
+      q: String(req.query.q || "").slice(0, 80),
+      overdueOnly: req.query.overdue === "1" || req.query.overdue === "true",
+      limit: req.query.limit,
+      offset: req.query.offset
+    }));
+  });
+  api.get("/platform/support/:id", platform, async (req, res) => {
+    const out = await SupportDesk.getForOwner(pool, req.params.id);
+    return out ? res.json(out) : res.status(404).json(NOT_FOUND);
+  });
+  api.post("/platform/support/:id/reply", platform, async (req, res) => {
+    const r = await SupportDesk.addOwnerReply(pool, req.session.broker, req.params.id, {
+      body: req.body?.body,
+      status: req.body?.status
+    });
+    return r.error ? answer(res, r) : res.status(201).json(r);
+  });
+  api.patch("/platform/support/:id", platform, async (req, res) => {
+    const r = await SupportDesk.updateTicket(pool, req.session.broker, req.params.id, {
+      status: req.body?.status,
+      labels: req.body?.labels,
+      snoozedUntil: req.body?.snoozedUntil
+    });
+    return r.error ? answer(res, r) : res.json(r);
   });
 }
 

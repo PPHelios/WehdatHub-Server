@@ -163,5 +163,10 @@
  "/usage/ai": "api:/usage",
  "/v/:token": "web-only: public client page",
  "/v/:token/calendar.ics": "web-only: public client page",
+ "/support": "api:/support",
+ "/support/:id": "api:/support/:id",
+ "/support/:id/attachments/:msgId": "api:/support/:id/attachments/:msgId",
+ "/owner/support/autocomplete": "api:/platform/support/autocomplete",
+ "/owner/support/:id/attachments/:msgId": "api:/support/:id/attachments/:msgId",
  "/winloss": "api:/insights/winloss"
 }

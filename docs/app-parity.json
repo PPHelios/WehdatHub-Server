@@ -186,6 +186,9 @@
   "market.js": {
     "app": "Market analytics tab in Reports (managers, when the owner switches it on)"
   },
+  "support.js": {
+    "app": "Support & Suggestions (api/support.js; mobile screens in Step 2)"
+  },
   "winLoss.js": {
     "app": "Win and loss (PR 3)"
   }

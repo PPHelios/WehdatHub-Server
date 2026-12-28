@@ -40,6 +40,8 @@ const Signup = require("../../services/signup");
 const ErrorReports = require("../../lib/errorReports");
 const Switches = require("../../services/platformSwitches");
 const Support = require("../../services/ownerSupport");
+const SupportDesk = require("../../services/support");
+const OwnerSupportDeskView = require("../views/ownerSupportDesk");
 const Backups = require("../../services/backupStatus");
 const StorePricing = require("../../services/storePricing");
 const WaIntake = require("../../services/waIntake");
@@ -156,6 +158,7 @@ function register(web, { pool, page }) {
       const snap = shared(OwnerToday.snapshot(pool));
       return [
         part("needs", async () => Pages.needsCard(await OwnerToday.needs(pool, (await snap).rows), lang)),
+        part("support-widget", async () => OwnerSupportDeskView.homeWidget(await SupportDesk.summary(pool), lang)),
         part("numbers", async () => Pages.kpiTiles((await snap).kpis, lang)),
         part("burn", async () => Pages.burnForecastCard((await Credits.usageByAgency(pool)).filter((a) => a.willRunOut), lang)),
         part("trend", async () => Pages.trendCard(await OwnerMoney.trend(pool, (await snap).kept), lang))
@@ -184,6 +187,22 @@ function register(web, { pool, page }) {
       const kind = ["error", "report", "slow"].includes(req.query.kind) ? req.query.kind : "";
       const state = req.query.state === "closed" ? "closed" : "open";
       return Pages.problems(await OwnerProblems.list(pool, { state, kind: kind || null }), { kind, state }, lang);
+    })],
+    support: ({ part, lang, req }) => [part("support-desk", async () => {
+      const status = ["open", "waiting_user", "snoozed", "resolved", "all"].includes(req.query.status) ? req.query.status : "open";
+      const label = String(req.query.label || "").trim().slice(0, 32);
+      const q = String(req.query.q || "").trim().slice(0, 80);
+      const overdue = req.query.overdue === "1";
+      const period = ["weekly", "monthly", "yearly"].includes(req.query.period) ? req.query.period : "weekly";
+      const ticketId = /^\d{1,12}$/.test(String(req.query.ticket || "")) ? req.query.ticket : null;
+      const [list, sum, tr, selected] = await Promise.all([
+        SupportDesk.listForOwner(pool, { status, label, q, overdueOnly: overdue }),
+        SupportDesk.summary(pool),
+        SupportDesk.trends(pool, period),
+        ticketId ? SupportDesk.getForOwner(pool, ticketId) : Promise.resolve(null)
+      ]);
+      const notice = req.query.saved === "reply" ? Kit.notice({ tone: "ok", text: L(lang, "تم إرسال الرد.", "Reply sent.") }) : null;
+      return OwnerSupportDeskView.deskView({ list, selected, summary: sum, trends: tr, query: { status, label, q, overdue, period }, lang, csrf: req.session.csrf, notice });
     })],
     growth: ({ part, lang }) => [OwnerBar.growthRow(lang, "growth"), part("growth", async () => Pages.growth(await OwnerGrowth.load(pool), lang))],
     quality: ({ part, lang }) => [
@@ -614,6 +633,36 @@ ${wa ? html`<p>${Kit.button({ href: wa, icon: "send", label: L(lang, "ابعته
     const proof = id ? await Billing.proofOf(pool, id) : null;
     if (!proof) return res.status(404).type("text/plain").send("Not found");
     return res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).type(proof.mime).send(proof.bytes);
+  }));
+
+  // Owner Support Desk actions (autocomplete fragment, attachments, reply, status/labels update).
+  web.get("/owner/support/autocomplete", ownerOnly(async (req, res, lang) => {
+    const q = String(req.query.q || "").trim();
+    if (!q) return res.type("html").send("");
+    const items = await SupportDesk.autocomplete(pool, q);
+    return res.type("html").send(String(OwnerSupportDeskView.autocompleteList(items, lang)));
+  }));
+  web.get("/owner/support/:id/attachments/:msgId", ownerOnly(async (req, res) => {
+    const att = await SupportDesk.getAttachment(pool, { ticketId: req.params.id, messageId: req.params.msgId, isOwner: true });
+    if (!att) return res.status(404).type("text/plain").send("Not found");
+    return res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).type(att.mime).send(att.bytes);
+  }));
+  web.post("/owner/support/:id/reply", ownerOnly(async (req, res) => {
+    const r = await SupportDesk.addOwnerReply(pool, req.session.broker, req.params.id, {
+      body: req.body?.body,
+      status: req.body?.next_status || "waiting_user"
+    });
+    const back = typeof req.body?.back === "string" && req.body.back.startsWith("/app/owner") ? req.body.back : `/app/owner?tab=support&ticket=${req.params.id}`;
+    if (r.error) return res.redirect(303, back);
+    return res.redirect(303, back.includes("?") ? `${back}&saved=reply` : `${back}?saved=reply`);
+  }));
+  web.post("/owner/support/:id/update", ownerOnly(async (req, res) => {
+    await SupportDesk.updateTicket(pool, req.session.broker, req.params.id, {
+      status: req.body?.status,
+      labels: req.body?.labels
+    });
+    const back = typeof req.body?.back === "string" && req.body.back.startsWith("/app/owner") ? req.body.back : `/app/owner?tab=support&ticket=${req.params.id}`;
+    return res.redirect(303, back.includes("?") ? `${back}&saved=1` : `${back}?saved=1`);
   }));
 
   web.post("/owner/trials/:id/extend", ownerOnly(async (req, res, lang) => {
