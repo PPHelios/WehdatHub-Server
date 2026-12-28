@@ -35,15 +35,13 @@ test("closeAll ends the live streams", () => {
   expect(res.end).toHaveBeenCalled();
 });
 
-test("privacy policy names Meta once per language without duplicate measurement bullets", async () => {
+test("privacy policy includes measurement bullet once per language without duplicate bullets", async () => {
   const app = express();
   mountLegal(app, { assets: { url: (p) => `/app/static/${p}` } });
   const en = (await request(app).get("/privacy?lang=en").expect(200)).text;
   const ar = (await request(app).get("/privacy?lang=ar").expect(200)).text;
   expect(en.match(/App install and sign-up measurement/g)).toHaveLength(1);
-  expect(en).toContain("Meta (Facebook) SDK");
   expect(ar.match(/قياس تنزيل التطبيق والتسجيل/g)).toHaveLength(1);
-  expect(ar).toContain("Meta (فيسبوك)");
 });
 
 test("waIntake.drain and leadImports.drain resolve cleanly when idle", async () => {

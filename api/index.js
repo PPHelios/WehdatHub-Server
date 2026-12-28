@@ -146,6 +146,7 @@ function mountApi(app, { pool, config }) {
     }
   });
   require("./auth").register(api, { pool, config });
+  require("./support").registerPublic(api, { pool });
   require("./bankSmsWebhook").register(api, { pool });
 
   const priv = express.Router();
@@ -204,6 +205,7 @@ function mountApi(app, { pool, config }) {
   require("./map").register(priv, { pool });
   require("./places").register(priv, { pool });
   require("./devices").register(priv, { pool });
+  require("./support").register(priv, { pool });
   require("./clientError").register(priv, { pool });
   require("./notificationSettings").register(priv, { pool });
   require("./notifications").register(priv, { pool });

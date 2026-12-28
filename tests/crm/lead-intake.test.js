@@ -459,8 +459,8 @@ describe("owner tab", () => {
     const cards = require("../../web/todayCards");
     const priorities = String(await cards.priorities(h.pool, { ...admin, id: h.BROKERS.manager.id, role: "manager" }, new Date(), "agency", true));
     expect(priorities).toMatch(/href="\/app\/sources" data-priority="intake"/);
-    const gated = { ...admin, id: h.BROKERS.manager.id, role: "manager", workspace: { tier: "solo", mode: "solo", members: 1, keep: [] } };
-    expect(String(await cards.priorities(h.pool, gated, new Date(), "me", true))).not.toContain('data-priority="intake"');
+    const soloViewer = { ...admin, id: h.BROKERS.manager.id, role: "manager", workspace: { tier: "solo", mode: "solo", members: 1, keep: [] } };
+    expect(String(await cards.priorities(h.pool, soloViewer, new Date(), "me", true))).toMatch(/href="\/app\/sources" data-priority="intake"/);
     const broker = (await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]))[0];
     expect(String(await cards.priorities(h.pool, broker, new Date(), "me", true))).not.toContain('data-priority="intake"');
     const done = await agent.post(`/app/owner/intake/${intake.id}/token`).type("form").send({ _csrf: csrf, page_token: TOKEN });

@@ -525,6 +525,8 @@
     "domain/leadStages.js": {
       "TAB_ICONS": "Object",
       "STAGES": "Array",
+      "SOLO_STAGES": "Array",
+      "visibleStages": ["ws", "params"],
       "CLOSED": "Array",
       "CLOSED_SQL": "String",
       "CALL_OUTCOMES": "Array",
@@ -610,6 +612,7 @@
       "build": ["params", "lang"],
       "kindOf": ["broker"],
       "isSeenStep": ["id"],
+      "idsFor": ["kind", "mode"],
       "HREFS": "Object",
       "STEPS": "Object",
       "LISTS": "Object"
@@ -1355,6 +1358,7 @@
       "siteOrigin": [],
       "appUrl": ["path", "query"],
       "directPlanNote": ["lang"],
+      "welcomePlanMessage": ["lang", "params"],
       "loginLinkUrl": ["token"],
       "searchUrl": ["encodedFilters"],
       "unitAppUrl": ["code"],
@@ -1876,7 +1880,7 @@
       "viewer": []
     },
     "lib/waOwnerOnly.js": {
-      "sendAuthCode": ["to", "text"],
+      "sendAuthCode": ["to", "text", "opts"],
       "inboundAllowed": ["message"],
       "isCommand": ["message"],
       "outboundAllowed": ["to"],
@@ -1916,7 +1920,7 @@
       "markAsRead": ["msgId", "opts"],
       "safeTruncate": ["str", "maxChars"],
       "setReserve": ["fn"],
-      "sendWhatsAppAuthCode": ["to", "text"]
+      "sendWhatsAppAuthCode": ["to", "text", "params"]
     },
     "lib/workspace.js": {
       "stateOf": ["pool", "agencyId", "params"],
@@ -3347,7 +3351,8 @@
       "verifyWhatsApp": ["pool", "token", "senderPhone", "params"],
       "signupStatus": ["pool", "pollToken", "params"],
       "confirmSignup": ["pool", "pollToken", "code", "params"],
-      "welcomeEmail": ["broker", "trialDays"],
+      "buildWelcomeMessage": ["pool", "broker", "trialDays", "tier"],
+      "welcomeEmail": ["broker", "trialDays", "params"],
       "startWaLogin": ["pool", "phone", "params"],
       "verifyWaLogin": ["pool", "token", "senderPhone", "params"],
       "loginStatus": ["pool", "pollToken", "params"],
@@ -3467,7 +3472,8 @@
       "usage": ["db", "params"],
       "setting": ["db"],
       "switchOn": ["db"],
-      "setSwitch": ["db", "enabled", "by"],
+      "allowOverCap": ["db"],
+      "setSwitch": ["db", "enabled", "by", "params"],
       "authAvailable": ["db", "opts"]
     },
     "services/winLoss.js": {
@@ -3550,7 +3556,8 @@
       "register": ["web", "params"]
     },
     "web/routes/auth.js": {
-      "register": ["web", "params"]
+      "register": ["web", "params"],
+      "loginForm": ["params"]
     },
     "web/routes/brochure.js": {
       "register": ["web", "params"],
@@ -3631,6 +3638,7 @@
       "searchHead": ["path", "lang", "description"],
       "PRIVACY": "Object",
       "TERMS": "Object",
+      "OPERATOR_NOTE": "Array",
       "CONTACT": "String"
     },
     "web/routes/map.js": {
@@ -3836,6 +3844,7 @@
       "appFixesSection": ["state", "lang"],
       "photoSortSection": ["on", "lang"],
       "whatsappAuthSection": ["w", "lang"],
+      "storePricingSection": ["sp", "lang"],
       "signupSettingsSection": ["signup", "lang"],
       "signupSections": ["b", "lang"],
       "paymentSettingsSection": ["params", "lang"],
@@ -4581,7 +4590,7 @@
     "web/views/commissionMoney.js": {
       "tiles": ["params", "params"],
       "body": ["data", "params"],
-      "noRateNotice": ["noRate", "lang", "canSet"],
+      "noRateNotice": ["noRate", "lang", "canSet", "solo"],
       "labelOf": ["view", "lang", "solo"],
       "amount": ["totals"]
     },
@@ -4725,6 +4734,69 @@
       "parseSubscriberSnapshot": ["subscriber", "config", "now"],
       "syncAgencyFromRevenueCat": ["pool", "agencyId", "params"],
       "reconcileJob": ["params"]
+    },
+    "services/storePricing.js": {
+      "SETTING": "String",
+      "PERIODS": "Array",
+      "ROUND_OPTIONS": "Array",
+      "DEFAULT_CFG": "Object",
+      "computeStorePrice": ["webPriceEgp", "cfg"],
+      "getConfig": ["db"],
+      "soloStorePrices": ["db"],
+      "save": ["db", "body", "by"]
+    },
+    "services/support.js": {
+      "CATEGORIES": "Array",
+      "STATUSES": "Array",
+      "PLATFORMS": "Array",
+      "SOURCES": "Array",
+      "STARTER_LABELS": "Array",
+      "LATE_HOURS": "Number",
+      "MAX_ATTACHMENT_BYTES": "Number",
+      "CATEGORY_LABELS": "Object",
+      "STATUS_LABELS_BROKER": "Object",
+      "STATUS_LABELS_OWNER": "Object",
+      "LABEL_NAMES": "Object",
+      "labelText": ["lang", "map", "key"],
+      "cleanLabel": ["raw"],
+      "cleanLabels": ["input"],
+      "isUnanswered": ["row"],
+      "isOverdue": ["row", "now"],
+      "createTicket": ["pool", "params"],
+      "createPublicTicket": ["pool", "params"],
+      "listForBroker": ["pool", "brokerId", "params"],
+      "getForBroker": ["pool", "brokerId", "ticketId"],
+      "addBrokerReply": ["pool", "broker", "ticketId", "params"],
+      "getAttachment": ["pool", "params"],
+      "listForOwner": ["pool", "params"],
+      "autocomplete": ["pool", "q"],
+      "getForOwner": ["pool", "ticketId"],
+      "addOwnerReply": ["pool", "owner", "ticketId", "params"],
+      "updateTicket": ["pool", "_owner", "ticketId", "params"],
+      "summary": ["pool", "params"],
+      "trends": ["pool", "period", "params"],
+      "checkOverdue": ["pool", "params"],
+      "overdueAlertJob": []
+    },
+    "web/routes/support.js": {
+      "register": ["web", "params"],
+      "registerPublic": ["web", "params"],
+      "publicRoutes": "Object"
+    },
+    "web/views/ownerSupportDesk.js": {
+      "homeWidget": ["summary", "lang"],
+      "autocompleteList": ["items", "lang"],
+      "deskView": ["params"],
+      "ownerStatusTag": ["status", "lang"],
+      "overdueTag": ["lang"]
+    },
+    "web/views/support.js": {
+      "loginHelpSection": ["params"],
+      "brokerHome": ["params"],
+      "brokerThread": ["params"],
+      "statusTag": ["status", "lang"],
+      "categoryTag": ["category", "lang"],
+      "fmtDate": ["v", "lang"]
     }
   },
   "invariant_variable_names": {

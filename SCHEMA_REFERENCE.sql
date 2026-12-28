@@ -30,6 +30,8 @@ CREATE SEQUENCE IF NOT EXISTS public.payments_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.price_read_log_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.push_subscriptions_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.share_link_opens_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.support_messages_id_seq;
+CREATE SEQUENCE IF NOT EXISTS public.support_tickets_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.trial_claims_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.trial_signups_id_seq;
 CREATE SEQUENCE IF NOT EXISTS public.unit_access_requests_id_seq;
@@ -2898,6 +2900,43 @@ CREATE TABLE IF NOT EXISTS public.store_webhook_events (
   processed_at timestamp with time zone
 );
 
+CREATE TABLE IF NOT EXISTS public.support_tickets (
+  id bigint DEFAULT nextval('support_tickets_id_seq'::regclass) NOT NULL,
+  agency_id uuid,
+  broker_id uuid,
+  contact_phone text,
+  contact_phone_normalized text,
+  contact_email text,
+  subject text NOT NULL,
+  category text DEFAULT 'bug'::text NOT NULL,
+  status text DEFAULT 'open'::text NOT NULL,
+  labels text[] DEFAULT '{}'::text[] NOT NULL,
+  platform text,
+  app_version text,
+  source text DEFAULT 'in_app'::text NOT NULL,
+  last_message_at timestamp with time zone DEFAULT now() NOT NULL,
+  last_user_message_at timestamp with time zone,
+  last_owner_reply_at timestamp with time zone,
+  first_owner_reply_at timestamp with time zone,
+  overdue_notified_at timestamp with time zone,
+  snoozed_until timestamp with time zone,
+  resolved_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.support_messages (
+  id bigint DEFAULT nextval('support_messages_id_seq'::regclass) NOT NULL,
+  ticket_id bigint NOT NULL,
+  sender_role text NOT NULL,
+  sender_broker_id uuid,
+  body text NOT NULL,
+  attachment_key text,
+  attachment_mime text,
+  attachment_bytes bytea,
+  created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 ALTER TABLE account_deletion_requests ADD CONSTRAINT account_deletion_requests_pkey PRIMARY KEY (id);
 ALTER TABLE admin_board_snapshots ADD CONSTRAINT admin_board_snapshots_pkey PRIMARY KEY (tab, period_days);
 ALTER TABLE agencies ADD CONSTRAINT agencies_pkey PRIMARY KEY (id);
@@ -3021,6 +3060,8 @@ ALTER TABLE share_link_opens ADD CONSTRAINT share_link_opens_pkey PRIMARY KEY (i
 ALTER TABLE share_links ADD CONSTRAINT share_links_pkey PRIMARY KEY (token_hash);
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_pkey PRIMARY KEY (token_hash, listing_id);
 ALTER TABLE store_webhook_events ADD CONSTRAINT store_webhook_events_pkey PRIMARY KEY (event_id);
+ALTER TABLE support_messages ADD CONSTRAINT support_messages_pkey PRIMARY KEY (id);
+ALTER TABLE support_tickets ADD CONSTRAINT support_tickets_pkey PRIMARY KEY (id);
 ALTER TABLE team_invites ADD CONSTRAINT team_invites_pkey PRIMARY KEY (id);
 ALTER TABLE telegram_callbacks ADD CONSTRAINT telegram_callbacks_pkey PRIMARY KEY (token);
 ALTER TABLE telegram_link_tokens ADD CONSTRAINT telegram_link_tokens_pkey PRIMARY KEY (token_hash);
@@ -3396,6 +3437,11 @@ ALTER TABLE share_links ADD CONSTRAINT share_links_source_check CHECK (((source 
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_answer_check CHECK ((answer = ANY (ARRAY['like'::text, 'no'::text, 'viewing'::text])));
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_reason_check CHECK ((reason = ANY (ARRAY['price'::text, 'installment'::text, 'location'::text, 'size'::text, 'delivery'::text, 'other'::text])));
 ALTER TABLE store_webhook_events ADD CONSTRAINT store_webhook_events_outcome_check CHECK ((outcome = ANY (ARRAY['processing'::text, 'processed'::text, 'ignored'::text, 'failed'::text])));
+ALTER TABLE support_messages ADD CONSTRAINT support_messages_sender_role_check CHECK ((sender_role = ANY (ARRAY['user'::text, 'owner'::text])));
+ALTER TABLE support_tickets ADD CONSTRAINT support_tickets_category_check CHECK ((category = ANY (ARRAY['bug'::text, 'suggestion'::text, 'billing'::text, 'login'::text, 'other'::text])));
+ALTER TABLE support_tickets ADD CONSTRAINT support_tickets_platform_check CHECK (((platform IS NULL) OR (platform = ANY (ARRAY['web'::text, 'android'::text, 'ios'::text, 'login'::text]))));
+ALTER TABLE support_tickets ADD CONSTRAINT support_tickets_source_check CHECK ((source = ANY (ARRAY['in_app'::text, 'web'::text, 'login_page'::text])));
+ALTER TABLE support_tickets ADD CONSTRAINT support_tickets_status_check CHECK ((status = ANY (ARRAY['open'::text, 'waiting_user'::text, 'snoozed'::text, 'resolved'::text])));
 ALTER TABLE team_invites ADD CONSTRAINT team_invites_outcome_check CHECK ((outcome = ANY (ARRAY['accepted'::text, 'declined'::text, 'replaced'::text])));
 ALTER TABLE trial_claims ADD CONSTRAINT trial_claims_phone_e164_check CHECK ((length(phone_e164) <= 20));
 ALTER TABLE trial_funnel ADD CONSTRAINT trial_funnel_granted_credits_check CHECK ((granted_credits >= 0));
@@ -3683,6 +3729,10 @@ ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_agency_id_fkey FO
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_listing_id_fkey FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE;
 ALTER TABLE shortlist_answers ADD CONSTRAINT shortlist_answers_token_hash_fkey FOREIGN KEY (token_hash) REFERENCES compare_links(token_hash) ON DELETE CASCADE;
 ALTER TABLE store_webhook_events ADD CONSTRAINT store_webhook_events_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
+ALTER TABLE support_messages ADD CONSTRAINT support_messages_sender_broker_id_fkey FOREIGN KEY (sender_broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
+ALTER TABLE support_messages ADD CONSTRAINT support_messages_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE;
+ALTER TABLE support_tickets ADD CONSTRAINT support_tickets_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE SET NULL;
+ALTER TABLE support_tickets ADD CONSTRAINT support_tickets_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE SET NULL;
 ALTER TABLE team_invites ADD CONSTRAINT team_invites_agency_id_fkey FOREIGN KEY (agency_id) REFERENCES agencies(id) ON DELETE CASCADE;
 ALTER TABLE team_invites ADD CONSTRAINT team_invites_broker_id_fkey FOREIGN KEY (broker_id) REFERENCES brokers(id) ON DELETE CASCADE;
 ALTER TABLE team_invites ADD CONSTRAINT team_invites_invited_by_fkey FOREIGN KEY (invited_by) REFERENCES brokers(id) ON DELETE SET NULL;
@@ -3958,6 +4008,12 @@ CREATE INDEX idx_share_links_listing ON public.share_links USING btree (agency_i
 CREATE INDEX store_webhook_events_agency_idx ON public.store_webhook_events USING btree (agency_id, received_at DESC) WHERE (agency_id IS NOT NULL);
 CREATE INDEX store_webhook_events_failed_idx ON public.store_webhook_events USING btree (received_at DESC) WHERE (outcome = 'failed'::text);
 CREATE INDEX store_webhook_events_orig_tx_idx ON public.store_webhook_events USING btree (original_transaction_id) WHERE (original_transaction_id IS NOT NULL);
+CREATE INDEX idx_support_messages_ticket_created ON public.support_messages USING btree (ticket_id, created_at);
+CREATE INDEX idx_support_tickets_broker_last ON public.support_tickets USING btree (broker_id, last_message_at DESC) WHERE (broker_id IS NOT NULL);
+CREATE INDEX idx_support_tickets_created ON public.support_tickets USING btree (created_at DESC);
+CREATE INDEX idx_support_tickets_labels ON public.support_tickets USING gin (labels);
+CREATE INDEX idx_support_tickets_phone ON public.support_tickets USING btree (contact_phone_normalized) WHERE (contact_phone_normalized IS NOT NULL);
+CREATE INDEX idx_support_tickets_status_last ON public.support_tickets USING btree (status, last_message_at DESC);
 CREATE INDEX team_invites_open_idx ON public.team_invites USING btree (agency_id, broker_id) WHERE (decided_at IS NULL);
 CREATE INDEX telegram_callbacks_created_idx ON public.telegram_callbacks USING btree (created_at);
 CREATE INDEX telegram_link_tokens_broker_idx ON public.telegram_link_tokens USING btree (broker_id);

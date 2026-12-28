@@ -10,6 +10,7 @@ const TABS = [
   ["agencies", "الشركات", "Agencies", "/app/owner?tab=agencies"],
   ["money", "الفلوس", "Money", "/app/owner?tab=money"],
   ["problems", "الوارد", "Inbox", "/app/owner?tab=problems"],
+  ["support", "الدعم", "Support", "/app/owner?tab=support"],
   ["growth", "النمو", "Growth", "/app/owner?tab=growth"],
   ["quality", "الجودة", "Quality", "/app/owner?tab=quality"], // under Growth: not on the bar
   ["more", "المزيد", "More", "/app/owner?tab=more"]

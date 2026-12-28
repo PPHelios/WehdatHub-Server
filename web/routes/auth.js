@@ -51,7 +51,7 @@ function noCodeHelp(lang, ch) {
 }
 
 // One main way first (WhatsApp when it is on, otherwise Telegram code), the others under "More ways". Only channels that work right now are shown.
-function loginForm({ pre, next, message = null, lang = "ar", ch }) {
+function loginForm({ pre, next, message = null, lang = "ar", ch, helpSaved = false, helpError = null }) {
   const bot = getConfig().telegram.botUsername;
   const wa = Kit.button({ type: "submit", label: L(lang, "ادخل بواتساب", "Sign in with WhatsApp"), attrs: { name: "mode", value: "whatsapp", "data-wa-login-btn": "" } });
   const tgCode = (variant) => Kit.button({ type: "submit", ...(variant ? { variant } : {}), name: "mode", value: "code", label: L(lang, "ابعتلي كود على تيليجرام", "Send me a Telegram code") });
@@ -85,6 +85,7 @@ function loginForm({ pre, next, message = null, lang = "ar", ch }) {
     <p class="muted" data-passkey-status></p>
   </div>
   <div class="auth-tip"><p>${L(lang, "أول مرة هنا؟", "New here?")} <a href="/app/signup">${L(lang, "نزّل التطبيق وابدأ تجربة مجانية", "Get the app and start a free trial")}</a></p></div>
+  ${require("../views/support").loginHelpSection({ pre, lang, saved: helpSaved, error: helpError })}
 </div>`;
 }
 
@@ -414,4 +415,4 @@ function register(web, { pool, page }) {
   });
 }
 
-module.exports = { register };
+module.exports = { register, loginForm };
