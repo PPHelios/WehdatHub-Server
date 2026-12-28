@@ -16,6 +16,15 @@ const HREFS = {
   leads_late: "/app/leads?tab=overdue_calls",
   team: "/app/team",
   team_invite: "/app/team#invite-member",
+  team_style: "/app/team#team-style",
+  team_rules: "/app/team#rules",
+  agency_logo: "/app/settings#brand",
+  agency_permissions: "/app/settings#who-can",
+  plan_permissions: "/app/settings#billing-permissions",
+  ai_credits: "/app/usage#ai-limits",
+  notifications_setup: "/app/settings#push",
+  owners: "/app/owners",
+  reports: "/app/dashboard",
   search: "/app/search",
   telegram: "/app/onboarding/telegram"
 };
@@ -27,6 +36,15 @@ const STEPS = {
   share: { label: ["ابعت وحدة لليد", "Send a unit to a lead"], why: ["لينك فيه الصور والتفاصيل، وتعرف امتى اتفتح.", "One link with the photos and details, and you see when it's opened."], target: "units", needs: "unit" },
   showing: { label: ["احجز معاينة", "Book a showing"], why: ["من صفحة الليد، وتوصلك تذكرة قبل الميعاد.", "From the lead's page; you get a reminder before it."], target: "leads", needs: "lead" },
   invite: { label: ["ادعي فريقك", "Invite your team"], why: ["اختار دور كل واحد، ويوصله لينك يدخل بيه.", "Pick each person's role and send them a link to join."], target: "team_invite" },
+  team_style: { label: ["اختار طريقة شغل الفريق", "Choose how your team works"], why: ["حدد هل الكل شغال كفريق مشترك ولا إنت اللي بتدير الصلاحيات.", "Decide if everyone works as a shared team or if you manage access."], target: "team_style", seen: true },
+  permissions: { label: ["راجع صلاحيات الفريق", "Review team permissions"], why: ["حدد مين يشوف بيانات المُلّاك والليدز ومين يضيف ويعدّل الوحدات.", "Choose who sees owner details and leads, and who can add or edit units."], target: "agency_permissions", seen: true },
+  plan_permissions: { label: ["صلاحيات المديرين في الباقة", "Set manager plan permissions"], why: ["حدد إذا المديرين يقدروا يجددوا الباقة أو يشتروا رصيد ذكاء اصطناعي.", "Decide whether managers can renew the plan or buy AI credit bundles."], target: "plan_permissions", seen: true },
+  logo: { label: ["ارفع لوجو الشركة", "Upload agency logo"], why: ["بيظهر على صفحات الوحدات والفلايرز وجداول الدفع اللي بتبعتها لليدز.", "Shown on shared unit pages, flyers and payment-schedule PDFs."], target: "agency_logo", seen: true, optional: true },
+  notifications: { label: ["فعّل الإشعارات على الجهاز ده", "Turn on notifications on this device"], why: ["عشان يوصلك تنبيه أول ما ينزل ليد جديد أو ييجي ميعاد متابعة.", "So you get alerted right away for new leads and due follow-ups."], target: "notifications_setup", seen: true, optional: true },
+  lead_routing: { label: ["ظبّط توزيع الليدز وقاعدة الرد", "Set lead routing & response rule"], why: ["حدد هل الليدز تتوزع بالدور وإيه اللي يحصل لو بروكر اتأخر في الرد.", "Choose whether leads rotate automatically and what happens on late replies."], target: "team_rules", seen: true, optional: true },
+  vip_owners: { label: ["اعرف المُلّاك الـ VIP (السريين)", "Protect VIP (private) owners"], why: ["علّم أي مالك كـ VIP من صفحة المُلّاك عشان رقمه وبياناته تفضل مخفية وتبان ليك إنت بس.", "Mark an owner as VIP on the Owners page so their phone and details stay hidden from the team and visible only to you."], target: "owners", seen: true, optional: true },
+  ai_credits: { label: ["ظبّط رصيد الذكاء الاصطناعي", "Set up AI credits"], why: ["اختار الرصيد يكون مشترك للفريق ولا محدد لكل بروكر، وهل المديرين يقدروا يعدّلوا الحدود.", "Choose whether AI credits are shared or capped per broker, and if managers can adjust limits."], target: "ai_credits", seen: true, optional: true },
+  dashboard: { label: ["شوف لوحة المتابعة", "Review the dashboard"], why: ["تابع سرعة رد الفريق، المكالمات المتأخرة، والأهداف في مكان واحد.", "Track team response speed, late calls and targets in one place."], target: "reports", seen: true, optional: true },
   assign: { label: ["وزّع ليد على بروكر", "Assign a lead to a broker"], why: ["البروكر يوصله تنبيه، وإنت تتابع رده.", "The broker is alerted, and you see how fast they reply."], target: "leads", needs: "lead" },
   team: { label: ["شوف فريقك", "See your team"], why: ["مين معاك وكل واحد شغال على إيه.", "Who is with you and what each one is working on."], target: "team", seen: true },
   late: { label: ["راجع المتابعات المتأخرة", "Check late follow-ups"], why: ["الليدز اللي محتاجة مكالمة النهارده.", "The leads that need a call today."], target: "leads_late", seen: true },
@@ -39,12 +57,19 @@ const STEPS = {
 };
 
 const LISTS = {
-  solo: ["unit", "lead", "share", "showing"],
-  owner: ["invite", "unit", "lead", "assign"],
-  manager: ["team", "assign", "late"],
-  broker: ["lead_open", "call", "search", "share"],
+  solo: ["unit", "lead", "share", "showing", "logo", "notifications"],
+  owner: ["invite", "permissions", "plan_permissions", "unit", "lead", "assign", "logo", "notifications", "lead_routing", "vip_owners", "ai_credits"],
+  manager: ["team", "assign", "late", "dashboard", "notifications"],
+  broker: ["lead_open", "call", "search", "share", "notifications"],
   data_entry: ["unit", "photos", "details"]
 };
+
+/** The step ids for an account kind (team owners choose a team style instead of full agency permissions). */
+function idsFor(kind, mode) {
+  const base = LISTS[kind] || LISTS.broker;
+  if (kind === "owner" && mode === "team") return base.map((id) => (id === "permissions" ? "team_style" : id));
+  return base;
+}
 
 /** Which list an account gets: solo, owner (of a team), manager (and team lead), broker or data_entry. */
 function kindOf(broker) {
@@ -59,11 +84,11 @@ function kindOf(broker) {
 const isSeenStep = (id) => Boolean(Object.hasOwn(STEPS, id) && STEPS[id].seen);
 
 /**
- * build({ kind, done: { [step]: bool }, telegram }) → { steps, done, total, next, finished }. telegram: offer the optional
+ * build({ kind, mode, done: { [step]: bool }, telegram }) → { steps, done, total, next, finished }. telegram: offer the optional
  * step (Telegram works here and this person hasn't linked it). A step whose first step is missing opens that one instead. seen: opening its page is what ticks it.
  */
-function build({ kind, done = {}, telegram = false } = {}, lang = "ar") {
-  const ids = [...(LISTS[kind] || LISTS.broker), ...(telegram ? ["telegram"] : [])];
+function build({ kind, mode = null, done = {}, telegram = false } = {}, lang = "ar") {
+  const ids = [...idsFor(kind, mode), ...(telegram ? ["telegram"] : [])];
   const steps = ids.map((id) => {
     const s = STEPS[id];
     const target = s.needs && !done[s.needs] ? STEPS[s.needs].target : s.target;
@@ -75,4 +100,4 @@ function build({ kind, done = {}, telegram = false } = {}, lang = "ar") {
   return { steps, done: count, total: main.length, next: next ? next.id : null, finished: count === main.length };
 }
 
-module.exports = { build, kindOf, isSeenStep, HREFS, STEPS, LISTS };
+module.exports = { build, kindOf, isSeenStep, idsFor, HREFS, STEPS, LISTS };

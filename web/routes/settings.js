@@ -234,7 +234,7 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
   ${req.query.saved === "1" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظت.", "Saved.") }) : ""}
   <h2 class="sect-title">${solo ? L(lang, "بيانات شغلي", "My business") : L(lang, "بيانات الشركة", "Agency details")}</h2>
   <div class="agency-panel">${owner ? brandHtml : ""}${capsForm({ lang, codePrefix, ret: "settings", id: "agency-caps", bad: codeBad })}${fxForm({ lang, rates, bad: req.query.fx === "bad", ret: "settings", id: "fx" })}</div>
-  ${hasPerms ? html`<h2 class="sect-title">${L(lang, "مين يشوف ويعمل إيه", "Who can see and do what")}</h2>
+  ${hasPerms ? html`<h2 class="sect-title" id="who-can">${L(lang, "مين يشوف ويعمل إيه", "Who can see and do what")}</h2>
   <div class="agency-panel">${perms}</div>` : ""}
   <h2 class="sect-title">${solo ? L(lang, "الذكاء الاصطناعي", "AI usage and features") : L(lang, "إشعارات الفريق والذكاء الاصطناعي", "Team alerts and AI")}</h2>
   <section class="ui-card stack" id="agency-links">
@@ -275,6 +275,7 @@ async function planSection({ pool, broker, lang }) {
   ${solo ? "" : html`<form method="post" action="/app/settings/billing-permissions" class="ui-card stack" id="billing-permissions">
     <h2>${L(lang, "المديرين والباقة", "Managers and the plan")}</h2>
     <p class="muted">${L(lang, "حدد المديرين يقدروا يعملوا إيه في الباقة والرصيد.", "Choose what managers can do with the plan and credits.")}</p>
+    <p class="muted ui-small">${L(lang, "المديرين دايماً بيشوفوا استهلاك الباقة والرصيد؛ الاختيارين دول للدفع والتجديد بس.", "Managers always see plan usage and credits; these two switches control payments and renewals only.")}</p>
     <label class="check"><input type="checkbox" name="renew_plan" value="1"${ag.manager_can_renew_plan ? html` checked` : ""}> ${L(lang, "يجددوا الباقة أو يرقّوها", "Renew or upgrade the plan")}</label>
     <label class="check"><input type="checkbox" name="buy_credits" value="1"${ag.manager_can_buy_credits ? html` checked` : ""}> ${L(lang, "يشتروا رصيد ذكاء اصطناعي", "Buy AI credit bundles")}</label>
     <div>${Kit.button({ type: "submit", label: L(lang, "حفظ", "Save") })}</div>

@@ -280,8 +280,8 @@ function dataEntryColdCallSection(grants, lang, csrf, canSwitch, ret = null) {
   return html`<section class="ui-card stack" id="data-entry-cold-call">
   <h2>${L(lang, "قوائم المكالمات لمدخل البيانات", "Cold Call sheets for data entry")}</h2>
   <form method="post" action="/app/dashboard/data-entry-cold-call" class="stack"><input type="hidden" name="_csrf" value="${csrf}">${ret ? html`<input type="hidden" name="return" value="${ret}">` : ""}
-    ${switchField({ name: "upload", on: grants.upload, disabled: !canSwitch, lang, label: L(lang, "مدخل البيانات يقدر يرفع شيتات", "Allow data entry to upload sheets"), sentence: L(lang, "يقدر يستورد شيت من غير توزيع.", "They can import a sheet unassigned.") })}
-    ${switchField({ name: "assign", on: grants.assign, disabled: !canSwitch, lang, label: L(lang, "مدخل البيانات يقدر يوزع الأرقام", "Allow data entry to assign rows to others"), sentence: L(lang, "التوزيع للشيتات اللي رفعها بس.", "Assignment is limited to sheets they uploaded.") })}
+    ${switchField({ name: "upload", on: grants.upload, disabled: !canSwitch, lang, label: L(lang, "مدخل البيانات يقدر يرفع شيتات", "Allow data entry to upload sheets"), sentence: L(lang, "يقدر يرفع شيت مكالمات جديد من غير توزيع على حد.", "Can import a new cold call sheet without assigning rows.") })}
+    ${switchField({ name: "assign", on: grants.assign, disabled: !canSwitch, lang, label: L(lang, "مدخل البيانات يقدر يوزع الأرقام", "Allow data entry to assign rows to others"), sentence: L(lang, "يقدر يوزّع أرقام الشيتات اللي رفعها بنفسه بس.", "Can assign rows only from sheets they uploaded.") })}
     ${canSwitch ? Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") }) : html`<p class="muted ui-small">${L(lang, "مالك الشركة بس يغيّر ده.", "Only the agency owner changes this.")}</p>`}
   </form>
 </section>`;

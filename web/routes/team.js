@@ -138,8 +138,8 @@ function rulesCard(rules, lang) {
 function collaborationCard(lang, ws) {
   return ws && ws.tier === "team" && ws.members > 1 ? html`<form method="post" action="/app/team/collaboration" class="ui-card stack ui-compact-form">
   <h2>${L(lang, "صلاحيات التعاون", "Collaboration permissions")}</h2>
-  <label><input type="checkbox" name="brokersWorkSharedLeads" value="1"${ws.brokersWorkSharedLeads ? html` checked` : ""}> ${L(lang, "البروكرز يقدروا يتابعوا الليدز المشتركين", "Brokers can work shared leads")}</label>
-  <label><input type="checkbox" name="brokersEditColleagueUnits" value="1"${ws.brokersEditColleagueUnits ? html` checked` : ""}> ${L(lang, "البروكرز يقدروا يعدّلوا وحدات زملائهم", "Brokers can edit colleagues’ units")}</label>
+  <label class="ui-setting-option"><input type="checkbox" name="brokersWorkSharedLeads" value="1"${ws.brokersWorkSharedLeads ? html` checked` : ""}><span>${L(lang, "البروكرز يقدروا يتابعوا الليدز المشتركين", "Brokers can work shared leads")}<small>${L(lang, "لما تكون شغالة، أي بروكر يقدر يتابع ويحدّث ليدز زمايله مش قراءة بس.", "When on, brokers can follow up and update colleagues' leads, not just view them.")}</small></span></label>
+  <label class="ui-setting-option"><input type="checkbox" name="brokersEditColleagueUnits" value="1"${ws.brokersEditColleagueUnits ? html` checked` : ""}><span>${L(lang, "البروكرز يقدروا يعدّلوا وحدات زملائهم", "Brokers can edit colleagues’ units")}<small>${L(lang, "لما تكون شغالة، البروكر يعدّل أي وحدة في الفريق. لو مقفولة، يعدّل وحداته بس.", "When on, brokers can edit any unit on the team. When off, only their own.")}</small></span></label>
   <input type="hidden" name="complete" value="1">
   ${Kit.button({ type: "submit", label: L(lang, "احفظ", "Save") })}
 </form>` : "";
@@ -185,7 +185,7 @@ function memberTools(b, lang, today, viewer) {
   </form>
   ${isAgencyOwner(viewer) && can(viewer, "financeDelegation") && ["broker", "agent", "team_lead"].includes(b.role) ? html`
   <form method="post" action="/app/team/${b.id}/money-permission" class="row">
-    <label><input name="enabled" type="checkbox" value="1"${b.can_record_money ? html` checked` : ""}> ${L(lang, "يقدر يسجل التحصيل والصرف", "Can record collections and payouts")}</label>
+    <label class="ui-setting-option"><input name="enabled" type="checkbox" value="1"${b.can_record_money ? html` checked` : ""}><span>${L(lang, "يقدر يسجل التحصيل والصرف", "Can record collections and payouts")}<small>${L(lang, "يقدر يسجل تحصيل وصرف العمولات؛ من غيرها المديرين والمالك بس.", "Lets them record commission collections and payouts; otherwise managers and the owner handle them.")}</small></span></label>
     ${Kit.button({ type: "submit", variant: "quiet", label: L(lang, "احفظ الصلاحية", "Save permission") })}
   </form>` : ""}
   <form method="post" action="/app/team/${b.id}/away" class="row">
@@ -293,11 +293,11 @@ function styleCard(viewer, lang) {
   const ws = viewer?.workspace;
   if (!ws || ws.mode === "agency" || !isAgencyOwner(viewer)) return "";
   const on = (v) => (ws.teamWorkflowConfigured && ws.teamStyle === v ? html` checked` : "");
-  return html`<form method="post" action="/app/team/style" class="ui-card stack ui-compact-form" data-team-style>
+  return html`<form method="post" action="/app/team/style" class="ui-card stack ui-compact-form" id="team-style" data-team-style>
   <div class="ui-card-head"><h2>${icon("settings", 19)} ${L(lang, "طريقة شغل الفريق", "How the team works")}</h2></div>
   ${ws.teamWorkflowConfigured ? "" : html`<p data-style-setup>${L(lang, "اختار طريقة شغل الفريق واحفظها لتفعيلها.", "Choose how your team works and save to activate it.")}</p>`}
-  <label class="ui-setting-option"><input type="radio" name="style" required value="shared"${on("shared")}><span>${L(lang, "فريق مشترك", "Shared team")}<small>${L(lang, "كل البروكرز بيشوفوا كل الوحدات والليدز.", "Brokers can see all units and leads.")}</small></span></label>
-  <label class="ui-setting-option"><input type="radio" name="style" value="structured"${on("structured")}><span>${L(lang, "المالك بيدير الصلاحيات", "Owner-managed access")}<small>${L(lang, "المالك بيحدد كل بروكر يشوف إيه.", "The owner chooses what each broker can see.")}</small></span></label>
+  <label class="ui-setting-option"><input type="radio" name="style" required value="shared"${on("shared")}><span>${L(lang, "فريق مشترك", "Shared team")}<small>${L(lang, "كل البروكرز بيشوفوا كل الوحدات والليدز ويقدروا يشتغلوا عليهم زي بعض.", "Every broker sees all units and leads and can work on them equally.")}</small></span></label>
+  <label class="ui-setting-option"><input type="radio" name="style" value="structured"${on("structured")}><span>${L(lang, "المالك بيدير الصلاحيات", "Owner-managed access")}<small>${L(lang, "إنت بتتحكم مين يشوف بيانات المُلّاك والليدز ومين يعدّل الوحدات من إعدادات الشركة.", "You control who sees owner details and leads and who edits units from Agency settings.")}</small></span></label>
   ${Kit.button({ type: "submit", label: L(lang, "احفظ", "Save") })}
 </form>`;
 }

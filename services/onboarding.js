@@ -31,16 +31,17 @@ const DONE_SQL = {
 /** The person's own list with what they have done (domain/checklist.js build()), whether it is open or not. */
 async function listOf(db, broker, { state, telegramOn }) {
   const kind = Checklist.kindOf(broker);
+  const mode = broker?.workspace?.mode;
   const own = !["solo", "owner"].includes(kind);
   // A step's first step is read too, so it can say which page opens.
-  const ids = [...new Set(Checklist.LISTS[kind].flatMap((id) => [id, Checklist.STEPS[id].needs]).filter(Boolean))];
+  const ids = [...new Set(Checklist.idsFor(kind, mode).flatMap((id) => [id, Checklist.STEPS[id].needs]).filter(Boolean))];
   const asked = ids.filter((id) => DONE_SQL[id]);
   // For a manager, any lead of the agency is one they can assign.
   const sql = asked.map((id) => `${DONE_SQL[id](own && !(kind === "manager" && id === "lead"))} AS "${id}"`).join(", ");
   const done = asked.length ? (await db.query(`SELECT ${sql} WHERE $1::uuid IS NOT NULL AND $2::uuid IS NOT NULL`, [broker.agency_id, broker.id])).rows[0] || {} : {};
   for (const id of ids) if (Checklist.isSeenStep(id)) done[id] = Boolean(state.steps?.[id]);
   if (done.call) done.lead_open = true;
-  return Checklist.build({ kind, done, telegram: Boolean(telegramOn && !state.telegram) }, langOf(broker));
+  return Checklist.build({ kind, mode, done, telegram: Boolean(telegramOn && !state.telegram) }, langOf(broker));
 }
 
 async function stateOf(db, brokerId) {

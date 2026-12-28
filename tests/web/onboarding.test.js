@@ -31,10 +31,14 @@ test("rules: each kind of account has its own list; a step whose first step is m
   expect([kind("owner", "solo"), kind("owner", "team"), kind("manager", "agency"), kind("team_lead", "agency"), kind("broker", "team"), kind("data_entry", "team")])
     .toEqual(["solo", "owner", "manager", "manager", "broker", "data_entry"]);
   const solo = Checklist.build({ kind: "solo", done: {}, telegram: true }, "en");
-  expect(solo.steps.map((s) => [s.id, s.target])).toEqual([["unit", "unit_new"], ["lead", "lead_new"], ["share", "unit_new"], ["showing", "lead_new"], ["telegram", "telegram"]]);
+  expect(solo.steps.map((s) => [s.id, s.target])).toEqual([["unit", "unit_new"], ["lead", "lead_new"], ["share", "unit_new"], ["showing", "lead_new"], ["logo", "agency_logo"], ["notifications", "notifications_setup"], ["telegram", "telegram"]]);
   expect(solo).toMatchObject({ done: 0, total: 4, next: "unit", finished: false });
-  const finished = Checklist.build({ kind: "solo", done: { unit: true, lead: true, share: true, showing: true }, telegram: true });
+  const finished = Checklist.build({ kind: "solo", done: { unit: true, lead: true, share: true, showing: true, logo: true, notifications: true }, telegram: true });
   expect(finished).toMatchObject({ done: 4, finished: true, next: "telegram" });
+  const teamOwner = Checklist.build({ kind: "owner", mode: "team", done: {} }, "en");
+  expect(teamOwner.steps.map((s) => s.id)).toEqual(["invite", "team_style", "plan_permissions", "unit", "lead", "assign", "logo", "notifications", "lead_routing", "vip_owners", "ai_credits"]);
+  const agencyOwner = Checklist.build({ kind: "owner", mode: "agency", done: {} }, "en");
+  expect(agencyOwner.steps.map((s) => s.id)).toEqual(["invite", "permissions", "plan_permissions", "unit", "lead", "assign", "logo", "notifications", "lead_routing", "vip_owners", "ai_credits"]);
   for (const s of Object.values(Checklist.STEPS)) expect(Checklist.HREFS[s.target]).toBeTruthy();
 });
 
@@ -42,7 +46,7 @@ test("rules: the first missing step is nudged; day 7 with everything done sends 
   const list = (done) => Checklist.build({ kind: "solo", done }, "en");
   expect(O.nudge(1, list({}), "en")).toMatchObject({ title: "👣 Your next step: Add your first unit", url: "/app/units/new" });
   expect(O.nudge(3, list({ unit: true }), "en").url).toBe("/app/leads/new");
-  const all = list({ unit: true, lead: true, share: true, showing: true });
+  const all = list({ unit: true, lead: true, share: true, showing: true, logo: true, notifications: true });
   expect(O.nudge(3, all)).toBeNull();
   expect(O.nudge(7, all).url).toBe("/app/ask");
   expect(O.nudge(7, all, "ar", { canAsk: false })).toBeNull();

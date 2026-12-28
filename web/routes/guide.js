@@ -94,7 +94,7 @@ const SECTIONS = [
     who: "manager",
     title: ["للمديرين", "For managers"],
     items: [
-      ["من «الفريق»: ضيف بروكر أو أوقفه. ليدزه المفتوحة بتستنى لحد ما توزّعها.", "In \"Team\", add or deactivate a broker. Their open leads wait until you assign them."],
+      ["من «الفريق»: ضيف بروكر أو أوقفه. الليدز المفتوحة بتاعته بتستنى لحد ما توزّعها.", "In \"Team\", add or deactivate a broker. Their open leads wait until you assign them."],
       ["وزّع الليدز اللي مستنية من «اليوم».", "Assign waiting leads from \"Today\"."],
       ["مالك الشركة بس هو اللي يقدر يعلّم ليد أو وحدة أو مالك «خاص».", "Only the agency owner can make a lead, unit or unit owner private."]
     ]
