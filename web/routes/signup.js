@@ -3,11 +3,13 @@
 // which card comes first; the QR code (server-side SVG of the store URL) is shown on desktop only (CSS). ?ref= shows the invite code.
 "use strict";
 
+const express = require("express");
 const Kit = require("../views/kit");
 
 const Signup = require("../../services/signup");
 const Referrals = require("../../services/referrals");
 const Qr = require("../../lib/qr");
+const UsageLog = require("../../lib/usageLog");
 const { getConfig } = require("../../config");
 const { html, raw } = require("../html");
 const { publicSecurityHeaders } = require("../security");
@@ -122,6 +124,16 @@ function register(web, { pool, page, assets }) {
   // The old web form is gone: a stale POST gets a clean 404, not the login 401.
   web.post("/signup", (_req, res) => res.sendStatus(404));
 
+  // Public store-button click beacon from landing/tags.js; answers 204 immediately and logs asynchronously.
+  const clickCap = new Map();
+  web.post("/signup/click", express.json({ limit: "1kb" }), (req, res) => {
+    const platform = req.body?.platform === "ios" ? "ios" : req.body?.platform === "android" ? "android" : null;
+    if (platform && UsageLog.allowBeacon(clickCap, req.ip)) {
+      UsageLog.recordQuiet(pool, { agencyId: null, brokerId: null, channel: "web", events: [{ event: "signup_install_click", ok: true, ms: null, meta: { platform } }] });
+    }
+    res.status(204).end();
+  });
+
   web.get("/open", (req, res) => page(req, res, { title: L(req.lang, "افتح التطبيق", "Open the app"), langSwitch: true, body: openPage(req.lang) }));
 
   // The one /app page with ad tracking: visits and store-button clicks (web/static/landing/tags.js).
@@ -135,6 +147,11 @@ function register(web, { pool, page, assets }) {
     if (!ch.any) return show(pausedPage(lang));
     const ua = req.get("user-agent") || "";
     const platform = /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) ? "ios" : "desktop";
+    res.on("finish", () => {
+      if (res.statusCode < 400) {
+        UsageLog.recordQuiet(pool, { agencyId: null, brokerId: null, channel: "web", events: [{ event: "signup_page_view", ok: true, ms: null, meta: { platform } }] });
+      }
+    });
     res.set("Vary", "User-Agent");
     return show(installPage(lang, { ...cfg.appInstall, ref: Referrals.normalize(req.query.ref), platform, tiers, ch }));
   });

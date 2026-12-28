@@ -7,7 +7,8 @@ const Money = require("./ownerMoney");
 const AdminBoard = require("./adminBoard");
 const { activeLog, ownerIds } = require("./dashboards");
 const Stages = require("../domain/leadStages");
-const { USED_EVENTS } = require("../lib/usageLog");
+const { USED_EVENTS, SIGNUP_EVENTS } = require("../lib/usageLog");
+const { notTest } = require("../lib/testAgencies");
 
 const DAY = 24 * 3600 * 1000;
 const MONTHS = 6;
@@ -118,14 +119,40 @@ async function trialByPlan(pool, now) {
   return rows;
 }
 
-async function load(pool, { now = new Date(), rows = null } = {}) {
-  const data = rows || (await Insight.rows(pool, { now }));
-  const [f, s, src, kept, dropoff, reasons, byPlan] = await Promise.all([
-    funnel(pool, now), staying(pool, now), sources(pool, now),
-    Money.months(pool, data, { since: Money.shiftMonth(Money.monthOf(now), -MONTHS), now }),
-    featureDropoff(pool, now), churnReasons(pool), trialByPlan(pool, now)
-  ]);
-  return { funnel: f, staying: s, sources: src, lost: lost(kept, data, now), dropoff, churnReasons: reasons, trialByPlan: byPlan };
+/** Sign-up & download funnel from usage_events (last 30 days): page views, store clicks, submissions, verifications, plus failure reasons. */
+async function signupTrack(pool, now) {
+  const since = new Date(now.getTime() - 30 * DAY).toISOString();
+  const { rows } = await pool.query(
+    `SELECT event, ok, coalesce(meta->>'reason', '') AS reason, count(*)::int AS n
+       FROM usage_events
+      WHERE created_at >= $1 AND event = ANY($2::text[]) AND ${notTest("usage_events.agency_id")}
+      GROUP BY 1, 2, 3`,
+    [since, SIGNUP_EVENTS]
+  );
+  const okMap = new Map();
+  const failMap = new Map();
+  for (const r of rows) {
+    if (r.ok) okMap.set(r.event, (okMap.get(r.event) || 0) + r.n);
+    else {
+      const key = r.reason || "other";
+      failMap.set(key, (failMap.get(key) || 0) + r.n);
+    }
+  }
+  return {
+    steps: SIGNUP_EVENTS.map((id) => ({ id, n: okMap.get(id) || 0 })),
+    failures: [...failMap.entries()].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n).slice(0, 6)
+  };
 }
 
-module.exports = { funnel, staying, sources, lost, featureDropoff, churnReasons, trialByPlan, load };
+async function load(pool, { now = new Date(), rows = null } = {}) {
+  const data = rows || (await Insight.rows(pool, { now }));
+  const [f, s, src, kept, dropoff, reasons, byPlan, track] = await Promise.all([
+    funnel(pool, now), staying(pool, now), sources(pool, now),
+    Money.months(pool, data, { since: Money.shiftMonth(Money.monthOf(now), -MONTHS), now }),
+    featureDropoff(pool, now), churnReasons(pool), trialByPlan(pool, now),
+    signupTrack(pool, now)
+  ]);
+  return { funnel: f, staying: s, sources: src, lost: lost(kept, data, now), dropoff, churnReasons: reasons, trialByPlan: byPlan, signupTrack: track };
+}
+
+module.exports = { funnel, staying, sources, lost, featureDropoff, churnReasons, trialByPlan, signupTrack, load };

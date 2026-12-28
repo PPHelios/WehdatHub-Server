@@ -32,5 +32,10 @@
     const params = { platform: button.dataset.store };
     gtag("event", "install_click", params);
     fbq("trackCustom", "InstallClick", params);
+    try {
+      if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+        navigator.sendBeacon("/app/signup/click", new Blob([JSON.stringify(params)], { type: "application/json" }));
+      }
+    } catch (_e) { /* never block store navigation */ }
   });
 })();
