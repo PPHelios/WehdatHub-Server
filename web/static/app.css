@@ -792,10 +792,10 @@ fieldset.plancard .period input { position: static; opacity: 1; inset: auto; mar
 .lp-foot-brand .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); }
 .lp-foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .lp-foot a { color: var(--brand-ink); text-decoration: none; font-weight: 500; }
-.lp-foot a:hover { text-decoration: underline; }
+.lp-foot a:hover { text-decoration: none; color: var(--ink); }
 .lp-foot-social { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; inline-size: 100%; padding-top: 12px; border-top: 1px solid var(--line); }
 .lp-foot-social a { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; color: var(--muted); text-decoration: none; transition: color 0.15s, background 0.15s; }
-.lp-foot-social a:hover, .lp-foot-social a:focus-visible { color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 12%, transparent); text-decoration: none; }
+.lp-foot-social a:hover, .lp-foot-social a:focus-visible { color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 16%, transparent); text-decoration: none; }
 .lp-foot-social .ico-social { display: block; width: 20px; height: 20px; }
 
 /* Sign in and sign up */
