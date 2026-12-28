@@ -340,7 +340,7 @@
       for (var m = 0; m < fields.length; m++) {
         var el = fields[m];
         if (el.tagName !== "INPUT" || el.hasAttribute("enterkeyhint")) continue;
-        if ((el.type || "").toLowerCase() === "search" || (isGet && inputCount === 1 && fields.length === 1)) {
+        if ((el.type || "").toLowerCase() === "search" || (isGet && ((inputCount === 1 && fields.length === 1) || el.name === "q"))) {
           el.setAttribute("enterkeyhint", "search");
         } else {
           el.setAttribute("enterkeyhint", m === fields.length - 1 ? "done" : "next");
