@@ -55,7 +55,7 @@ async function create(pool, broker, listing, { showPrice = false } = {}) {
 async function resolve(pool, slug, token) {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(String(token))) return null;
   const { rows } = await pool.query(
-    `SELECT c.*, a.name AS agency_name, a.slug AS agency_slug FROM owner_confirm_links c JOIN agencies a ON a.id = c.agency_id
+    `SELECT c.*, a.name AS agency_name, a.slug AS agency_slug, a.logo_url AS agency_logo_url FROM owner_confirm_links c JOIN agencies a ON a.id = c.agency_id
       WHERE c.token_hash = $1 AND a.slug = $2 AND c.revoked_at IS NULL AND c.expires_at > NOW()`,
     [sha256(token), String(slug).toLowerCase()]
   );

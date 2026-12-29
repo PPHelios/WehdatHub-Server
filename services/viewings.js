@@ -200,7 +200,7 @@ async function byToken(db, token) {
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(String(token || ""))) return null;
   const { rows } = await db.query(
     // The client page names an active holder or booker only; when both have left it shows the agency and the agency's phone.
-    `SELECT v.*, a.name AS agency_name,
+    `SELECT v.*, a.name AS agency_name, a.logo_url AS agency_logo_url,
             COALESCE(ba.name, bb.name) AS broker_name,
             COALESCE(ba.contact_phone, ba.phone_number, bb.contact_phone, bb.phone_number, a.phone) AS broker_phone,
             l.code, l.property_type, l.compound, l.district, l.area_value, l.is_private AS unit_private, l.compound_state

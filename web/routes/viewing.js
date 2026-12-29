@@ -9,6 +9,10 @@ const Viewings = require("../../services/viewings");
 const Stages = require("../../domain/leadStages");
 const Phone = require("../../domain/phone");
 const RateLimit = require("../../lib/rateLimit");
+const Links = require("../../lib/links");
+const OgCard = require("../../lib/ogCard");
+const { photoUrl } = require("../../lib/supabase");
+const { ogTags } = require("./publicUnit");
 const { html } = require("../html");
 const { icon } = require("../icons");
 
@@ -61,10 +65,53 @@ function gonePage(lang) {
   return Kit.errorPage({ code: "410", title: L(lang, "اللينك ده مبقاش شغال", "This link no longer works"), text: L(lang, "الميعاد اتغير أو عدّى. كلّم البروكر بتاعك.", "The showing was changed or has passed. Please contact your broker."), glyph: "calendar" });
 }
 
+/** Branded 1200×630 OG card spec for a client viewing confirmation link (solo-safe). */
+function viewingOgSpec(v, lang) {
+  const when = Viewings.whenLabel(v.starts_at, lang);
+  const unit = v.code ? Viewings.unitLabel(v, lang) : "";
+  const specs = [unit, v.place].filter(Boolean).join(" · ");
+  return {
+    lang,
+    title: when,
+    price: L(lang, "ميعاد المعاينة", "Your showing"),
+    specs,
+    badge: v.status === "confirmed" ? L(lang, "مؤكد", "Confirmed") : L(lang, "تأكيد الميعاد", "Confirm time"),
+    brandName: v.agency_name || v.broker_name || "",
+    logoUrl: v.agency_logo_url ? photoUrl(v.agency_logo_url) : "",
+    imageUrl: ""
+  };
+}
+
 function register(web, { pool, page }) {
   const title = (lang) => L(lang, "ميعاد المعاينة", "Your showing");
-  const show = (req, res, v, token, lang, extra = {}, status = 200) =>
-    page(req, res, { title: title(lang), lang, langSwitch: true, body: viewingPage(v, token, lang, extra) }, status);
+  const show = (req, res, v, token, lang, extra = {}, status = 200) => {
+    const spec = viewingOgSpec(v, lang);
+    const ogTitle = [L(lang, "ميعاد المعاينة", "Your showing"), spec.title, spec.brandName].filter(Boolean).join(" · ");
+    const head = ogTags({
+      title: ogTitle,
+      description: spec.specs || (v.broker_name ? `${L(lang, "مع", "With")} ${v.broker_name}` : ""),
+      imageUrl: Links.viewingOgImageUrl(token, lang, OgCard.ogCardKey(spec)),
+      url: Links.viewingUrl(token),
+      lang,
+      siteName: spec.brandName
+    });
+    return page(req, res, { title: title(lang), lang, langSwitch: true, head, body: viewingPage(v, token, lang, extra) }, status);
+  };
+
+  web.get("/v/:token/og.jpg", async (req, res) => {
+    const gate = await RateLimit.hit(pool, `public:ip:${req.ip}`, RateLimit.LIMITS.publicPageIp);
+    if (!gate.allowed) return res.status(429).set("Retry-After", String(gate.retryAfterSec)).send("Too many requests");
+    const v = await Viewings.byToken(pool, req.params.token);
+    if (!v || !Viewings.isLive(v)) return res.status(404).type("text/plain").send("Not found");
+    const lang = langFor(req, v);
+    try {
+      const jpg = await OgCard.renderOgCard(viewingOgSpec(v, lang));
+      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
+    } catch (err) {
+      console.warn("Viewing OG card render failed:", err.message);
+      return res.status(404).type("text/plain").send("Not found");
+    }
+  });
 
   web.get("/v/:token", async (req, res) => {
     // A private link: never indexed, cached or passed on as a referrer.

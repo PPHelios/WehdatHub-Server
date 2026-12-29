@@ -4,6 +4,11 @@
 
 const Kit = require("../views/kit");
 const TeamJoin = require("../../services/teamJoin");
+const Share = require("../../lib/shareLinks");
+const RateLimit = require("../../lib/rateLimit");
+const Links = require("../../lib/links");
+const OgCard = require("../../lib/ogCard");
+const { ogTags } = require("./publicUnit");
 const Session = require("../session");
 const { html } = require("../html");
 const { L } = require("../../lib/copy");
@@ -89,4 +94,59 @@ function register(web, { pool, page }) {
   });
 }
 
-module.exports = { register };
+/** Branded 1200×630 OG card spec for a team invite link (uses only safe public team name & logo). */
+function joinOgSpec(info, lang) {
+  const team = info.teamName || L(lang, "فريق على وحدات هب", "a team on Wehdat Hub");
+  return {
+    lang,
+    title: L(lang, `انضم لفريق ${team}`, `Join ${team}`),
+    price: L(lang, "دعوة فريق", "Team invite"),
+    specs: L(lang, "اضغط عشان تشوف الدعوة وتقبلها أو ترفضها", "Tap to view the invite and accept or decline"),
+    badge: "Wehdat Hub",
+    brandName: info.teamName || "",
+    logoUrl: info.logoUrl || "",
+    imageUrl: ""
+  };
+}
+
+/** Public preview routes so WhatsApp/Telegram crawlers get the branded invite card without signing in. */
+function publicRoutes(web, { pool, page }) {
+  web.get("/join/og.jpg", async (req, res) => {
+    const gate = await RateLimit.hit(pool, `public:ip:${req.ip}`, RateLimit.LIMITS.publicPageIp);
+    if (!gate.allowed) return res.status(429).set("Retry-After", String(gate.retryAfterSec)).send("Too many requests");
+    const token = String(req.query.t || "").slice(0, 80);
+    const info = await TeamJoin.preview(pool, token);
+    if (!info) return res.status(404).type("text/plain").send("Not found");
+    const lang = req.query.lang === "en" ? "en" : "ar";
+    try {
+      const jpg = await OgCard.renderOgCard(joinOgSpec(info, lang));
+      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
+    } catch (err) {
+      console.warn("Join OG card render failed:", err.message);
+      return res.status(404).type("text/plain").send("Not found");
+    }
+  });
+
+  // Only link-preview crawlers get the public OG shell; real users (and requests with no UA) fall through to the authenticated /join handler.
+  web.get("/join", async (req, res, next) => {
+    const ua = req.get("user-agent") || "";
+    if (!req.query.t || !ua || !Share.isBot(ua)) return next();
+    res.set({ "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" });
+    const token = String(req.query.t || "").slice(0, 80);
+    const info = await TeamJoin.preview(pool, token);
+    if (!info) return next();
+    const lang = req.query.lang === "en" ? "en" : "ar";
+    const spec = joinOgSpec(info, lang);
+    const head = ogTags({
+      title: spec.title,
+      description: spec.specs,
+      imageUrl: Links.joinOgImageUrl(token, lang, OgCard.ogCardKey(spec)),
+      url: Links.appUrl("join", { t: token }),
+      lang,
+      siteName: spec.brandName
+    });
+    return page(req, res, { title: spec.title, lang, head, robots: "noindex, nofollow", scripts: false, manifest: false, body: Kit.pageHeading({ title: spec.title, glyph: "team" }) });
+  });
+}
+
+module.exports = { register, publicRoutes: { register: publicRoutes } };

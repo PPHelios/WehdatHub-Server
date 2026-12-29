@@ -30,6 +30,25 @@ async function createInvite(client, manager, invitee, { name, role }, now = new 
   return Links.appUrl("join", { t: token });
 }
 
+/** Safe public preview info for a live, non-suspended invite (for link preview crawlers only; never phone/ids/counts). */
+async function preview(db, token, { now = new Date() } = {}) {
+  if (!token || String(token).length < 16 || String(token).length > 80) return null;
+  const { rows } = await db.query(
+    `SELECT a.name AS team_name, a.logo_url AS team_logo_url, i.role
+       FROM team_invites i JOIN agencies a ON a.id = i.agency_id
+      WHERE i.token_hash = $1 AND i.decided_at IS NULL AND i.expires_at > $2
+        AND a.crm_settings->>'suspended_at' IS NULL`,
+    [sha256(token), now.toISOString()]
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    teamName: r.team_name || null,
+    logoUrl: r.team_logo_url ? require("../lib/supabase").photoUrl(r.team_logo_url) : null,
+    role: r.role || null
+  };
+}
+
 /**
  * What accepting would do for this signed-in person. { ok, invite, teamName, paid, members, units, leads } or
  * { error: invalid | wrong_account | leave_first | contact_support | has_members }.
@@ -252,4 +271,4 @@ async function leave(pool, broker, { now = new Date() } = {}) {
   return res;
 }
 
-module.exports = { createInvite, situation, accept, decline, leave, moveData };
+module.exports = { createInvite, preview, situation, accept, decline, leave, moveData };

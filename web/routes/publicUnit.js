@@ -480,12 +480,53 @@ function mountPublic(app, { pool, assets }) {
     return resolved;
   }
 
+  /** Branded 1200×630 OG card spec for an owner availability confirmation link (respects show_price strictly). */
+  function ownerOgSpec({ link, listing }, lang) {
+    const type = listing.property_type ? require("../../domain/describe").typeLabel(listing, lang) : L(lang, "الوحدة", "Unit");
+    const facts = [type, listing.compound].filter(Boolean).join(" · ");
+    const showPrice = Boolean(link.show_price && listing.price_display);
+    return {
+      lang,
+      title: L(lang, `هل الوحدة ${listing.code} لسه متاحة؟`, `Is unit ${listing.code} still available?`),
+      price: showPrice ? String(listing.price_display) : "",
+      specs: facts,
+      badge: listing.code || "",
+      brandName: link.agency_name || "",
+      logoUrl: link.agency_logo_url ? photoUrl(link.agency_logo_url) : "",
+      imageUrl: ""
+    };
+  }
+
+  app.get("/:slug/owner/:token/og.jpg", securityHeaders, async (req, res, next) => {
+    if (skip(req)) return next();
+    const resolved = await ownerLink(req, res, "public");
+    if (!resolved) return;
+    const lang = req.query.lang === "en" ? "en" : "ar";
+    try {
+      const jpg = await OgCard.renderOgCard(ownerOgSpec(resolved, lang));
+      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
+    } catch (err) {
+      console.warn("Owner OG card render failed:", err.message);
+      return notFound(res);
+    }
+  });
+
   app.get("/:slug/owner/:token", securityHeaders, async (req, res, next) => {
     if (skip(req)) return next();
     const resolved = await ownerLink(req, res, "public");
     if (!resolved) return;
     const lang = req.query.lang === "en" ? "en" : "ar";
-    res.type("html").send(String(layout({ assets: assets.url, lang, title: resolved.listing.code, scripts: false, manifest: false, body: ownerBody(resolved, lang, req.query.done === "1") })));
+    const spec = ownerOgSpec(resolved, lang);
+    const ogTitle = [spec.title, spec.brandName].filter(Boolean).join(" · ");
+    const head = ogTags({
+      title: ogTitle,
+      description: [spec.specs, spec.price].filter(Boolean).join(" · "),
+      imageUrl: Links.ownerOgImageUrl(resolved.link.agency_slug, String(req.params.token), lang, OgCard.ogCardKey(spec)),
+      url: Links.ownerConfirmUrl(resolved.link.agency_slug, String(req.params.token)),
+      lang,
+      siteName: spec.brandName
+    });
+    res.type("html").send(String(layout({ assets: assets.url, lang, title: resolved.listing.code, robots: "noindex, nofollow", scripts: false, manifest: false, head, body: ownerBody(resolved, lang, req.query.done === "1") })));
   });
 
   app.post("/:slug/owner/:token", securityHeaders, sameOrigin(), express.urlencoded({ extended: false, limit: "2kb", parameterLimit: 5 }), async (req, res, next) => {

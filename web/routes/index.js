@@ -2,7 +2,7 @@
 // PUBLIC pages are open (sign-in); PRIVATE pages need a signed-in broker and CSRF tokens on writes.
 "use strict";
 
-const PUBLIC = [require("./auth"), require("./support").publicRoutes, require("./guide"), require("./signup"), require("./viewing")];
+const PUBLIC = [require("./auth"), require("./support").publicRoutes, require("./guide"), require("./signup"), require("./viewing"), require("./join").publicRoutes];
 const PRIVATE = [
   require("./home"),
   require("./search"),
