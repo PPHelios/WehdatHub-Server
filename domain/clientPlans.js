@@ -25,11 +25,33 @@ const basePrice = (listing) => (listing.listing_type === "rent" ? 0 : Math.round
 // Far above what a project offers; a page never drops a plan in silence below this.
 const MAX_PLANS = 20;
 
+/** Build one resale payment plan from the unit's own columns when no developer plan list exists and installments apply. */
+function resalePlanOf(listing, lang) {
+  if (listing.listing_type === "rent") return null;
+  const price = basePrice(listing);
+  const remaining = Number(listing.remaining_amount) || 0;
+  const years = Number(listing.installment_years) || 0;
+  if (!price || (remaining <= 0 && years <= 0)) return null;
+  const dp = Math.max(0, Number(listing.down_payment_value) || 0);
+  const dpPct = Math.round((dp / price) * 10000) / 100;
+  const freq = F.normalizeFrequency({ payment_frequency: listing.payment_frequency, frequency: listing.payment_frequency });
+  return {
+    name: L(lang, "خطة سداد الريسيل", "Resale payment plan"),
+    down_payment_pct: dpPct,
+    years: years || 0,
+    frequency: freq,
+    payment_frequency: freq,
+    maintenance_pct: known(listing.maintenance_pct) ? Number(listing.maintenance_pct) : null,
+  };
+}
+
 /** Client-safe plans with their numbers: [{ index, name, down_payment_pct, years, frequency, frequency_label, summary, fees }]. */
 function clientPlans(listing, lang = "ar") {
   const price = basePrice(listing);
   if (!price) return [];
-  const plans = (listing.payment_terms?.plans || []).filter(usable);
+  const rawPlans = (listing.payment_terms?.plans || []).filter(usable);
+  const resale = rawPlans.length ? null : resalePlanOf(listing, lang);
+  const plans = rawPlans.length ? rawPlans : resale ? [resale] : [];
   return plans.slice(0, MAX_PLANS).map((p, index) => {
     const merged = withTerms(p, listing);
     const s = F.calculatePlanSummary(price, merged);
