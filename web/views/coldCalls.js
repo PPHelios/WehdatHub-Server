@@ -8,6 +8,7 @@ const Kit = require("./kit");
 const Phone = require("../../domain/phone");
 const ColdCallImport = require("../../domain/coldCallImport");
 const { html, raw, phoneLtr, isBlankFigure } = require("../html");
+const { fileDropzone } = require("./ui");
 const { emptyState } = require("./empty");
 const { icon } = require("../icons");
 const { L } = require("../../lib/copy");
@@ -82,7 +83,7 @@ ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
   </select></label>
   <label>${L(lang, "المصدر على الليدز المحوّلة", "Source label on converted leads")}<input name="source_label" maxlength="60" value="Cold Call"></label>
   <label>${L(lang, "توزيع افتراضي على", "Default assignee")}<select name="default_assignee_id"><option value="">${L(lang, "بدون توزيع (أو حسب عمود الملف)", "Unassigned (or from file column)")}</option>${brokers.map((b) => html`<option value="${b.id}">${b.name}</option>`)}</select></label>
-  <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+  ${fileDropzone({ name: "file", accept: ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: L(lang, "ملف الأرقام", "Contacts file"), hint: L(lang, "CSV أو XLSX · لحد 5 ميجا و5,000 صف", "CSV or XLSX · up to 5 MB and 5,000 rows"), lang })}
   <p class="muted ui-small" data-cc-limits>${L(lang, `الحد: ${LIMITS.rows.toLocaleString("en")} صف و ${LIMITS.mb} ميجا للملف. الملف الأكبر قسّمه لأكتر من شيت.`, `Limit: ${LIMITS.rows.toLocaleString("en")} rows and ${LIMITS.mb} MB per file. Split a bigger file into several sheets.`)}</p>
   <label class="check"><input type="checkbox" name="skip_existing_leads" value="1" checked> ${L(lang, "عدّي الأرقام المتسجلة كليدز قبل كده", "Skip numbers already in CRM Leads")}</label>
   <label class="check"><input type="checkbox" name="skip_cross_sheet_dupes" value="1"> ${L(lang, "تخطي الأرقام الموجودة في قوائم مكالمات تانية", "Skip numbers already in other active sheets")}</label>
@@ -113,7 +114,7 @@ function planPage({ imp, lang, csrf }) {
   const infos = (p.tabs || []).filter((t) => t.rows || (t.cols || []).length);
   const canApply = (c.ready || 0) + (c.existing_lead_flagged || 0) > 0;
   return html`${Kit.pageHeading({ title: `${L(lang, "مراجعة شيت قوائم المكالمات", "Review Cold Call sheet")}: ${p.title}`, glyph: "import" })}
-<p class="muted" data-counts>${L(lang, "جاهز", "Ready")}: ${c.ready || 0}${c.existing_owners ? ` · ${L(lang, "مسجل في المُلّاك", "Already in Owners")}: ${c.existing_owners}` : ""} · ${L(lang, "موجود في الـ CRM", "Existing CRM lead")}: ${c.existing_lead || 0} · ${L(lang, "مكرر في شيتات تانية", "In other sheets")}: ${c.cross_sheet_dupes || 0} · ${L(lang, "اتمسح قبل كده (طلب حذف)", "Erased before")}: ${c.erased_before || 0} · ${L(lang, "مكرر في الملف", "Repeated")}: ${c.repeated || 0} · ${L(lang, "رقم غلط", "Invalid")}: ${c.invalid || 0}${c.do_not_contact ? ` · ${L(lang, "ممنوع الاتصال", "Do not contact")}: ${c.do_not_contact}` : ""}${c.with_unit_details ? ` · ${L(lang, "فيها بيانات وحدة", "With unit details")}: ${c.with_unit_details}` : ""}</p>
+<p class="muted" data-counts>${L(lang, "جاهز", "Ready")}: ${c.ready || 0}${c.existing_owners ? ` · ${L(lang, "مسجل في المُلّاك", "Already in Owners")}: ${c.existing_owners}` : ""} · ${L(lang, "موجود في الـ CRM", "Existing CRM lead")}: ${c.existing_lead || 0} · ${L(lang, "مكرر في شيتات تانية", "In other sheets")}: ${c.cross_sheet_dupes || 0}${c.cross_sheet_skipped ? ` · ${L(lang, "اتخطّت (في شيتات تانية)", "Skipped (in other sheets)")}: ${c.cross_sheet_skipped}` : ""} · ${L(lang, "اتمسح قبل كده (طلب حذف)", "Erased before")}: ${c.erased_before || 0} · ${L(lang, "مكرر في الملف", "Repeated")}: ${c.repeated || 0} · ${L(lang, "رقم غلط", "Invalid")}: ${c.invalid || 0}${c.do_not_contact ? ` · ${L(lang, "ممنوع الاتصال", "Do not contact")}: ${c.do_not_contact}` : ""}${c.no_phone ? ` · ${L(lang, "بدون رقم", "No phone")}: ${c.no_phone}` : ""}${c.with_unit_details ? ` · ${L(lang, "فيها بيانات وحدة", "With unit details")}: ${c.with_unit_details}` : ""}</p>
 ${infos.length ? html`<details class="ui-card stack" data-read-card><summary>${icon("search", 15)} ${L(lang, "إزاي قرينا الأعمدة", "How columns were read")}</summary>
   ${infos.map((t) => html`<form method="post" action="/app/cold-calls/import/${imp.id}/mapping" class="stack"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="tab" value="${t.name}">
     <h3>${t.name || "—"}</h3>
@@ -122,10 +123,13 @@ ${infos.length ? html`<details class="ui-card stack" data-read-card><summary>${i
   </form>`)}
 </details>` : ""}
 ${canApply
-  ? html`<form method="post" action="/app/cold-calls/import/${imp.id}/apply" class="ui-card stack"><input type="hidden" name="_csrf" value="${csrf}">
-    ${Kit.button({ label: L(lang, "استورد من غير توزيع", "Import unassigned"), name: "unassigned", value: "1" })}
-    ${(p.items || []).some((item) => item.assigned_broker_id) ? html`${Kit.button({ label: L(lang, "استورد ووزّع", "Import & assign") })}` : ""}
-  </form>`
+  ? (() => {
+    const hasAssignees = (p.items || []).some((item) => item.assigned_broker_id);
+    return html`<form method="post" action="/app/cold-calls/import/${imp.id}/apply" class="ui-card stack"><input type="hidden" name="_csrf" value="${csrf}">
+    ${hasAssignees ? html`${Kit.button({ label: L(lang, "استورد ووزّع", "Import & assign") })}` : ""}
+    ${Kit.button({ label: L(lang, "استورد من غير توزيع", "Import unassigned"), name: "unassigned", value: "1", variant: hasAssignees ? "quiet" : "main" })}
+  </form>`;
+  })()
   : html`<p class="ui-card">${L(lang, "مفيش أرقام جاهزة للحفظ.", "No rows ready to import.")} <a href="/app/cold-calls/import">${L(lang, "رجوع", "Back")}</a></p>`}`;
 }
 

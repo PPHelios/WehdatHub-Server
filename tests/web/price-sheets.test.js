@@ -172,4 +172,28 @@ describe("the pages", () => {
     const code = (await h.query("SELECT code FROM listings WHERE developer_unit_code = 'B12-304'"))[0].code;
     expect((await b.agent.get(`/app/units/${code}`)).text).toMatch(/data-prices-fresh="fresh"/);
   });
+
+  test("multi-tab .xlsx skips cover tab and reads Building A + Building B with Bedroom and Cash Price headers", async () => {
+    const ExcelJS = require("exceljs");
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Cover").addRows([["Developer Price List 2026"], ["Updated December"]]);
+    wb.addWorksheet("Building A").addRows([
+      ["Unit Code", "Building", "Type", "Area", "Bedroom", "Cash Price", "Status"],
+      ["A-101", "B12", "Apartment", 150, 3, 8500000, "Available"]
+    ]);
+    wb.addWorksheet("Building B").addRows([
+      ["Unit Code", "Building", "Type", "Area", "BR", "Gross Price", "Status"],
+      ["B-202", "B12", "Villa", 260, 4, 19500000, "Available"]
+    ]);
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const { admin, project } = await seed();
+    expect(Sheet.columnFor("Bedroom")).toBe("bedrooms");
+    expect(Sheet.columnFor("BR")).toBe("bedrooms");
+    expect(Sheet.columnFor("Cash Price")).toBe("price");
+    expect(Sheet.columnFor("Gross Price")).toBe("price");
+    const up = await PriceSheets.upload(h.pool, admin, project.id, buf, { fileName: "multi.xlsx" });
+    expect(up.ok).toBe(true);
+    expect(up.sheet.summary).toMatchObject({ new: 2, invalid: 0, repeated: 0 });
+    expect(up.sheet.entries.map((e) => e.dev_code).sort()).toEqual(["A-101", "B-202"]);
+  });
 });

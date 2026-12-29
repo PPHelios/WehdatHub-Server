@@ -6,8 +6,8 @@
   if (!form || typeof ZipRead === "undefined" || typeof XlsxRead === "undefined" || typeof DecompressionStream === "undefined") return;
   var ar = document.documentElement.lang === "ar";
   var TEXT = ar
-    ? { reading: "قراءة الملف", sending: "إرسال الصفوف", checking: "مراجعة الأرقام", tab: "تاب", of: "من", rows: "صف", fail: "مقدرناش نقرأ الملف. جرب تحفظه تاني كـ .xlsx.", net: "حصلت مشكلة في الاتصال. جرب تاني.", xls: "احفظ الملف كـ .xlsx أو .csv وارفعه تاني.", big: "الملف كبير: الحد 5,000 صف و 5 ميجا للملف. قسّمه لأكتر من ملف." }
-    : { reading: "Reading the file", sending: "Sending the rows", checking: "Checking phone numbers", tab: "Tab", of: "of", rows: "rows", fail: "Could not read the file. Try saving it again as .xlsx.", net: "A connection problem. Try again.", xls: "Save the file as .xlsx or .csv and try again.", big: "File too large: the limit is 5,000 rows and 5 MB per file. Split it into smaller files." };
+    ? { reading: "قراءة الملف", sending: "إرسال الصفوف", checking: "مراجعة الأرقام", tab: "تاب", of: "من", rows: "صف", fail: "مقدرناش نقرأ الملف. جرب تحفظه تاني كـ .xlsx.", net: "حصلت مشكلة في الاتصال. جرب تاني.", expired: "انتهت الجلسة أو صلاحية الصفحة. حدّث الصفحة وجرب تاني.", xls: "احفظ الملف كـ .xlsx أو .csv وارفعه تاني.", big: "الملف كبير: الحد 5,000 صف و 5 ميجا للملف. قسّمه لأكتر من ملف." }
+    : { reading: "Reading the file", sending: "Sending the rows", checking: "Checking phone numbers", tab: "Tab", of: "of", rows: "rows", fail: "Could not read the file. Try saving it again as .xlsx.", net: "A connection problem. Try again.", expired: "Your session expired. Reload the page and try again.", xls: "Save the file as .xlsx or .csv and try again.", big: "File too large: the limit is 5,000 rows and 5 MB per file. Split it into smaller files." };
 
   var status = form.querySelector("[data-pg-status]");
   var button = form.querySelector("button[type=submit]");
@@ -121,7 +121,7 @@
         window.location.href = r.data.url;
         return;
       }
-      say(r.data.message || (r.status === 413 ? TEXT.big : TEXT.net), true);
+      say(r.data.message || (r.status === 401 || r.status === 403 ? TEXT.expired : r.status === 413 ? TEXT.big : TEXT.net), true);
     } catch (e) {
       box.hidden = true;
       say(e && e.code === "TOO_LARGE" ? TEXT.big : e && (e.code === "NOT_ZIP" || e.code === "NOT_XLSX" || e.code === "BAD_ENTRY") ? TEXT.fail : TEXT.net, true);

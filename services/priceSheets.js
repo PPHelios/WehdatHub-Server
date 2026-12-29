@@ -46,7 +46,7 @@ async function upload(pool, actor, projectId, buffer, { fileName = null } = {}) 
   if (!project) return { error: "not_found" };
   let table;
   try {
-    table = await Sheets.readTable(buffer, { matcher: Sheet.columnFor, minColumns: 2, noHeader: "No header row with known columns (unit code, type, area, price, …)" });
+    table = await Sheets.readTable(buffer, { matcher: Sheet.columnFor, minColumns: 2, allSheets: true, noHeader: "No header row with known columns (unit code, type, area, price, …)" });
   } catch (e) {
     if (e.code) return { error: e.code };
     throw e;

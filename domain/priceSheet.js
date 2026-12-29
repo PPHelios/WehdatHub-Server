@@ -18,11 +18,11 @@ const COLUMNS = [
   ["floor", /^(floor|level|الدور|دور)$/],
   ["area_to", /^(area to|max area|bua to|المساحه الي|الي)$/],
   ["area", /^(area|bua|area from|min area|المساحه|مساحه|المساحه من|من)( (sqm|m2|m|م2|م|متر|بالمتر))?$/],
-  ["bedrooms", /(bedrooms|beds|rooms|غرف|الغرف|عدد الغرف)/],
+  ["bedrooms", /(bedrooms?|beds?|br|rooms|غرف|الغرف|عدد الغرف)/],
   ["garden", /(garden|حديقه|الحديقه|جاردن)/],
   ["roof", /(roof|روف|الروف|سطح)/],
   ["price_from", /^(price from|starting price|from price|يبدا من|السعر يبدا من|سعر يبدا من)$/],
-  ["price", /^(price|total price|unit price|السعر|سعر|اجمالي السعر|السعر الاجمالي|سعر الوحده)( egp)?$/],
+  ["price", /^(price|total price|unit price|cash price|gross price|list price|السعر|سعر|اجمالي السعر|السعر الاجمالي|سعر الوحده|السعر الكلي)( egp)?$/],
   ["status", /^(status|availability|الحاله|متاح)$/]
 ];
 

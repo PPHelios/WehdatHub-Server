@@ -63,3 +63,32 @@ test("POST /app/leads/import/grid parses multi-tab workbook grids, supports colu
   expect(ops.map((o) => o.operation_type)).toEqual(["lead_import_preview", "lead_import_apply"]);
   expect(JSON.stringify(ops)).not.toMatch(/01011112222|01233334444|أحمد|سارة/);
 });
+
+test("peopleGrid recovers phones under a corrupted header and yields an empty mapped Phone column", () => {
+  const PeopleGrid = require("../../lib/peopleGrid");
+  const corrupted = PeopleGrid.buildSheet([
+    {
+      name: "Leads",
+      rows: [
+        { n: 1, v: ["Name", "1029244950", "Notes"] },
+        { n: 2, v: ["Faten Soliman", "01029244950", "New Cairo"] },
+        { n: 3, v: ["Karim Adel", "01122334455", "Zayed"] }
+      ]
+    }
+  ], { mode: "leads" });
+  expect(corrupted.rows).toHaveLength(2);
+  expect(corrupted.rows[0].cells.phone).toBe("01029244950");
+
+  const emptyYield = PeopleGrid.buildSheet([
+    {
+      name: "Cold",
+      rows: [
+        { n: 1, v: ["Name", "Phone", "Alt Contact", "Notes"] },
+        { n: 2, v: ["Mona Hassan", "", "01233334444", "Mivida"] },
+        { n: 3, v: ["Omar Tarek", "", "01055556666", "Villette"] }
+      ]
+    }
+  ], { mode: "cold_calls" });
+  expect(emptyYield.rows).toHaveLength(2);
+  expect(emptyYield.rows[0].cells.phone).toBe("01233334444");
+});

@@ -17,11 +17,13 @@ const Catalogue = require("../../services/catalogue");
 const Commission = require("../../domain/commission");
 const Plans = require("../../domain/plans");
 const RateLimit = require("../../lib/rateLimit");
+const Sheets = require("../../lib/sheets");
 const Session = require("../session");
 const { isManager } = require("../../lib/authz");
 const { uploads } = require("../uploads");
 const { html } = require("../html");
 const { icon } = require("../icons");
+const { fileDropzone } = require("../views/ui");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -38,7 +40,7 @@ const READ_ERRORS = {
   NOT_XLSX: ["الملف لازم يكون إكسيل .xlsx أو CSV.", "The file must be an .xlsx workbook or a CSV."],
   NOT_TEXT: ["الملف لازم يكون إكسيل .xlsx أو CSV.", "The file must be an .xlsx workbook or a CSV."],
   TOO_LARGE: ["الملف أكبر من 5 ميجا أو بياناته كتير أوي.", "The file is larger than 5 MB or holds too much data."],
-  TOO_MANY_ROWS: ["الشيت فيه أكتر من 2000 صف.", "The sheet has more than 2,000 rows."],
+  TOO_MANY_ROWS: [`الشيت فيه أكتر من ${Sheets.MAX_ROWS.toLocaleString("en")} صف.`, `The sheet has more than ${Sheets.MAX_ROWS.toLocaleString("en")} rows.`],
   NO_HEADER: ["مش لاقيين صف العناوين (كود الوحدة، النوع، المساحة، السعر…).", "No header row found (unit code, type, area, price…)."],
   NO_PRICE: ["الشيت مفيهوش عمود سعر.", "The sheet has no price column."],
   OFF: ["قراءة ملفات PDF والصور مش مفعّلة لشركتك.", "Reading PDFs and photos isn't switched on for your agency."],
@@ -121,7 +123,7 @@ function pricesSection(lang, manager, { project, units, sheets, increases, phase
   ${priced.length ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "الكود", "Code")}</th><th>${L(lang, "كود المطور", "Developer code")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "المساحة", "Area")}</th><th>${L(lang, "السعر", "Price")}</th><th>${L(lang, "للمتر", "Per m²")}</th></tr></thead>
   <tbody>${priced.map((u) => html`<tr data-unit-price="${u.code}"><td><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a></td><td dir="ltr">${u.developer_unit_code || (u.inventory_type === "developer_model" ? L(lang, "موديل", "Model") : "—")}</td><td>${typeLabel(u.property_type)}${u.bedrooms !== null && u.bedrooms !== undefined ? ` · ${u.bedrooms} ${L(lang, "غرف", "bd")}` : ""}</td><td dir="ltr">${u.area_value ? `${Number(u.area_value)}${u.details?.area_to ? `–${u.details.area_to}` : ""}` : "—"}</td><td>${u.details?.price_from ? L(lang, "من ", "from ") : ""}${money(Number(u.price_value), lang)}${u.status === "sold" ? html` <span class="muted">(${L(lang, "مباعة", "sold")})</span>` : ""}</td><td>${u.area_value ? money(Math.round(Number(u.price_value) / Number(u.area_value)), lang) : "—"}</td></tr>`)}</tbody></table></div>` : ""}
   ${manager ? html`<form method="post" action="${base}/sheets" enctype="multipart/form-data" class="stack" data-sheet-upload data-progress>
-    <label>${L(lang, "حمل شيت المطور (.xlsx أو CSV)", "Upload the developer's sheet (.xlsx or CSV)")} <input type="file" name="sheet" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label>
+    ${fileDropzone({ name: "sheet", accept: ".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: L(lang, "حمل شيت المطور (.xlsx أو CSV)", "Upload the developer's sheet (.xlsx or CSV)"), hint: L(lang, `CSV أو XLSX · لحد 5 ميجا و${Sheets.MAX_ROWS.toLocaleString("en")} صف`, `CSV or XLSX · up to 5 MB and ${Sheets.MAX_ROWS.toLocaleString("en")} rows`), lang })}
     <p class="muted">${L(lang, "الأعمدة: كود الوحدة، النوع، المبنى أو المرحلة، الدور، المساحة (أو من–إلى)، الغرف، الحديقة، الروف، السعر، الحالة. صف من غير كود = موديل «يبدأ من». هتشوف الجديد والمتغير قبل أي حفظ.", "Columns: unit code, type, building or phase, floor, area (or from–to), bedrooms, garden, roof, price, status. A row without a code is a model (\"from\" price). You see what is new and what changed before anything is saved.")}</p>
     <p class="muted">${L(lang, "المطلوب في كل صف: السعر بس.", "Required in each row: the price only.")} <a href="/app/static/samples/price-sheet-sample.csv" download>${L(lang, "نزّل شيت مثال", "Download a sample sheet")}</a></p>
     ${Kit.button({ label: L(lang, "معاينة الشيت", "Preview the sheet"), variant: "quiet" })}

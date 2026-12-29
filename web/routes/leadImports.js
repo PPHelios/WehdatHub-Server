@@ -67,7 +67,7 @@ function formBody(req, { error = null, assets = null } = {}) {
   const manager = isManager(req.session.broker);
   return html`<div class="ui-form-col">${Kit.pageHeading({ title: L(lang, "استيراد ليدز من ملف", "Import leads from a file"), glyph: "import" })}
 ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
-<form method="post" action="/app/leads/import" enctype="multipart/form-data" class="ui-card ui-form-page ui-compact-form import-form" data-progress data-people-grid data-grid-url="/app/leads/import/grid">
+<form method="post" action="/app/leads/import" enctype="multipart/form-data" class="ui-card ui-form-page ui-compact-form import-form" data-progress data-people-grid data-grid-url="/app/leads/import/grid" data-max-mb="5">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
   <p class="ui-muted">${L(lang, "ملف CSV أو إكسيل (.xlsx)، لحد 5 ميجا و5,000 صف. لازم عمود الموبايل؛ الباقي اختياري. هنوريك كل صف هيعمل إيه قبل أي حفظ.", "A CSV or Excel (.xlsx) file, up to 5 MB and 5,000 rows. The phone column is required; the rest is optional. You see what each row will do before anything is saved.")}</p>
   ${Kit.button({ href: "/app/leads/import/template.xlsx", label: L(lang, "نزّل النموذج", "Download the template"), icon: "spreadsheet", variant: "quiet", size: "sm", cls: "import-template", attrs: { download: true } })}
