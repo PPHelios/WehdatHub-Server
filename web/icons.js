@@ -13,6 +13,7 @@ const PATHS = {
   bed: '<path d="M3 19V6m0 10h18v3m0-3v-4a3 3 0 0 0-3-3h-7v7M3 13h8"/><circle cx="7" cy="10" r="2"/>',
   bath: '<path d="M2 12h20M4 12v3a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-3M5 12V6a3 3 0 0 1 5-2l1 1M9 7l4-4M8 19l-1 2m9-2 1 2"/>',
   area: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 16l8-8M8 12v4h4m0-8h4v4"/>',
+  stairs: '<path d="M4 19h4v-4h4v-4h4V7h4"/>',
   home: '<path d="M3 11 12 4l9 7v9H3z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

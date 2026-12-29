@@ -44,10 +44,12 @@ function resultItem(l, lang = "ar", { selectable = false, pickForm = "bulk", ask
   // Keep the code in its own chip when the unit has a place or phase to use as the title.
   const title = [place, phase].filter((x, i, all) => x && !same(x, l.code) && !all.slice(0, i).some((y) => y && same(y, x))).join(" · ");
   const location = [l.district, l.city].filter((x, i, all) => x && !same(x, place || "") && !all.slice(0, i).some((y) => y && same(y, x))).join(" · ");
+  const floorShort = Describe.floorShortLabel(l, lang);
   const size = [
     Describe.bedsLabel(l, lang) && { ico: "bed", text: Describe.bedsLabel(l, lang) },
     Describe.bathsLabel(l, lang) && { ico: "bath", text: Describe.bathsLabel(l, lang) },
-    Describe.areaLabel(l, lang) && { ico: "area", text: Describe.areaLabel(l, lang) }
+    Describe.areaLabel(l, lang) && { ico: "area", text: Describe.areaLabel(l, lang) },
+    floorShort && { ico: "stairs", text: floorShort, label: Describe.floorLabel(l, lang) }
   ].filter(Boolean);
   const price = stripMarkdown(Describe.priceLabel(l, lang));
   const delivery = Delivery.formatDelivery(l, lang);
@@ -79,7 +81,7 @@ function resultItem(l, lang = "ar", { selectable = false, pickForm = "bulk", ask
       <strong class="uc-title">${title || html`<bdi dir="ltr">${l.code}</bdi>`}</strong>
       ${price ? priceLine(price) : ""}
       ${location ? html`<span class="uc-sub">${icon("pin", 14)} ${location}</span>` : ""}
-      ${size.length ? html`<span class="uc-size">${size.map((fact) => html`<span>${icon(fact.ico, 15)} ${stripMarkdown(fact.text)}</span>`)}</span>` : ""}
+      ${size.length ? html`<span class="uc-size">${size.map((fact) => (fact.label ? html`<span aria-label="${fact.label}">${icon(fact.ico, 15)} ${stripMarkdown(fact.text)}</span>` : html`<span>${icon(fact.ico, 15)} ${stripMarkdown(fact.text)}</span>`))}</span>` : ""}
     </span>
     <span class="uc-chev" aria-hidden="true">${icon("back", 16)}</span>
   </a>
@@ -109,8 +111,10 @@ function factList(l, lang = "ar", { internal = true, overview = false, ownerProf
   // Use the same permission-filtered copy as the form, but don't infer the price from line order.
   const headline = lines.shift().replace(/^🏠 /, "");
   const price = Describe.priceLabel(l, lang);
+  const floorShort = Describe.floorShortLabel(l, lang);
   const specs = [
     ["area", Describe.areaLabel(l, lang)], ["bed", Describe.bedsLabel(l, lang)], ["bath", Describe.bathsLabel(l, lang)],
+    ["stairs", floorShort, Describe.floorLabel(l, lang)],
     [l.is_ready ? "key" : "calendar", Delivery.formatDelivery(l, lang, { icon: false })]
   ].filter(([, value]) => value);
   const rest = lines.filter((line) => !/^(💰|📐|🔑|🗓) /u.test(line));
@@ -124,7 +128,7 @@ function factList(l, lang = "ar", { internal = true, overview = false, ownerProf
   const more = rest.filter((line) => !people.includes(line));
   return html`${price ? html`<strong class="unit-price">${stripMarkdown(price)}</strong>` : ""}
     <h2>${headline}</h2>
-    ${specs.length ? html`<ul class="unit-specs">${specs.map(([name, value]) => html`<li>${icon(name, 17)} ${value}</li>`)}</ul>` : ""}
+    ${specs.length ? html`<ul class="unit-specs">${specs.map(([name, value, label]) => (label ? html`<li aria-label="${label}">${icon(name, 17)} ${value}</li>` : html`<li>${icon(name, 17)} ${value}</li>`))}</ul>` : ""}
     ${tags}
     ${people.length || ownerProfile || ownerMove ? html`<ul class="unit-extra unit-owner-card">
       ${ownerProfile ? html`<li>${icon("leads", 16)} <span>${lang === "en" ? "Owner" : "المالك"}: ${ownerProfile}</span></li>` : ""}

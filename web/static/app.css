@@ -1670,7 +1670,29 @@ article[data-public-unit] > p.line {
 }
 article[data-public-unit] > p.line strong { font-weight: 800; }
 article[data-public-unit] > .car { margin: 0 auto 22px; }
-:is(article[data-public-unit], article[data-public-offer]) > ul.facts {
+article[data-public-unit] > ul.facts {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+article[data-public-unit] > ul.facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  font-size: var(--t-body-ui);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+article[data-public-unit] > ul.facts li .ico { color: var(--brand-ink); flex: none; }
+article[data-public-offer] > ul.facts {
   list-style: none;
   margin: 22px 0 24px;
   padding: 0;
@@ -1678,7 +1700,7 @@ article[data-public-unit] > .car { margin: 0 auto 22px; }
   grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
   gap: 14px;
 }
-:is(article[data-public-unit], article[data-public-offer]) > ul.facts li {
+article[data-public-offer] > ul.facts li {
   position: relative;
   display: flex;
   flex-direction: column;

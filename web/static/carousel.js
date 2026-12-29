@@ -139,25 +139,45 @@
     if (!photos.length || !window.HTMLDialogElement) return;
     var track = car.querySelector(".car-track");
     var label = function (sel) { var el = car.querySelector(sel); return el ? el.getAttribute("aria-label") : ""; };
-    var box, stage, count, strip, slides, at = 0, zoom = 1, x = 0, y = 0, fingers = new Map(), start = null, lastTap = 0;
+    var box, stage, count, strip, slides, at = 0, zoom = 1, x = 0, y = 0, fingers = new Map(), start = null, lastTap = 0, settleTimer, touching = false;
+    var looping = photos.length > 1;
+
+    function makeSlide(src) {
+      var slide = make("div", "viewer-slide"), img = make("img", "");
+      img.alt = "";
+      img.draggable = false;
+      img.dataset.src = src;
+      slide.append(img);
+      return slide;
+    }
+
+    function jumpStage(slot, behavior) {
+      var dir = getComputedStyle(stage).direction === "rtl" ? -1 : 1;
+      stage.scrollTo({ left: dir * slot * stage.clientWidth, behavior: behavior || "instant" });
+    }
+
+    function settleViewer() {
+      if (!looping || touching || !stage.clientWidth) return;
+      var pos = Math.abs(stage.scrollLeft) / stage.clientWidth;
+      var current = (Math.round(pos) - 1 + photos.length) % photos.length;
+      if (current !== at) { reset(); show(current); }
+      if (pos < 0.5) jumpStage(photos.length, "instant");
+      else if (pos >= photos.length + 0.5) jumpStage(1, "instant");
+    }
 
     function build() {
       box = make("dialog", "viewer", car.getAttribute("aria-label"));
       stage = make("div", "viewer-stage");
-      photos.forEach(function (src) {
-        var slide = make("div", "viewer-slide"), img = make("img", "");
-        img.alt = "";
-        img.draggable = false;
-        img.dataset.src = src;
-        slide.append(img);
-        stage.append(slide);
-      });
+      // Matching edge slides let native swiping loop seamlessly in either direction, like loop(track).
+      if (looping) stage.append(makeSlide(photos[photos.length - 1]));
+      photos.forEach(function (src) { stage.append(makeSlide(src)); });
+      if (looping) stage.append(makeSlide(photos[0]));
       slides = stage.children;
       count = make("span", "viewer-count");
       var close = make("button", "viewer-btn viewer-close", car.dataset.close, "M6 6l12 12M18 6L6 18");
       close.addEventListener("click", function () { box.close(); });
       box.append(stage, close);
-      if (photos.length > 1) {
+      if (looping) {
         var prev = make("button", "viewer-btn viewer-prev", label(".car-prev"), "M15 6l-6 6 6 6");
         var next = make("button", "viewer-btn viewer-next", label(".car-next"), "M9 6l6 6-6 6");
         prev.addEventListener("click", function () { go(at - 1); });
@@ -180,7 +200,7 @@
         track.focus({ preventScroll: true });
         // The page's own photo follows the last one seen.
         var dir = getComputedStyle(track).direction === "rtl" ? -1 : 1;
-        track.scrollTo({ left: dir * (photos.length > 1 ? at + 1 : 0) * track.clientWidth, behavior: "instant" });
+        track.scrollTo({ left: dir * (looping ? at + 1 : 0) * track.clientWidth, behavior: "instant" });
       });
       box.addEventListener("keydown", function (e) {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
@@ -189,9 +209,18 @@
       });
       stage.addEventListener("scroll", function () {
         if (!stage.clientWidth) return;
-        var i = Math.round(Math.abs(stage.scrollLeft) / stage.clientWidth);
+        var pos = Math.abs(stage.scrollLeft) / stage.clientWidth;
+        var i = looping ? (Math.round(pos) - 1 + photos.length) % photos.length : Math.round(pos);
         if (i !== at) { reset(); show(i); }
+        if (looping) {
+          clearTimeout(settleTimer);
+          settleTimer = setTimeout(settleViewer, 160);
+        }
       }, { passive: true });
+      stage.addEventListener("scrollend", settleViewer);
+      stage.addEventListener("touchstart", function () { touching = true; }, { passive: true });
+      stage.addEventListener("touchend", function () { touching = false; clearTimeout(settleTimer); settleTimer = setTimeout(settleViewer, 160); }, { passive: true });
+      stage.addEventListener("touchcancel", function () { touching = false; clearTimeout(settleTimer); settleTimer = setTimeout(settleViewer, 160); }, { passive: true });
       stage.addEventListener("wheel", function (e) {
         if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && !e.ctrlKey) return;
         e.preventDefault();
@@ -204,7 +233,7 @@
       window.addEventListener("resize", function () { if (box.open) { reset(); go(at, "instant"); } });
     }
 
-    function image() { return slides[at].firstElementChild; }
+    function image() { return slides[looping ? at + 1 : at].firstElementChild; }
     function draw(live) {
       var img = image();
       img.classList.toggle("is-live", Boolean(live));
@@ -230,7 +259,8 @@
     }
     function show(i) {
       at = i;
-      for (var n = i - 1; n <= i + 1; n++) {
+      var slot = looping ? i + 1 : i;
+      for (var n = slot - 1; n <= slot + 1; n++) {
         var img = slides[n] && slides[n].firstElementChild;
         if (img && !img.src) img.src = img.dataset.src;
       }
@@ -241,11 +271,21 @@
       strip.scrollBy({ left: item.left + item.width / 2 - r.left - r.width / 2, behavior: "instant" });
     }
     function go(i, behavior) {
-      i = (i + photos.length) % photos.length;
+      var prevAt = at;
+      var next = (i + photos.length) % photos.length;
       reset();
-      var far = Math.abs(i - at) > 1;
-      show(i);
-      stage.scrollTo({ left: (getComputedStyle(stage).direction === "rtl" ? -1 : 1) * i * stage.clientWidth, behavior: behavior || (far || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth") });
+      var slot = looping ? next + 1 : next;
+      if (looping && behavior !== "instant") {
+        if (prevAt === 0 && i === -1) slot = 0;
+        else if (prevAt === photos.length - 1 && i === photos.length) slot = photos.length + 1;
+      }
+      var far = Math.abs(next - prevAt) > 1 && slot === (looping ? next + 1 : next);
+      show(next);
+      jumpStage(slot, behavior || (far || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"));
+      if (looping && (slot === 0 || slot === photos.length + 1)) {
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(settleViewer, 350);
+      }
     }
     function spread() {
       var p = Array.from(fingers.values());

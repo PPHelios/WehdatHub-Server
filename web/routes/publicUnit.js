@@ -54,7 +54,7 @@ const INTEREST_ERRORS = {
 const FACT_ICONS = [
   { test: /مساحة|area/i, icon: "area", ar: "المساحة", en: "Area" },
   { test: /غرف|نوم|حمام|bed|bath/i, icon: "bed", ar: "الغرف والحمامات", en: "Rooms & Baths" },
-  { test: /دور|floor/i, icon: "building", ar: "الدور", en: "Floor" },
+  { test: /دور|floor/i, icon: "stairs", ar: "الدور", en: "Floor" },
   { test: /تشطيب|finishing/i, icon: "spark", ar: "التشطيب", en: "Finishing" },
   { test: /تسليم|delivery/i, icon: "key", ar: "التسليم", en: "Delivery" },
   { test: /فرش|furnishing/i, icon: "home", ar: "الفرش", en: "Furnishing" },
@@ -170,7 +170,33 @@ function projectSection(u) {
 </section>`;
 }
 
-function unitBody(u, { otherLangUrl, interest = null, plans = {} }) {
+const Describe = require("../../domain/describe");
+const Delivery = require("../../domain/delivery");
+
+function publicSpecs(listing, lang) {
+  const floorShort = Describe.floorShortLabel(listing, lang);
+  const delivery = Delivery.formatDelivery(listing, lang, { icon: false });
+  return [
+    Describe.areaLabel(listing, lang) && { icon: "area", text: Describe.areaLabel(listing, lang) },
+    Describe.bedsLabel(listing, lang) && { icon: "bed", text: Describe.bedsLabel(listing, lang) },
+    Describe.bathsLabel(listing, lang) && { icon: "bath", text: Describe.bathsLabel(listing, lang) },
+    floorShort && { icon: "stairs", text: floorShort, label: Describe.floorLabel(listing, lang) },
+    delivery && { icon: listing.is_ready ? "key" : "calendar", text: delivery }
+  ].filter(Boolean);
+}
+
+function publicTags(listing, features, lang) {
+  const raw = [Describe.finishingLabel(listing, lang), Describe.furnishingLabel(listing, lang), ...(features || [])].filter(Boolean);
+  const seen = new Set();
+  return raw.filter((t) => {
+    const k = String(t).trim().toLowerCase();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+function unitBody(u, { otherLangUrl, interest = null, plans = {}, listing = null }) {
   const lang = u.lang;
   if (u.status !== "active") {
     return html`<article class="ui-card" data-public-unit="${u.code}">
@@ -180,6 +206,8 @@ function unitBody(u, { otherLangUrl, interest = null, plans = {} }) {
 </article>`;
   }
   const wa = u.contact?.phone ? `https://wa.me/${u.contact.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`${L(lang, "استفسار عن الوحدة", "About unit")} ${u.code}`)}` : null;
+  const specs = listing ? publicSpecs(listing, lang) : [];
+  const tags = listing ? publicTags(listing, u.features, lang) : u.features;
   return html`<article class="ui-card" data-public-unit="${u.code}">
   <header class="row">
     ${u.agency.logo_url ? html`<img class="logo" src="${u.agency.logo_url}" alt="">` : ""}
@@ -189,8 +217,10 @@ function unitBody(u, { otherLangUrl, interest = null, plans = {} }) {
   ${Kit.pageHeading({ title: u.headline })}
   ${u.price ? html`<p class="line"><strong>${icon("money", 18)} ${u.price}</strong></p>` : ""}
   ${carousel(u.images, lang)}
-  <ul class="facts">${u.facts.map((f) => formatFactItem(f, lang))}</ul>
-  ${u.features.length ? html`<ul class="tags">${u.features.map((f) => html`<li>${f}</li>`)}</ul>` : ""}
+  ${specs.length
+    ? html`<ul class="facts">${specs.map((s) => (s.label ? html`<li aria-label="${s.label}">${icon(s.icon, 16)} <span>${s.text}</span></li>` : html`<li>${icon(s.icon, 16)} <span>${s.text}</span></li>`))}</ul>`
+    : html`<ul class="facts">${u.facts.map((f) => formatFactItem(f, lang))}</ul>`}
+  ${tags.length ? html`<ul class="tags">${tags.map((f) => html`<li>${f}</li>`)}</ul>` : ""}
   ${u.summary ? html`<p>${u.summary}</p>` : ""}
   <p class="muted">${L(lang, "كود الوحدة", "Unit code")}: <span dir="ltr">${u.code}</span></p>
   ${projectSection(u)}
@@ -361,7 +391,7 @@ function mountPublic(app, { pool, assets }) {
             manifest: false,
             // Only the carousel script: swipe loops round at the ends (the rest of the page needs no script).
             head: unit.status === "active" ? html`${ogTags(unit, pageUrl)}<script src="${assets.url("carousel.js")}" defer></script>` : null,
-            body: html`${team ? teamNotice(lang) : ""}${unitBody(unit, { otherLangUrl, interest: { action: `${base}&lang=${lang}#interest`, ...interest }, plans: plansView(unit, listing, `${base}&lang=${lang}`, req.query.plan, lang) })}`
+            body: html`${team ? teamNotice(lang) : ""}${unitBody(unit, { otherLangUrl, interest: { action: `${base}&lang=${lang}#interest`, ...interest }, plans: plansView(unit, listing, `${base}&lang=${lang}`, req.query.plan, lang), listing })}`
           })
         )
       );

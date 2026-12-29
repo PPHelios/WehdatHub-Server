@@ -126,6 +126,21 @@ function floorLabel(l, lang = "ar") {
   return lang === "en" ? `Floor ${f}` : `الدور ${f}`;
 }
 
+/** Compact floor value for icon rows ("4", "أرضي" / "Ground", "بدروم" / "Basement"); null for villas or empty floor. */
+function floorShortLabel(l, lang = "ar") {
+  if (kindOf(l) === "villa") return null;
+  const f = num(l.floor_level);
+  if (f !== null) {
+    if (f === 0) return lang === "en" ? "Ground" : "أرضي";
+    if (f < 0) return lang === "en" ? "Basement" : "بدروم";
+    return String(f);
+  }
+  const d = l.details || {};
+  const raw = lang === "en" ? d.floor_en : d.floor;
+  if (!raw || !String(raw).trim()) return null;
+  return String(raw).replace(/^(?:الدور|Floor)\s*/i, "").trim() || null;
+}
+
 function finishingLabel(l, lang = "ar") {
   const label = pick(FINISHING_LABELS[l.finishing], lang);
   if (label) return label;
@@ -612,6 +627,7 @@ module.exports = {
   bedsLabel,
   bathsLabel,
   floorLabel,
+  floorShortLabel,
   finishingLabel,
   furnishingLabel,
   cardChips,
