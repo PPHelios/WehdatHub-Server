@@ -120,8 +120,11 @@ function register(api, { pool }) {
   api.post("/catalogue/projects/:id/plans/:planId/approve", managers, async (req, res) => ok(res, await Catalogue.approvePlan(pool, req.session.broker, req.params.id, req.params.planId)));
   api.post("/catalogue/projects/:id/plans/:planId/delete", managers, async (req, res) => ok(res, await Catalogue.deletePlan(pool, req.session.broker, req.params.id, req.params.planId)));
 
-  // Library
+  // Library (sync the prebuilt file once per process, matching web/routes/globalProjects.js)
+  let librarySynced = null;
+  const syncLibraryOnce = () => (librarySynced ||= Lib.syncFile(pool).catch((e) => { librarySynced = null; console.warn("Library sync failed:", e.message); }));
   api.get("/library", managers, async (req, res) => {
+    await syncLibraryOnce();
     const out = await Lib.listPage(pool, { agencyId: req.session.broker.agency_id, q: String(req.query.q || "").slice(0, 60), page: req.query.page });
     res.json(out);
   });
