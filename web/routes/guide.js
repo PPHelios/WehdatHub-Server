@@ -135,6 +135,123 @@ function visibleSections(broker) {
   return mine.filter((s) => s.who !== "manager").map((s) => ({ ...s, items: s.items.filter((i) => !TEAM_WORDS.test(i.join(" "))) }));
 }
 
+const ROLES_TABLE = [
+  {
+    role: ["مالك الشركة", "Owner"],
+    for: [
+      "صاحب الشركة اللي بيدير الشغل كله والفريق والإعدادات.",
+      "The agency owner running the business, team, and settings."
+    ],
+    can: [
+      "كل صلاحيات المدير، وكمان إدارة المديرين، وتغيير إعدادات السرية، وتعليم ليد أو وحدة أو مالك «خاص»، وإدارة الباقة والمدفوعات، ومسح بيانات الشركة.",
+      "Everything a manager can do, plus manage managers, privacy switches, mark leads/units/owners private, manage plan and payments, and delete agency data."
+    ],
+    canApp: [
+      "كل صلاحيات المدير، وكمان إدارة المديرين، وتغيير إعدادات السرية، وتعليم ليد أو وحدة أو مالك «خاص»، وإدارة باقة الشركة، ومسح بيانات الشركة.",
+      "Everything a manager can do, plus manage managers, privacy switches, mark leads/units/owners private, manage the agency plan, and delete agency data."
+    ],
+    cant: [
+      "ما يقدرش يشوف بيانات شركة تانية أو يعدّل حساب مالك تاني.",
+      "Access another agency's data or edit another owner's account."
+    ]
+  },
+  {
+    role: ["مدير", "Manager"],
+    for: [
+      "مدير المبيعات أو التشغيل اللي بيتابع الفريق كله والليدز والصفقات.",
+      "Sales or operations manager overseeing the whole team and pipeline."
+    ],
+    can: [
+      "يشوف ويعدل كل وحدات وليدز وصفقات وشيتات الكولد كول في الشركة، ويضيف أو يوقف البروكرز والتيم ليد ومدخل البيانات، ويوزع ويصدّر الليدز.",
+      "View and manage all agency units, leads, deals, and cold-call sheets; add/deactivate brokers, team leads, and data entry; assign and export leads."
+    ],
+    cant: [
+      "يعدّل أو يوقف المالك أو مدير تاني، يعلّم سجل «خاص»، يغيّر الباقة أو المدفوعات، أو يمسح بيانات الشركة.",
+      "Manage the owner or other managers, mark records private, change plan or payments, or delete agency data."
+    ],
+    cantApp: [
+      "يعدّل أو يوقف المالك أو مدير تاني، يعلّم سجل «خاص»، يغيّر باقة الشركة، أو يمسح بيانات الشركة.",
+      "Manage the owner or other managers, mark records private, change the agency plan, or delete agency data."
+    ]
+  },
+  {
+    role: ["تيم ليد", "Team Lead"],
+    for: [
+      "قائد فريق بيتابع مجموعة من البروكرز وبيوزع عليهم الليدز.",
+      "Leader supervising a group of brokers and distributing their leads."
+    ],
+    can: [
+      "يتابع ليدز وصفوف كولد كول فريقه وليدزه، ويعيد توزيعها جوه فريقه أو يرجعها للمديرين، ويضيف ويعدل وحداته (ويستلم ليدز مستنية لو الشركة فاتحة الرؤية).",
+      "Work own and team's leads and cold-call rows; reassign within their team or send back to managers; manage own units (and take waiting leads if open)."
+    ],
+    cant: [
+      "يدير أعضاء الفريق أو الإعدادات، يصدّر أو يمسح الليدز، أو يشتغل على ليدز فرق تانية.",
+      "Manage team members or settings, export or delete leads, or work another team's leads."
+    ]
+  },
+  {
+    role: ["بروكر", "Broker"],
+    for: [
+      "سيلز أو بروكر بيتابع ليدزه ومعايناته ووحداته وصفقاته.",
+      "Sales agent handling their own leads, showings, units, and deals."
+    ],
+    can: [
+      "يشتغل على الليدز وصفوف الكولد كول المتوزعة عليه، يحجز معاينات، يسجل صفقاته ويشوف اللي ليه نصيب فيها، ويضيف ويعدل وحداته (ويشارك لو الشركة فاتحة الصلاحية).",
+      "Work assigned leads and cold-call rows, book showings, close deals and view shared ones, and manage own units (plus shared actions if enabled)."
+    ],
+    cant: [
+      "يدير الفريق أو يوزع الليدز على غيره، يشوف صفقات أو ليدز زمايله الخاصة، يصدّر الليدز، أو يمسح بيانات الشركة.",
+      "Manage the team or reassign leads, view others' private leads or deals, export leads, or delete agency data."
+    ]
+  },
+  {
+    role: ["مدخل بيانات", "Data Entry"],
+    for: [
+      "موظف لإدخال وتحديث الوحدات بس من غير دخول على المبيعات.",
+      "Staff entering and updating unit inventory without sales pipeline access."
+    ],
+    can: [
+      "يضيف وحدات ويعدل أي وحدة مش «خاصة» (ويدير شيتات الكولد كول اللي رفعها لو الشركة مفعّلة الصلاحية).",
+      "Add units and edit any non-private unit (and manage own uploaded cold-call sheets if enabled)."
+    ],
+    cant: [
+      "يدخل على الليدز أو الصفقات أو صفحات المالك أو الاستيراد، يعدّل وحدة «خاصة»، يقرأ ملاحظات مكالمات البروكرز، أو يدير الفريق.",
+      "Access leads, deals, owner pages, or bulk imports; edit private units; read brokers' private call notes; or manage the team."
+    ]
+  }
+];
+
+function rolesSection(lang, broker, { fromApp = false } = {}) {
+  if (Authz.isCrmOwner(broker) || broker?.workspace?.solo) return "";
+  return html`<section class="ui-card" id="roles">
+  <h2>${T(lang, ["الأدوار والصلاحيات", "Roles & permissions"])}</h2>
+  <p class="muted">${T(lang, [
+    "كل دور في الشركة ليه صلاحيات واضحة عشان الشغل يمشي بسلاسة.",
+    "Each role in your agency has clear permissions so everyone knows what they can do."
+  ])}</p>
+  <div class="ui-table-wrap">
+    <table class="ui-table">
+      <thead>
+        <tr>
+          <th>${T(lang, ["الدور", "Role"])}</th>
+          <th>${T(lang, ["مصمَّم لمين؟", "Designed for"])}</th>
+          <th>${T(lang, ["يقدر يعمل", "Can do"])}</th>
+          <th>${T(lang, ["ما يقدرش يعمل", "Can't do"])}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${ROLES_TABLE.map((r) => html`<tr>
+          <td class="primary">${T(lang, r.role)}</td>
+          <td data-label="${T(lang, ["مصمَّم لمين؟", "Designed for"])}">${T(lang, r.for)}</td>
+          <td data-label="${T(lang, ["يقدر يعمل", "Can do"])}">${T(lang, fromApp && r.canApp ? r.canApp : r.can)}</td>
+          <td data-label="${T(lang, ["ما يقدرش يعمل", "Can't do"])}">${T(lang, fromApp && r.cantApp ? r.cantApp : r.cant)}</td>
+        </tr>`)}
+      </tbody>
+    </table>
+  </div>
+</section>`;
+}
+
 /** Limits and the sections for the reader's role. */
 function sectionsContent(lang, broker, { fromApp = false } = {}) {
   const itemsOf = (s) => {
@@ -150,7 +267,7 @@ function sectionsContent(lang, broker, { fromApp = false } = {}) {
   <h2>${T(lang, s.title)}</h2>
   <ul>${itemsOf(s).map((i) => html`<li>${T(lang, i)}</li>`)}</ul>
 </section>`
-  )}`;
+  )}${rolesSection(lang, broker, { fromApp })}`;
 }
 
 function telegramMinimalContent(lang) {

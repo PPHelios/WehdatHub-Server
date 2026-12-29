@@ -32,6 +32,10 @@ test("signed out: the guide opens in Arabic by default and in English with ?lang
   // Signed out sees the general sections; the app owner's own section shows only to them.
   for (const s of Guide.SECTIONS.filter((x) => x.who !== "crm")) expect(en.text).toContain(`id="${s.id}"`);
   expect(en.text).not.toContain('id="crm"');
+  expect(ar.text).toContain('id="roles"');
+  expect(en.text).toContain('id="roles"');
+  for (const role of ["مالك الشركة", "مدير", "تيم ليد", "بروكر", "مدخل بيانات"]) expect(ar.text).toContain(role);
+  for (const role of ["Owner", "Manager", "Team Lead", "Broker", "Data Entry"]) expect(en.text).toContain(role);
 });
 
 test("signed in, the guide shows each role only what it can use", async () => {
@@ -128,6 +132,9 @@ test("subscription page: live prices and bundles, and left out when the phone ap
   expect(fromApp).not.toContain('href="/"');
   expect(fromApp).not.toContain("Plan page");
   expect(fromApp).toContain("Usage page");
+  const fromAppStart = (await get("&app=1")).text;
+  expect(fromAppStart).toContain('id="roles"');
+  expect(fromAppStart).not.toMatch(/payments|المدفوعات/i);
   const fromAppQ = (await request(h.app.app).get("/app/guide?tab=questions&lang=en&app=1")).text;
   expect(fromAppQ).not.toContain('href="/"');
   expect(fromAppQ).not.toContain("page=subscription");

@@ -39,6 +39,7 @@ test("a lone account reads about itself in English too, and the guide drops what
   expect(dashboard.text).not.toContain("Your agency&#39;s numbers");
   const guide = await agent.get("/app/guide");
   expect(guide.text).not.toContain("For managers");
+  expect(guide.text).not.toContain('id="roles"');
   const questions = await agent.get("/app/guide?tab=questions");
   expect(questions.text).not.toContain("best brokers");
   expect(questions.text).not.toContain("data-qhelp-my-role");
