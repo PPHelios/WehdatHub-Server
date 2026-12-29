@@ -20,6 +20,7 @@ const ClientPlans = require("../../domain/clientPlans");
 const Catalogue = require("../../services/catalogue");
 const Stages = require("../../domain/leadStages");
 const SchedulePdf = require("../../lib/schedulePdf");
+const OgCard = require("../../lib/ogCard");
 const Compare = require("../../lib/compareLinks");
 const OwnerConfirm = require("../../services/ownerConfirm");
 const FirstYear = require("../../domain/firstYear");
@@ -109,15 +110,62 @@ function interestForm(u, { action, error, values = {}, sent, words = {} }) {
 </form>`;
 }
 
-function ogTags(u, url) {
+/** Shared Open Graph + Twitter Card tags for public client links (units, offers, comparisons). */
+function ogTags({ title, description = "", imageUrl = null, url, lang = "ar", siteName = "" }) {
   return html`<meta property="og:type" content="website">
-<meta property="og:title" content="${u.og.title}">
-<meta property="og:description" content="${u.og.description}">
-${u.og.image ? html`<meta property="og:image" content="${u.og.image}">` : ""}
+<meta property="og:title" content="${title}">
+${description ? html`<meta property="og:description" content="${description}">` : ""}
+${imageUrl
+    ? html`<meta property="og:image" content="${imageUrl}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="${OgCard.WIDTH}">
+<meta property="og:image:height" content="${OgCard.HEIGHT}">
+<meta property="og:image:alt" content="${title}">`
+    : ""}
 <meta property="og:url" content="${url}">
-<meta property="og:locale" content="${u.lang === "en" ? "en_US" : "ar_EG"}">
-${u.agency.name ? html`<meta property="og:site_name" content="${u.agency.name}">` : ""}
-<meta name="twitter:card" content="${u.og.image ? "summary_large_image" : "summary"}">`;
+<meta property="og:locale" content="${lang === "en" ? "en_US" : "ar_EG"}">
+${siteName ? html`<meta property="og:site_name" content="${siteName}">` : ""}
+<meta name="twitter:card" content="${imageUrl ? "summary_large_image" : "summary"}">
+${imageUrl ? html`<meta name="twitter:image" content="${imageUrl}">` : ""}`;
+}
+
+/** Branded 1200×630 card spec for a single public unit (solo-safe: falls back to broker name when agency has none). */
+function unitOgSpec(unit) {
+  return {
+    lang: unit.lang,
+    title: unit.headline,
+    price: unit.price || "",
+    specs: unit.og.description || "",
+    badge: unit.code || "",
+    brandName: unit.agency.name || unit.contact?.name || "",
+    logoUrl: unit.agency.logo_url || "",
+    imageUrl: unit.images[0] || ""
+  };
+}
+
+/** Branded 1200×630 card spec for a comparison shortlist. */
+function compareOgSpec(units, { agency, contact, lang }) {
+  const active = units.filter((u) => u.status === "active");
+  const en = lang === "en";
+  const count = active.length;
+  const label = en ? `${count} ${count === 1 ? "unit" : "units"} compared` : `مقارنة ${count} وحدات`;
+  const firstImg = active.map((u) => u.images[0]).find(Boolean) || "";
+  const summary = active
+    .map((u) => u.headline)
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(" · ");
+  const brand = agency.name || contact?.name || "";
+  return {
+    lang,
+    title: label,
+    price: "",
+    specs: summary,
+    badge: active.map((u) => u.code).slice(0, 3).join(" · "),
+    brandName: brand,
+    logoUrl: agency.logo_url || "",
+    imageUrl: firstImg
+  };
 }
 
 /** One plan's dated table: date, item, amount (maintenance on its own lines) and the total, narrow enough for a phone. */
@@ -377,6 +425,9 @@ function mountPublic(app, { pool, assets }) {
     } else {
       unit = PublicUnit.unavailable(listing, { agency, lang });
     }
+    const ogImageUrl = unit.status === "active"
+      ? Links.unitOgImageUrl(agency.slug, listing.code, token, lang, OgCard.ogCardKey(unitOgSpec(unit)))
+      : null;
     return res
       .status(status || (unit.status === "active" ? 200 : 410))
       .type("html")
@@ -390,7 +441,9 @@ function mountPublic(app, { pool, assets }) {
             scripts: false,
             manifest: false,
             // Only the carousel script: swipe loops round at the ends (the rest of the page needs no script).
-            head: unit.status === "active" ? html`${ogTags(unit, pageUrl)}<script src="${assets.url("carousel.js")}" defer></script>` : null,
+            head: unit.status === "active"
+              ? html`${ogTags({ title: unit.og.title, description: unit.og.description, imageUrl: ogImageUrl, url: pageUrl, lang, siteName: unit.agency.name || unit.contact?.name || "" })}<script src="${assets.url("carousel.js")}" defer></script>`
+              : null,
             body: html`${team ? teamNotice(lang) : ""}${unitBody(unit, { otherLangUrl, interest: { action: `${base}&lang=${lang}#interest`, ...interest }, plans: plansView(unit, listing, `${base}&lang=${lang}`, req.query.plan, lang), listing })}`
           })
         )
@@ -458,6 +511,33 @@ function mountPublic(app, { pool, assets }) {
     return res.redirect(303, `/${resolved.agency.slug}/compare/${encodeURIComponent(req.params.token)}?lang=${lang}`);
   });
 
+  // Branded 1200×630 OG preview card for a comparison shortlist.
+  app.get("/:slug/compare/:token/og.jpg", securityHeaders, async (req, res, next) => {
+    if (skip(req)) return next();
+    const gate = await RateLimit.hit(pool, `public:ip:${req.ip}`, RateLimit.LIMITS.publicPageIp);
+    if (!gate.allowed) return res.status(429).set("Retry-After", String(gate.retryAfterSec)).send("Too many requests");
+    const resolved = await Compare.resolveCompareLink(pool, req.params.slug, String(req.params.token));
+    if (!resolved) return notFound(res);
+    const lang = req.query.lang === "en" || req.query.lang === "ar" ? req.query.lang : resolved.link.lang;
+    const broker = resolved.broker?.is_active ? resolved.broker : null;
+    const units = [];
+    for (let listing of resolved.listings) {
+      listing = await Catalogue.withDelivery(pool, listing);
+      if (listing.status !== "active") continue;
+      const { rows: images } = await pool.query("SELECT url FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated', 'layout')) ORDER BY position LIMIT 1", [listing.id, listing.agency_id]);
+      units.push(PublicUnit.toPublicUnit(listing, { agency: resolved.agency, broker, images: images.map((i) => ({ ...i, url: photoUrl(i.url) })), lang }));
+    }
+    const spec = compareOgSpec(units, { agency: resolved.agency, contact: PublicUnit.contactOf(broker, resolved.agency), lang });
+    try {
+      const jpg = await OgCard.renderOgCard(spec);
+      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
+    } catch (err) {
+      console.warn("Compare OG card render failed:", err.message);
+      if (spec.imageUrl) return res.redirect(302, spec.imageUrl);
+      return notFound(res);
+    }
+  });
+
   app.get("/:slug/compare/:token", securityHeaders, Session.loadSession(pool), async (req, res, next) => {
     if (skip(req)) return next();
     res.set({ "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" });
@@ -483,6 +563,10 @@ function mountPublic(app, { pool, assets }) {
     }
     const contact = PublicUnit.contactOf(broker, resolved.agency);
     const self = `/${resolved.agency.slug}/compare/${encodeURIComponent(req.params.token)}`;
+    const compareSpec = compareOgSpec(units, { agency: resolved.agency, contact, lang });
+    const compareTitle = [compareSpec.title, compareSpec.brandName].filter(Boolean).join(" · ");
+    const compareUrl = Links.compareUrl(resolved.agency.slug, String(req.params.token));
+    const compareOgImg = Links.compareOgImageUrl(resolved.agency.slug, String(req.params.token), lang, OgCard.ogCardKey(compareSpec));
     return res.type("html").send(
       String(
         layout({
@@ -492,10 +576,35 @@ function mountPublic(app, { pool, assets }) {
           robots: "noindex, nofollow",
           scripts: false,
           manifest: false,
+          head: units.some((u) => u.status === "active")
+            ? ogTags({ title: compareTitle, description: compareSpec.specs, imageUrl: compareOgImg, url: compareUrl, lang, siteName: compareSpec.brandName })
+            : null,
           body: compareBody(units, { agency: resolved.agency, contact, lang, otherLangUrl: `${self}?lang=${lang === "en" ? "ar" : "en"}`, answers: await Compare.answersOf(pool, resolved.link.token_hash), action: `${self}?lang=${lang}`, ids: resolved.listings.map((l) => l.id) })
         })
       )
     );
+  });
+
+  // Branded 1200×630 OG preview card for a public unit link (shared across all tokens for the same unit).
+  app.get("/:slug/:code/og.jpg", securityHeaders, async (req, res, next) => {
+    if (skip(req)) return next();
+    const ctx = await load(req, res);
+    if (!ctx) return undefined;
+    const { agency, broker } = ctx.resolved;
+    if (ctx.resolved.listing.status !== "active") return notFound(res);
+    const listing = await Catalogue.withDelivery(pool, ctx.resolved.listing);
+    const { rows: own } = await pool.query("SELECT url FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated', 'layout')) ORDER BY position LIMIT 1", [listing.id, listing.agency_id]);
+    const first = own[0]?.url ? [{ url: photoUrl(own[0].url) }] : (await Gallery.sharedFor(pool, listing, { limit: 1 }));
+    const unit = PublicUnit.toPublicUnit(listing, { agency, broker: broker?.is_active ? broker : null, images: first, lang: ctx.lang, ...(await projectOf(listing)) });
+    const spec = unitOgSpec(unit);
+    try {
+      const jpg = await OgCard.renderOgCard(spec);
+      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
+    } catch (err) {
+      console.warn("Unit OG card render failed:", err.message);
+      if (spec.imageUrl) return res.redirect(302, spec.imageUrl);
+      return notFound(res);
+    }
   });
 
   // C7: one plan's schedule as a PDF (agency name and logo, the broker to call; nothing internal).
@@ -617,4 +726,4 @@ function mountPublic(app, { pool, assets }) {
   });
 }
 
-module.exports = { formatFactItem, interestForm, INTEREST_IP, INTEREST_LINK, PDF_IP, mountPublic };
+module.exports = { formatFactItem, interestForm, ogTags, INTEREST_IP, INTEREST_LINK, PDF_IP, mountPublic };

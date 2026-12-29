@@ -14,6 +14,8 @@ const Card = require("../../domain/leadCard");
 const Describe = require("../../domain/describe");
 const RateLimit = require("../../lib/rateLimit");
 const { L } = require("../../lib/copy");
+const Links = require("../../lib/links");
+const OgCard = require("../../lib/ogCard");
 const { RESERVED_SLUGS } = require("../../domain/slug");
 const { carousel } = require("../views/carousel");
 const { hidesAvatar } = require("../../domain/avatars");
@@ -21,7 +23,7 @@ const Session = require("../session");
 const { securityHeaders, sameOrigin } = require("../security");
 const { html, layout } = require("../html");
 const { icon } = require("../icons");
-const { formatFactItem, interestForm, INTEREST_IP, INTEREST_LINK, PDF_IP } = require("./publicUnit");
+const { formatFactItem, interestForm, ogTags, INTEREST_IP, INTEREST_LINK, PDF_IP } = require("./publicUnit");
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
 
@@ -104,6 +106,29 @@ function offerBody(resolved, { lang, base, interest, team }) {
 </article>`;
 }
 
+/** Branded 1200×630 OG card spec for a client payment offer (solo-safe: falls back to broker name when agency has none). */
+function offerOgSpec(resolved, lang) {
+  const { agency, contact, snapshot: o, photos } = resolved;
+  const s = V.t(lang);
+  const priceText = o.price ? V.money(o.price, lang, o.currency) : "";
+  const specs = (o.specs || [])
+    .map((f) => String(f || "").replace(/^[\p{Extended_Pictographic}\u200d\ufe0f]+\s*/u, "").trim())
+    .filter(Boolean)
+    .slice(0, 4)
+    .join(" · ");
+  const brand = agency.name || contact?.name || "";
+  return {
+    lang,
+    title: o.title || s.offer,
+    price: priceText,
+    specs,
+    badge: s.offer,
+    brandName: brand,
+    logoUrl: agency.logo_url || "",
+    imageUrl: photos?.[0] || ""
+  };
+}
+
 /** Mounts the offer pages on the app, before the unit pages. */
 function mountPublic(app, { pool, assets }) {
   const send = (res, status, { lang = "ar", title, head = null, body }) =>
@@ -138,14 +163,40 @@ function mountPublic(app, { pool, assets }) {
         }
       : null;
     const title = hidden ? V.t(lang).offer : `${V.t(lang).offer}: ${resolved.snapshot.title}`;
+    let head = null;
+    if (!hidden) {
+      const spec = offerOgSpec(resolved, lang);
+      const ogTitle = [resolved.snapshot.title, spec.price, spec.brandName].filter(Boolean).join(" · ");
+      const offerUrl = Links.paymentOfferUrl(resolved.agency.slug, String(req.params.token));
+      const ogImg = Links.offerOgImageUrl(resolved.agency.slug, String(req.params.token), OgCard.ogCardKey(spec));
+      // Only the carousel script, as on the unit page.
+      head = html`${ogTags({ title: ogTitle, description: spec.specs || V.t(lang).offer, imageUrl: ogImg, url: offerUrl, lang, siteName: spec.brandName })}<script src="${assets.url("carousel.js")}" defer></script>`;
+    }
     return send(res, status || (hidden ? 410 : 200), {
       lang,
       title,
-      // Only the carousel script, as on the unit page.
-      head: hidden ? null : html`<script src="${assets.url("carousel.js")}" defer></script>`,
+      head,
       body: offerBody(resolved, { lang, base, interest: form, team })
     });
   }
+
+  // Branded 1200×630 OG preview card for a payment offer link.
+  app.get("/:slug/offer/:token/og.jpg", securityHeaders, async (req, res, next) => {
+    if (skip(req)) return next();
+    const gate = await RateLimit.hit(pool, `public:ip:${req.ip}`, RateLimit.LIMITS.publicPageIp);
+    if (!gate.allowed) return tooMany(res, gate);
+    const resolved = await Offers.resolveByToken(pool, req.params.slug, String(req.params.token));
+    if (!resolved || resolved.revoked || resolved.unavailable) return notFound(res);
+    const spec = offerOgSpec(resolved, resolved.offer.lang);
+    try {
+      const jpg = await OgCard.renderOgCard(spec);
+      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
+    } catch (err) {
+      console.warn("Offer OG card render failed:", err.message);
+      if (spec.imageUrl) return res.redirect(302, spec.imageUrl);
+      return notFound(res);
+    }
+  });
 
   app.get("/:slug/offer/:token/schedule.pdf", securityHeaders, Session.loadSession(pool), async (req, res, next) => {
     if (skip(req)) return next();

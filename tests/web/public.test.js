@@ -82,11 +82,25 @@ describe("the public page", () => {
     expect(r.headers["content-security-policy"]).toMatch(/script-src 'self'/);
     expect(r.text).toMatch(/<meta name="robots" content="noindex, nofollow">/);
     expect(r.text).toMatch(/<meta property="og:title" content="شقة للبيع في Hyde Park · 8.5 مليون ج.م · Agency Alpha">/);
-    expect(r.text).toMatch(/<meta property="og:image" content="https:\/\/storage.test\/listing-images\/a.jpg">/);
+    expect(r.text).toMatch(/<meta property="og:image" content="http:\/\/localhost:3000\/agency-alpha\/PUB-1\/og\.jpg\?s=[^"&]+&amp;lang=ar&amp;v=[A-Za-z0-9_-]+">/);
+    expect(r.text).toMatch(/<meta property="og:image:type" content="image\/jpeg">/);
+    expect(r.text).toMatch(/<meta property="og:image:width" content="1200">/);
+    expect(r.text).toMatch(/<meta property="og:image:height" content="630">/);
+    expect(r.text).toMatch(/<meta name="twitter:card" content="summary_large_image">/);
     expect(r.text).toMatch(/<meta property="og:url" content="http:\/\/localhost:3000\/agency-alpha\/PUB-1\?s=/);
     expect(r.text).toMatch(/<meta property="og:description" content="[^"]*150م/);
+    expect(r.text).not.toMatch(/<meta property="og:description" content="[^"]*(?:Hyde Park|8\.5 مليون|🛏|🛁|🔑)/);
     expect(r.text.match(/<script[^>]*>/g)).toEqual([expect.stringMatching(/carousel[^"]*\.js/)]); // the only script: swipe loops round at the ends
     expect(r.text).not.toMatch(/rel="manifest"/);
+
+    // The og.jpg endpoint serves a real 1200×630 JPEG and is not counted as a client open.
+    const ogUrl = r.text.match(/<meta property="og:image" content="([^"]+)">/)[1].replace(/&amp;/g, "&").replace("http://localhost:3000", "");
+    const img = await hit(ogUrl, PREVIEW);
+    expect(img.status).toBe(200);
+    expect(img.headers["content-type"]).toMatch(/image\/jpeg/);
+    expect(img.headers["cache-control"]).toMatch(/max-age=86400/);
+    const meta = await require("sharp")(img.body).metadata();
+    expect([meta.width, meta.height, meta.format]).toEqual([1200, 630, "jpeg"]);
   });
 
   test("og:title (and the page title) ends with the agency name, escaped; the unit title alone when the agency has none", async () => {

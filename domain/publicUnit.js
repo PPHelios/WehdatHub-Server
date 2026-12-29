@@ -23,6 +23,23 @@ const phoneOf = (b) => {
 // A deactivated sharing broker: the agency's own number, so the client still has someone to call.
 const contactOf = (broker, agency = null) => (broker ? { name: broker.name || null, phone: phoneOf(broker) } : agency?.phone ? { name: agency.name || null, phone: agency.phone } : null);
 
+/** Clean, non-repeating spec summary for link previews (no emojis, no price/type/compound duplication). */
+function ogDescription(listing, lang, delivery = null) {
+  const en = lang === "en";
+  const parts = [
+    Describe.areaLabel(listing, lang),
+    Describe.bedsLabel(listing, lang),
+    Describe.bathsLabel(listing, lang),
+    Describe.floorShortLabel(listing, lang),
+    Describe.finishingLabel(listing, lang),
+    Describe.furnishingLabel(listing, lang),
+    listing.is_ready === true && listing.listing_type !== "rent" ? (en ? "Ready to move" : "استلام فوري") : delivery ? `${en ? "Delivery" : "التسليم"} ${delivery}` : null
+  ].filter(Boolean);
+  if (parts.length) return parts.join(" · ").slice(0, 180);
+  // Fallback when only compound/type/price are known.
+  return strip(Describe.compactLine({ ...listing, confirmed_at: null }, lang).replace(/^`[^`]*`\s*·\s*/, "")).slice(0, 180);
+}
+
 /**
  * @param {Object} listing - the stored row (anything may be in it)
  * @param {Object} opts - { agency, broker (who shared), images: [{ url }], lang, project ({ name, name_en, delivery_year,
@@ -37,7 +54,7 @@ function toPublicUnit(listing, { agency = {}, broker = null, images = [], lang =
   const summary = summaryRaw && (!en || !/[؀-ۿ]/.test(summaryRaw)) ? summaryRaw.slice(0, 600) : null;
   const price = Describe.priceLabel(listing, lang);
   const imgs = images.map((i) => httpsOnly(i.url)).filter(Boolean).slice(0, MAX_IMAGES);
-  const compact = strip(Describe.compactLine({ ...listing, confirmed_at: null }, lang).replace(/^`[^`]*`\s*·\s*/, ""));
+  const pubProject = project ? publicProject(project, materials, lang) : null;
   const out = {
     code: String(listing.code),
     lang: en ? "en" : "ar",
@@ -52,10 +69,10 @@ function toPublicUnit(listing, { agency = {}, broker = null, images = [], lang =
     contact: contactOf(broker, agency),
     // C7: the plans with their numbers (no source, ids or notes) and the project's name, delivery and client links.
     plans: listing.status === "active" ? ClientPlans.clientPlans(listing, lang) : [],
-    project: project ? publicProject(project, materials, lang) : null,
+    project: pubProject,
     og: {
       title: [headline.replace(/^🏠\s*/, ""), price, String(agency.name || "").trim()].filter(Boolean).join(" · "),
-      description: compact,
+      description: ogDescription(listing, lang, pubProject?.delivery || null),
       image: imgs[0] || null
     }
   };
