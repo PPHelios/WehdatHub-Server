@@ -63,6 +63,11 @@ describe("domain/tips", () => {
     for (const t of Tips.TIPS) {
       if (t.target) expect(Tips.TIP_HREFS[t.target]).toBeTruthy();
     }
+    const noUnit = Tips.buildTips({ kind: "solo", ready: { has_unit: false } }, "ar").items.map((i) => i.id);
+    expect(noUnit).not.toContain("use_map");
+    expect(noUnit).toContain("support_suggestions");
+    const withUnit = Tips.buildTips({ kind: "solo", ready: { has_unit: true } }, "ar").items.map((i) => i.id);
+    expect(withUnit).toContain("use_map");
   });
 });
 

@@ -21,7 +21,9 @@ const TIP_HREFS = {
   agency_logo: "/app/settings#brand",
   profile_photo: "/app/settings#profile-photo",
   units_no_photos: "/app/units?missingPhotos=1",
-  units_missing: "/app/units/confirm?tab=details"
+  units_missing: "/app/units/confirm?tab=details",
+  map: "/app/map",
+  support: "/app/support"
 };
 
 /** Each tip: id, who (account kinds), ready flag (null = always), target (null = awareness only), AR/EN copy. */
@@ -235,6 +237,26 @@ const TIPS = [
     arBody: "افتح قائمة البيانات الناقصة عشان تكمّل السعر أو المساحة أو المكان بسرعة.",
     enTitle: "Missing details filter",
     enBody: "Open the missing-details list to fill in price, area or location fast."
+  },
+  {
+    id: "use_map",
+    who: ALL_KINDS,
+    ready: "has_unit",
+    target: "map",
+    arTitle: "الخريطة",
+    arBody: "افتح الخريطة عشان تشوف الوحدات والمشاريع حسب المكان وتقارن المناطق بسرعة.",
+    enTitle: "Explore on the map",
+    enBody: "Open the map to browse units and projects by location and compare areas fast."
+  },
+  {
+    id: "support_suggestions",
+    who: ALL_KINDS,
+    ready: null,
+    target: "support",
+    arTitle: "الدعم والاقتراحات",
+    arBody: "عندك مشكلة أو فكرة جديدة؟ ابعتلنا من «الدعم والاقتراحات» مع سكرين شوت لو محتاج وهيجيلك إشعار أول ما نرد.",
+    enTitle: "Support & suggestions",
+    enBody: "Have a question or an idea? Message us from Support & Suggestions with a screenshot and get notified when we reply."
   }
 ];
 
