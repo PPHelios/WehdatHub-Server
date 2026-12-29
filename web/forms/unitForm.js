@@ -21,7 +21,7 @@ const FORM_COLUMNS = [
   "delivery_raw", "down_payment_value", "remaining_amount", "installment_value", "payment_frequency", "installments_end",
   "installment_years", "maintenance_pct"
 ];
-const FORM_DETAILS = ["land_area", "garden_area", "roof_area", "project", "developer", "rent_period", "currency", "owner_name", "owner_phone", "owner_lead", "commission", "co_broker", "notes", "clean_summary", "unit_no", "address"];
+const FORM_DETAILS = ["land_area", "garden_area", "roof_area", "project", "developer", "rent_period", "currency", "owner_name", "owner_phone", "owner_lead", "commission", "co_broker", "notes", "clean_summary", "description_extra", "unit_no", "address"];
 const INTERNAL_DETAILS = ["owner_name", "owner_phone", "owner_lead", "commission", "co_broker", "notes", "unit_no", "address"];
 
 const uuid = (v) => {
@@ -136,7 +136,8 @@ function unitFromForm(body = {}) {
       unit_no: str(body.unit_no, 40),
       address: str(body.address, 200),
       notes: str(body.notes, 1000),
-      clean_summary: str(body.clean_summary, 600)
+      clean_summary: str(body.clean_summary, 600),
+      description_extra: str(body.description_extra, 300)
     }
   };
   // A rental has no delivery date, payment plan or developer terms; a sale has no rent period (the page hides them, and a
