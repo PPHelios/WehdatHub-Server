@@ -212,6 +212,18 @@ function growth(d, lang) {
   return html`${UI.card({ title: T(lang, "funnel"), id: "owner-funnel", body: UI.hbars(d.funnel.map((f) => ({ label: word(lang, "fn", f.id), value: f.n, text: num(f.n) })), { title: T(lang, "funnel"), name: "funnel", heads: [L(lang, "الخطوة", "Step"), L(lang, "شركات", "Agencies")], lang }),
     actions: Kit.button({ href: `${OwnerBar.boardLink("health", 30)}#trial-funnel`, variant: "quiet", size: "sm", label: L(lang, "تفاصيل التجارب", "Trial details") }) })}
 ${st ? UI.card({ title: L(lang, "مسار التحميل والتسجيل (30 يوم)", "Download & sign-up funnel (30d)"), id: "signup-track", body: html`${st.steps.some((s) => s.n > 0) ? UI.hbars(st.steps.map((s) => ({ label: stLabel(s.id), value: s.n, text: num(s.n) })), { title: L(lang, "مسار التسجيل", "Sign-up funnel"), name: "signup-track", heads: [L(lang, "الخطوة", "Step"), L(lang, "مرات", "Count")], lang }) : none}${st.failures.length ? html`<p class="muted ui-small">${L(lang, "أسباب التوقف أو الفشل:", "Top stop / failure reasons:")}</p>${UI.kv(st.failures.map((f) => [stReason(f.reason), num(f.n)]))}` : ""}` }) : ""}
+${d.adoption ? UI.card({
+    title: L(lang, "استخدام الخطوات والنصائح والمساعدة (30 يوم)", "Onboarding & tips adoption (30d)"),
+    id: "adoption-track",
+    body: html`${UI.kv([
+      [L(lang, "خطوات اتفتحت / تمت", "Checklist tapped / done"), `${num(d.adoption.counts.checklist_step_tapped || 0)} / ${num(d.adoption.counts.checklist_step_done || 0)}`],
+      [L(lang, "خطوات اتقفلت / اتفتحت تاني", "Checklist hidden / reopened"), `${num(d.adoption.counts.checklist_closed || 0)} / ${num(d.adoption.counts.checklist_reopened || 0)}`],
+      [L(lang, "نصائح ظهرت / اتجربت / تمام", "Tips shown / tried / got it"), `${num(d.adoption.counts.daily_tip_shown || 0)} / ${num(d.adoption.counts.daily_tip_try || 0)} / ${num(d.adoption.counts.daily_tip_got_it || 0)}`],
+      [L(lang, "نصائح اتقفلت / اتوقفت تلقائياً", "Tips dismissed / auto-paused"), `${num(d.adoption.counts.daily_tip_dismiss || 0)} / ${num(d.adoption.counts.daily_tip_paused || 0)}`],
+      [L(lang, "اطلب مساعدة (اتبعتت / تمت / مفتوحة)", "Ask for help (sent / done / open)"), `${num(d.adoption.counts.lead_flag_sent || 0)} / ${num(d.adoption.counts.lead_flag_done || 0)} / ${num(d.adoption.openFlags || 0)}`],
+      [L(lang, "القناة (ويب / تطبيق)", "Channel (Web / App)"), `${num(d.adoption.channels.web || 0)} / ${num(d.adoption.channels.app || 0)}`]
+    ])}${d.adoption.topTipsTried.length ? html`<p class="muted ui-small">${L(lang, "أكتر نصائح اتجربت:", "Top tried tips:")} ${d.adoption.topTipsTried.map((t) => `${t.id} (${num(t.n)})`).join(" · ")}</p>` : ""}${d.adoption.topTipsDismissed.length ? html`<p class="muted ui-small">${L(lang, "أكتر نصائح اتقفلت:", "Top dismissed tips:")} ${d.adoption.topTipsDismissed.map((t) => `${t.id} (${num(t.n)})`).join(" · ")}</p>` : ""}`
+  }) : ""}
 <div class="ui-card-grid">
 ${UI.card({ title: T(lang, "staying"), sub: T(lang, "stayingHint"), id: "staying", body: d.staying.length ? UI.table({ head: stayHeads, body: d.staying.map((s) => html`<tr data-staying="${s.month}"><td class="primary">${monthText(lang, s.month)}</td><td class="num" data-label="${stayHeads[1]}">${num(s.size)}</td>${months.map(([k], i) => html`<td class="num" data-label="${stayHeads[i + 2]}">${s[k] === null ? "—" : num(s[k])}</td>`)}</tr>`) }) : none })}
 ${UI.card({ title: T(lang, "sources"), id: "sources", body: d.sources.length ? UI.table({ head: sourceHeads, body: d.sources.map((s) => html`<tr data-source="${s.id}"><td class="primary">${word(lang, "so", s.id)}</td><td class="num" data-label="${sourceHeads[1]}">${num(s.signups)}</td><td class="num" data-label="${sourceHeads[2]}">${num(s.paid)}</td></tr>`) }) : none })}

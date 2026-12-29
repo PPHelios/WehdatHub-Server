@@ -144,15 +144,58 @@ async function signupTrack(pool, now) {
   };
 }
 
+const ADOPTION_EVENTS = [
+  "checklist_step_tapped", "checklist_step_done", "checklist_closed", "checklist_reopened",
+  "daily_tip_shown", "daily_tip_try", "daily_tip_got_it", "daily_tip_dismiss", "daily_tip_paused",
+  "lead_flag_sent", "lead_flag_done"
+];
+
+/** Adoption & usage metrics (last 30 days, excluding test agencies): checklist, daily tips, Ask for help, and channel split. */
+async function adoptionTrack(pool, now) {
+  const since = new Date(now.getTime() - 30 * DAY).toISOString();
+  const [{ rows }, { rows: openRows }] = await Promise.all([
+    pool.query(
+      `SELECT event, channel, coalesce(meta->>'tip', '') AS tip, coalesce(meta->>'part', '') AS part, count(*)::int AS n
+         FROM usage_events
+        WHERE created_at >= $1 AND event = ANY($2::text[]) AND ${notTest("usage_events.agency_id")}
+        GROUP BY 1, 2, 3, 4`,
+      [since, ADOPTION_EVENTS]
+    ),
+    pool.query(`SELECT count(*)::int AS n FROM lead_requests r JOIN agencies a ON a.id = r.agency_id WHERE r.handled_at IS NULL AND NOT a.is_test`).catch(() => ({ rows: [{ n: 0 }] }))
+  ]);
+  const counts = {};
+  const channels = { web: 0, app: 0 };
+  const tipTry = new Map();
+  const tipDismiss = new Map();
+  const stepTap = new Map();
+  for (const r of rows) {
+    counts[r.event] = (counts[r.event] || 0) + r.n;
+    if (r.channel === "web" || r.channel === "app") channels[r.channel] += r.n;
+    if (r.event === "daily_tip_try" && r.tip) tipTry.set(r.tip, (tipTry.get(r.tip) || 0) + r.n);
+    if (r.event === "daily_tip_dismiss" && r.tip) tipDismiss.set(r.tip, (tipDismiss.get(r.tip) || 0) + r.n);
+    if (r.event === "checklist_step_tapped" && r.part) stepTap.set(r.part, (stepTap.get(r.part) || 0) + r.n);
+  }
+  const top = (m) => [...m.entries()].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n).slice(0, 5);
+  return {
+    counts,
+    channels,
+    openFlags: openRows[0]?.n || 0,
+    topTipsTried: top(tipTry),
+    topTipsDismissed: top(tipDismiss),
+    topStepsTapped: top(stepTap)
+  };
+}
+
 async function load(pool, { now = new Date(), rows = null } = {}) {
   const data = rows || (await Insight.rows(pool, { now }));
-  const [f, s, src, kept, dropoff, reasons, byPlan, track] = await Promise.all([
+  const [f, s, src, kept, dropoff, reasons, byPlan, track, adoption] = await Promise.all([
     funnel(pool, now), staying(pool, now), sources(pool, now),
     Money.months(pool, data, { since: Money.shiftMonth(Money.monthOf(now), -MONTHS), now }),
     featureDropoff(pool, now), churnReasons(pool), trialByPlan(pool, now),
-    signupTrack(pool, now)
+    signupTrack(pool, now),
+    adoptionTrack(pool, now)
   ]);
-  return { funnel: f, staying: s, sources: src, lost: lost(kept, data, now), dropoff, churnReasons: reasons, trialByPlan: byPlan, signupTrack: track };
+  return { funnel: f, staying: s, sources: src, lost: lost(kept, data, now), dropoff, churnReasons: reasons, trialByPlan: byPlan, signupTrack: track, adoption };
 }
 
-module.exports = { funnel, staying, sources, lost, featureDropoff, churnReasons, trialByPlan, signupTrack, load };
+module.exports = { funnel, staying, sources, lost, featureDropoff, churnReasons, trialByPlan, signupTrack, adoptionTrack, load };

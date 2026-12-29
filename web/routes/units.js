@@ -812,7 +812,7 @@ ${openRow(priv, Boolean(req.query.private))}
 ${listing.listing_type === "rent" ? openRow(await leaseCard(req, broker, listing, lang), Boolean(req.query.lease || req.query.lease_tenant)) : ""}
 ${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<div hx-get="/app/units/${encodeURIComponent(listing.code)}/wanted" hx-trigger="load" hx-swap="outerHTML" data-no-lock data-wanted></div>` : ""}
 </div>
-<nav class="unit-actions bottom-bar" id="unit-actions" aria-label="${L(lang, "إجراءات", "Actions")}">
+<nav class="unit-actions bottom-bar${req.query.highlight === "share" ? " is-highlight-pulse" : ""}" id="unit-actions" aria-label="${L(lang, "إجراءات", "Actions")}">
   ${mainAction}
   ${moreItems.length ? menu({ label: L(lang, "المزيد", "More"), items: moreItems, attrs: "data-unit-more" }) : ""}
 </nav></div>`

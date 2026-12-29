@@ -5,18 +5,23 @@
 
 const O = require("../domain/onboarding");
 const Checklist = require("../domain/checklist");
+const Tips = require("../domain/tips");
 const TgLink = require("../lib/tgLink");
 const Notifications = require("../lib/notifications");
+const UsageLog = require("../lib/usageLog");
+const { cairoDay } = require("../lib/opsDaily");
 const { isDataEntry, isCrmOwner } = require("../lib/authz");
 const { getConfig } = require("../config");
 const Vis = require("../lib/visibility");
 
 const DAY = 86400000;
 const langOf = (b) => (b?.preferred_lang === "en" ? "en" : "ar");
+const shouldLog = (b) => Boolean(b && !b.test_real && !b.view_of && !b.sample_of);
 
 /** What each step's tick is read from ($1 agency, $2 broker). A solo or team owner's unit, lead, link and showing count for the whole account. */
 const DONE_SQL = {
   unit: (own) => `EXISTS (SELECT 1 FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = $1${own ? " AND l.broker_id = $2" : ""})`,
+  import: () => "EXISTS (SELECT 1 FROM usage_events u WHERE u.agency_id = $1 AND u.broker_id = $2 AND u.event IN ('wa_import_add', 'wa_import_bulk'))",
   lead: (own) => `EXISTS (SELECT 1 FROM leads d WHERE ${Vis.allLeads()} AND d.agency_id = $1${own ? " AND (d.assigned_broker_id = $2 OR d.created_by_broker_id = $2)" : ""})`,
   share: (own) => `EXISTS (SELECT 1 FROM share_links s WHERE s.agency_id = $1${own ? " AND s.broker_id = $2" : ""})`,
   showing: (own) => `EXISTS (SELECT 1 FROM viewings v WHERE v.agency_id = $1${own ? " AND v.broker_id = $2" : ""})`,
@@ -25,11 +30,54 @@ const DONE_SQL = {
   call: () => "EXISTS (SELECT 1 FROM lead_events e WHERE e.agency_id = $1 AND e.broker_id = $2 AND e.kind = 'contacted' AND e.undone_at IS NULL)",
   search: () => `(EXISTS (SELECT 1 FROM search_log q WHERE q.agency_id = $1 AND q.broker_id = $2)
     OR EXISTS (SELECT 1 FROM usage_events u WHERE u.agency_id = $1 AND u.broker_id = $2 AND u.event IN ('ask', 'search', 'voice_search', 'assistant_query_run')))`,
-  photos: (own) => `EXISTS (SELECT 1 FROM listing_images i JOIN listings l ON l.id = i.listing_id WHERE ${Vis.allUnits()} AND i.agency_id = $1${own ? " AND l.broker_id = $2" : ""})`
+  photos: (own) => `EXISTS (SELECT 1 FROM listing_images i JOIN listings l ON l.id = i.listing_id WHERE ${Vis.allUnits()} AND i.agency_id = $1${own ? " AND l.broker_id = $2" : ""})`,
+  notifications: () => `(EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.broker_id = $2) OR EXISTS (SELECT 1 FROM device_tokens dt WHERE dt.broker_id = $2))`
 };
 
+/** Readiness flags and most recent shareable unit code, shared between checklist gating and daily tips. */
+async function readinessOf(db, broker, now = new Date()) {
+  const { rows } = await db.query(
+    `SELECT
+       (SELECT count(*)::int FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = $1 AND l.status = 'active') AS unit_count,
+       EXISTS (SELECT 1 FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = $1 AND l.status = 'active' AND l.listing_type = 'sale') AS has_unit_for_sale,
+       EXISTS (SELECT 1 FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = $1 AND l.status = 'active' AND NOT EXISTS (SELECT 1 FROM listing_images i WHERE i.listing_id = l.id)) AS has_missing_photos,
+       EXISTS (SELECT 1 FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = $1 AND l.status = 'active' AND (l.price_value IS NULL OR l.area_value IS NULL OR (COALESCE(NULLIF(l.location_name, ''), NULLIF(l.location, ''), NULLIF(l.district, ''), '') = ''))) AS has_missing_details,
+       (SELECT l.code FROM listings l WHERE ${Vis.allUnits()} AND l.agency_id = $1 AND l.status = 'active' ORDER BY l.created_at DESC LIMIT 1) AS first_unit_code,
+       EXISTS (SELECT 1 FROM leads d WHERE ${Vis.allLeads()} AND d.agency_id = $1) AS has_lead,
+       EXISTS (SELECT 1 FROM leads d WHERE ${Vis.allLeads()} AND d.agency_id = $1 AND d.assigned_broker_id IS NULL) AS has_unassigned,
+       EXISTS (SELECT 1 FROM leads d WHERE ${Vis.allLeads()} AND d.agency_id = $1 AND d.next_follow_up_at IS NOT NULL AND d.next_follow_up_at < $3 AND COALESCE(d.stage, '') NOT IN ('won', 'lost', 'closed', 'archived')) AS has_overdue,
+       EXISTS (SELECT 1 FROM unit_owners o WHERE o.agency_id = $1) AS has_owner,
+       (SELECT count(*)::int FROM brokers x WHERE x.agency_id = $1 AND x.is_active) AS broker_count,
+       EXISTS (SELECT 1 FROM agencies a WHERE a.id = $1 AND NULLIF(a.logo_url, '') IS NOT NULL) AS has_logo,
+       EXISTS (SELECT 1 FROM brokers b WHERE b.id = $2 AND NULLIF(b.avatar_path, '') IS NOT NULL) AS has_avatar,
+       (EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.broker_id = $2) OR EXISTS (SELECT 1 FROM device_tokens dt WHERE dt.broker_id = $2)) AS has_notifications
+     WHERE $1::uuid IS NOT NULL AND $2::uuid IS NOT NULL`,
+    [broker.agency_id, broker.id, now.toISOString()]
+  );
+  const r = rows[0] || {};
+  return {
+    firstUnitCode: r.first_unit_code || null,
+    ready: {
+      has_unit: Number(r.unit_count || 0) >= 1,
+      has_units_2: Number(r.unit_count || 0) >= 2,
+      has_unit_for_sale: Boolean(r.has_unit_for_sale),
+      has_missing_photos: Boolean(r.has_missing_photos),
+      missing_details: Boolean(r.has_missing_details),
+      has_missing_details: Boolean(r.has_missing_details),
+      has_lead: Boolean(r.has_lead),
+      unassigned: Boolean(r.has_unassigned),
+      overdue: Boolean(r.has_overdue),
+      has_owner: Boolean(r.has_owner),
+      has_brokers_2: Number(r.broker_count || 0) >= 2,
+      no_logo: !r.has_logo,
+      no_avatar: !r.has_avatar,
+      no_notifications: !r.has_notifications
+    }
+  };
+}
+
 /** The person's own list with what they have done (domain/checklist.js build()), whether it is open or not. */
-async function listOf(db, broker, { state, telegramOn }) {
+async function listOf(db, broker, { state, telegramOn, now = new Date() }) {
   const kind = Checklist.kindOf(broker);
   const mode = broker?.workspace?.mode;
   const own = !["solo", "owner"].includes(kind);
@@ -38,10 +86,14 @@ async function listOf(db, broker, { state, telegramOn }) {
   const asked = ids.filter((id) => DONE_SQL[id]);
   // For a manager, any lead of the agency is one they can assign.
   const sql = asked.map((id) => `${DONE_SQL[id](own && !(kind === "manager" && id === "lead"))} AS "${id}"`).join(", ");
-  const done = asked.length ? (await db.query(`SELECT ${sql} WHERE $1::uuid IS NOT NULL AND $2::uuid IS NOT NULL`, [broker.agency_id, broker.id])).rows[0] || {} : {};
+  const [doneRow, { ready, firstUnitCode }] = await Promise.all([
+    asked.length ? db.query(`SELECT ${sql} WHERE $1::uuid IS NOT NULL AND $2::uuid IS NOT NULL`, [broker.agency_id, broker.id]).then((res) => res.rows[0] || {}) : {},
+    readinessOf(db, broker, now)
+  ]);
+  const done = { ...doneRow };
   for (const id of ids) if (Checklist.isSeenStep(id)) done[id] = Boolean(state.steps?.[id]);
   if (done.call) done.lead_open = true;
-  return Checklist.build({ kind, mode, done, telegram: Boolean(telegramOn && !state.telegram) }, langOf(broker));
+  return Checklist.build({ kind, mode, done, telegram: Boolean(telegramOn && !state.telegram), ready, firstUnitCode }, langOf(broker));
 }
 
 async function stateOf(db, brokerId) {
@@ -58,7 +110,7 @@ async function checklistFor(pool, broker, now = new Date()) {
   const state = await stateOf(pool, broker.id);
   if (!state || (state.welcome && !state.reopened)) return { open: false };
   const { telegram: telegramOn } = await require("./signinChannels").channels(pool);
-  const list = await listOf(pool, broker, { state, telegramOn });
+  const list = await listOf(pool, broker, { state, telegramOn, now });
   if (list.finished && !state.reopened) {
     // Finished: said once, then closed, so Home stops asking the database about it. Not while looking at someone else's account.
     if (!broker.test_real && !broker.view_of) await closeWelcome(pool, broker, now);
@@ -67,23 +119,90 @@ async function checklistFor(pool, broker, now = new Date()) {
   return { open: true, reopened: Boolean(state.reopened), ...list };
 }
 
-async function closeWelcome(pool, broker, now = new Date()) {
+async function closeWelcome(pool, broker, now = new Date(), { channel = "web" } = {}) {
   await pool.query("UPDATE brokers SET onboarding = (onboarding || jsonb_build_object('welcome', $2::text)) - 'reopened' WHERE id = $1", [broker.id, now.toISOString()]);
+  if (shouldLog(broker)) {
+    UsageLog.recordQuiet(pool, { agencyId: broker.agency_id, brokerId: broker.id, channel, events: [{ event: "checklist_closed", ok: true, ms: null, meta: { role: broker.role || "broker" } }] });
+  }
 }
 
 /** "First steps" in Settings: the list is back on Home until they close it. */
-async function reopen(pool, broker, now = new Date()) {
+async function reopen(pool, broker, now = new Date(), { channel = "web" } = {}) {
   await pool.query("UPDATE brokers SET onboarding = onboarding || jsonb_build_object('reopened', $2::text) WHERE id = $1", [broker.id, now.toISOString()]);
+  if (shouldLog(broker)) {
+    UsageLog.recordQuiet(pool, { agencyId: broker.agency_id, brokerId: broker.id, channel, events: [{ event: "checklist_reopened", ok: true, ms: null, meta: { role: broker.role || "broker" } }] });
+  }
 }
 
 /** A step that opening its page ticks (Checklist.isSeenStep). Another id changes nothing. */
-async function markSeen(pool, broker, step, now = new Date()) {
+async function markSeen(pool, broker, step, now = new Date(), { channel = "web" } = {}) {
   if (!Checklist.isSeenStep(step)) return false;
   await pool.query(
     "UPDATE brokers SET onboarding = jsonb_set(onboarding, '{steps}', COALESCE(onboarding->'steps', '{}'::jsonb) || jsonb_build_object($2::text, $3::text)) WHERE id = $1",
     [broker.id, step, now.toISOString()]
   );
+  if (shouldLog(broker)) {
+    UsageLog.recordQuiet(pool, {
+      agencyId: broker.agency_id,
+      brokerId: broker.id,
+      channel,
+      events: [
+        { event: "checklist_step_tapped", ok: true, ms: null, meta: { part: step, role: broker.role || "broker" } },
+        { event: "checklist_step_done", ok: true, ms: null, meta: { part: step, role: broker.role || "broker" } }
+      ]
+    });
+  }
   return true;
+}
+
+/** Daily unused-feature tips shown on Home only after First Steps closes. */
+async function tipsFor(pool, broker, { checklistOpen = false, channel = "web", now = new Date() } = {}) {
+  if (!broker?.agency_id || broker.sample_of || isCrmOwner(broker)) return { open: false, paused: false, skips: 0, items: [], index: 0 };
+  const state = await stateOf(pool, broker.id);
+  if (!state) return { open: false, paused: false, skips: 0, items: [], index: 0 };
+  const tipState = state.tips || {};
+  const today = cairoDay(now);
+  const { ready, firstUnitCode } = await readinessOf(pool, broker, now);
+  // Check which tracked features this broker already used in the last 180 days so we never nag about them.
+  const { rows: usedRows } = await pool.query(
+    `SELECT DISTINCT event FROM usage_events WHERE agency_id = $1 AND broker_id = $2 AND created_at >= $3`,
+    [broker.agency_id, broker.id, new Date(now.getTime() - 180 * DAY).toISOString()]
+  );
+  const ev = new Set(usedRows.map((r) => r.event));
+  const used = {
+    voice_search_add: ev.has("voice_search"),
+    import_excel_wa: ev.has("wa_import_add") || ev.has("wa_import_bulk"),
+    unit_link_flyer: ev.has("client_link") || ev.has("flyer_share"),
+    ask_manager: ev.has("lead_flag_sent")
+  };
+  const out = Tips.buildTips({ kind: Checklist.kindOf(broker), checklistOpen, ready, used, state: tipState, today, firstUnitCode }, langOf(broker));
+  const current = out.open ? out.items[out.index] : null;
+  if (current && shouldLog(broker) && (tipState.shownDay !== today || tipState.shownId !== current.id)) {
+    const nextTips = { ...tipState, shownDay: today, shownId: current.id };
+    pool.query("UPDATE brokers SET onboarding = jsonb_set(onboarding, '{tips}', $2::jsonb) WHERE id = $1", [broker.id, JSON.stringify(nextTips)]).catch(() => {});
+    UsageLog.recordQuiet(pool, {
+      agencyId: broker.agency_id,
+      brokerId: broker.id,
+      channel,
+      events: [{ event: "daily_tip_shown", ok: true, ms: null, meta: { tip: current.id, role: broker.role || "broker" } }]
+    });
+  }
+  return out;
+}
+
+/** Update brokers.onboarding.tips for one user action (got_it | try | dismiss | reopen) and log adoption. */
+async function actOnTip(pool, broker, action, tipId = "", { channel = "web", now = new Date() } = {}) {
+  if (!["got_it", "try", "dismiss", "reopen"].includes(action)) return { error: "invalid" };
+  const state = await stateOf(pool, broker.id);
+  if (!state) return { error: "not_found" };
+  const { next, event, pausedNow } = Tips.applyTipAction(state.tips || {}, action, String(tipId || ""), cairoDay(now));
+  await pool.query("UPDATE brokers SET onboarding = jsonb_set(onboarding, '{tips}', $2::jsonb) WHERE id = $1", [broker.id, JSON.stringify(next)]);
+  if (shouldLog(broker) && event) {
+    const events = [{ event, ok: true, ms: null, meta: { tip: String(tipId || "").slice(0, 40), role: broker.role || "broker" } }];
+    if (pausedNow) events.push({ event: "daily_tip_paused", ok: true, ms: null, meta: { role: broker.role || "broker" } });
+    UsageLog.recordQuiet(pool, { agencyId: broker.agency_id, brokerId: broker.id, channel, events });
+  }
+  return { ok: true, paused: next.paused, skips: next.skips };
 }
 
 /** The hint after a broker's first unit, search or lead: its text the first time (and remembered), else null. */
@@ -169,4 +288,4 @@ async function stuckList(db, { now = new Date(), limit = 100 } = {}) {
   return out.slice(0, limit);
 }
 
-module.exports = { checklistFor, closeWelcome, reopen, markSeen, firstHint, telegramLink, supportUrl, nudgeDue, nudgeJob, stuckList };
+module.exports = { checklistFor, closeWelcome, reopen, markSeen, tipsFor, actOnTip, firstHint, telegramLink, supportUrl, nudgeDue, nudgeJob, stuckList };

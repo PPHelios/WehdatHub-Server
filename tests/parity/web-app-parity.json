@@ -91,6 +91,7 @@
  "/notifications/log": "api:/notifications/log",
  "/onboarding/step/:id": "api:/me/checklist",
  "/onboarding/steps": "api:/me",
+ "/onboarding/tips/open": "api:/me/tips",
  "/onboarding/telegram": "web-only: Telegram linking",
  "/open": "web-only: opens the app, or its store page",
  "/owner": "api:/platform",

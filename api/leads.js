@@ -550,7 +550,11 @@ function register(api, { pool }) {
     const lead = await load(req, res);
     if (!lead) return;
     const b = req.body || {};
-    const r = await Leads.flagForManager(pool, req.session.broker, lead.id, b.text, { to: ["owner", "team_lead"].includes(b.to) ? b.to : "manager", version: versionOf(b) });
+    const to = ["owner", "team_lead"].includes(b.to) ? b.to : "manager";
+    const r = await Leads.flagForManager(pool, req.session.broker, lead.id, b.text, { to, version: versionOf(b) });
+    if (r.ok && !req.session.broker.test_real && !req.session.broker.view_of) {
+      require("../lib/usageLog").recordQuiet(pool, { agencyId: req.session.broker.agency_id, brokerId: req.session.broker.id, channel: "app", events: [{ event: "lead_flag_sent", ok: true, ms: null, meta: { kind: to, role: req.session.broker.role || "broker" } }] });
+    }
     if (r.error === "already_flagged") return res.status(409).json({ error: "already_flagged" });
     return answer(req, res, lead, r);
   });
@@ -561,7 +565,12 @@ function register(api, { pool }) {
     const b = req.body || {};
     const r = await Leads.handleFlag(pool, req.session.broker, lead.id, b.reply, { version: versionOf(b) });
     if (r.unchanged) return res.json({ lead: leadView(lead), closed: 0 });
-    if (r.ok) return res.json({ lead: leadView(r.lead), closed: r.closed });
+    if (r.ok) {
+      if (!req.session.broker.test_real && !req.session.broker.view_of) {
+        require("../lib/usageLog").recordQuiet(pool, { agencyId: req.session.broker.agency_id, brokerId: req.session.broker.id, channel: "app", events: [{ event: "lead_flag_done", ok: true, ms: null, meta: { role: req.session.broker.role || "manager" } }] });
+      }
+      return res.json({ lead: leadView(r.lead), closed: r.closed });
+    }
     return answer(req, res, lead, r);
   });
   api.get("/leads/:ref/requests", async (req, res) => {

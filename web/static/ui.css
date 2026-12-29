@@ -692,6 +692,13 @@ main .today-info a.listrow { text-decoration:none; background:var(--card-sub); b
 .is-done .first-steps-mark { border-color: transparent; background: var(--ok-soft); color: var(--ok-ink); }
 .is-done .first-steps-mark .ico { color: inherit; }
 .first-steps-why { display: block; font-weight: 400; font-size: var(--t-sm); margin-block-start: 2px; }
+.daily-tip { margin-block: 16px; }
+.daily-tip .daily-tip-nav { gap: 4px; }
+.is-highlight-pulse { outline: 2px solid var(--brand); outline-offset: 2px; background: var(--soft); }
+@media(prefers-reduced-motion:no-preference){
+  @keyframes wh-pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--brand-soft); } 50% { box-shadow: 0 0 0 6px var(--brand-soft); } }
+  .is-highlight-pulse { animation: wh-pulse 1.4s ease-in-out 3; }
+}
 @media(max-width:959px){ .agency-dashboard-overview #weekly { order:-1; } }
 @media(prefers-reduced-motion:no-preference){
   .home-actions a { transition:transform .2s,box-shadow .2s; }

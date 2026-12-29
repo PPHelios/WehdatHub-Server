@@ -433,6 +433,7 @@ ${planHtml}
     !crm && broker.sample_ready && { href: "/app/sample", glyph: "building", title: L(lang, "مكتب تجريبي", "Sample office"), description: L(lang, "شوف شكل التطبيق وهو مليان بيانات.", "See how it looks with data in it.") },
     !crm && broker.sample_ready && { href: "/app/sample?tour=1", glyph: "star", title: L(lang, "الجولة التعريفية", "Take the tour"), description: L(lang, "لفة سريعة على أهم الصفحات في المكتب التجريبي.", "A quick walk through the main pages of the sample office.") },
     !crm && { href: "/app/onboarding/steps", glyph: "check", title: L(lang, "خطواتك الأولى", "Your first steps"), description: L(lang, "رجّع القايمة على الرئيسية.", "Put the list back on Home.") },
+    !crm && { href: "/app/onboarding/tips/open", glyph: "star", title: L(lang, "نصائح اليوم", "Daily tips"), description: L(lang, "رجّع النصائح اليومية على الرئيسية.", "Show daily tips back on Home.") },
     support && { href: support, glyph: "chat", title: L(lang, "كلّم حد من فريقنا", "Talk to support"), external: true }
   ])}
 </section>

@@ -1197,8 +1197,22 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
   }
 
   const actor = (req) => req.session.broker;
-  write("flag", (req, lead, version) => Leads.flagForManager(pool, actor(req), lead.id, req.body.text, { to: ["owner", "team_lead"].includes(req.body.to) ? req.body.to : "manager", version }), (req) => (["owner", "team_lead"].includes(req.body.to) ? `flag_${req.body.to}` : "flag"));
-  write("flag/handle", (req, lead, version) => Leads.handleFlag(pool, actor(req), lead.id, req.body.reply, { version }), "flag_handled");
+  const logFlag = (req, event, kind = null) => {
+    const b = actor(req);
+    if (!b || b.test_real || b.view_of) return;
+    require("../../lib/usageLog").recordQuiet(pool, { agencyId: b.agency_id, brokerId: b.id, channel: "web", events: [{ event, ok: true, ms: null, meta: { role: b.role || "broker", ...(kind ? { kind } : {}) } }] });
+  };
+  write("flag", async (req, lead, version) => {
+    const to = ["owner", "team_lead"].includes(req.body.to) ? req.body.to : "manager";
+    const r = await Leads.flagForManager(pool, actor(req), lead.id, req.body.text, { to, version });
+    if (r?.ok) logFlag(req, "lead_flag_sent", to);
+    return r;
+  }, (req) => (["owner", "team_lead"].includes(req.body.to) ? `flag_${req.body.to}` : "flag"));
+  write("flag/handle", async (req, lead, version) => {
+    const r = await Leads.handleFlag(pool, actor(req), lead.id, req.body.reply, { version });
+    if (r?.ok && !r.unchanged) logFlag(req, "lead_flag_done");
+    return r;
+  }, "flag_handled");
   write(
     "stage",
     async (req, lead, version) => {

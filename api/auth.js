@@ -277,10 +277,19 @@ function register(api, { pool, config = require("../config").getConfig() }) {
     if (!req.session) return res.status(401).json({ error: "unauthorized" });
     const { broker } = req.session;
     const { action, step } = req.body || {};
-    if (action === "close") await FirstSteps.closeWelcome(pool, broker);
-    else if (action === "open") await FirstSteps.reopen(pool, broker);
-    else if (action !== "seen" || !(await FirstSteps.markSeen(pool, broker, String(step || "")))) return res.status(422).json({ error: "invalid" });
+    if (action === "close") await FirstSteps.closeWelcome(pool, broker, new Date(), { channel: "app" });
+    else if (action === "open") await FirstSteps.reopen(pool, broker, new Date(), { channel: "app" });
+    else if (action !== "seen" || !(await FirstSteps.markSeen(pool, broker, String(step || ""), new Date(), { channel: "app" }))) return res.status(422).json({ error: "invalid" });
     return res.json({ ok: true });
+  });
+
+  // Daily unused-feature tips: got_it | try | dismiss | reopen (stored in brokers.onboarding.tips).
+  api.post("/me/tips", async (req, res) => {
+    if (!req.session) return res.status(401).json({ error: "unauthorized" });
+    const { action, tip } = req.body || {};
+    const out = await FirstSteps.actOnTip(pool, req.session.broker, String(action || ""), String(tip || ""), { channel: "app" });
+    if (out.error) return res.status(422).json({ error: out.error });
+    return res.json(out);
   });
 
   // One-time t.me start link; the bot's /start <token> handler (lib/tgLink.linkByToken) does the linking.
@@ -308,7 +317,10 @@ function register(api, { pool, config = require("../config").getConfig() }) {
       onboardingOf(pool, b),
       FirstSteps.checklistFor(pool, { ...b, workspace }).catch(require("../lib/swallow").logged(pool, "me.checklist", { open: false }))
     ]);
-    return res.json({ broker: brokerView({ ...b, workspace }), workspace, inviteRoles, onboarding, checklist, agency: agencyView(req.session.agency), rights, nav: require("../lib/navSpec").forBroker(b, { rights, workspace }), expiresAt: req.session.expiresAt, testSwitch, sample: { on: Boolean(b.sample_of), available: Boolean(b.sample_of) || await require("../services/sampleOffice").isReady(pool) }, platformOwner: require("../lib/authz").isCrmOwner(b), ...(b.sample_of && { tour: require("../domain/tour").build({ ...b, workspace }, b.preferred_lang) }) });
+    const tips = !checklist?.open
+      ? await FirstSteps.tipsFor(pool, { ...b, workspace }, { checklistOpen: false, channel: "app" }).catch(require("../lib/swallow").logged(pool, "me.tips", { open: false, paused: false, skips: 0, items: [], index: 0 }))
+      : { open: false, paused: false, skips: 0, items: [], index: 0 };
+    return res.json({ broker: brokerView({ ...b, workspace }), workspace, inviteRoles, onboarding, checklist, tips, agency: agencyView(req.session.agency), rights, nav: require("../lib/navSpec").forBroker(b, { rights, workspace }), expiresAt: req.session.expiresAt, testSwitch, sample: { on: Boolean(b.sample_of), available: Boolean(b.sample_of) || await require("../services/sampleOffice").isReady(pool) }, platformOwner: require("../lib/authz").isCrmOwner(b), ...(b.sample_of && { tour: require("../domain/tour").build({ ...b, workspace }, b.preferred_lang) }) });
   });
 
   // The test switch from the app: the same actions as the website's test switch (web/routes/testRole.js).

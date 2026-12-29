@@ -17,13 +17,24 @@ const TodayCards = require("../todayCards");
 const DailyList = require("../../services/dailyList");
 const Checklist = require("../../domain/checklist");
 const { firstStepsCard } = require("../views/firstSteps");
+const { dailyTipCard } = require("../views/dailyTipCard");
 const Sample = require("../../services/sampleOffice");
 const Tour = require("../../domain/tour");
 const SAMPLE_COOKIE = { path: "/app", httpOnly: true, sameSite: "lax", secure: require("../../lib/links").siteOrigin().startsWith("https:") };
 
 function register(web, { pool, page }) {
   web.post("/onboarding/welcome", async (req, res) => {
-    await Onboarding.closeWelcome(pool, req.session.broker);
+    await Onboarding.closeWelcome(pool, req.session.broker, new Date(), { channel: "web" });
+    return res.redirect(303, "/app/");
+  });
+  web.post("/onboarding/tips", async (req, res) => {
+    const { action, tip, href } = req.body || {};
+    await Onboarding.actOnTip(pool, req.session.broker, String(action || ""), String(tip || ""), { channel: "web" });
+    if (action === "try" && typeof href === "string" && href.startsWith("/app/")) return res.redirect(303, href);
+    return res.redirect(303, "/app/");
+  });
+  web.get("/onboarding/tips/open", async (req, res) => {
+    await Onboarding.actOnTip(pool, req.session.broker, "reopen", "", { channel: "web" });
     return res.redirect(303, "/app/");
   });
   // Settings → First steps: the list is back on Home.
@@ -41,12 +52,12 @@ function register(web, { pool, page }) {
   });
 
   web.get("/onboarding/steps", async (req, res) => {
-    await Onboarding.reopen(pool, req.session.broker);
+    await Onboarding.reopen(pool, req.session.broker, new Date(), { channel: "web" });
     return res.redirect(303, "/app/");
   });
   // A step that opening its page completes: ticked, then opened.
   web.get("/onboarding/step/:id", async (req, res, next) => {
-    if (!(await Onboarding.markSeen(pool, req.session.broker, req.params.id))) return next();
+    if (!(await Onboarding.markSeen(pool, req.session.broker, req.params.id, new Date(), { channel: "web" }))) return next();
     return res.redirect(303, Checklist.HREFS[Checklist.STEPS[req.params.id].target]);
   });
   // The first steps' Telegram step: the broker links their own account.
@@ -134,7 +145,9 @@ ${sections.length ? html`<section class="ui-card list"><ul class="rows">${sectio
     if (taskPage > 0 && day && !(day.failed || []).includes("agenda") && !day.tasks.length) {
       return res.redirect(303, homeAddress(scope, { ...req.query, tasks: String(taskPage - 1) }));
     }
-    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${steps?.open ? "" : require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, steps, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, unassignedLeases, reminder, start: DailyList.shown(start, liveLeads), csrf: req.session.csrf })))}` });
+    const tips = !steps?.open ? await Onboarding.tipsFor(pool, broker, { checklistOpen: false, channel: "web", now }).catch(Swallow.logged(pool, "home.tips", null)) : null;
+    const tipIdx = req.query.tip !== undefined && /^\d+$/.test(String(req.query.tip)) ? Number(req.query.tip) : null;
+    return page(req, res, { title: en ? "Today" : "اليوم", body: require("../html").html`${steps?.open ? "" : require("../views/coach").coachTip("hubTabs", broker, en ? "en" : "ar")}${raw(String(todayPage({ broker, agency, actions, steps, tips, tipIdx, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads, unassignedLeases, reminder, start: DailyList.shown(start, liveLeads), csrf: req.session.csrf })))}` });
   });
 
   // Leases being tracked: the broker's own, a team lead's team, or all for managers (services/leases.js list).
@@ -205,7 +218,7 @@ function homeAddress(scope, q = {}) {
 }
 
 /** Today: the broker's day at a glance (counts, then the people who need them now with Call and WhatsApp). */
-function todayPage({ broker, agency, actions, steps, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads = null, unassignedLeases = 0, reminder = null, start = null, csrf = "" }) {
+function todayPage({ broker, agency, actions, steps, tips = null, tipIdx = null, day, now, en, taskPage, agenda, canAdd, scope, window, figures, liveLeads = null, unassignedLeases = 0, reminder = null, start = null, csrf = "" }) {
   // Nothing is filled in silently: a whole brief that failed marks every section as failed, so none reads as "all clear".
   const d = day || { failed: Today.SECTIONS, counts: { followUpsToday: 0, viewings: 0, newLeads: 0 }, tasks: [], moreTasks: 0, cards: {} };
   const failed = new Set(d.failed || []);
@@ -250,6 +263,7 @@ function todayPage({ broker, agency, actions, steps, day, now, en, taskPage, age
 ${reminderRow}
 ${TodayCards.performance({ broker, scope, window, agenda, figures, en, part: "scope" })}
 ${stepsFirst ? firstStepsCard(steps, en ? "en" : "ar", { sample: broker.sample_ready }) : ""}
+${!steps?.open ? dailyTipCard(tips, en ? "en" : "ar", csrf, { idx: tipIdx }) : ""}
 <div class="today-workspace">
 ${company ? "" : TodayCards.liveLeadsCard(liveLeads, en, csrf, scope, back)}
 ${ownerView || entry ? TodayCards.startHere(start, { en, csrf, back, scope }) : html`<section class="stack" id="my-tasks" data-today hx-get="${back}" hx-select="[data-today]" hx-trigger="homeChanged from:body" hx-swap="outerHTML">
