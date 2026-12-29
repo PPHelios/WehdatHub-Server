@@ -4,7 +4,7 @@ title_en: How to add or edit a unit
 section: units
 route: /app/units/new
 order: 1
-updated: 2026-12-20
+updated: 2026-12-29
 ---
 
 # إزاي تضيف أو تعدّل وحدة
@@ -23,6 +23,8 @@ updated: 2026-12-20
    ![المالك والصور](../_assets/add-edit-unit--step-5.ar.webp)
 6. راجع البيانات ودوس «حفظ».
    ![المراجعة والحفظ](../_assets/add-edit-unit--step-6.ar.webp)
+
+**من واتساب على الموبايل:** تقدر تشارك لحد 2 فويس (كل واحد لحد 3 ميجا) أو لحد 30 صورة (كل صورة لحد 25 ميجا، وبيتحفظ لحد 15 صورة على الوحدة) على طول لـ«إضافة وحدة».
 
 **لتعديل وحدة:** افتح الوحدة ودوس «تعديل»، غيّر الجزء اللي عايزه، واحفظ.
 
@@ -46,6 +48,8 @@ At the end the unit is saved in your list with a short code like `NH-V12` and ap
    ![Owner and photos](../_assets/add-edit-unit--step-5.en.webp)
 6. Check the summary and tap "Save".
    ![Review and save](../_assets/add-edit-unit--step-6.en.webp)
+
+**From WhatsApp on the phone app:** you can share up to 2 voice notes (each up to 3 MB) or up to 30 photos (each up to 25 MB; up to 15 saved on the unit) straight into "Add a unit".
 
 **To edit a unit:** open the unit, tap "Edit", change what you need, and save.
 

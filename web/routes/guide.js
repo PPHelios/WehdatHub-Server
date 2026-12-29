@@ -32,7 +32,8 @@ const SECTIONS = [
     items: [
       ["ضيف وحدة من زرار الإضافة. بتاخد كود قصير زي NH-V12.", "Add a unit from the Add button. It gets a short code like NH-V12."],
       ["من صفحة الوحدة: تعديل، تم البيع، أرشفة، لينك لليد، فلاير.", "From the unit page: edit, mark sold, archive, client link, flyer."],
-      ["بيانات المالك والعنوان والعمولة بتظهر لبروكر الوحدة والمديرين بس، إلا لو الشركة فتحتها للكل.", "Owner, address and commission show only to the unit's broker and managers, unless the agency opens them to all."]
+      ["بيانات المالك والعنوان والعمولة بتظهر لبروكر الوحدة والمديرين بس، إلا لو الشركة فتحتها للكل.", "Owner, address and commission show only to the unit's broker and managers, unless the agency opens them to all."],
+      ["من واتساب على الموبايل: شارك نص وصور (لحد 30)، أو لحد 2 فويس يفتحوا «إضافة وحدة»، أو ملف شات مضغوط (zip) لوحده عشان يتحمّل.", "From WhatsApp on the phone app: share text and up to 30 photos, up to 2 voice notes into \"Add a unit\", or a chat zip on its own to import."]
     ]
   },
   {
@@ -65,7 +66,7 @@ const SECTIONS = [
       ["مكالمة المتابعة بتظهر في التقويم. لو مش هتحصل، دوس «الغي المكالمة».", "A follow-up call shows on the calendar. If it is off, tap \"Cancel call\"."],
       ["لو فيه عرض سعر، سجّله في «العروض» في صفحة الليد. هنفكرك قبل ما مدته تخلص بيوم.", "When there is a price offer, record it under \"Offers\" on the lead page. We remind you a day before it expires."],
       ["لو الليد رفض وحدة، سجّل السبب. بيظهر لك لما الوحدة تتعرض عليه تاني.", "If a client says no to a unit, record why. You see it when the unit comes up for them again."],
-      ["محتاج مديرك؟ افتح الليد من الموقع ودوس «اطلب مساعدة».", "Need your manager? Open the client on the website and tap \"Ask for help\"."]
+      ["محتاج مديرك؟ افتح الليد ودوس «اطلب مساعدة».", "Need your manager? Open the client and tap \"Ask for help\"."]
     ]
   },
   {

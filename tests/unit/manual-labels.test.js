@@ -7,7 +7,7 @@ const root = path.join(__dirname, "../..");
 // Shown only by the phone app (its words live in the app repo), or filled in with a name at run time.
 const APP_ONLY = new Set([
   "سلّمه لـ …", "مدّ العقد", "وقّف متابعة العقد", "عدد شهور التمديد", "تأكيد التمديد", "العقد اتغيّر. حدّث القائمة وافتحه تاني.",
-  "اختار مدة تخلي إجمالي العقد ١٢٠ شهر أو أقل.", "الرقم مش متاح ليك أو مش متسجل.", "اعرض النتايج"
+  "اختار مدة تخلي إجمالي العقد ١٢٠ شهر أو أقل.", "الرقم مش متاح ليك أو مش متسجل.", "اعرض النتايج", "في ملف حجمه أكبر من المسموح فماتضافش"
 ]);
 
 const files = (dir) => fs.readdirSync(dir, { withFileTypes: true })
