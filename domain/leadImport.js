@@ -45,8 +45,13 @@ function platformSource(v) {
 function canonicalSource(v) {
   const t = normalizeSearch(v);
   if (!t) return null;
-  const hit = Stages.SOURCES.find(([en, ar]) => normalizeSearch(en) === t || normalizeSearch(ar) === t);
+  const hit = Stages.SOURCES.find(([en, ar, enLabel]) => normalizeSearch(en) === t || normalizeSearch(ar) === t || (enLabel && normalizeSearch(enLabel) === t));
   if (t === "زياره المكتب") return "Walk-in"; // the old screen name of "زيارة الشركة"
+  if (t === "اوليكس-دوبيزل" || t === "اوليكس دوبيزل" || t === "دوبيزل" || t === "dubizzle") return "OLX-Dubizzle";
+  if (t === "قايمه مكالمات") return "Cold Call";
+  if (t === "مكالمه") return "Call";
+  if (t === "التطبيق" || t === "app") return "App";
+  if (t === "اخري" || t === "other") return "Other";
   return hit ? hit[0] : platformSource(v) || text(v, 60);
 }
 

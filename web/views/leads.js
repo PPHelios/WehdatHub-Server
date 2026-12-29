@@ -38,7 +38,7 @@ const leadPath = (lead, sub = "") => `/app/leads/${Card.refLabel(lead.ref)}${sub
 const stageTone = (stage) => (stage === "won" || stage === "new" ? "ok" : stage === "negotiation" || stage === "reservation" ? "warn" : stage === "lost" || stage === "junk" ? "neutral" : stage === "future_opportunity" ? "accent" : "");
 
 function leadSource(lead, lang) {
-  const source = Stages.sourceLabel(lead.source, lang) || L(lang, "مش محدد", "Not recorded");
+  const source = Stages.sourceLabel(lead.source, lang) || L(lang, "من غير مصدر", "No source");
   return html`<span class="lead-source">${icon("tag", 14)} ${L(lang, "المصدر", "Source")} · <bdi>${source}</bdi></span>`;
 }
 
@@ -196,7 +196,7 @@ function leadHeader(lead, lang) {
   </div>
   ${require("./ui").recordFacts([
     [L(lang, "النوع", "Type"), Stages.kindLabel(lead.kind, lang)],
-    [L(lang, "المصدر", "Source"), Stages.sourceLabel(lead.source, lang) || L(lang, "مش محدد", "Not recorded")],
+    [L(lang, "المصدر", "Source"), Stages.sourceLabel(lead.source, lang) || L(lang, "من غير مصدر", "No source")],
     [L(lang, "البروكر", "Broker"), assignee(lead, lang)],
     [L(lang, "الخطوة الجاية", "Next step"), next]
   ])}

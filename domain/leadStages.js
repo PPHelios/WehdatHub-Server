@@ -69,19 +69,30 @@ const SOURCES = [
   ["Instagram", "إنستجرام"],
   ["TikTok", "تيك توك"],
   ["Google", "جوجل"],
-  ["OLX-Dubizzle", "أوليكس-دوبيزل"],
+  ["OLX-Dubizzle", "دوبيزل", "Dubizzle"],
   ["Property Finder", "بروبرتي فايندر"],
   ["Bayut", "بيوت"],
   ["Nawy", "نوّي"],
   ["Referral", "ترشيح"],
   ["Walk-in", "زيارة الشركة"],
-  ["Call", "مكالمة"],
-  ["Cold Call", "قائمة مكالمات"],
+  ["Call", "مكالمة واردة", "Inbound call"],
+  ["Cold Call", "قوائم المكالمات"],
   ["Unit link", "لينك وحدة"]
 ];
+const EXTRA_SOURCE_LABELS = {
+  app: ["التطبيق", "App"],
+  other: ["أخرى", "Other"],
+  unknown: ["من غير مصدر", "No source"]
+};
 const sourceLabel = (source, lang) => {
-  const hit = SOURCES.find(([en]) => en === source);
-  return hit ? hit[lang === "en" ? 0 : 1] : source || "";
+  const s = String(source || "").trim();
+  if (!s || s === "-" || s === "—") return lang === "en" ? "No source" : "من غير مصدر";
+  const key = s.toLowerCase();
+  const extra = EXTRA_SOURCE_LABELS[key];
+  if (extra) return extra[lang === "en" ? 1 : 0];
+  const hit = SOURCES.find((row) => row[0].toLowerCase() === key || row[1] === s);
+  if (hit) return lang === "en" ? (hit[2] || hit[0]) : hit[1];
+  return s;
 };
 const LOST_REASON_MAX = 200;
 const LOST_REASONS = [
