@@ -267,8 +267,12 @@ function register(api, { pool }) {
 
   api.get("/usage", async (req, res) => {
     const b = req.session.broker;
-    const [allowance, ai] = await Promise.all([Billing.allowance(pool, b.agency_id), require("../services/aiUserLimits").overview(pool, b)]);
-    res.json({ allowance: Billing.publicAllowance(allowance), ai });
+    const [allowance, ai, creditActions] = await Promise.all([
+      Billing.allowance(pool, b.agency_id),
+      require("../services/aiUserLimits").overview(pool, b),
+      Credits.actions(pool)
+    ]);
+    res.json({ allowance: Billing.publicAllowance(allowance), ai, creditActions });
   });
 
   // AI limits (rights live in the service: the agency owner, or a manager the owner allowed) and FX rates (managers). Agency comes from the session only.

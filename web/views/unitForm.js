@@ -133,6 +133,8 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
   const stepped = mode === "new" && !error && !review && !duplicate && !showAll;
   const steps = [L(lang, "الوحدة والمكان", "Unit and place"), L(lang, "المساحة والسعر", "Size and price"), L(lang, "التسليم والدفع", "Delivery and payment"), L(lang, "المالك والصور", "Owner and photos")];
   const symbols = ["pin", "area", "calendar", "key"];
+  const textCostN = Credits.costOf("text");
+  const textCost = L(lang, `${textCostN} رصيد`, `${textCostN} ${textCostN === 1 ? "credit" : "credits"}`);
   const voiceCost = L(lang, `${Credits.costOf("voice")} رصيد`, `${Credits.costOf("voice")} credits`);
   return html`<form id="unit-form" method="post" action="${action}" enctype="multipart/form-data" class="stack ui-form uf${mode === "edit" ? " uf-edit" : ""}" data-progress${stepped ? html` data-steps="${steps.join("|")}" data-next="${L(lang, "التالي", "Next")}" data-prev="${L(lang, "رجوع", "Back")}" data-check="/app/units/step-check"` : ""}>
   <input type="hidden" name="_csrf" value="${csrf}">
@@ -151,7 +153,7 @@ function unitForm({ values: v, mode = "new", code = null, version = null, images
     <div class="uf-assist">
     <label>${L(lang, "نص الإعلان (اختياري)", "Listing text (optional)")}<textarea name="describe" rows="2" dir="auto" placeholder="${L(lang, "حط الإعلان هنا", "Paste the listing here")}" data-ubox-source>${v.describe || ""}</textarea></label>
     <div class="row uf-fill">
-      ${Kit.button({ label: L(lang, "املأ من النص", "Fill from text"), type: "button", icon: "spark", data: { ai: "unit_fill" }, attrs: { "hx-post": "/app/units/extract", "hx-encoding": "multipart/form-data", "hx-include": "#unit-form", "hx-target": "#unit-form", "hx-swap": "outerHTML" } })}
+      ${Kit.button({ label: html`${L(lang, "املأ من النص", "Fill from text")} <span class="muted">(${textCost})</span>`, type: "button", icon: "spark", data: { ai: "unit_fill" }, attrs: { "hx-post": "/app/units/extract", "hx-encoding": "multipart/form-data", "hx-include": "#unit-form", "hx-target": "#unit-form", "hx-swap": "outerHTML" } })}
       ${Kit.button({ label: html`${L(lang, "سجّل فويس", "Record voice")} <span class="muted">(${voiceCost})</span>`, type: "button", variant: "quiet", icon: "mic", data: { ai: "voice_unit_add", "voice-target": "#unit-form", "voice-url": "/app/units/extract", stop: `■ ${L(lang, "إيقاف وإرسال", "Stop and send")}`, unsupported: L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here") } })}
       ${Kit.fileButton({ label: html`${ICON.up} ${L(lang, "ارفع فويس", "Upload voice")}`, note: `(${voiceCost})`, input: html`<input type="file" name="voice" accept="audio/*" multiple class="uf-voice-file" data-voice-file data-cost="${Credits.costOf("voice")}">` })}
       <span class="spinner" aria-hidden="true"></span>

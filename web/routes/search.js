@@ -11,6 +11,9 @@ const Search = require("../../services/search");
 const Saved = require("../../services/savedSearches");
 const SearchLog = require("../../services/searchLog");
 const Charge = require("../../services/aiCharge");
+const Credits = require("../../services/credits");
+const Billing = require("../../services/billing");
+const AiUserLimits = require("../../services/aiUserLimits");
 const AI = require("../../lib/ai");
 const Store = require("../../lib/listingStore");
 const RateLimit = require("../../lib/rateLimit");
@@ -20,7 +23,7 @@ const Q = require("../../domain/searchQuery");
 const SearchLink = require("../../domain/searchLink");
 const { uploads, VOICE } = require("../uploads");
 const AiBlock = require("../../lib/aiBlock");
-const { isAgencyOwner, isDataEntry, canEdit } = require("../../lib/authz");
+const { isAgencyOwner, isDataEntry, isManager, canEdit } = require("../../lib/authz");
 const Vis = require("../../lib/visibility");
 const { html, raw } = require("../html");
 const { icon } = require("../icons");
@@ -55,13 +58,14 @@ function statusSwitch({ token, st, counts, lang, sl = null }) {
   return UI.seg(L(lang, "الحالة", "Status"), ["active", "sold", "archived"].map((s) => [href(s), `${L(lang, STATUS_LABEL[s][0], STATUS_LABEL[s][1])} (${counts[s]})`, s === st, { status: s }]), "", { data: { "status-switch": "" } });
 }
 
-function searchBox(q, lang, { voice = false, market = "" } = {}) {
+function searchBox(q, lang, { voice = false, market = "", creditHint = "" } = {}) {
   const scopes = [["resale", "ريسيل", "Resale"], ["primary", "وحدات برايمري", "Primary units"]];
   return html`<label class="row" data-search-scope>${L(lang, "نوع البحث", "Search scope")}
   <select name="market" form="inventory-search">${scopes.map(([value, ar, en]) => html`<option value="${value}"${value === (market || "resale") ? html` selected` : ""}>${L(lang, ar, en)}</option>`)}</select>
 </label>
 ${searchBar({ lang, q, id: "inventory-search", float: true, voiceStart: voice, label: L(lang, "اكتب طلبك بكلامك", "Type your request in your own words"), placeholder: L(lang, "شقة 3 غرف في التجمع تحت 9 مليون", "3-bedroom apartment in New Cairo under 9M") })}
 <p class="row between ui-small"><span class="muted">${L(lang, "اكتب أو اتكلم بكلامك العادي.", "Type or speak in your own words.")}</span><a href="/app/searches">${icon("star", 16)} ${L(lang, "البحث المحفوظ", "Saved searches")}</a></p>
+${creditHint ? html`<p class="ui-small muted" data-search-credits>${creditHint}</p>` : ""}
 `;
 }
 
@@ -322,10 +326,27 @@ function register(web, { pool, page }) {
       });
     }
 
+    const [standing, allowance] = await Promise.all([
+      AiUserLimits.standing(pool, broker.agency_id, broker.id).catch(() => null),
+      isManager(broker) ? Billing.allowance(pool, broker.agency_id).catch(() => null) : null
+    ]);
+    const textCost = Credits.costOf("text");
+    const voiceCost = Credits.costOf("voice");
+    const remaining = standing?.remaining != null
+      ? standing.remaining
+      : allowance?.credits
+        ? Math.max(0, allowance.credits.limit - allowance.credits.used)
+        : null;
+    const creditHint = L(
+      lang,
+      `نص: ${textCost} رصيد · فويس: ${voiceCost} رصيد${remaining != null ? ` · فاضل ${remaining} رصيد` : ""}`,
+      `Typed: ${textCost} ${textCost === 1 ? "credit" : "credits"} · Voice: ${voiceCost} ${voiceCost === 1 ? "credit" : "credits"}${remaining != null ? ` · ${remaining} left` : ""}`
+    );
+
     return page(req, res, {
       title: L(lang, "بحث", "Search"),
       nav: "search",
-      body: html`${searchUrl ? html`<span data-search-url="${searchUrl}" hidden></span>` : ""}${searchBox(q, lang, { voice: req.query.voice === "1", market: filters?.market || market })}
+      body: html`${searchUrl ? html`<span data-search-url="${searchUrl}" hidden></span>` : ""}${searchBox(q, lang, { voice: req.query.voice === "1", market: filters?.market || market, creditHint })}
 ${!q && !req.query.f && !filters && !message && !market && !req.query.voice ? await require("../todayCards").priorities(pool, broker, new Date(), req.query.scope, lang === "en", true) : ""}
 ${refineForm(filters || {}, lang)}
 ${message ? Kit.notice({ tone: "info", text: message, action: addUnit ? Kit.button({ href: "/app/units/new", label: L(lang, "إضافة وحدة", "Add a unit"), size: "sm" }) : "" }) : ""}

@@ -144,7 +144,7 @@ function leadForm({ values: v = {}, lang = "ar", csrf = "", brokers = null, noti
     <h2>${icon("spark", 18)} ${L(lang, "املأ من الرسالة", "Fill from the message")}</h2>
     <label>${L(lang, "رسالة الليد (انسخها وحطّها هنا)", "The lead's message (paste it here)")}<textarea name="message" rows="4">${v.message || ""}</textarea></label>
     <div class="row">
-      ${Kit.button({ label: L(lang, "حوّل الكلام لطلب", "Convert message to request"), type: "button", variant: "quiet", data: { ai: "clients_text" }, attrs: { "hx-post": "/app/leads/extract", "hx-encoding": "multipart/form-data", "hx-include": "#lead-form", "hx-target": "#lead-form", "hx-swap": "outerHTML" } })}
+      ${Kit.button({ label: html`${L(lang, "حوّل الكلام لطلب", "Convert message to request")} <span class="muted">(${L(lang, `${Credits.costOf("text")} رصيد`, `${Credits.costOf("text")} ${Credits.costOf("text") === 1 ? "credit" : "credits"}`)})</span>`, type: "button", variant: "quiet", data: { ai: "clients_text" }, attrs: { "hx-post": "/app/leads/extract", "hx-encoding": "multipart/form-data", "hx-include": "#lead-form", "hx-target": "#lead-form", "hx-swap": "outerHTML" } })}
       ${Kit.button({ label: html`${L(lang, "سجّل فويس", "Record voice")} <span class="muted">(${L(lang, `${Credits.costOf("voice")} رصيد`, `${Credits.costOf("voice")} credits`)})</span>`, type: "button", variant: "quiet", icon: "mic", data: { ai: "voice_clients", "voice-target": "#lead-form", "voice-url": "/app/leads/extract", stop: `■ ${L(lang, "إيقاف وإرسال", "Stop and send")}`, unsupported: L(lang, "المتصفح ده مش بيدعم التسجيل", "Recording is not supported here") } })}
       <span class="spinner" aria-hidden="true"></span>
     </div>

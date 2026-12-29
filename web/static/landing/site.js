@@ -277,7 +277,11 @@ function renderPlans(){
   const cta=!DATA.signupOpen||ag||!tierOpen?`<a class="btn btn-p" href="#book">${L('احجز عرض','Book a demo')}</a>`:`<a class="btn btn-p" href="/app/signup?lang=${lang}">${L('جرّب ببلاش','Start free trial')}</a>`;
   const li=(i,x)=>`<li><span class="ci">${ic(i)}</span>${x}</li>`;
   return `<div class="pl"><h3>${PNM(p)}</h3><div class="pp">${price}</div><ul>${li('users',USR(p.seats))}${li('home',p.units==='unlimited'?L('وحدات بلا حدود','Unlimited units'):N(p.units)+' '+L('وحدة','units'))}${li('spark',N(p.credits)+' '+L('رصيد الذكاء الاصطناعي في الشهر','AI credits a month'))}${PXI(p).map(k=>li('check',X[k])).join('')}</ul>${cta}</div>`}).join('');
- $('#aiUse').innerHTML=[[L('أوامر صوتية','Voice commands'),3],[L('طلب مكتوب','A typed request'),1]].map(u=>`<li><span>${u[0]}</span><b>${N(u[1])} ${L('رصيد',u[1]===1?'credit':'credits')}</b></li>`).join('');
+ const acts=D.aiActions||[],costOf=(k,fb)=>{const hit=acts.find(a=>a.action===k);return hit?hit.credits:fb};
+ const row=u=>`<li><span>${u[0]}</span><b>${N(u[1])} ${L('رصيد',u[1]===1?'credit':'credits')}</b></li>`;
+ $('#aiUse').innerHTML=[[L('أوامر صوتية','Voice commands'),costOf('voice',3)],[L('طلب مكتوب','A typed request'),costOf('text',1)]].map(row).join('');
+ const rest=acts.filter(a=>a.action!=='voice'&&a.action!=='text');
+ const aiAll=$('#aiAll');if(aiAll){aiAll.hidden=!rest.length;if(rest.length)$('#aiAllList').innerHTML=rest.map(a=>row([lang==='en'?a.en:a.ar,a.credits])).join('');}
  $('#bundles').innerHTML=D.bundles.map(b=>`<div class="bn"><span class="bn-c">${N(b.credits)} ${L('رصيد','credits')}</span><b class="bn-p">${N(b.price)} ${EGP()}</b></div>`).join('');
  renderCmp();
 }

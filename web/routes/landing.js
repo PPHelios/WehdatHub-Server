@@ -13,6 +13,7 @@ const Phone = require("../../domain/phone");
 const { MARK } = require("../icons");
 const { LANDING_PAGES, LANDING_SCREENS } = require("../assets");
 const Plans = require("../../domain/plans");
+const Credits = require("../../services/credits");
 const Signup = require("../../services/signup");
 const { securityHeaders, publicSecurityHeaders, sameOrigin } = require("../security");
 
@@ -164,13 +165,14 @@ function mountLanding(app, { pool, assets }) {
   }
 
   app.get("/", publicSecurityHeaders, async (req, res) => {
-    const { enabled, tiers } = await Signup.trialSettings(pool);
+    const [{ enabled, tiers }, aiActions] = await Promise.all([Signup.trialSettings(pool), Credits.actions(pool)]);
     const open = isOpen({ enabled, tiers });
     const solo = tiers.solo;
     const team = tiers.team;
     const data = {
       plans: Plans.PLANS.map((p) => ({ id: p.id, name: p.name, seats: p.seats, units: p.units >= Plans.UNLIMITED ? "unlimited" : p.units, credits: p.credits, prices: p.prices })),
       bundles: Plans.BUNDLES.map((b) => ({ credits: b.credits, price: b.priceEgp })),
+      aiActions: aiActions.map((a) => ({ action: a.action, ar: a.label_ar, en: a.label_en, credits: a.credits })),
       trial: {
         days: solo.days,
         units: solo.units,
