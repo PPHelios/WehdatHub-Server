@@ -56,6 +56,52 @@ async function upload(pool, actor, projectId, buffer, { fileName = null } = {}) 
 }
 
 /**
+ * Previews browser-parsed .xlsx tabs ([{ name, rows: [{ n, v }] }]) against the project's units.
+ * Skips cover/empty tabs with no known header and combines all valid tabs into one preview so "No longer listed" stays accurate.
+ * @returns {{ ok, sheet } | { error: forbidden | not_found | NO_HEADER | NO_PRICE | TOO_LARGE | TOO_MANY_ROWS }}
+ */
+async function uploadGrid(pool, actor, projectId, tabsIn, { fileName = null } = {}) {
+  if (!isManager(actor)) return { error: "forbidden" };
+  const project = await projectOf(pool, actor, projectId);
+  if (!project) return { error: "not_found" };
+  if (!Array.isArray(tabsIn) || !tabsIn.length) return { error: "NO_HEADER" };
+  if (tabsIn.length > 60) return { error: "TOO_LARGE" };
+  const allRows = [];
+  const mapped = new Set();
+  const unmapped = new Set();
+  let matchedTabs = 0;
+  for (const tab of tabsIn) {
+    const rawRows = [];
+    for (const r of Array.isArray(tab?.rows) ? tab.rows : []) {
+      if (!Array.isArray(r?.v) || !Number.isInteger(r.n) || r.n < 1) continue;
+      rawRows.push({
+        rowNumber: r.n,
+        values: [null, ...r.v.slice(0, 80).map((c) => (typeof c === "number" && Number.isFinite(c) ? c : typeof c === "string" ? c.slice(0, 2000) : null))]
+      });
+    }
+    if (!rawRows.length) continue;
+    let table;
+    try {
+      table = Sheets.mapTable(rawRows, { matcher: Sheet.columnFor, minColumns: 2, noHeader: "No header row with known columns (unit code, type, area, price, …)" });
+    } catch (e) {
+      if (e.code === "NO_HEADER") continue;
+      if (e.code) return { error: e.code };
+      throw e;
+    }
+    matchedTabs++;
+    for (const k of table.mapped) mapped.add(k);
+    for (const u of table.unmapped) unmapped.add(u);
+    for (const r of table.rows) {
+      allRows.push(r);
+      if (allRows.length > Sheets.MAX_ROWS) return { error: "TOO_MANY_ROWS" };
+    }
+  }
+  if (!matchedTabs) return { error: "NO_HEADER" };
+  if (!mapped.has("price") && !mapped.has("price_from")) return { error: "NO_PRICE" };
+  return storePreview(pool, actor, project, allRows, { fileName, unmapped: [...unmapped] });
+}
+
+/**
  * Previews rows ([{ rowNumber, cells }]) against the project's units and stores the preview, replacing earlier ones.
  * Shared by the sheet upload and the AI price-list reader (services/priceReading.js, source "ai").
  */
@@ -397,6 +443,7 @@ module.exports = {
   projectOf,
   STALE_DAYS,
   upload,
+  uploadGrid,
   getSheet,
   listSheets,
   apply,

@@ -509,7 +509,7 @@ function register(web, { pool, page, assets }) {
       PriceSheets.listIncreases(pool, actor, data.project.id)
     ]);
     const reading = manager ? await PriceReading.usage(pool, actor.agency_id) : null;
-    const prices = pricesSection(lang, manager, { project: data.project, units: data.units, sheets, increases, phases: data.phases, reading });
+    const prices = pricesSection(lang, manager, { project: data.project, units: data.units, sheets, increases, phases: data.phases, reading, assets });
     // C8: the developer's commission terms (managers only).
     const commissionTerms = manager ? termsSection(lang, data.project.id, await Commissions.getTerms(pool, actor, data.project.id)) : null;
     // C6: highlights (everyone) with the brochure reader (managers).

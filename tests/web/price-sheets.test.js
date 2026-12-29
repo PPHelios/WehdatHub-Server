@@ -213,4 +213,34 @@ describe("the pages", () => {
     expect(dl.headers["content-type"]).toContain("spreadsheetml.sheet");
     expect(dl.body.slice(0, 2).toString()).toBe("PK");
   });
+
+  test("POST /catalogue/projects/:id/sheets/grid accepts browser-parsed multi-tab JSON and blocks brokers", async () => {
+    const { project } = await seed();
+    const { agent, csrf } = await signIn(h, "admin");
+    const res = await agent
+      .post(`/app/catalogue/projects/${project.id}/sheets/grid`)
+      .set("X-CSRF-Token", csrf)
+      .send({
+        filename: "developer.xlsx",
+        tabs: [
+          { name: "Cover", rows: [{ n: 1, v: ["Price List"] }] },
+          { name: "Building A", rows: [{ n: 1, v: ["Unit Code", "Type", "Area", "Bedroom", "Cash Price"] }, { n: 2, v: ["G-101", "Apartment", 140, 2, 7500000] }] },
+          { name: "Building B", rows: [{ n: 1, v: ["Unit Code", "Type", "Area", "BR", "Gross Price"] }, { n: 2, v: ["G-202", "Villa", 260, 4, 18000000] }] }
+        ]
+      });
+    expect(res.status).toBe(200);
+    const { url } = JSON.parse(res.text);
+    expect(url).toMatch(/\/sheets\/[0-9a-f-]{36}$/);
+    const preview = (await agent.get(url)).text;
+    expect(preview).toMatch(/2 (جديد|new)/);
+    expect(preview).toContain("G-101");
+    expect(preview).toContain("G-202");
+
+    const b = await signIn(h, "broker");
+    const denied = await b.agent
+      .post(`/app/catalogue/projects/${project.id}/sheets/grid`)
+      .set("X-CSRF-Token", b.csrf)
+      .send({ filename: "x.xlsx", tabs: [] });
+    expect(denied.status).toBe(403);
+  });
 });

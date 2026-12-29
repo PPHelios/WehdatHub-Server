@@ -150,10 +150,11 @@
       return;
     }
     var isXlsx = Boolean(file && /\.xlsx$/i.test(file.name));
-    var canSplit = typeof XlsxRead.splitParts === "function";
-    // CSV (or browsers without splitParts) enforce the single-file MB cap up front; .xlsx auto-splits when read.
+    var noSplit = form.getAttribute("data-no-split") === "1";
+    var canSplit = !noSplit && typeof XlsxRead.splitParts === "function";
+    // CSV (or browsers without splitParts when splitting is enabled) enforce the single-file MB cap up front; .xlsx shrinks in the browser.
     var maxMb = Number(form.getAttribute("data-max-mb")) || 0;
-    if (file && maxMb && (!isXlsx || !canSplit) && file.size > maxMb * 1024 * 1024) {
+    if (file && maxMb && (!isXlsx || (!canSplit && !noSplit)) && file.size > maxMb * 1024 * 1024) {
       ev.preventDefault();
       say(TEXT.big, true);
       return;
@@ -181,6 +182,14 @@
         return;
       }
       parts = canSplit ? XlsxRead.splitParts(wb.tabs) : [wb.tabs];
+      if (noSplit && parts[0]) {
+        var totalRows = parts[0].reduce(function (s, t) { return s + (t.rows ? t.rows.length : 0); }, 0);
+        if (totalRows > (XlsxRead.PART_ROWS || 5000) + 100) {
+          box.hidden = true;
+          say(TEXT.big, true);
+          return;
+        }
+      }
       var n = parts.length;
       var token = form.querySelector("input[name=_csrf]").value;
       var baseFields = extraFields();

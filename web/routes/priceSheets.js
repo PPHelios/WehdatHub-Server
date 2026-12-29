@@ -6,6 +6,7 @@
 // C9: a project linked to the developer's shared Google Sheet, checked daily (services/sheetSync.js).
 "use strict";
 
+const express = require("express");
 const Kit = require("../views/kit");
 
 const Stages = require("../../domain/leadStages");
@@ -111,7 +112,7 @@ function readForm(lang, base, reading) {
   </form>`;
 }
 
-function pricesSection(lang, manager, { project, units, sheets, increases, phases, reading = null, now = new Date() }) {
+function pricesSection(lang, manager, { project, units, sheets, increases, phases, reading = null, assets = null, now = new Date() }) {
   const base = `/app/catalogue/projects/${project.id}`;
   const fresh = PriceSheets.freshness(project, { now });
   const badge = project.prices_updated_at
@@ -123,12 +124,14 @@ function pricesSection(lang, manager, { project, units, sheets, increases, phase
   ${badge}
   ${priced.length ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "الكود", "Code")}</th><th>${L(lang, "كود المطور", "Developer code")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "المساحة", "Area")}</th><th>${L(lang, "السعر", "Price")}</th><th>${L(lang, "للمتر", "Per m²")}</th></tr></thead>
   <tbody>${priced.map((u) => html`<tr data-unit-price="${u.code}"><td><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a></td><td dir="ltr">${u.developer_unit_code || (u.inventory_type === "developer_model" ? L(lang, "موديل", "Model") : "—")}</td><td>${typeLabel(u.property_type)}${u.bedrooms !== null && u.bedrooms !== undefined ? ` · ${u.bedrooms} ${L(lang, "غرف", "bd")}` : ""}</td><td dir="ltr">${u.area_value ? `${Number(u.area_value)}${u.details?.area_to ? `–${u.details.area_to}` : ""}` : "—"}</td><td>${u.details?.price_from ? L(lang, "من ", "from ") : ""}${money(Number(u.price_value), lang)}${u.status === "sold" ? html` <span class="muted">(${L(lang, "مباعة", "sold")})</span>` : ""}</td><td>${u.area_value ? money(Math.round(Number(u.price_value) / Number(u.area_value)), lang) : "—"}</td></tr>`)}</tbody></table></div>` : ""}
-  ${manager ? html`<form method="post" action="${base}/sheets" enctype="multipart/form-data" class="stack" data-sheet-upload data-progress>
-    ${fileDropzone({ name: "sheet", accept: ".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: L(lang, "حمل شيت المطور (.xlsx أو CSV)", "Upload the developer's sheet (.xlsx or CSV)"), hint: L(lang, `CSV أو XLSX · لحد 5 ميجا و${Sheets.MAX_ROWS.toLocaleString("en")} صف`, `CSV or XLSX · up to 5 MB and ${Sheets.MAX_ROWS.toLocaleString("en")} rows`), lang })}
+  ${manager ? html`<form method="post" action="${base}/sheets" enctype="multipart/form-data" class="stack" data-sheet-upload data-people-grid data-grid-url="${base}/sheets/grid" data-no-split="1" data-progress>
+    ${fileDropzone({ name: "sheet", accept: ".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: L(lang, "حمل شيت المطور (.xlsx أو CSV)", "Upload the developer's sheet (.xlsx or CSV)"), hint: L(lang, `XLSX أو CSV · لحد ${Sheets.MAX_ROWS.toLocaleString("en")} صف (CSV لحد 5 ميجا)`, `XLSX or CSV · up to ${Sheets.MAX_ROWS.toLocaleString("en")} rows (CSV up to 5 MB)`), lang })}
     <p class="muted">${L(lang, "الأعمدة: كود الوحدة، النوع، المبنى أو المرحلة، الدور، المساحة (أو من–إلى)، الغرف، الحديقة، الروف، السعر، الحالة. صف من غير كود = موديل «يبدأ من». هتشوف الجديد والمتغير قبل أي حفظ.", "Columns: unit code, type, building or phase, floor, area (or from–to), bedrooms, garden, roof, price, status. A row without a code is a model (\"from\" price). You see what is new and what changed before anything is saved.")}</p>
     <p class="muted">${L(lang, "المطلوب في كل صف: السعر بس.", "Required in each row: the price only.")} <a href="/app/static/samples/price-sheet-sample.csv" download>${L(lang, "نزّل شيت مثال", "Download a sample sheet")}</a></p>
+    <div data-pg-status hidden></div>
     ${Kit.button({ label: L(lang, "معاينة الشيت", "Preview the sheet"), variant: "quiet" })}
   </form>
+  ${assets ? html`<script src="${assets.url("zipread.js")}" defer></script><script src="${assets.url("xlsxread.js")}" defer></script><script src="${assets.url("peopleImport.js")}" defer></script>` : ""}
   ${readForm(lang, base, reading)}
   ${syncForm(lang, base, project)}
   <form method="post" action="${base}/increases" class="row" data-increase-form>
@@ -171,6 +174,20 @@ function register(web, { pool, page }) {
   const notFound = (req, res) => res.status(404).type("text/plain").send(L(langOf(req), "مش موجود", "Not found"));
   const back = (req, extra) => `/app/catalogue/projects/${req.params.id}?${extra}#prices`;
   const projectOf = async (req) => (await Catalogue.getProject(pool, req.session.broker, req.params.id))?.project || null;
+
+  web.post("/catalogue/projects/:id/sheets/grid", express.json({ limit: "6mb" }), async (req, res) => {
+    const lang = langOf(req);
+    const broker = req.session.broker;
+    const say = (status, message) => res.status(status).json({ message });
+    if (!isManager(broker)) return say(403, L(lang, "للمديرين بس", "Managers only"));
+    const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
+    if (!gate.allowed) return say(429, L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment."));
+    const r = await PriceSheets.uploadGrid(pool, broker, req.params.id, req.body?.tabs, { fileName: String(req.body?.filename || "").slice(0, 200) });
+    if (r.error === "forbidden") return say(403, L(lang, "للمديرين بس", "Managers only"));
+    if (r.error === "not_found") return say(404, L(lang, "مش موجود", "Not found"));
+    if (r.error) return say(422, (READ_ERRORS[r.error] || READ_ERRORS.NO_HEADER)[lang === "en" ? 1 : 0]);
+    return res.json({ url: `/app/catalogue/projects/${req.params.id}/sheets/${r.sheet.id}` });
+  });
 
   web.post("/catalogue/projects/:id/sheets", uploadSheet, async (req, res) => {
     const lang = langOf(req);
