@@ -642,15 +642,18 @@ function register(web, { pool, page, assets }) {
 }
 
 /** The lead page's payment section: the latest offers and the budget search. */
-async function leadSection(pool, broker, lead, { canWork, lang }) {
+async function leadSection(pool, broker, lead, { canWork, lang, rentOnly = false, unit = null }) {
   const s = V.t(lang);
   const ref = Card.refLabel(lead.ref);
   const out = await Offers.list(pool, broker, { lead: ref, brief: true });
   const items = out.items || [];
-  if (!items.length && !canWork) return "";
+  if (!items.length && (!canWork || rentOnly)) return "";
+  const calc = canWork && unit && unit.listing_type !== "rent"
+    ? Kit.button({ href: `/app/payment?unit=${encodeURIComponent(unit.code)}&lead=${ref}`, label: s.calculator, variant: "quiet", size: "sm", icon: "calculator" })
+    : "";
   return html`<section class="ui-card stack" id="payment-offers"><h2>${icon("card", 18)} ${s.offers}</h2>
     ${items.length ? html`<div class="stack">${items.map((o) => V.offerRow(o, lang))}</div>` : html`<p class="muted">${s.noOffers}</p>`}
-    <p class="row wrap">${canWork ? Kit.button({ href: `/app/payment/fit?lead=${ref}`, label: s.budgetFit, variant: "quiet", size: "sm", icon: "money" }) : ""} ${out.total > 3 ? Kit.button({ href: `/app/payment/offers?lead=${ref}`, label: s.allOffers, variant: "quiet", size: "sm" }) : ""}</p></section>`;
+    <p class="row wrap">${calc} ${canWork ? Kit.button({ href: `/app/payment/fit?lead=${ref}`, label: s.budgetFit, variant: "quiet", size: "sm", icon: "money" }) : ""} ${out.total > 3 ? Kit.button({ href: `/app/payment/offers?lead=${ref}`, label: s.allOffers, variant: "quiet", size: "sm" }) : ""}</p></section>`;
 }
 
 module.exports = { register, leadSection };

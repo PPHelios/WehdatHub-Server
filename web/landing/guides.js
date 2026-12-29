@@ -48,7 +48,7 @@ module.exports = [
     "payment-offers", [
       step(["المشروع", "Project"], ["افتح المشروع", "Open the project"], ["المقدم وسنين التقسيط لكل مساحة.", "Down payment and years for each size."], "catalogue/projects/{project}", { ar: "tap:text=أنظمة السداد", en: "tap:text=Payment plans" })
     ]),
-  page("payment-offers", "broker", ["عروض السداد والبحث بالميزانية", "Payment offers & budget search"],
+  page("payment-offers", "broker", ["خطط السداد للعميل والبحث بالميزانية", "Payment plans & budget search"],
     ["ابعت للعميل عرض سداد PDF بلوجو شركتك", "Send your client a branded payment offer & PDF"],
     ["احسب خطة السداد (برايمري أو ريسيل)، واحفظ العرض وابعته للعميل في صفحة مرتّبة وجدول سداد PDF مع العمولة لو حابب (جنيه، دولار، أو يورو)، أو دوّر باللي يقدر يدفعه مقدم وقسط.", "Calculate primary or resale payment plans, save and send a clean client offer page plus a branded schedule PDF (with optional commission in EGP, USD or EUR), and search units by what the buyer can pay upfront or monthly."],
     [["شكل احترافي من أول رسالة", "Look sharp from the first message"], ["العميل يستلم عرض واضح بالتواريخ والمبالغ، وإنت توفّر وقت الحسابات والتصميم.", "Your client gets a clear dated offer and schedule, and you skip manual math and formatting."]],

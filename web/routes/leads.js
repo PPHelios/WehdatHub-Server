@@ -149,7 +149,7 @@ function offersSection({ offers, lead, unit, path, hidden, lang, canEdit }) {
   if (!canEdit && !offers.items.length) return "";
   const by = (o) => (o.by === "owner" ? L(lang, "المالك", "Owner") : L(lang, "الليد", "Client"));
   const reply = (o, status, label, glyph) => html`<form method="post" action="${path}/offers/answer" class="inline">${hidden}<input type="hidden" name="offer" value="${o.id}"><input type="hidden" name="status" value="${status}">${Kit.button({ label, variant: "quiet", size: "sm", icon: glyph })}</form>`;
-  return html`<section class="ui-card" id="offers"><h2>${icon("deal", 18)} ${L(lang, "العروض", "Offers")}</h2>
+  return html`<section class="ui-card" id="offers"><h2>${icon("deal", 18)} ${L(lang, "عروض السعر", "Price offers")}</h2>
   ${offers.items.length ? html`<ul>${offers.items.map((o) => {
     const [ar, eng, tone] = OFFER_STATUS[o.status];
     const more = [by(o), o.unit, o.depositText ? `${L(lang, "عربون", "Deposit")} ${o.depositText}` : "", o.validUntil ? `${L(lang, "لحد", "Until")} ${o.validUntil}` : ""].filter(Boolean).join(" · ");
@@ -830,7 +830,6 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const beforeId = /^\d+$/.test(String(req.query.before || "")) ? req.query.before : null;
     const tl = await Leads.timeline(pool, broker, lead.id, { beforeId });
     const [requests, offers] = await Promise.all([LeadRequests.listRequests(pool, broker, lead), LeadOffers.list(pool, broker, lead)]);
-    const paymentOffers = await require("./payment").leadSection(pool, broker, lead, { canWork: canAct && !Stages.isClosed(lead.stage), lang });
     for (const r of requests) r.matches = await LeadRequests.currentMatches(pool, broker.agency_id, r.filters, { limit: 3, searchId: r.id });
     const refused = requests.some((r) => r.matches.rows.length) ? await require("../../services/refusals").forLead(pool, broker.agency_id, lead.id) : [];
     const brokers = manager ? await activeBrokers(pool, broker.agency_id) : [];
@@ -840,6 +839,8 @@ ${assets ? html`<script src="${assets.url("coldcalls.js")}" defer></script>` : "
     const leases = await Leases.forTenant(pool, broker.agency_id, lead.id);
     const asked = req.query.unit ? await Store.findByCode(pool, broker.agency_id, String(req.query.unit).slice(0, 20)) : null;
     const unit = asked && canView(broker, asked) ? asked : lead.follow_up_listing_id ? (await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND id = $1 AND agency_id = $2", [lead.follow_up_listing_id, broker.agency_id])).rows[0] : null;
+    const rentOnly = requests.length > 0 && requests.every((r) => r.filters?.listing_type === "rent");
+    const paymentOffers = await require("./payment").leadSection(pool, broker, lead, { canWork: canAct && !Stages.isClosed(lead.stage), lang, rentOnly, unit });
     // The viewing place starts from the unit's agency-only pin when this broker may see it.
     if (unit && (await UnitPrivacy.canSee(pool, broker, unit))) unit.mapsUrl = UnitPrivacy.mapsUrl(await UnitPrivacy.pinOf(pool, unit));
     const mergeOther = manager ? String(mergeWith || req.query.merge_other || "").trim() : "";

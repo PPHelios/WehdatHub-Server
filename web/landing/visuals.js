@@ -25,7 +25,7 @@ const screens = {
     ["calendar", "المبلغ المتبقي|Remaining amount", "قبل مصاريف الصيانة والاستلام|Before maintenance and handover fees", "٧٬٢٠٠٬٠٠٠ ج.م.|EGP 7,200,000"],
     ["spreadsheet", "جدول الدفعات|Payment schedule", "تنزيل جدول الدفعات إكسيل|Download the schedule to Excel", "Excel"]
   ]],
-  "payment-offers": ["calculator", "عروض السداد والبحث بالميزانية|Payment offers & budget search", "مقدم ٨٠٠٬٠٠٠ ج.م.، قسط ١٠٠٬٠٠٠ ج.م. شهريًا|Down EGP 800k, installment EGP 100k/mo", [
+  "payment-offers": ["calculator", "خطط السداد للعميل والبحث بالميزانية|Payment plans & budget search", "مقدم ٨٠٠٬٠٠٠ ج.م.، قسط ١٠٠٬٠٠٠ ج.م. شهريًا|Down EGP 800k, installment EGP 100k/mo", [
     ["link", "لينك عرض للعميل|Client offer link", "برايمري أو ريسيل، جاهز على واتساب|Primary or resale, ready for WhatsApp", "جاهز|Ready"],
     ["spreadsheet", "جدول سداد PDF|Branded schedule PDF", "بلوجو شركتك ومع العمولة لو حابب|With your logo and optional commission", "PDF"],
     ["search-check", "بحث بالميزانية|Budget search", "وحدات تناسب المقدم والقسط|Units matching down & monthly", "٣ وحدات|3 units"]

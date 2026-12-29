@@ -1,13 +1,13 @@
 ---
-title_ar: أنظمة السداد وعروض السداد
-title_en: Payment plans and payment offers
+title_ar: أنظمة وخطط السداد للعميل
+title_en: Payment plans
 section: catalogue
 route: /app/payment
 order: 2
 updated: 2026-12-25
 ---
 
-# أنظمة السداد وعروض السداد
+# أنظمة وخطط السداد للعميل
 
 تحسب القسط وتبعت للعميل خطة واضحة بكل المواعيد.
 
@@ -31,7 +31,7 @@ updated: 2026-12-25
 
 ---
 
-# Payment plans and payment offers
+# Payment plans
 
 Work out installments and send the client a clear plan with every date.
 

@@ -46,7 +46,7 @@ const SECTIONS = [
   {
     id: "payment",
     who: "leads",
-    title: ["أنظمة وعروض السداد", "Payment plans and offers"],
+    title: ["أنظمة وخطط السداد للعميل", "Payment plans"],
     items: [
       ["من صفحة وحدة للبيع افتح «حاسبة السداد»، اختار النظام، ودوس «ابعت عرض سداد».", "On a unit for sale open \"Payment calculator\", pick a plan, then \"Send payment offer\"."],
       ["وحدة الريسيل بتعرض «خطة السداد الحالية»: المدفوع والباقي والقسط وآخر قسط.", "A resale unit shows its \"Current payment plan\": paid, remaining, installment and last date."],

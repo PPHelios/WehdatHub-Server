@@ -27,7 +27,7 @@ const LABELS = {
   "track-commissions": ["العمولات", "Commissions"],
   "manage-owners": ["المُلّاك", "Owners"],
   "browse-catalogue": ["المشاريع والكتالوج", "Catalogue & projects"],
-  "payment-plans": ["أنظمة وعروض السداد", "Payment plans & offers"],
+  "payment-plans": ["أنظمة وخطط السداد للعميل", "Payment plans"],
   "prepare-ad": ["الإعلانات", "Ads & branding"],
   "import-excel-and-chat": ["تحميل إكسيل وواتساب", "Excel & chat import"],
   "manage-team": ["الفريق والقواعد", "Team & lead rules"],
