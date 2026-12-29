@@ -147,6 +147,17 @@ test("SheetImport and SheetGrid handle bilingual frequency, phone typos, Arabic 
   }], { filename: "RENT.xlsx" });
   expect(yielded.rows.map((r) => r.cells.owner_phone)).toEqual(["01012345678", "01122334455"]);
 
+  // Corrupted phone header (no owner_phone in map) still recovers phones by content.
+  const corrupted = SheetGrid.buildSheet([{
+    name: "Porto New Cairo",
+    rows: [
+      { n: 1, v: ["faten soliman", "1029244950", "unit type", "price", "area"] },
+      { n: 2, v: ["Ali", "1222183198", "duplex", "45k", 202] },
+      { n: 3, v: ["Mona", "1222326503", "apartment", "15k", 143] }
+    ]
+  }], { filename: "RENT.xlsx" });
+  expect(corrupted.rows.map((r) => r.cells.owner_phone)).toEqual(["1222183198", "1222326503"]);
+
   // Single-cell title banner at top of headerless tab is skipped.
   const banner = SheetGrid.buildSheet([{
     name: "Rent Inventory",

@@ -659,8 +659,8 @@ function readingCard(imp, lang, extra) {
   const confirmedTabs = new Set(Array.isArray(imp.payload.mapping_confirmed_tabs) ? imp.payload.mapping_confirmed_tabs : []);
   const needsReview = (t, c) => Boolean(c.k && isInferred(c) && SENSITIVE_GUESSED.has(c.k) && !confirmedTabs.has(t.name));
   const reviewCount = infos.reduce((n, t) => n + (t.cols || []).filter((c) => needsReview(t, c)).length, 0);
-  // A file too big to keep its raw tabs cannot be re-read, but its guessed columns can still be confirmed.
-  const canConfirmOnly = reviewCount > 0 && imp.status === "ready" && !Array.isArray(imp.payload.grid?.tabs) && Imports.appliedRows(imp).size === 0 && !extra.dataEntry;
+  // Let guessed columns be confirmed in one click whether or not the raw tabs were kept.
+  const canConfirmOnly = reviewCount > 0 && imp.status === "ready" && Imports.appliedRows(imp).size === 0 && !extra.dataEntry;
   const statusChip = (t, c) => {
     if (!c.k) return html`<span class="muted">—</span>`;
     if (needsReview(t, c)) return html`<span class="ui-chip tone-warn" data-map-review>${L(lang, "مراجعة", "Review")}</span>`;
@@ -999,13 +999,13 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const imp = await Imports.loadImport(pool, broker, req.params.id);
     const grid = imp?.payload?.grid;
     if (!imp || imp.kind !== "excel" || imp.status !== "ready" || new Date(imp.expires_at) <= new Date() || Imports.appliedRows(imp).size) return next();
-    if (!Array.isArray(grid?.tabs)) {
-      if (req.body?.confirm_columns !== "1") return next();
+    if (req.body?.confirm_columns === "1") {
       const names = [...new Set(unconfirmedSensitiveCols(imp.payload).map((x) => x.tab))];
       const confirmed = [...new Set([...(imp.payload.mapping_confirmed_tabs || []), ...names])];
       await pool.query("UPDATE web_imports SET payload = jsonb_set(payload, '{mapping_confirmed_tabs}', $2::jsonb) WHERE id = $1 AND status = 'ready'", [imp.id, JSON.stringify(confirmed)]);
       return res.redirect(303, `/app/import/${imp.id}`);
     }
+    if (!Array.isArray(grid?.tabs)) return next();
     const info = (imp.payload.tabs || []).find((t) => t.name === String(req.body?.tab ?? ""));
     if (!info) return next();
     const allowed = new Set(SheetImport.COLUMNS.map(([k]) => k));
