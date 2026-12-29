@@ -88,7 +88,7 @@ function register(web, { pool, page }) {
   ${opts.logo && !hasLogo ? html`<p class="muted" data-post-no-logo>${solo ? L(lang, "لسه مفيش لوجو: الصور هتطلع من غيره.", "No logo yet: photos go without it.") : L(lang, "لسه مفيش لوجو للشركة: الصور هتطلع من غيره.", "No agency logo yet: photos go without it.")} ${solo || Authz.isAgencyOwner(broker) ? "" : L(lang, "صاحب الشركة بس يقدر يضيفه.", "Only the agency owner can add it.")}</p>` : ""}
   ${images.length
     ? html`<p class="muted ui-small">${L(lang, `اختار الصور (أول صورة هي الغلاف، الحد ${p.photos})`, `Pick the photos (the first is the cover, up to ${p.photos})`)}</p>
-  <div class="photos" data-post-photos>${images.map((i, n) => html`<label><input type="checkbox" value="${i.id}" data-post-photo${n < p.photos ? raw(" checked") : ""}><img src="${photoSrc(i.id)}" alt="" loading="lazy" data-src="${photoSrc(i.id)}">${images.length > 1 ? html`<button type="button" class="link ui-small" data-post-make-cover>${L(lang, "غلاف", "Cover")}</button>` : ""}</label>`)}</div>`
+  <div class="photos" data-post-photos>${images.map((i, n) => html`<label><input type="checkbox" value="${i.id}" data-post-photo${n < p.photos ? raw(" checked") : ""}><img src="${photoSrc(i.id)}" alt="" loading="lazy" data-src="${photoSrc(i.id)}">${images.length > 1 ? Kit.button({ type: "button", variant: "quiet", size: "sm", label: L(lang, "غلاف", "Cover"), data: { "post-make-cover": "" } }) : ""}</label>`)}</div>`
     : html`<p class="muted">${L(lang, "مفيش صور للوحدة دي.", "This unit has no photos.")}</p>`}
   ${ad.format === "listing" ? ad.parts.map((part, i) => html`<div class="stack" data-post-part="${part.lang}">
     ${ad.parts.length > 1 ? html`<h2>${pick(LANG_NAMES[part.lang], lang)}</h2>` : ""}
