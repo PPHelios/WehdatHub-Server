@@ -33,6 +33,9 @@ test("cleanBatch keeps allowlisted events and drops text meta", () => {
     { event: "ask", ok: true, ms: 1200, meta: { screen: "Ask", count: 3 } },
     { event: "flyer_make", ok: false, ms: null, meta: null }
   ]);
+  expect(UsageLog.cleanBatch({ events: [{ event: "share_in", meta: { kind: "review" } }] })).toEqual([
+    { event: "share_in", ok: true, ms: null, meta: { kind: "review" } }
+  ]);
 });
 
 test("Wave 3 Task 3: search_corrected, route_override, voice_edited allow safe enum meta and strip query/PII keys", () => {

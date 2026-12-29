@@ -75,8 +75,9 @@ function uploads(fields, { maxMb = 10, fieldSizeKb = 256, pool = "files", onRefu
       if (!err && !Object.values(req.files || {}).some((list) => list.length)) free(); // nothing held in memory
       if (!err) return csrfAfterParse(req) ? next() : staleToken(req, res);
       free();
-      const status = err.code === "UNSUPPORTED_TYPE" ? 415 : err.code === "LIMIT_FILE_SIZE" || err.code === "LIMIT_FILE_COUNT" ? 413 : 400;
-      const key = status === 415 ? "wrong_type" : err.code === "LIMIT_FILE_SIZE" ? "too_large" : err.code === "LIMIT_FILE_COUNT" ? "too_many_files" : "upload_failed";
+      const tooMany = err.code === "LIMIT_FILE_COUNT" || err.code === "LIMIT_UNEXPECTED_FILE";
+      const status = err.code === "UNSUPPORTED_TYPE" ? 415 : err.code === "LIMIT_FILE_SIZE" || tooMany ? 413 : 400;
+      const key = status === 415 ? "wrong_type" : err.code === "LIMIT_FILE_SIZE" ? "too_large" : tooMany ? "too_many_files" : "upload_failed";
       if (onRefuse) return onRefuse(req, res, { status, key, mb: maxMb });
       return refuse(req, res, status, key, maxMb);
     });

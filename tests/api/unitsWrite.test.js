@@ -67,6 +67,22 @@ test("extract reads a pasted message into fields and never saves", async () => {
   expect((await post("/units/extract")).status).toBe(400);
 });
 
+test("extract accepts 2 voice notes and rejects 3", async () => {
+  const AI = require("../../lib/ai");
+  AI.respond(() => JSON.stringify({ listing_type: "sale", property_type: "apartment", bedrooms: 3 }));
+  const audio = Buffer.from("fake-ogg");
+  const two = await post("/units/extract")
+    .attach("voice", audio, { filename: "v1.ogg", contentType: "audio/ogg" })
+    .attach("voice", audio, { filename: "v2.ogg", contentType: "audio/ogg" });
+  expect([200, 503]).toContain(two.status);
+  const three = await post("/units/extract")
+    .attach("voice", audio, { filename: "v1.ogg", contentType: "audio/ogg" })
+    .attach("voice", audio, { filename: "v2.ogg", contentType: "audio/ogg" })
+    .attach("voice", audio, { filename: "v3.ogg", contentType: "audio/ogg" });
+  expect(three.status).toBe(413);
+  expect(three.body.error).toBe("too_many_files");
+});
+
 test("review also lists a missing owner phone or name, and an edit lists what would change", async () => {
   const { owner_phone, owner_name, ...noOwner } = FIELDS; // eslint-disable-line no-unused-vars
   const r = await post("/units/review").send({ fields: noOwner, photoCount: 0 });

@@ -85,6 +85,7 @@ async function repeatBody(pool, broker, code) {
 
 function register(api, { pool }) {
   const upload = uploads([PHOTO, VOICE]);
+  const extractUpload = uploads([PHOTO, { ...VOICE, maxCount: 2 }]);
 
   // Fill the fields from a typed description (a shared WhatsApp message) and/or a voice note. Nothing is saved.
   // Lifecycle from the unit page: active / sold / archived, delete (kept 10 days) and restore. Same rules as the website.
@@ -220,7 +221,7 @@ function register(api, { pool }) {
     return res.json({ ok: true });
   });
 
-  api.post("/units/extract", upload, async (req, res) => {
+  api.post("/units/extract", extractUpload, async (req, res) => {
     if (!(await Rights.mayWrite(pool, req.session.broker))) return res.status(403).json({ error: "writes_off" });
     const lang = langOf(req);
     const { broker } = req.session;
