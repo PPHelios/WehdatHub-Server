@@ -131,6 +131,34 @@
     document.addEventListener("click", function (e) {
       var b = box();
       if (!b || !e.target.closest) return;
+      // Make any photo the cover (moves it first and ticks it).
+      var coverBtn = e.target.closest("[data-post-make-cover]");
+      if (coverBtn) {
+        e.preventDefault();
+        var item = coverBtn.closest("label");
+        var list = b.querySelector("[data-post-photos]");
+        var cb = item && item.querySelector("[data-post-photo]");
+        if (item && list) {
+          list.insertBefore(item, list.firstChild);
+          if (cb) cb.checked = true;
+          say(b, en ? "Cover photo updated." : "تم تحديث صورة الغلاف.");
+        }
+        return;
+      }
+      // Portals: copy title and description together in one tap.
+      var both = e.target.closest("[data-post-copy-both]");
+      if (both) {
+        var langKey = both.getAttribute("data-post-copy-both");
+        var titleEl = document.getElementById("post-title-" + langKey);
+        var textEl = document.getElementById("post-text-" + langKey);
+        var combined = [titleEl ? titleEl.value.trim() : "", textEl ? textEl.value.trim() : ""].filter(Boolean).join("\n\n");
+        var doneBoth = navigator.clipboard && combined ? navigator.clipboard.writeText(combined).then(function () { return true; }, function () { return false; }) : Promise.resolve(false);
+        doneBoth.then(function (ok) {
+          say(b, ok ? (en ? "Title and description copied." : "اتنسخ العنوان والوصف.") : (en ? "Copy did not work: select the text and copy it." : "النسخ ماشتغلش: علّم النص وانسخه."));
+          usage("ad_copy", adFields(b, { ok: ok, part: "both" }));
+        });
+        return;
+      }
       // Portals: the title and each language's description are copied one by one (they go in separate fields).
       var one = e.target.closest("[data-post-copy-el]");
       if (one) {
@@ -160,7 +188,8 @@
       say(b, en ? "Preparing the photos…" : "بنجهز الصور…");
       fetchFiles(b, urls).then(function (files) {
         if (!files.length) { say(b, en ? "The photos could not be loaded." : "الصور ماتحملتش."); return false; }
-        var note = files.noLogo ? (en ? " The agency logo could not be added to the photos." : " ما قدرناش نضيف لوجو الشركة على الصور.") : "";
+        var solo = b.getAttribute("data-post-solo") === "1";
+        var note = files.noLogo ? (en ? (solo ? " The logo could not be added to the photos." : " The agency logo could not be added to the photos.") : (solo ? " ما قدرناش نضيف اللوجو على الصور." : " ما قدرناش نضيف لوجو الشركة على الصور.")) : "";
         if (downBtn) {
           files.forEach(function (f) {
             var a = document.createElement("a");

@@ -105,22 +105,32 @@ function compoundBlock(compound, size, lang) {
 }
 
 /** "For viewing and details" — with the payment plan when the unit has one (brokers' own wording). */
-const cta = (l, lang) =>
-  hasPlan(l)
+const cta = (l, lang) => {
+  const plan = hasPlan(l);
+  if (lang === "both") return plan ? "للمعاينة والتفاصيل وجدول الأقساط / For showing, details & payment plan" : "للمعاينة والتفاصيل / For showing & details";
+  return plan
     ? lang === "en" ? "For showing, details and the payment plan" : "للمعاينة والتفاصيل وجدول الأقساط"
     : lang === "en" ? "For showing and details" : "للمعاينة والتفاصيل";
+};
 
-function contactLines(mode, l, { broker = {}, agency = {} }, lang, format) {
+function contactLines(mode, l, { broker = {}, agency = {} }, lang, format, { solo = false } = {}) {
   const en = lang === "en";
-  if (mode === "none") return format === "listing" ? [en ? "For details and showing, call or WhatsApp us." : "للتفاصيل والمعاينة كلمنا أو ابعتلنا واتساب."] : [];
+  if (mode === "none") {
+    if (format !== "listing") return [];
+    if (solo) return [en ? "For details and showing, call or WhatsApp me." : "للتفاصيل والمعاينة كلمني أو ابعتلي واتساب."];
+    return [en ? "For details and showing, call or WhatsApp us." : "للتفاصيل والمعاينة كلمنا أو ابعتلنا واتساب."];
+  }
   if (mode === "whatsapp") {
     const url = Phone.waMeUrl(broker.contact_phone || broker.phone_normalized || broker.phone_number, en ? `About unit ${l.code}` : `استفسار عن الوحدة ${l.code}`);
-    if (url) return [`📲 ${cta(l, lang)} ${en ? "on WhatsApp" : "واتساب"}: ${url}`];
+    if (url) {
+      const label = lang === "both" ? "واتساب / WhatsApp" : en ? "on WhatsApp" : "واتساب";
+      return [`📲 ${cta(l, lang)} ${label}: ${url}`];
+    }
   }
   if (mode === "agency" && agency.phone && Phone.toE164(agency.phone)) {
     return [`📞 ${cta(l, lang)}:`, agency.name && `🤝 ${agency.name}`, `📱 ${Phone.toE164(agency.phone)}`].filter(Boolean);
   }
-  const lines = Describe.contactLines(broker, lang).map((s) => s.replace(/\*/g, ""));
+  const lines = Describe.contactLines(broker, lang === "both" ? "ar" : lang).map((s) => s.replace(/\*/g, ""));
   return lines.length ? [`📞 ${cta(l, lang)}:`, ...lines.slice(1)] : [];
 }
 
@@ -152,12 +162,13 @@ function blocksFor(l, ctx, opts, lang) {
   const hooks = hooksFor(l, ctx.signals).filter((h) => (opts.hooks || []).includes(h.key));
   const summary = Describe.cleanSummary(en ? l.details?.summary_en : l.details?.clean_summary);
   const prices = priceLines(rest.filter(isPriceLine), opts.price, lang);
-  const contact = contactLines(opts.contact, l, ctx, lang, p.format).join("\n") || null;
+  const contact = contactLines(opts.contact, l, ctx, lang, p.format, { solo: Boolean(ctx.solo) }).join("\n") || null;
   const section = (title, lines) => (lines.length ? [title, ...lines].join("\n") : null);
 
   if (listing) {
     const bullets = (lines) => lines.flatMap((s) => plain(s).split(" · ")).filter(Boolean).map((s) => `- ${s}`);
     const about = settings[`about_${lang}`] || settings[`bio_${lang}`] || null;
+    const aboutTitle = ctx.solo ? (en ? "About me" : "عنّي") : en ? "About us" : "عن الشركة";
     return {
       // The first hook is in the title already.
       hook: hooks.length > 1 ? hooks.slice(1).map((h) => (en ? h.en : h.ar)).join(" · ") : null,
@@ -169,7 +180,7 @@ function blocksFor(l, ctx, opts, lang) {
         return c ? section(en ? "About the compound" : "عن الكمبوند", [plain(c)]) : null;
       })(),
       summary: p.summary && summary && (!en || !/[؀-ۿ]/.test(summary)) ? summary : null,
-      agency: p.agency && about ? section(en ? "About us" : "عن الشركة", [about]) : null,
+      agency: p.agency && about ? section(aboutTitle, [about]) : null,
       code: `${en ? "Ref" : "كود"}: ${l.code}`,
       contact: contact && opts.contact === "none" ? contact : contact && plain(contact),
       outro: settings[`outro_${lang}`] || null
@@ -207,12 +218,14 @@ function blocksFor(l, ctx, opts, lang) {
   };
 }
 
-/** One language of the ad: the description text (blocks in the agency's order, blank lines between paragraphs). */
-function oneLanguage(l, ctx, opts, lang) {
-  const listing = PLATFORMS[opts.platform].format === "listing";
-  const blocks = blocksFor(l, ctx, opts, lang);
+const SHARED_FOOTER = ["agency", "code", "contact", "outro"];
+
+function orderOf(ctx) {
   const settings = ctx.agency?.settings || {};
-  const order = Array.isArray(settings.blocks) && settings.blocks.length ? settings.blocks.filter((b) => DEFAULT_BLOCKS.includes(b)) : DEFAULT_BLOCKS;
+  return Array.isArray(settings.blocks) && settings.blocks.length ? settings.blocks.filter((b) => DEFAULT_BLOCKS.includes(b)) : DEFAULT_BLOCKS;
+}
+
+function joinBlocks(blocks, order, listing) {
   // Posts: hook, unit and price read as one paragraph, the code and the contact as another (when next to each other).
   // Listings: one paragraph per section.
   const groupOf = (key) => (listing ? key : ["hook", "unit", "price"].includes(key) ? "facts" : ["code", "contact"].includes(key) ? "reach" : key);
@@ -228,6 +241,27 @@ function oneLanguage(l, ctx, opts, lang) {
   return paras.join("\n\n");
 }
 
+/** One language of the ad: the description text (blocks in the agency's order, blank lines between paragraphs). */
+function oneLanguage(l, ctx, opts, lang, { skipKeys = [] } = {}) {
+  const listing = PLATFORMS[opts.platform].format === "listing";
+  const blocks = blocksFor(l, ctx, opts, lang);
+  for (const k of skipKeys) delete blocks[k];
+  return joinBlocks(blocks, orderOf(ctx), listing);
+}
+
+/** Shared footer for bilingual posts: agency line, unit code, contact details and closing line appear once at the bottom. */
+function bilingualFooter(l, ctx, opts) {
+  const p = PLATFORMS[opts.platform];
+  const settings = ctx.agency?.settings || {};
+  const blocks = {
+    agency: p.agency && opts.contact !== "agency" && ctx.agency?.name ? [`🤝 ${ctx.agency.name}`, settings.bio_ar || settings.bio_en].filter(Boolean).join(" · ") : null,
+    code: `🔖 كود / Code: ${l.code}`,
+    contact: contactLines(opts.contact, l, ctx, "both", p.format, { solo: Boolean(ctx.solo) }).join("\n") || null,
+    outro: settings.outro_ar || settings.outro_en || null
+  };
+  return joinBlocks(blocks, orderOf(ctx).filter((k) => SHARED_FOOTER.includes(k)), false);
+}
+
 /** Hashtags for the platform and language: compound, unit type + purpose, agency extras; deduped, capped; minus those already in the text. */
 function hashtagsFor(l, ctx, platform, lang, inText = "") {
   const cap = PLATFORMS[platform].tags;
@@ -241,17 +275,19 @@ function hashtagsFor(l, ctx, platform, lang, inText = "") {
 }
 
 /** Options with every value checked (unknown values fall back to the platform's defaults). */
-function normalizeOptions(input = {}) {
+function normalizeOptions(input = {}, { solo = false } = {}) {
   const platform = PLATFORM_KEYS.includes(input.platform) ? input.platform : "facebook";
   const p = PLATFORMS[platform];
   const hooks = Array.isArray(input.hooks) ? input.hooks : String(input.hooks || "").split(",");
   // The web form sends a hidden "0" before the checkbox's "1": the last value is the choice.
   const logo = [].concat(input.logo).pop();
+  const askedContact = CONTACTS.includes(input.contact) ? input.contact : p.contact;
+  const contact = solo && askedContact === "agency" ? "me" : askedContact;
   return {
     platform,
     lang: LANGS.includes(input.lang) ? input.lang : p.lang,
     price: PRICE_MODES.includes(input.price) ? input.price : "show",
-    contact: CONTACTS.includes(input.contact) ? input.contact : p.contact,
+    contact,
     logo: logo === undefined || logo === null || logo === "" ? p.logo : logo === true || logo === "1" || logo === "on",
     hooks: hooks.map((h) => String(h).trim()).filter(Boolean).slice(0, 6)
   };
@@ -259,12 +295,13 @@ function normalizeOptions(input = {}) {
 
 /**
  * The ad: { text, parts: [{ lang, title, text }], hashtags, options, format }.
- * Posts: one part (both languages joined by ———, hashtags at the end), title null. Listings: one part per language, each with a title.
+ * Posts: one part (both languages joined by ———, shared bilingual footer once at the bottom, hashtags at the end), title null.
+ * Listings: one part per language, each with a title.
  * ctx = { compound: { name_en, name_ar, developer_en, developer_ar, district_en, district_ar, text: { short_ar, …, hashtags } | null } | null,
- *         agency: { name, phone, settings }, broker: { name, contact_phone, … }, signals: { belowMarket, priceDrop } }.
+ *         agency: { name, phone, settings }, broker: { name, contact_phone, … }, signals: { belowMarket, priceDrop }, solo: boolean }.
  */
 function buildAd(l, ctx = {}, input = {}) {
-  const opts = normalizeOptions(input);
+  const opts = normalizeOptions(input, { solo: Boolean(ctx.solo) });
   const { format } = PLATFORMS[opts.platform];
   const langs = opts.lang === "both" ? ["ar", "en"] : [opts.lang];
   if (format === "listing") {
@@ -272,7 +309,9 @@ function buildAd(l, ctx = {}, input = {}) {
     const parts = langs.map((x) => ({ lang: x, title: titleFor(l, ctx, hooks, x), text: oneLanguage(l, ctx, opts, x) }));
     return { text: parts.map((p) => `${p.title}\n\n${p.text}`).join("\n\n———\n\n"), parts, hashtags: [], options: opts, format };
   }
-  const body = langs.map((x) => oneLanguage(l, ctx, opts, x)).join("\n\n———\n\n");
+  const body = opts.lang === "both"
+    ? [langs.map((x) => oneLanguage(l, ctx, opts, x, { skipKeys: SHARED_FOOTER })).filter(Boolean).join("\n\n———\n\n"), bilingualFooter(l, ctx, opts)].filter(Boolean).join("\n\n")
+    : langs.map((x) => oneLanguage(l, ctx, opts, x)).join("\n\n———\n\n");
   const hashtags = hashtagsFor(l, ctx, opts.platform, opts.lang, body);
   const text = [body, hashtags.join(" ")].filter(Boolean).join("\n\n");
   return { text, parts: [{ lang: opts.lang, title: null, text }], hashtags, options: opts, format };

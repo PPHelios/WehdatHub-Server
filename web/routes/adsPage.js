@@ -27,15 +27,19 @@ const AD_PAGE = /^\/app\/units\/[\w%.~-]+\/ad$/;
 const backOf = (value) => (AD_PAGE.test(String(value || "")) ? String(value) : "");
 const TABS = ["compounds", "style", "logo"];
 const TAB_NAMES = { compounds: ["الكمبوندات", "Compounds"], style: ["شكل الإعلان", "Ad style"], logo: ["اللوجو على الصور", "Logo on photos"] };
+const soloMode = (req) => req.session.broker?.workspace?.mode === "solo";
+const soloPair = (pair, solo, soloAlt) => (solo && soloAlt ? soloAlt : pair);
 const BLOCK_NAMES = {
   hook: ["جملة الجذب", "Hook"], intro: ["المقدمة", "Intro"], unit: ["بيانات الوحدة", "Unit facts"], price: ["السعر والدفع", "Price and payment"],
   compound: ["وصف الكمبوند", "Compound description"], summary: ["ملخص الوحدة", "Unit summary"], agency: ["سطر الشركة", "Agency line"],
   code: ["كود الوحدة", "Unit code"], contact: ["رقم التواصل", "Contact number"], outro: ["الخاتمة", "Closing line"]
 };
+const SOLO_BLOCK_NAMES = { agency: ["سطرك", "Your line"] };
 const POSITION_NAMES = { tl: ["فوق شمال", "Top left"], tr: ["فوق يمين", "Top right"], bl: ["تحت شمال", "Bottom left"], br: ["تحت يمين", "Bottom right"], center: ["في النص", "Centre"] };
 const SIZE_NAMES = { s: ["صغير", "Small"], m: ["وسط", "Medium"], l: ["كبير", "Large"] };
 const FILTER_NAMES = { ours: ["فيها وحدات لينا", "Our units"], custom: ["نسختنا", "Customized"], missing: ["مفيش وصف", "No description"], all: ["الكل", "All"] };
 const STYLE_TEXTS = { intro_ar: ["مقدمة (عربي)", "Intro (Arabic)"], intro_en: ["مقدمة (إنجليزي)", "Intro (English)"], outro_ar: ["خاتمة (عربي)", "Closing line (Arabic)"], outro_en: ["خاتمة (إنجليزي)", "Closing line (English)"], bio_ar: ["سطر عن الشركة (عربي)", "Agency bio (Arabic)"], bio_en: ["سطر عن الشركة (إنجليزي)", "Agency bio (English)"], about_ar: ["«عن الشركة» لدوبيزل والبوابات (عربي)", "About us for Dubizzle and portals (Arabic)"], about_en: ["«عن الشركة» لدوبيزل والبوابات (إنجليزي)", "About us for Dubizzle and portals (English)"] };
+const SOLO_STYLE_TEXTS = { bio_ar: ["سطر عنك (عربي)", "Your bio (Arabic)"], bio_en: ["سطر عنك (إنجليزي)", "Your bio (English)"], about_ar: ["«عنّي» لدوبيزل والبوابات (عربي)", "About me for Dubizzle and portals (Arabic)"], about_en: ["«عنّي» لدوبيزل والبوابات (إنجليزي)", "About me for Dubizzle and portals (English)"] };
 const FIELD_NAMES = { short_ar: ["وصف قصير (عربي)", "Short (Arabic)"], short_en: ["وصف قصير (إنجليزي)", "Short (English)"], long_ar: ["وصف كامل (عربي)", "Long (Arabic)"], long_en: ["وصف كامل (إنجليزي)", "Long (English)"] };
 const ERRORS = { too_long: ["فيه نص أطول من المسموح.", "A text is longer than allowed."], empty: ["اكتب وصف واحد على الأقل.", "Write at least one description."] };
 const pick = (pair, lang) => (lang === "en" ? pair[1] : pair[0]);
@@ -57,8 +61,10 @@ function register(web, { pool, page }) {
   const agencyOf = async (id) => (await pool.query("SELECT name, phone, logo_url, ad_settings FROM agencies WHERE id = $1", [id])).rows[0] || {};
   const tabsNav = (lang, current) =>
     tabBar(L(lang, "أقسام الإعلانات", "Ads sections"), TABS.map((t) => [`${BASE}?tab=${t}`, html`${icon({ compounds: "building", style: "edit", logo: "photos" }[t], 17)} ${pick(TAB_NAMES[t], lang)}`, t === current]));
-  const shell = (req, res, lang, tab, body, status = 200) =>
-    page(req, res, { title: L(lang, "الإعلانات", "Ads"), nav: "ads", body: html`<div class="ads-workspace"><header class="workspace-list-header">${Kit.pageHeading({ title: L(lang, "الإعلانات", "Ads"), description: L(lang, "الإعدادات دي بتظهر في «جهّز إعلان» لكل البروكرز في الشركة.", "Manage the descriptions, ad text and photo branding your team uses in Prepare ad.") })}</header>${tabsNav(lang, tab)}${body}</div>` }, status);
+  const shell = (req, res, lang, tab, body, status = 200) => {
+    const solo = soloMode(req);
+    return page(req, res, { title: L(lang, "الإعلانات", "Ads"), nav: "ads", body: html`<div class="ads-workspace"><header class="workspace-list-header">${Kit.pageHeading({ title: L(lang, "الإعلانات", "Ads"), description: solo ? L(lang, "الإعدادات دي بتظهر في «جهّز إعلان» لكل إعلاناتك.", "Manage the descriptions, ad text and photo branding used in Prepare ad.") : L(lang, "الإعدادات دي بتظهر في «جهّز إعلان» لكل البروكرز في الشركة.", "Manage the descriptions, ad text and photo branding your team uses in Prepare ad.") })}</header>${tabsNav(lang, tab)}${body}</div>` }, status);
+  };
   const savedNote = (req, lang) => (req.query.saved === "1" ? Kit.notice({ tone: "ok", text: L(lang, "اتحفظ.", "Saved.") }) : "");
   const errorNote = (lang, error) => (error ? Kit.notice({ tone: "bad", text: ERRORS[error] ? pick(ERRORS[error], lang) : require("../../lib/errorText").ofOrGeneric(error, lang) }) : "");
 
@@ -100,11 +106,13 @@ ${Kit.pager({ page: r.page, pages: r.pages, lang, link: (n) => link({ page: Stri
 
   // ---- Ad style tab --------------------------------------------------------------------------------------------------------
   async function styleTab(req, res, lang, mode, { input = null, error = null } = {}, status = 200) {
+    const solo = soloMode(req);
     const agency = await agencyOf(req.session.broker.agency_id);
     const s = input || agency.ad_settings || {};
     const blocks = AdSettings.blocksOf(s);
     const edit = mode === "edit";
-    const textNames = names(STYLE_TEXTS, lang);
+    const textNames = names(Object.fromEntries(Object.entries(STYLE_TEXTS).map(([k, v]) => [k, soloPair(v, solo, SOLO_STYLE_TEXTS[k])])), lang);
+    const blockLabel = (key, l) => pick(soloPair(BLOCK_NAMES[key], solo, SOLO_BLOCK_NAMES[key]), l);
     const saved = req.query.saved === "1";
     const warnings = saved ? AdPrepare.styleWarnings(s, agency) : {};
     const field = (f) => html`<label class="stack"><span>${textNames[f]} <span class="muted ui-small">(${AdSettings.TEXTS[f]})</span></span>${AdSettings.TEXTS[f] > 150
@@ -118,7 +126,7 @@ ${Object.keys(warnings).length ? warningsBox(lang, warnings, s, textNames) : ""}
     <h2>${icon("board", 18)} ${L(lang, "أجزاء الإعلان وترتيبها", "Ad parts and their order")}</h2>
     <p class="ui-card-sub">${L(lang, "الرقم الأصغر يظهر الأول. الأجزاء الفاضية بتختفي تلقائيًا.", "Lower numbers appear first. Empty sections are skipped.")}</p>
     ${blocks.map((b, i) => html`<div data-block="${b.key}">
-    <input type="number" name="pos_${b.key}" value="${i + 1}" min="1" max="20" class="narrow" aria-label="${L(lang, `ترتيب ${pick(BLOCK_NAMES[b.key], "ar")}`, `Order of ${pick(BLOCK_NAMES[b.key], "en")}`)}"${edit ? "" : raw(" readonly")}><label>${pick(BLOCK_NAMES[b.key], lang)}<input type="checkbox" name="on_${b.key}" value="1"${b.on ? raw(" checked") : ""}${!edit || AdSettings.FIXED_BLOCKS.includes(b.key) ? raw(" disabled") : ""}></label>
+    <input type="number" name="pos_${b.key}" value="${i + 1}" min="1" max="20" class="narrow" aria-label="${L(lang, `ترتيب ${blockLabel(b.key, "ar")}`, `Order of ${blockLabel(b.key, "en")}`)}"${edit ? "" : raw(" readonly")}><label>${blockLabel(b.key, lang)}<input type="checkbox" name="on_${b.key}" value="1"${b.on ? raw(" checked") : ""}${!edit || AdSettings.FIXED_BLOCKS.includes(b.key) ? raw(" disabled") : ""}></label>
     </div>`)}
   </section>
   <section class="ui-card ads-copy">
@@ -132,6 +140,7 @@ ${Object.keys(warnings).length ? warningsBox(lang, warnings, s, textNames) : ""}
 
   // ---- Logo tab ------------------------------------------------------------------------------------------------------------
   async function logoTab(req, res, lang, mode) {
+    const solo = soloMode(req);
     const agency = await agencyOf(req.session.broker.agency_id);
     const st = Watermark.logoStyle(agency.ad_settings || {});
     const edit = mode === "edit";
@@ -153,11 +162,11 @@ ${savedNote(req, lang)}
 ${notice ? Kit.notice({ tone: "auto", text: L(lang, ...notice), data: { "logo-notice": req.query.logo } }) : ""}
 ${back ? html`<p>${Kit.button({ href: back, variant: "quiet", size: "sm", icon: "back", label: L(lang, "رجوع للإعلان", "Back to the ad"), data: { "back-to-ad": "" } })}</p>` : ""}
 ${owner ? html`<section class="ui-card stack" data-logo-upload>
-  <h2>${L(lang, "لوجو الشركة", "Agency logo")}</h2>
+  <h2>${solo ? L(lang, "اللوجو", "Logo") : L(lang, "لوجو الشركة", "Agency logo")}</h2>
   ${agency.logo_url ? html`<img class="logo" src="${Storage.photoUrl(agency.logo_url)}" alt="">` : ""}
   <form method="post" action="/app/settings/logo" enctype="multipart/form-data" class="row">
     <input type="hidden" name="from" value="ads"><input type="hidden" name="back" value="${back}">
-    <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" aria-label="${L(lang, "لوجو الشركة", "Agency logo")}" required>
+    <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" aria-label="${solo ? L(lang, "اللوجو", "Logo") : L(lang, "لوجو الشركة", "Agency logo")}" required>
     ${Kit.button({ type: "submit", variant: "quiet", label: agency.logo_url ? L(lang, "غيّر اللوجو", "Change the logo") : L(lang, "رفع اللوجو", "Upload logo") })}
   </form>
 </section>` : ""}
@@ -176,7 +185,7 @@ ${owner ? html`<section class="ui-card stack" data-logo-upload>
     ${agency.logo_url ? html`<img src="${preview}" alt="${L(lang, "شكل اللوجو على صورة", "The logo on a sample photo")}" data-logo-preview class="preview">`
       : html`<div data-posts-no-logo>
         <span class="ads-symbol">${icon("building", 24)}</span>
-        <strong>${L(lang, "لسه مفيش لوجو للشركة", "No agency logo yet")}</strong>
+        <strong>${solo ? L(lang, "لسه مفيش لوجو", "No logo yet") : L(lang, "لسه مفيش لوجو للشركة", "No agency logo yet")}</strong>
         <p class="ui-card-sub">${owner ? L(lang, "ارفع اللوجو فوق عشان تشوف شكله على صور الوحدات.", "Upload your logo above to preview it on property photos.") : L(lang, "صاحب الشركة بس يقدر يرفع اللوجو. اطلب منه يضيفه.", "Only the agency owner can upload the logo. Ask them to add it.")}</p>
       </div>`}
   </section>

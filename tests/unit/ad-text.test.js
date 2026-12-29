@@ -102,15 +102,41 @@ test("price modes", () => {
   expect(A.buildAd(unit({ down_payment_value: null, remaining_amount: null, installment_years: null }), ctx, { platform: "facebook", lang: "en", price: "down" }).text).toContain("Price on request");
 });
 
-test("posts in both languages: Arabic then English; no compound block without a compound", () => {
+test("posts in both languages: Arabic then English, shared bilingual footer once at the bottom; no compound block without a compound", () => {
   const { text } = A.buildAd(unit(), ctx, { platform: "instagram", lang: "both" });
   const [ar, en] = text.split("———");
   expect(ar).toContain("كمبوند على التسعين.");
   expect(en).toContain("On South 90th.");
+  expect(ar).not.toContain("+201001234567");
+  expect(ar).not.toContain("A-1");
+  expect(en.match(/\+201001234567/g)).toHaveLength(1);
+  expect(text.match(/\+201001234567/g)).toHaveLength(1);
+  expect(text.match(/A-1/g)).toHaveLength(1);
+  expect(text).toContain("🔖 كود / Code: A-1\n📞 للمعاينة والتفاصيل وجدول الأقساط / For showing, details & payment plan:");
+  expect(text.match(/Nile Homes/g)).toHaveLength(1);
   const bare = A.buildAd(unit(), { ...ctx, compound: null }, { platform: "facebook" }).text;
   expect(bare).not.toContain("📍");
   expect(bare).not.toContain("undefined");
   expect(bare).not.toMatch(/\n{3,}/);
+});
+
+test("solo mode: agency contact falls back to me; listings use singular closing and About me", () => {
+  expect(A.normalizeOptions({ platform: "facebook", contact: "agency" }, { solo: true }).contact).toBe("me");
+  const settings = { about_en: "Ten years in New Cairo.", about_ar: "عشر سنين في التجمع." };
+  const ad = A.buildAd(unit(), { ...ctx, solo: true, agency: { ...ctx.agency, settings } }, { platform: "portal", contact: "none" });
+  expect(ad.parts[0].text).toContain("عنّي");
+  expect(ad.parts[0].text).toContain("كلمني أو ابعتلي واتساب.");
+  expect(ad.parts[1].text).toContain("About me");
+  expect(ad.parts[1].text).toContain("call or WhatsApp me.");
+});
+
+test("bilingual post with WhatsApp link and agency outro does not duplicate", () => {
+  const s = { ...ctx, agency: { ...ctx.agency, settings: { outro_ar: "تابعونا", outro_en: "Follow us" } } };
+  const { text } = A.buildAd(unit(), s, { platform: "instagram", lang: "both", contact: "whatsapp" });
+  expect(text.match(/wa\.me\/201001234567/g)).toHaveLength(1);
+  expect(text).toContain("واتساب / WhatsApp:");
+  expect(text.match(/تابعونا/g)).toHaveLength(1);
+  expect(text).not.toContain("Follow us");
 });
 
 test("hashtags: compound + type, deduped, capped per platform; none where the platform has none", () => {

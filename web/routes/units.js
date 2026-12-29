@@ -755,11 +755,12 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const hasInstallments = Boolean(listing.down_payment_value || listing.installment_years || listing.installment_value);
     const canCalculate = active && listing.listing_type !== "rent" && !Authz.isDataEntry(broker) && (listing.inventory_type !== "resale_unit" || hasInstallments);
     const moreItems = [
+      active && !Authz.isDataEntry(broker) ? html`<a href="${base}/ad" data-prepare-ad>${icon("send", 17)} ${L(lang, "جهّز إعلان", "Prepare ad")}</a>` : "",
       sendable ? editItem : "",
       active && mayAskOwner ? html`<a href="${base}/ask-owner" data-ask-owner>${icon("send", 17)} ${L(lang, "اسأل المالك", "Ask the owner")}</a>` : "",
       canCalculate ? html`<a href="/app/payment?unit=${encodeURIComponent(listing.code)}" data-payment-start>${icon("calculator", 17)} ${listing.inventory_type === "resale_unit" ? L(lang, "خطة السداد", "Payment plan") : L(lang, "حاسبة السداد", "Payment calculator")}</a>` : "",
       active && !Authz.isDataEntry(broker) ? html`<a href="/app/compare?codes=${encodeURIComponent(listing.code)}" data-compare-start>${icon("compare", 17)} ${L(lang, "قارن", "Compare")}</a>` : "",
-      active && !Authz.isDataEntry(broker) ? html`<a href="${base}/flyer">${icon("photos", 17)} ${L(lang, "الفلاير", "Flyer")}</a><a href="${base}/ad" data-prepare-ad>${icon("send", 17)} ${L(lang, "جهّز إعلان", "Prepare ad")}</a>` : "",
+      active && !Authz.isDataEntry(broker) ? html`<a href="${base}/flyer">${icon("photos", 17)} ${L(lang, "الفلاير", "Flyer")}</a>` : "",
       images.length && active ? html`<a href="${base}/share-media">${icon("photos", 17)} ${L(lang, "ابعت الصور لليد", "Send photos to a client")}</a>` : "",
       Authz.isAgencyOwner(broker) ? html`<form method="post" action="${base}/portfolio" data-portfolio><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="value" value="${listing.is_private ? "0" : "1"}">${Kit.button({ label: listing.is_private ? L(lang, "شيل الـ VIP", "Remove VIP") : L(lang, "خليها VIP", "Make VIP"), icon: "star", variant: "quiet" })}</form>` : "",
       Authz.canDeleteUnit(broker, listing) ? html`<form method="post" action="${base}/delete" data-confirm="${L(lang, "تحذف الوحدة؟ المدير يقدر يرجعها لمدة 10 أيام.", "Delete this unit? A manager can restore it for 10 days.")}">${Kit.button({ label: L(lang, "احذف", "Delete"), icon: "trash", variant: "quiet", cls: "unit-delete" })}</form>` : ""

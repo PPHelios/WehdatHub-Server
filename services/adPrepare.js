@@ -52,7 +52,8 @@ async function contextFor(pool, listing, broker) {
       source = r.source || "none";
     }
   }
-  return { ctx: { compound, agency: { name: agency.name, phone: agency.phone, settings: agency.ad_settings || {} }, broker, signals: await signalsFor(pool, listing) }, agency, source };
+  const solo = broker?.workspace?.mode === "solo";
+  return { ctx: { compound, agency: { name: agency.name, phone: agency.phone, settings: agency.ad_settings || {} }, broker, signals: await signalsFor(pool, listing), solo }, agency, source };
 }
 
 const allowedPhones = (broker, agency) => [broker.contact_phone, broker.phone_normalized, broker.phone_number, agency.phone].filter(Boolean);
@@ -62,11 +63,12 @@ const warningsFor = (text, listing, broker, agency) => Warnings.scan(text, { mod
 
 /** The ad for one unit and options: { opts, ad, warnings, hooks, images, hasLogo, platform, agency, source }. */
 async function prepare(pool, listing, broker, input) {
-  const opts = AdText.normalizeOptions(input);
+  const solo = broker?.workspace?.mode === "solo";
+  const opts = AdText.normalizeOptions(input, { solo });
   const { ctx, agency, source } = await contextFor(pool, listing, broker);
   const ad = AdText.buildAd(listing, ctx, opts);
   const { rows: images } = await pool.query(`SELECT id FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND ${Store.SHOWABLE} ORDER BY position`, [listing.id, listing.agency_id]);
-  return { opts, ad, warnings: warningsFor(ad.text, listing, broker, agency), hooks: AdText.hooksFor(listing, ctx.signals), images, hasLogo: Boolean(agency.logo_url), logoVersion: Watermark.logoVersion(agency.logo_url, agency.ad_settings || {}), platform: AdText.PLATFORMS[opts.platform], agency, source };
+  return { opts, ad, warnings: warningsFor(ad.text, listing, broker, agency), hooks: AdText.hooksFor(listing, ctx.signals), images, hasLogo: Boolean(agency.logo_url), logoVersion: Watermark.logoVersion(agency.logo_url, agency.ad_settings || {}), platform: AdText.PLATFORMS[opts.platform], agency, source, solo };
 }
 
 /**
