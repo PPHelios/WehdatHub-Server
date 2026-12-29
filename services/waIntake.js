@@ -13,6 +13,7 @@ const Images = require("../lib/images");
 const Notifications = require("../lib/notifications");
 const ErrorReports = require("../lib/errorReports");
 const ReviewList = require("./reviewList");
+const PhotoHash = require("./photoHash");
 const PilotSwitch = require("./pilotSwitch");
 const Phone = require("../domain/phone");
 const Authz = require("../lib/authz");
@@ -130,7 +131,7 @@ function group(rows) {
       cur = null;
       continue;
     }
-    if (!cur || at - last > ReviewList.JOIN_MS || (m.body && cur.text) || (photo && (cur.photosDone || cur.photos === Images.MAX_PHOTOS))) {
+    if (!cur || at - last > ReviewList.JOIN_MS || (m.body && cur.text) || (photo && (cur.photosDone || cur.photos === ReviewList.MAX_POOL))) {
       cur = { text: "", photos: 0, photosDone: false, rows: [], at: null };
       out.push(cur);
     }
@@ -160,11 +161,18 @@ async function inLane(fn) {
   }
 }
 
-/** Fetches one photo from Meta into storage and remembers its key, so a retry never fetches it again. */
-async function storePhoto(pool, broker, row) {
+/** Fetches one photo from Meta into storage and remembers its key, so a retry never fetches it again. Skips near-duplicate photos in the same item. */
+async function storePhoto(pool, broker, row, seenHashes) {
   if (row.photo_key) return row.photo_key;
   const file = await WA.downloadMedia(row.media_id);
   const jpeg = await Images.normalizeImageBuffer(file); // refuses anything that is not a picture
+  if (seenHashes) {
+    const hash = await PhotoHash.hashImage(jpeg);
+    if (hash) {
+      if (seenHashes.some((h) => PhotoHash.distance(h, hash) <= PhotoHash.MAX_DISTANCE)) return null;
+      seenHashes.push(hash);
+    }
+  }
   const key = crypto.randomBytes(12).toString("base64url");
   const path = `listings/${broker.agency_id}/whatsapp/${broker.id}/${Date.now()}_${key}.jpg`;
   if (!(await Supabase.uploadListingImage(broker.agency_id, path, jpeg))) throw new Error("storage_failed");
@@ -179,7 +187,8 @@ const finish = async (db, rows) => (await db.query("UPDATE wa_intake SET done_at
 async function addItem(pool, broker, item) {
   let lost = 0;
   const failed = [];
-  const keys = (await Promise.all(item.rows.filter((r) => r.kind === "photo").map((r) => inLane(() => storePhoto(pool, broker, r)).catch(() => {
+  const seenHashes = [];
+  const keys = (await Promise.all(item.rows.filter((r) => r.kind === "photo").map((r) => inLane(() => storePhoto(pool, broker, r, seenHashes)).catch(() => {
     if (r.attempts + 1 >= MAX_TRIES) lost++;
     else failed.push(r);
     return null;

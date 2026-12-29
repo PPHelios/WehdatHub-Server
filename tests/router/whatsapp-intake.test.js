@@ -25,6 +25,24 @@ jest.setTimeout(90000);
 let h;
 let jpeg;
 let seq = 0;
+let photoCache = new Map();
+/** Distinct 9x8-friendly pattern per seed so dHash treats different fixtures as different photos, and the same seed as a duplicate. */
+async function distinctJpeg(seed) {
+  if (photoCache.has(seed)) return photoCache.get(seed);
+  const w = 36, ht = 32;
+  const raw = Buffer.alloc(w * ht * 3);
+  for (let y = 0; y < ht; y++) {
+    for (let x = 0; x < w; x++) {
+      const bit = ((Math.floor(x / 4) + Math.floor(y / 4) * 3) + seed) % 5;
+      const v = ((((seed + 1) * 37 + Math.floor(x / 4) * 19 + Math.floor(y / 4) * 53) ^ (bit * 97)) & 255);
+      const i = (y * w + x) * 3;
+      raw[i] = v; raw[i + 1] = (v + seed * 41) & 255; raw[i + 2] = (v + 128) & 255;
+    }
+  }
+  const buf = await sharp(raw, { raw: { width: w, height: ht, channels: 3 } }).jpeg().toBuffer();
+  photoCache.set(seed, buf);
+  return buf;
+}
 const ENV = { WHATSAPP_INTAKE: "on", WHATSAPP_OWNER_ONLY: "true", WHATSAPP_BUSINESS_PHONE: "201099990000" };
 const before = {};
 const setIntake = (v) => {
@@ -42,7 +60,8 @@ beforeEach(async () => {
   resetConfig();
   h = await createHarness();
 });
-afterEach(() => {
+afterEach(async () => {
+  await WaIntake.drain();
   for (const k of Object.keys(ENV)) {
     if (before[k] === undefined) delete process.env[k];
     else process.env[k] = before[k];
@@ -54,11 +73,17 @@ afterAll(closeHarness);
 const T0 = Math.floor(Date.now() / 1000) - 3600;
 const msg = (at, type, content) => ({ id: `wamid.f.${++seq}`, timestamp: String(T0 + at), type, [type]: content });
 const text = (at, body) => msg(at, "text", { body });
-const photo = (at, { caption, ok = true } = {}) => {
+const photo = (at, { caption, ok = true, buffer } = {}) => {
   const id = `media-${++seq}`;
-  if (ok) h.WA.media.set(id, { buffer: jpeg, mimeType: "image/jpeg" });
+  if (ok) h.WA.media.set(id, { buffer: buffer || photoCache.get(`auto-${seq}`) || jpeg, mimeType: "image/jpeg" });
   return msg(at, "image", { id, caption });
 };
+/** Preloads distinct photo buffers for a test so non-duplicate photos have distinct dHashes. */
+async function photoAt(at, opts = {}) {
+  const seed = opts.seed ?? (seq + 1);
+  const buffer = opts.buffer || (opts.ok === false ? undefined : await distinctJpeg(seed));
+  return photo(at, { ...opts, buffer });
+}
 /** Meta's webhook, signed, one message per call. */
 async function forward(who, ...messages) {
   const from = h.BROKERS[who]?.phone || who;
@@ -88,7 +113,7 @@ test("off unless switched on: nothing is saved, for anyone", async () => {
 });
 
 test("two units forwarded in one go become two items, photos in order, one notification, no WhatsApp reply", async () => {
-  await forward("broker", photo(0), photo(0), photo(1), text(2, "شقة 150م"), photo(3), photo(3), text(4, "فيلا 300م"));
+  await forward("broker", await photoAt(0), await photoAt(0), await photoAt(1), text(2, "شقة 150م"), await photoAt(3), await photoAt(3), text(4, "فيلا 300م"));
   await process_("broker");
   expect(await listOf("broker")).toEqual([["شقة 150م", 3], ["فيلا 300م", 2]]);
   expect(await notices("broker")).toHaveLength(1);
@@ -97,20 +122,30 @@ test("two units forwarded in one go become two items, photos in order, one notif
   expect(await h.query("SELECT 1 FROM wa_intake WHERE done_at IS NULL OR body <> ''")).toHaveLength(0);
 });
 
-test("the message first, then its photos; a caption; a gap; and more than 15 photos", async () => {
-  await forward("broker", text(0, "الأولى"), photo(1), photo(2), text(3, "التانية"), photo(4, {}), photo(400, { caption: "بكابشن" }), photo(401));
+test("duplicate photos in the same forward are skipped automatically", async () => {
+  const dupBuf = await distinctJpeg(901);
+  const otherBuf = await distinctJpeg(902);
+  await forward("broker", photo(0, { buffer: dupBuf }), photo(1, { buffer: dupBuf }), photo(2, { buffer: otherBuf }), text(3, "شقة مكررة"));
+  await process_("broker");
+  expect(await listOf("broker")).toEqual([["شقة مكررة", 2]]);
+});
+
+test("the message first, then its photos; a caption; a gap; and more than 15 photos stay together up to 30", async () => {
+  await forward("broker", text(0, "الأولى"), await photoAt(1), await photoAt(2), text(3, "التانية"), await photoAt(4, {}), await photoAt(400, { caption: "بكابشن" }), await photoAt(401));
   await process_("broker");
   expect(await listOf("broker")).toEqual([["الأولى", 2], ["التانية", 1], ["بكابشن", 2]]);
-  const many = WaIntake.group(Array.from({ length: 17 }, (_, i) => ({ kind: "photo", body: "", sent_at: new Date(T0 * 1000 + i) })));
-  expect(many.map((g) => g.photos)).toEqual([15, 2]);
+  const seventeen = WaIntake.group(Array.from({ length: 17 }, (_, i) => ({ kind: "photo", body: "", sent_at: new Date(T0 * 1000 + i) })));
+  expect(seventeen.map((g) => g.photos)).toEqual([17]);
+  const thirtyOne = WaIntake.group(Array.from({ length: 31 }, (_, i) => ({ kind: "photo", body: "", sent_at: new Date(T0 * 1000 + i) })));
+  expect(thirtyOne.map((g) => g.photos)).toEqual([30, 1]);
 });
 
 test("a message that arrives late still joins its photos, and the unit is then complete", async () => {
-  await forward("broker", photo(0), photo(1));
+  await forward("broker", await photoAt(0), await photoAt(1));
   await process_("broker");
   await forward("broker", text(5, "شقة"));
   await process_("broker");
-  await forward("broker", photo(8));
+  await forward("broker", await photoAt(8));
   await process_("broker");
   expect(await listOf("broker")).toEqual([["شقة", 2], ["", 1]]);
 });
@@ -153,10 +188,10 @@ test("Meta sending the same message again, before or after it was added, adds no
 
 test("a photo that fails holds its unit back, not the others; it is added once the photo arrives", async () => {
   const bad = photo(1, { ok: false });
-  await forward("broker", photo(0), bad, text(2, "ناقصة"), text(200, "سليمة"));
+  await forward("broker", await photoAt(0), bad, text(2, "ناقصة"), text(200, "سليمة"));
   await process_("broker");
   expect(await listOf("broker")).toEqual([["سليمة", 0]]);
-  h.WA.media.set(bad.image.id, { buffer: jpeg, mimeType: "image/jpeg" });
+  h.WA.media.set(bad.image.id, { buffer: await distinctJpeg(777), mimeType: "image/jpeg" });
   await h.query("UPDATE wa_intake SET next_try_at = now() - interval '1 second', received_at = received_at - interval '5 minutes' WHERE done_at IS NULL");
   await WaIntake.sweep(h.pool);
   expect(await listOf("broker")).toEqual([["ناقصة", 2], ["سليمة", 0]]);

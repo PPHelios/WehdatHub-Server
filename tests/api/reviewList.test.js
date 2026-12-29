@@ -58,13 +58,19 @@ test("a share is kept once; photos then their message join; a second message sta
   expect(keysOf(list[1])).toEqual(keys);
 });
 
-test("later shares, and photos past the unit's limit, stay apart", async () => {
+test("later shares stay apart; more than 15 photos stay in one item and can merge up to 30", async () => {
   const broker = h.BROKERS.broker;
   const a = await ReviewList.add(h.pool, broker, { text: "one" });
   expect((await ReviewList.add(h.pool, broker, { keys: await photos("broker", 10), now: later(3 * MIN) })).id).not.toBe(a.id);
-  const full = await ReviewList.add(h.pool, broker, { keys: await photos("broker", 10), now: later(3 * MIN) });
-  expect(full.joined).toBe(false);
-  expect(await items()).toHaveLength(3);
+  const more = await ReviewList.add(h.pool, broker, { keys: await photos("broker", 8), now: later(3 * MIN) });
+  expect(more.joined).toBe(true);
+  expect((await items()).find((i) => i.id === more.id).photos).toHaveLength(18);
+  const extra = await ReviewList.add(h.pool, broker, { keys: await photos("broker", 12), now: later(6 * MIN) });
+  expect((await call("broker", "post", `/review-list/${extra.id}/move`, { all: true, to: more.id })).status).toBe(200);
+  expect((await items()).find((i) => i.id === more.id).photos).toHaveLength(30);
+  const overflow = await ReviewList.add(h.pool, broker, { keys: await photos("broker", 1), now: later(6 * MIN) });
+  expect(overflow.joined).toBe(false);
+  expect((await call("broker", "post", `/review-list/${overflow.id}/move`, { all: true, to: more.id })).body.error).toBe("too_many_photos");
 });
 
 test("ten photos shared one by one at the same moment make one item with all ten", async () => {

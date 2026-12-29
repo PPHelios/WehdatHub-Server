@@ -10,6 +10,9 @@ test.each([
   ["مطلوب شقة 3 غرف في مدينتي بحد أقصى 5 مليون", "lead"],
   ["عميل اسمه أحمد 01012345678", "lead"],
   ["عايز استوديو إيجار في الرحاب", "lead"],
+  ["You have received a new enquiry on Bayut.\nName: Khaled El-Sawy\nProperty Link: https://www.bayut.eg/pm/503956661/2662e7a7", "lead"],
+  ["استفسار جديد على بيوت\nالاسم: خالد الصاوي\nhttps://www.bayut.eg/pm/503956661/2662e7a7", "lead"],
+  ["استفسار جديد من بروبرتي فايندر\nالاسم: سارة\nhttps://www.propertyfinder.eg/ar/plp/11223344", "lead"],
   ["تمام يا فندم", "unsure"],
   ["", "unsure"]
 ])("%s → %s", (text, kind) => expect(kindOf(text)).toBe(kind));

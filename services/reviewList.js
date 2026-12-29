@@ -5,9 +5,9 @@
 
 const Supabase = require("../lib/supabase");
 const Uploads = require("../lib/unitUploads");
-const { MAX_PHOTOS } = require("../lib/images");
 const { kindOf } = require("../domain/reviewKind");
 
+const MAX_POOL = 30; // cap per review item so nobody accumulates 100 photos; the 15-photo cap is enforced when saving a unit
 const MAX_TEXT = 4000;
 const MAX_BODY = 8000;
 const MAX_WAITING = 200;
@@ -67,7 +67,7 @@ async function joinable(db, broker, { source, text, keys }, now) {
   );
   const last = rows[0];
   if (!last || Math.abs(now.getTime() - new Date(last.updated_at).getTime()) > JOIN_MS || (text && last.body) || (last.photos_done && (keys.length || !last.body))) return null;
-  return (await photoCount(db, last.id)) + keys.length <= MAX_PHOTOS ? last : null;
+  return (await photoCount(db, last.id)) + keys.length <= MAX_POOL ? last : null;
 }
 
 /**
@@ -161,7 +161,7 @@ async function move(pool, broker, id, { keys = [], text = false, all = false, to
     if (!moving.length && !body) return { error: "nothing_to_move" };
     const empties = moving.length === held.length && (Boolean(body) || !from.body);
     if (!target && empties) return { error: "nothing_to_move" }; // the whole item into a new one changes nothing
-    if (target && (await photoCount(db, target.id)) + moving.length > MAX_PHOTOS) return { error: "too_many_photos" };
+    if (target && (await photoCount(db, target.id)) + moving.length > MAX_POOL) return { error: "too_many_photos" };
     if (target && joinText(target.body, body).length > MAX_BODY) return { error: "text_too_long" };
     const into = target || (await create(db, broker, from.source, body, now));
     if (target && body) await db.query("UPDATE review_items SET body = $2, updated_at = $3 WHERE id = $1", [target.id, joinText(target.body, body), now.toISOString()]);
@@ -201,4 +201,4 @@ async function purgeOld(pool, { now = new Date() } = {}) {
   return { reviewItemsPurged: r.rowCount };
 }
 
-module.exports = { closeLast, joins, madeSince, add, list, count, get, move, markSaved, remove, restore, purgeOld, isId, WAITING_DAYS, JOIN_MS };
+module.exports = { closeLast, joins, madeSince, add, list, count, get, move, markSaved, remove, restore, purgeOld, isId, WAITING_DAYS, JOIN_MS, MAX_POOL };

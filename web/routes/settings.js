@@ -390,7 +390,7 @@ ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
 ${crm ? ownerAlertsCard(lang, await OwnerAlerts.get(pool), { signupOpen: await require("../../services/signup").isOpen(pool) }) : ""}
 ${isAgencyOwner(broker) ? html`<form method="post" action="/app/settings/portal-alerts" class="ui-card stack" id="portal-alerts">
   <h2>${L(lang, "إشعارات استفسارات البوابات", "Portal enquiry alerts")}</h2>
-  ${switchField({ name: "on", value: "1", send0: true, on: !require("../../services/portalEnquiries").isMuted(broker), lang, label: L(lang, "بلغني لما يوصل استفسار من Bayut أو Dubizzle أو Nawy", "Tell me when a Bayut, Dubizzle or Nawy enquiry comes in"), sentence: L(lang, "ليك إنت بس. المديرين بيوصلهم دايماً.", "For you only. Managers always get them.") })}
+  ${switchField({ name: "on", value: "1", send0: true, on: !require("../../services/portalEnquiries").isMuted(broker), lang, label: L(lang, "بلغني لما يوصل استفسار من Bayut أو Dubizzle أو Property Finder أو Nawy", "Tell me when a Bayut, Dubizzle, Property Finder or Nawy enquiry comes in"), sentence: L(lang, "ليك إنت بس. المديرين بيوصلهم دايماً.", "For you only. Managers always get them.") })}
   <div>${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ", "Save") })}</div>
 </form>` : ""}
 ${dataEntry ? "" : html`<form method="post" action="/app/settings/quiet-line" class="ui-card stack" id="quiet-line">

@@ -278,7 +278,8 @@ function register(api, { pool }) {
   });
 
   api.post("/portal-enquiries/:id/assign", managers, async (req, res) => {
-    const r = await Enquiries.assign(pool, req.session.broker, req.params.id, { phone: req.body?.phone, brokerId: req.body?.brokerId });
+    const who = String(req.body?.brokerId || "").trim();
+    const r = await Enquiries.assign(pool, req.session.broker, req.params.id, { phone: req.body?.phone, ...(who === "round_robin" ? { roundRobin: true } : { brokerId: who || null }) });
     return r.error ? fail(res, r) : res.json({ ok: true, outcome: r.outcome });
   });
 

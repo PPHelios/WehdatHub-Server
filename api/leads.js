@@ -282,9 +282,16 @@ function register(api, { pool }) {
     const lang = broker.preferred_lang === "en" ? "en" : "ar";
     const text = String(req.body?.message || "").trim().slice(0, 4000);
     if (!text) return res.status(400).json({ error: "nothing_to_read" });
-    // A portal enquiry (Dubizzle, Nawy, Bayut): managers get the portal screen's fields back, without the AI.
-    const portal = Authz.isManager(broker) ? PortalParse.parse(text) : null;
-    if (portal) return res.json({ portal: true, enquiry: { portal: portal.portal, name: portal.name, link: portal.link, listingNo: portal.listingNo } });
+    // A portal enquiry (Dubizzle, Nawy, Bayut, Property Finder): read without AI for everyone.
+    // Owners/managers get the Portal Enquiries screen; regular brokers get free pre-fill on New Lead.
+    const portal = PortalParse.parse(text);
+    if (portal && Authz.isManager(broker)) {
+      return res.json({ portal: true, enquiry: { portal: portal.portal, name: portal.name, link: portal.link, listingNo: portal.listingNo } });
+    }
+    if (portal) {
+      const note = [portal.portal, portal.listingNo ? `#${portal.listingNo}` : "", portal.link].filter(Boolean).join(" · ");
+      return res.json({ name: portal.name || "", phones: [], kind: "buyer", source: portal.portal, note });
+    }
     if (!(await RateLimit.apiGate(pool, res, `lead_extract:broker:${broker.id}`, RateLimit.LIMITS.extractBroker))) return;
     let ex = { phones: [], name: null, kind: null, source: null, note: null };
     let aiFailed = false;

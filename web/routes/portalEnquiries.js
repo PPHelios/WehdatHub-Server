@@ -1,5 +1,5 @@
 // web/routes/portalEnquiries.js — "Portal enquiries", a tab of Leads (/app/leads?tab=portal): managers and the owner. Each enquiry from
-// Bayut, Dubizzle or Nawy: add the phone (it becomes a lead, the ad link in its log), and a broker now or later.
+// Bayut, Dubizzle, Property Finder or Nawy: add the phone (it becomes a lead, the ad link in its log), and a broker now or later.
 // The owner can mute the alerts for himself only, in Settings; managers always hear. Brokers never see it. The old address
 // /app/portal-enquiries redirects to the tab; the forms still post here and come back to it.
 "use strict";
@@ -25,7 +25,7 @@ const NOTICES = {
 };
 const ERRORS = {
   no_rotation_broker: ["مفيش بروكر متاح للتوزيع بالدور دلوقتي.", "No broker is available for round-robin assignment."],
-  not_enquiry: ["الرسالة دي مش رسالة استفسار من بوابة (Bayut أو Dubizzle أو Nawy).", "That is not a portal enquiry message (Bayut, Dubizzle or Nawy)."],
+  not_enquiry: ["الرسالة دي مش رسالة استفسار من بوابة (Bayut أو Dubizzle أو Property Finder أو Nawy).", "That is not a portal enquiry message (Bayut, Dubizzle, Property Finder or Nawy)."],
   phone_invalid: ["الرقم مش مظبوط.", "The phone number isn't valid."],
   already_assigned: ["الاستفسار ده اتحول قبل كده.", "This enquiry was already assigned."],
   erased_before: ["الرقم ده اتمسح قبل كده بطلب الليد.", "This number was erased at the lead's request."],
@@ -71,7 +71,7 @@ function enquiryRow(e, brokers, lang) {
 /** The tab's content (inside the Leads page): the intro, the paste box and the enquiries. The owner's mute is in Settings. */
 function enquiriesPanel({ rows, brokers, lang, notice }) {
   return html`<div class="ui-form-col">${notice || ""}
-<p class="ui-muted portal-intro">${L(lang, "استفسارات Bayut وDubizzle وNawy. ضيف رقم الليد يتحول لليد، ولينك الإعلان بيتسجل في سجل الليد.", "Enquiries from Bayut, Dubizzle and Nawy. Add the lead's phone and it becomes a lead; the ad link is saved in the lead's log.")}</p>
+<p class="ui-muted portal-intro">${L(lang, "استفسارات Bayut وDubizzle وProperty Finder وNawy. ضيف رقم الليد يتحول لليد، ولينك الإعلان بيتسجل في سجل الليد.", "Enquiries from Bayut, Dubizzle, Property Finder and Nawy. Add the lead's phone and it becomes a lead; the ad link is saved in the lead's log.")}</p>
 ${pasteBox(brokers, lang)}
 ${rows.length
   ? html`<ul class="portal-list">${rows.map((e) => enquiryRow(e, brokers, lang))}</ul>`

@@ -98,10 +98,12 @@ test("/leads/extract flags a portal enquiry for managers without the AI; other t
   expect(plain.body.portal).toBeUndefined();
   expect(plain.body).toHaveProperty("phones");
   expect(plain.body).toHaveProperty("kind");
-  // Non-managers keep the normal lead form.
+  // Non-managers keep the normal lead form, pre-filled from the portal message without AI.
   const brokerRes = await call("broker", "post", "/leads/extract", { message: sample() });
   expect(brokerRes.body.portal).toBeUndefined();
-  expect(brokerRes.body).toHaveProperty("phones");
+  expect(brokerRes.body.aiFailed).toBeUndefined();
+  expect(brokerRes.body).toMatchObject({ phones: [], kind: "buyer", source: "Dubizzle" });
+  expect(brokerRes.body.note).toContain("Dubizzle");
   expect(await count()).toBe(0);
 });
 
@@ -122,4 +124,16 @@ test("the agency owner's portal alerts switch: the same service as the website's
   expect((await call("owner", "put", "/settings/portal-alerts", { on: "no" })).status).toBe(422);
   expect((await call("admin", "put", "/settings/portal-alerts", { on: true })).status).toBe(403);
   expect((await call("admin", "get", "/settings/portal-alerts")).status).toBe(403);
+});
+
+test("assigning a pending portal enquiry supports round_robin", async () => {
+  const Enquiries = require("../../services/portalEnquiries");
+  const cap = await Enquiries.capture(h.pool, h.BROKERS.admin, sample("Property Finder", "Omar Ali", "77889900"));
+  expect(cap.outcome).toBe("created");
+  const r = await call("admin", "post", `/portal-enquiries/${cap.enquiry.id}/assign`, { phone: "01012345680", brokerId: "round_robin" });
+  expect(r.status).toBe(200);
+  expect(r.body).toMatchObject({ ok: true, outcome: "created" });
+  const lead = (await h.query("SELECT assigned_broker_id, source FROM leads WHERE phone_e164 = '+201012345680'"))[0];
+  expect(lead.source).toBe("Property Finder");
+  expect(lead.assigned_broker_id).toBeTruthy();
 });
