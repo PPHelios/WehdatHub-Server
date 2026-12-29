@@ -23,7 +23,7 @@ const Session = require("../session");
 const { securityHeaders, sameOrigin } = require("../security");
 const { html, layout } = require("../html");
 const { icon } = require("../icons");
-const { formatFactItem, interestForm, ogTags, INTEREST_IP, INTEREST_LINK, PDF_IP } = require("./publicUnit");
+const { formatFactItem, interestForm, ogTags, sendOgCard, INTEREST_IP, INTEREST_LINK, PDF_IP } = require("./publicUnit");
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
 
@@ -187,15 +187,7 @@ function mountPublic(app, { pool, assets }) {
     if (!gate.allowed) return tooMany(res, gate);
     const resolved = await Offers.resolveByToken(pool, req.params.slug, String(req.params.token));
     if (!resolved || resolved.revoked || resolved.unavailable) return notFound(res);
-    const spec = offerOgSpec(resolved, resolved.offer.lang);
-    try {
-      const jpg = await OgCard.renderOgCard(spec);
-      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
-    } catch (err) {
-      console.warn("Offer OG card render failed:", err.message);
-      if (spec.imageUrl) return res.redirect(302, spec.imageUrl);
-      return notFound(res);
-    }
+    return sendOgCard(res, offerOgSpec(resolved, resolved.offer.lang), { onFail: () => notFound(res), label: "Offer OG card" });
   });
 
   app.get("/:slug/offer/:token/schedule.pdf", securityHeaders, Session.loadSession(pool), async (req, res, next) => {

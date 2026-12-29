@@ -129,8 +129,22 @@ ${siteName ? html`<meta property="og:site_name" content="${siteName}">` : ""}
 ${imageUrl ? html`<meta name="twitter:image" content="${imageUrl}">` : ""}`;
 }
 
+/** Shared sender for branded 1200×630 OG preview JPEGs (handles queue saturation, caching headers, and fallback). */
+async function sendOgCard(res, spec, { onFail, label = "OG card" } = {}) {
+  try {
+    const jpg = await OgCard.renderOgCard(spec);
+    return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
+  } catch (err) {
+    if (err?.code === "QUEUE_FULL") return res.set("Retry-After", "5").status(503).type("text/plain").send("Busy");
+    console.warn(`${label} render failed:`, err.message);
+    if (spec.imageUrl) return res.redirect(302, spec.imageUrl);
+    if (onFail) return onFail();
+    return res.status(404).type("text/plain").send("Not found");
+  }
+}
+
 /** Branded 1200×630 card spec for a single public unit (solo-safe: falls back to broker name when agency has none). */
-function unitOgSpec(unit) {
+function unitOgSpec(unit, ogImage = undefined) {
   return {
     lang: unit.lang,
     title: unit.headline,
@@ -139,7 +153,7 @@ function unitOgSpec(unit) {
     badge: unit.code || "",
     brandName: unit.agency.name || unit.contact?.name || "",
     logoUrl: unit.agency.logo_url || "",
-    imageUrl: unit.images[0] || ""
+    imageUrl: ogImage !== undefined ? ogImage : unit.images[0] || ""
   };
 }
 
@@ -415,18 +429,23 @@ function mountPublic(app, { pool, assets }) {
     const base = `/${agency.slug}/${encodeURIComponent(listing.code)}?s=${encodeURIComponent(token)}`;
     const otherLangUrl = `${base}&lang=${lang === "en" ? "ar" : "en"}`;
     let unit;
+    let ogCoverUrl = "";
     if (listing.status === "active") {
-      const { rows: own } = await pool.query("SELECT url FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated')) ORDER BY position LIMIT 15", [listing.id, listing.agency_id]);
+      const { rows: own } = await pool.query("SELECT url, role FROM listing_images WHERE listing_id = $1 AND agency_id = $2 AND (role IS NULL OR role NOT IN ('document', 'unrelated')) ORDER BY position LIMIT 15", [listing.id, listing.agency_id]);
       // F23: the unit's layouts and the project's shared photos follow the unit's own.
       const layouts = (await Gallery.layoutsFor(pool, listing)).filter((i) => i.mime.startsWith("image/"));
       const seen = new Set();
-      const images = [...own.map((i) => ({ ...i, url: photoUrl(i.url) })), ...layouts, ...(await Gallery.sharedFor(pool, listing))].filter((i) => !seen.has(i.url) && seen.add(i.url)).slice(0, 15);
+      const shared = await Gallery.sharedFor(pool, listing);
+      const images = [...own.map((i) => ({ ...i, url: photoUrl(i.url) })), ...layouts, ...shared].filter((i) => !seen.has(i.url) && seen.add(i.url)).slice(0, 15);
+      // Match /:slug/:code/og.jpg: skip floorplan (layout) photos when computing the OG cover hash.
+      const firstPhoto = own.find((i) => i.role !== "layout");
+      ogCoverUrl = firstPhoto ? photoUrl(firstPhoto.url) : (shared[0]?.url || "");
       unit = PublicUnit.toPublicUnit(listing, { agency, broker: broker?.is_active ? broker : null, images, lang, ...(await projectOf(listing)) });
     } else {
       unit = PublicUnit.unavailable(listing, { agency, lang });
     }
     const ogImageUrl = unit.status === "active"
-      ? Links.unitOgImageUrl(agency.slug, listing.code, token, lang, OgCard.ogCardKey(unitOgSpec(unit)))
+      ? Links.unitOgImageUrl(agency.slug, listing.code, token, lang, OgCard.ogCardKey(unitOgSpec(unit, ogCoverUrl)))
       : null;
     return res
       .status(status || (unit.status === "active" ? 200 : 410))
@@ -502,13 +521,7 @@ function mountPublic(app, { pool, assets }) {
     const resolved = await ownerLink(req, res, "public");
     if (!resolved) return;
     const lang = req.query.lang === "en" ? "en" : "ar";
-    try {
-      const jpg = await OgCard.renderOgCard(ownerOgSpec(resolved, lang));
-      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
-    } catch (err) {
-      console.warn("Owner OG card render failed:", err.message);
-      return notFound(res);
-    }
+    return sendOgCard(res, ownerOgSpec(resolved, lang), { onFail: () => notFound(res), label: "Owner OG card" });
   });
 
   app.get("/:slug/owner/:token", securityHeaders, async (req, res, next) => {
@@ -569,14 +582,7 @@ function mountPublic(app, { pool, assets }) {
       units.push(PublicUnit.toPublicUnit(listing, { agency: resolved.agency, broker, images: images.map((i) => ({ ...i, url: photoUrl(i.url) })), lang }));
     }
     const spec = compareOgSpec(units, { agency: resolved.agency, contact: PublicUnit.contactOf(broker, resolved.agency), lang });
-    try {
-      const jpg = await OgCard.renderOgCard(spec);
-      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
-    } catch (err) {
-      console.warn("Compare OG card render failed:", err.message);
-      if (spec.imageUrl) return res.redirect(302, spec.imageUrl);
-      return notFound(res);
-    }
+    return sendOgCard(res, spec, { onFail: () => notFound(res), label: "Compare OG card" });
   });
 
   app.get("/:slug/compare/:token", securityHeaders, Session.loadSession(pool), async (req, res, next) => {
@@ -638,14 +644,7 @@ function mountPublic(app, { pool, assets }) {
     const first = own[0]?.url ? [{ url: photoUrl(own[0].url) }] : (await Gallery.sharedFor(pool, listing, { limit: 1 }));
     const unit = PublicUnit.toPublicUnit(listing, { agency, broker: broker?.is_active ? broker : null, images: first, lang: ctx.lang, ...(await projectOf(listing)) });
     const spec = unitOgSpec(unit);
-    try {
-      const jpg = await OgCard.renderOgCard(spec);
-      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
-    } catch (err) {
-      console.warn("Unit OG card render failed:", err.message);
-      if (spec.imageUrl) return res.redirect(302, spec.imageUrl);
-      return notFound(res);
-    }
+    return sendOgCard(res, spec, { onFail: () => notFound(res), label: "Unit OG card" });
   });
 
   // C7: one plan's schedule as a PDF (agency name and logo, the broker to call; nothing internal).
@@ -767,4 +766,4 @@ function mountPublic(app, { pool, assets }) {
   });
 }
 
-module.exports = { formatFactItem, interestForm, ogTags, INTEREST_IP, INTEREST_LINK, PDF_IP, mountPublic };
+module.exports = { formatFactItem, interestForm, ogTags, sendOgCard, INTEREST_IP, INTEREST_LINK, PDF_IP, mountPublic };

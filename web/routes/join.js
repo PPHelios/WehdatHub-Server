@@ -8,7 +8,7 @@ const Share = require("../../lib/shareLinks");
 const RateLimit = require("../../lib/rateLimit");
 const Links = require("../../lib/links");
 const OgCard = require("../../lib/ogCard");
-const { ogTags } = require("./publicUnit");
+const { ogTags, sendOgCard } = require("./publicUnit");
 const Session = require("../session");
 const { html } = require("../html");
 const { L } = require("../../lib/copy");
@@ -117,20 +117,15 @@ function publicRoutes(web, { pool, page }) {
     const token = String(req.query.t || "").slice(0, 80);
     const info = await TeamJoin.preview(pool, token);
     if (!info) return res.status(404).type("text/plain").send("Not found");
-    const lang = req.query.lang === "en" ? "en" : "ar";
-    try {
-      const jpg = await OgCard.renderOgCard(joinOgSpec(info, lang));
-      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
-    } catch (err) {
-      console.warn("Join OG card render failed:", err.message);
-      return res.status(404).type("text/plain").send("Not found");
-    }
+    return sendOgCard(res, joinOgSpec(info, req.query.lang === "en" ? "en" : "ar"), { label: "Join OG card" });
   });
 
   // Only link-preview crawlers get the public OG shell; real users (and requests with no UA) fall through to the authenticated /join handler.
   web.get("/join", async (req, res, next) => {
     const ua = req.get("user-agent") || "";
     if (!req.query.t || !ua || !Share.isBot(ua)) return next();
+    const gate = await RateLimit.hit(pool, `public:ip:${req.ip}`, RateLimit.LIMITS.publicPageIp);
+    if (!gate.allowed) return res.status(429).set("Retry-After", String(gate.retryAfterSec)).send("Too many requests");
     res.set({ "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" });
     const token = String(req.query.t || "").slice(0, 80);
     const info = await TeamJoin.preview(pool, token);

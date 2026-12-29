@@ -12,7 +12,7 @@ const RateLimit = require("../../lib/rateLimit");
 const Links = require("../../lib/links");
 const OgCard = require("../../lib/ogCard");
 const { photoUrl } = require("../../lib/supabase");
-const { ogTags } = require("./publicUnit");
+const { ogTags, sendOgCard } = require("./publicUnit");
 const { html } = require("../html");
 const { icon } = require("../icons");
 
@@ -103,14 +103,7 @@ function register(web, { pool, page }) {
     if (!gate.allowed) return res.status(429).set("Retry-After", String(gate.retryAfterSec)).send("Too many requests");
     const v = await Viewings.byToken(pool, req.params.token);
     if (!v || !Viewings.isLive(v)) return res.status(404).type("text/plain").send("Not found");
-    const lang = langFor(req, v);
-    try {
-      const jpg = await OgCard.renderOgCard(viewingOgSpec(v, lang));
-      return res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Robots-Tag": "noindex, nofollow, noarchive" }).send(jpg);
-    } catch (err) {
-      console.warn("Viewing OG card render failed:", err.message);
-      return res.status(404).type("text/plain").send("Not found");
-    }
+    return sendOgCard(res, viewingOgSpec(v, langFor(req, v)), { label: "Viewing OG card" });
   });
 
   web.get("/v/:token", async (req, res) => {
