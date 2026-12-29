@@ -4,6 +4,7 @@
 const express = require("express");
 const RateLimit = require("../../lib/rateLimit");
 const Sheets = require("../../lib/sheets");
+const ImportFailed = require("../../lib/importFailed");
 const PeopleGrid = require("../../lib/peopleGrid");
 const ColdCallImport = require("../../domain/coldCallImport");
 const ColdCalls = require("../../services/coldCalls");
@@ -120,6 +121,30 @@ function register(web, { pool, page, assets = null }) {
     if (plan.error) return jsonErr(res, 403, plan.error, lang);
     const id = await ColdCalls.savePlan(pool, broker, { ...plan, grid: { tabs }, overrides: null }, { filename: String(req.body?.filename || "").slice(0, 120) });
     return res.json({ url: `/app/cold-calls/import/${id}` });
+  });
+
+  web.get("/cold-calls/import/:id/failed.xlsx", async (req, res, next) => {
+    const lang = langOf(req);
+    const imp = await ColdCalls.loadPlan(pool, req.session.broker, req.params.id);
+    if (!imp) return next();
+    const rows = (imp.payload?.items || [])
+      .filter((i) => i.kind === "invalid")
+      .map((i) => ({
+        row: i.row,
+        name: i.name || "",
+        phone: (i.phones || []).join(", "),
+        reason: (i.reasons || []).map((r) => ErrorText.ofOrGeneric(r, lang)).join(" · ")
+      }));
+    if (!rows.length) return res.status(404).type("text/plain").send(L(lang, "مفيش صفوف فيها مشكلة.", "No problem rows."));
+    const { buffer } = await ImportFailed.simpleFailedWorkbook(rows, [
+      { key: "row", ar: "صف", en: "Row", width: 10 },
+      { key: "name", ar: "الاسم", en: "Name", width: 24 },
+      { key: "phone", ar: "الموبايل", en: "Phone", width: 22 },
+      { key: "reason", ar: "السبب", en: "Reason", width: 42 }
+    ], { lang });
+    res.type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.set("Content-Disposition", 'attachment; filename="cold-calls-failed.xlsx"');
+    return res.send(buffer);
   });
 
   web.get("/cold-calls/import/:id", async (req, res, next) => {

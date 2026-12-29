@@ -32,6 +32,7 @@ const upload = uploads([FILE], { maxMb: 5 });
 Session.allowMultipart(/^\/leads\/import$/);
 
 const ImportTemplate = require("../../lib/importTemplate");
+const ImportFailed = require("../../lib/importFailed");
 const TEMPLATE_HEADERS = [
   "Name / الاسم",
   "Phone / الموبايل",
@@ -69,9 +70,9 @@ function formBody(req, { error = null, assets = null } = {}) {
 ${error ? Kit.notice({ tone: "bad", text: error }) : ""}
 <form method="post" action="/app/leads/import" enctype="multipart/form-data" class="ui-card ui-form-page ui-compact-form import-form" data-progress data-people-grid data-grid-url="/app/leads/import/grid" data-max-mb="5">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
-  <p class="ui-muted">${L(lang, "ملف CSV أو إكسيل (.xlsx)، لحد 5 ميجا و5,000 صف. لازم عمود الموبايل؛ الباقي اختياري. هنوريك كل صف هيعمل إيه قبل أي حفظ.", "A CSV or Excel (.xlsx) file, up to 5 MB and 5,000 rows. The phone column is required; the rest is optional. You see what each row will do before anything is saved.")}</p>
+  <p class="ui-muted">${L(lang, "ملف CSV (لحد 5 ميجا و5,000 صف) أو إكسيل (.xlsx — لو أكبر من 5,000 صف بيتقسم لوحده لأجزاء لحد 30,000 صف). لازم عمود الموبايل؛ الباقي اختياري. هنوريك كل صف هيعمل إيه قبل أي حفظ.", "A CSV (up to 5 MB and 5,000 rows) or Excel (.xlsx — files over 5,000 rows split automatically into parts, up to 30,000 rows). The phone column is required; the rest is optional. You see what each row will do before anything is saved.")}</p>
   ${Kit.button({ href: "/app/leads/import/template.xlsx", label: L(lang, "نزّل النموذج", "Download the template"), icon: "spreadsheet", variant: "quiet", size: "sm", cls: "import-template", attrs: { download: true } })}
-  ${fileDropzone({ name: "file", accept: ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: L(lang, "ملف الليدز", "Leads file"), hint: L(lang, "CSV أو XLSX · لحد 5 ميجا و5,000 صف", "CSV or XLSX · up to 5 MB and 5,000 rows"), lang })}
+  ${fileDropzone({ name: "file", accept: ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: L(lang, "ملف الليدز", "Leads file"), hint: L(lang, "CSV أو XLSX · يتقسم لوحده لو كبير", "CSV or XLSX · auto-splits if large"), lang })}
   ${manager
     ? html`<label class="check"><input type="checkbox" name="round_robin" value="1"> ${L(lang, "وزّع الليدز اللي مالهمش بروكر على الأقل في عدد الليدز المفتوحة، وبالدور لو العدد متساوي", "Assign new clients without a broker to the least-loaded brokers, rotating when loads are equal")}</label>`
     : ""}
@@ -142,6 +143,7 @@ ${section(imp, "colleague", lang, (i) => who(i, lang))}
 ${section(imp, "erased_before", lang, (i) => who(i, lang))}
 ${section(imp, "repeated", lang, (i) => html`${who(i, lang)} · ${L(lang, `زي صف ${i.first}`, `same as row ${i.first}`)}`)}
 ${section(imp, "invalid", lang, (i) => html`${i.name || ""} ${i.reasons.map((r) => LeadImport.errorLabel(r, lang)).join("، ")}`)}
+${counts.invalid ? html`<p>${Kit.button({ href: `/app/leads/import/${imp.id}/failed.xlsx`, label: L(lang, "نزّل الصفوف اللي فيها مشكلة (.xlsx)", "Download problem rows (.xlsx)"), icon: "spreadsheet", variant: "quiet", size: "sm", attrs: { download: true } })}</p>` : ""}
 ${n
   ? html`<form method="post" action="/app/leads/import/${imp.id}/apply" class="ui-card stack">
   <input type="hidden" name="_csrf" value="${req.session.csrf}">
@@ -299,6 +301,30 @@ function register(web, { pool, page, assets = null }) {
     const plan = await LeadImports.planLeads(pool, broker, sheet, { basis: imp.payload.basis, roundRobin: Boolean(imp.payload.roundRobin) });
     await LeadImports.updatePlan(pool, broker, imp.id, { ...plan, grid: { tabs: grid.tabs }, overrides });
     return res.redirect(303, `/app/leads/import/${imp.id}`);
+  });
+
+  web.get("/leads/import/:id/failed.xlsx", async (req, res, next) => {
+    const lang = langOf(req);
+    const imp = await Imports.loadImport(pool, req.session.broker, req.params.id);
+    if (!imp || imp.kind !== "leads") return next();
+    const rows = (imp.payload?.items || [])
+      .filter((i) => i.kind === "invalid")
+      .map((i) => ({
+        row: i.row,
+        name: i.name || "",
+        phone: (i.phones || []).join(", ") || i.raw_phone || "",
+        reason: (i.reasons || []).map((r) => LeadImport.errorLabel(r, lang)).join(" · ")
+      }));
+    if (!rows.length) return res.status(404).type("text/plain").send(L(lang, "مفيش صفوف فيها مشكلة.", "No problem rows."));
+    const { buffer } = await ImportFailed.simpleFailedWorkbook(rows, [
+      { key: "row", ar: "صف", en: "Row", width: 10 },
+      { key: "name", ar: "الاسم", en: "Name", width: 24 },
+      { key: "phone", ar: "الموبايل", en: "Phone", width: 22 },
+      { key: "reason", ar: "السبب", en: "Reason", width: 42 }
+    ], { lang });
+    res.type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.set("Content-Disposition", 'attachment; filename="leads-failed.xlsx"');
+    return res.send(buffer);
   });
 
   web.get("/leads/import/:id", async (req, res, next) => {

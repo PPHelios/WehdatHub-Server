@@ -18,6 +18,7 @@ const Commission = require("../../domain/commission");
 const Plans = require("../../domain/plans");
 const RateLimit = require("../../lib/rateLimit");
 const Sheets = require("../../lib/sheets");
+const ImportFailed = require("../../lib/importFailed");
 const Session = require("../session");
 const { isManager } = require("../../lib/authz");
 const { uploads } = require("../uploads");
@@ -158,8 +159,8 @@ ${s.unmapped?.length ? html`<p class="muted">${L(lang, "أعمدة اتجاهل�
 <form method="post" action="${base}/sheets/${sheet.id}/apply" class="stack">
 ${by("new").length ? html`<section class="ui-card"><h2>${icon("plus", 16)} ${L(lang, "وحدات جديدة", "New units")}</h2><div class="scroll"><table><thead><tr><th>#</th><th>${L(lang, "كود المطور", "Developer code")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "المساحة", "Area")}</th><th>${L(lang, "السعر", "Price")}</th><th>${L(lang, "للمتر", "Per m²")}</th></tr></thead><tbody>${by("new").map((e) => row(e, html`<td data-new-price>${e.price_from ? L(lang, "من ", "from ") : ""}${money(e.price, lang)}</td><td>${money(e.per_m2, lang)}</td>`))}</tbody></table></div></section>` : ""}
 ${by("changed").length ? html`<section class="ui-card"><h2>${icon("edit", 16)} ${L(lang, "اتغيرت", "Changed")}</h2><div class="scroll"><table><thead><tr><th>#</th><th>${L(lang, "كود المطور", "Developer code")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "المساحة", "Area")}</th><th>${L(lang, "السعر", "Price")}</th><th>${L(lang, "الحالة", "Status")}</th></tr></thead><tbody>${by("changed").map((e) => row(e, html`<td data-changed="${e.code}">${money(e.old_price, lang)} → <strong>${money(e.price, lang)}</strong></td><td>${e.sold ? Kit.tag({ tone: "bad", text: L(lang, "مباعة", "Sold") }) : e.old_status === "sold" ? Kit.tag({ tone: "ok", text: L(lang, "رجعت متاحة", "Available again") }) : ""}</td>`))}</tbody></table></div></section>` : ""}
-${by("removed").length ? html`<section class="ui-card"><h2>${L(lang, "مش موجودة في الشيت الجديد", "No longer listed")}</h2><p class="muted">${L(lang, "علّم اللي اتباعت عشان تختفي من البحث. اللي مش متعلم بيفضل زي ما هو.", "Tick the ones that sold so they leave search. Unticked ones stay as they are.")}</p><ul>${by("removed").map((e) => html`<li><label><input type="checkbox" name="sold" value="${e.listing_id}"${live ? "" : " disabled"}> ${e.code}${e.dev_code ? ` · ${e.dev_code}` : ""} · ${typeLabel(e.property_type)} · ${money(e.old_price, lang)}</label></li>`)}</ul></section>` : ""}
-${by("invalid").length || by("repeated").length ? html`<section class="ui-card"><h2>${icon("bell", 16)} ${L(lang, "صفوف مش هتتحفظ", "Rows that will not be saved")}</h2><ul>${by("invalid").map((e) => html`<li data-invalid-row="${e.rowNumber}">${L(lang, "صف", "Row")} ${e.rowNumber}: ${errText(e.error)}</li>`)}${by("repeated").map((e) => html`<li data-repeated-row="${e.rowNumber}">${L(lang, "صف", "Row")} ${e.rowNumber}: ${L(lang, `الكود ${e.dev_code || ""} متكرر في الشيت`, `code ${e.dev_code || ""} appears twice in the sheet`)}</li>`)}</ul></section>` : ""}
+${by("removed").length ? html`<section class="ui-card"><h2>${L(lang, "مش موجودة في الشيت الجديد", "No longer listed")}</h2><p class="muted">${L(lang, "علّم اللي اتباعت عشان تختفي من البحث. اللي مش متعلم بيفضل زي ما هو.", "Tick the ones that sold so they leave search. Unticked ones stay as they are.")}</p><div class="stack">${by("removed").map((e) => html`<label class="check"><input type="checkbox" name="sold" value="${e.listing_id}"${live ? "" : " disabled"}> <span>${e.code}${e.dev_code ? ` · ${e.dev_code}` : ""} · ${typeLabel(e.property_type)} · ${money(e.old_price, lang)}</span></label>`)}</div></section>` : ""}
+${by("invalid").length || by("repeated").length ? html`<section class="ui-card"><h2>${icon("bell", 16)} ${L(lang, "صفوف مش هتتحفظ", "Rows that will not be saved")}</h2><ul>${by("invalid").map((e) => html`<li data-invalid-row="${e.rowNumber}">${L(lang, "صف", "Row")} ${e.rowNumber}: ${errText(e.error)}</li>`)}${by("repeated").map((e) => html`<li data-repeated-row="${e.rowNumber}">${L(lang, "صف", "Row")} ${e.rowNumber}: ${L(lang, `الكود ${e.dev_code || ""} متكرر في الشيت`, `code ${e.dev_code || ""} appears twice in the sheet`)}</li>`)}</ul><p>${Kit.button({ href: `${base}/sheets/${sheet.id}/failed.xlsx`, label: L(lang, "نزّل الصفوف اللي فيها مشكلة (.xlsx)", "Download problem rows (.xlsx)"), icon: "spreadsheet", variant: "quiet", size: "sm", attrs: { download: true } })}</p></section>` : ""}
 ${live ? html`${Kit.button({ label: L(lang, "تطبيق الشيت", "Apply the sheet") })}` : ""}
 </form>
 ${live ? html`<form method="post" action="${base}/sheets/${sheet.id}/discard" data-confirm="${L(lang, `تلغي الشيت ${sheet.file_name || ""}؟ مش هينفع ترجع.`, `Discard the sheet ${sheet.file_name || ""}? This can't be undone.`)}">${Kit.button({ label: L(lang, "إلغاء الشيت", "Discard"), variant: "quiet" })}</form>` : ""}`;
@@ -236,6 +237,50 @@ function register(web, { pool, page }) {
     if (c.error === "not_found") return notFound(req, res);
     if (c.status === "preview") return res.redirect(303, `/app/catalogue/projects/${req.params.id}/sheets/${c.sheet.id}`);
     return res.redirect(303, c.status === "error" ? back(req, `sync_error=${c.error}`) : back(req, `sync=${c.status}`));
+  });
+
+  web.get("/catalogue/projects/:id/sheets/:sid/failed.xlsx", async (req, res) => {
+    const lang = langOf(req);
+    const broker = req.session.broker;
+    if (!isManager(broker)) return forbidden(req, res);
+    const project = await projectOf(req);
+    const sheet = project && (await PriceSheets.getSheet(pool, broker, project.id, req.params.sid));
+    if (!sheet) return notFound(req, res);
+    const errText = (e) => ROW_ERRORS[e]?.[lang === "en" ? 1 : 0] || require("../../lib/errorText").ofOrGeneric(e, lang);
+    const rows = [];
+    for (const e of sheet.entries || []) {
+      if (e.action === "invalid") {
+        rows.push({
+          row: e.rowNumber ?? "",
+          dev_code: e.raw?.dev_code || "",
+          type: e.raw?.property_type || "",
+          area: e.raw?.area || "",
+          price: e.raw?.price || e.raw?.price_from || "",
+          reason: errText(e.error)
+        });
+      } else if (e.action === "repeated") {
+        rows.push({
+          row: e.rowNumber ?? "",
+          dev_code: e.dev_code || "",
+          type: e.property_type || "",
+          area: e.area || "",
+          price: e.price || "",
+          reason: L(lang, `الكود ${e.dev_code || ""} متكرر في الشيت`, `code ${e.dev_code || ""} appears twice in the sheet`)
+        });
+      }
+    }
+    if (!rows.length) return res.status(404).type("text/plain").send(L(lang, "مفيش صفوف فيها مشكلة.", "No problem rows."));
+    const { buffer } = await ImportFailed.simpleFailedWorkbook(rows, [
+      { key: "row", ar: "صف", en: "Row", width: 10 },
+      { key: "dev_code", ar: "كود المطور", en: "Developer code", width: 18 },
+      { key: "type", ar: "النوع", en: "Type", width: 18 },
+      { key: "area", ar: "المساحة", en: "Area", width: 14 },
+      { key: "price", ar: "السعر", en: "Price", width: 18 },
+      { key: "reason", ar: "السبب", en: "Reason", width: 42 }
+    ], { lang });
+    res.type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.set("Content-Disposition", 'attachment; filename="price-sheet-failed.xlsx"');
+    return res.send(buffer);
   });
 
   web.get("/catalogue/projects/:id/sheets/:sid", async (req, res) => {

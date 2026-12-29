@@ -196,4 +196,21 @@ describe("the pages", () => {
     expect(up.sheet.summary).toMatchObject({ new: 2, invalid: 0, repeated: 0 });
     expect(up.sheet.entries.map((e) => e.dev_code).sort()).toEqual(["A-101", "B-202"]);
   });
+
+  test("GET /catalogue/projects/:id/sheets/:sid/failed.xlsx downloads invalid and repeated rows", async () => {
+    const { project } = await seed();
+    const { agent, csrf } = await signIn(h, "admin");
+    const up = await agent.post(`/app/catalogue/projects/${project.id}/sheets`).field("_csrf", csrf).attach("sheet", csv(SHEET_1), { filename: "badya.csv", contentType: "text/csv" });
+    const previewUrl = up.headers.location;
+    const preview = await agent.get(previewUrl);
+    expect(preview.text).toContain(`${previewUrl}/failed.xlsx`);
+    const dl = await agent.get(`${previewUrl}/failed.xlsx`).buffer(true).parse((r, cb) => {
+      const chunks = [];
+      r.on("data", (c) => chunks.push(c));
+      r.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(dl.status).toBe(200);
+    expect(dl.headers["content-type"]).toContain("spreadsheetml.sheet");
+    expect(dl.body.slice(0, 2).toString()).toBe("PK");
+  });
 });

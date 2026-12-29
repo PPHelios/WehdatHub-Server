@@ -423,3 +423,26 @@ test("results page shows totals with drill-down for managers, Home shows campaig
   expect(home.text).toContain(`data-today-campaign="${run.id}"`);
   expect((await brk.agent.get("/app/")).text).toContain("data-today-cold-due");
 });
+
+test("GET /app/cold-calls/import/:id/failed.xlsx downloads problem rows as Excel", async () => {
+  const mgr = await signIn(h, "manager");
+  const res = await mgr.agent
+    .post("/app/cold-calls/import/grid")
+    .set("X-CSRF-Token", mgr.csrf)
+    .send({
+      title: "Bad Sheet",
+      filename: "bad.xlsx",
+      tabs: [{ name: "T1", rows: [{ n: 1, v: ["Name", "Phone"] }, { n: 2, v: ["Good", "01011112222"] }, { n: 3, v: ["Bad", "123"] }] }]
+    });
+  const { url } = JSON.parse(res.text);
+  const preview = await mgr.agent.get(url);
+  expect(preview.text).toContain(`${url}/failed.xlsx`);
+  const dl = await mgr.agent.get(`${url}/failed.xlsx`).buffer(true).parse((r, cb) => {
+    const chunks = [];
+    r.on("data", (c) => chunks.push(c));
+    r.on("end", () => cb(null, Buffer.concat(chunks)));
+  });
+  expect(dl.status).toBe(200);
+  expect(dl.headers["content-type"]).toContain("spreadsheetml.sheet");
+  expect(dl.body.slice(0, 2).toString()).toBe("PK");
+});
