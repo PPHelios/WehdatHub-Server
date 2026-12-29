@@ -296,7 +296,8 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   // Which unit a problem row is: type · compound · price · area, from the row's own cells.
   const unitLine = (i) => {
     const c = cellsOf.get(i.row) || {};
-    const line = [c.property_type, c.compound, c.price_value, c.area_value ? `${c.area_value} ${L(lang, "م²", "m²")}` : ""].filter((x) => x !== undefined && x !== null && String(x).trim() !== "").join(" · ");
+    const areaStr = c.area_value ? (/(م²|متر|م\b|m²|m2|sqm|m\b)/i.test(String(c.area_value)) ? String(c.area_value) : `${c.area_value} ${L(lang, "م²", "m²")}`) : "";
+    const line = [c.property_type, c.compound, c.price_value, areaStr].filter((x) => x !== undefined && x !== null && String(x).trim() !== "").join(" · ");
     return line ? html`<div class="muted" data-row-line="${i.row}">${line}</div>` : "";
   };
   const field = (i, k) => {
@@ -308,8 +309,8 @@ function excelPlanPage(imp, lang, query = {}, extra = {}) {
   };
   const editor = (i) => {
     if (!canEdit || doneRows.has(i.row)) return "";
-    // A row with a problem gets a plain (not grey) button that says Fix: it is the one thing to press.
-    const open = i.kind === "invalid" ? html`${Kit.button({ label: L(lang, "صلّح الصف ده", "Fix this row"), type: "button", size: "sm", icon: "edit", data: { "edit-open": i.row, fix: true } })}` : html`${Kit.button({ label: L(lang, "تعديل", "Edit"), type: "button", variant: "quiet", icon: "edit", data: { "edit-open": i.row } })}`;
+    // A sample row gets no Fix button; a real problem row gets a plain Fix button.
+    const open = i.sample ? "" : i.kind === "invalid" ? html`${Kit.button({ label: L(lang, "صلّح الصف ده", "Fix this row"), type: "button", size: "sm", icon: "edit", data: { "edit-open": i.row, fix: true } })}` : html`${Kit.button({ label: L(lang, "تعديل", "Edit"), type: "button", variant: "quiet", icon: "edit", data: { "edit-open": i.row } })}`;
     if (structured) return open;
     const fields = [...new Set([...(i.needs || []), ...columns])];
     // What the row is missing comes first and the form opens on it; the other columns follow.
@@ -564,6 +565,9 @@ ${query.batch_error === "conflict" || query.edit_conflict ? Kit.notice({ tone: "
 ${query.mapping === "empty" ? Kit.notice({ tone: "bad", data: { "mapping-error": true }, text: L(lang, "بالاختيار ده السعر أو المساحة بقوا فاضيين في كل الصفوف. رجّعنا القراءة زي ما كانت.", "With that choice price or area would be empty on every row. We kept the earlier reading.") }) : ""}
 ${query.mapping === "confirm" ? Kit.notice({ tone: "bad", data: { "mapping-confirm-error": true }, text: L(lang, "راجع وأكد قراءة الأعمدة الحساسة الأول قبل ما تحفظ.", "Review and confirm the inferred sensitive columns before saving.") }) : ""}
 ${query.batch ? Kit.notice({ tone: Number(query.batch) ? "ok" : "bad", data: { "batch-done": true }, attrs: { id: "batch-done", tabindex: "-1" }, text: L(lang, `اتغير ${Number(query.batch) || 0} صف.`, `${Number(query.batch) || 0} rows changed.`) }) : ""}
+${!applied && !chat && unconfirmedSensitiveCols(imp.payload).length ? html`<p class="ui-notice bad" role="alert" data-needs-mapping-confirm>${Array.isArray(imp.payload.grid?.tabs)
+    ? L(lang, "في أعمدة حساسة (سعر / كود / مالك / عملة) اتعرفت بالتخمين. راجعها ودوس «اقرا التاب بالاختيارات دي» عشان تأكدها قبل الحفظ.", "Some sensitive columns (price / code / owner / currency) were inferred from cell values. Review and confirm them before saving.")
+    : L(lang, "في أعمدة حساسة (سعر / كود / مالك / عملة) اتعرفت بالتخمين. راجعها تحت ودوس «الأعمدة صح» قبل الحفظ.", "Some sensitive columns (price / code / owner / currency) were inferred from cell values. Check them below and press “Columns are right” before saving.")}</p>` : ""}
 ${tools}
 ${kindNav}${tabsNav}
 ${savedBar}${discardedBar}
@@ -594,10 +598,7 @@ ${!extra.dataEntry && (counts.invalid || 0) + (counts.forbidden || 0) ? html`<p 
   ${!applied && !chat && ((ready && (paged || tab)) || (!ready && counts.review)) ? html`<p class="muted" data-save-hint>${ready
     ? L(lang, "حفظ كل الجاهز بيشمل كل الصفحات. لو عايز تحفظ اختياراتك بس، استخدم زر حفظ الصفوف اللي علّمتها.", "Save all ready includes rows on other pages and tabs. To save only your selection, use Save the ticked rows.")
     : L(lang, "راجع الوحدات المتشابهة واختار الصفوف اللي عايز تحفظها.", "Review matching units and select the rows you want to save.")}</p>` : ""}
-  ${!applied && !chat && unconfirmedSensitiveCols(imp.payload).length ? html`<p class="ui-notice bad" role="alert" data-needs-mapping-confirm>${Array.isArray(imp.payload.grid?.tabs)
-    ? L(lang, "في أعمدة حساسة (سعر / كود / مالك / عملة) اتعرفت بالتخمين. راجعها ودوس «اقرا التاب بالاختيارات دي» عشان تأكدها قبل الحفظ.", "Some sensitive columns (price / code / owner / currency) were inferred from cell values. Review and confirm them before saving.")
-    : L(lang, "في أعمدة حساسة (سعر / كود / مالك / عملة) اتعرفت بالتخمين. راجعها تحت ودوس «الأعمدة صح» قبل الحفظ.", "Some sensitive columns (price / code / owner / currency) were inferred from cell values. Check them below and press “Columns are right” before saving.")}</p>` : ""}
-  ${applied ? "" : html`<div class="row" data-save-actions>${!chat && ready ? html`${Kit.button({ label: L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`), name: "all", value: "1", confirm: confirmText, disabled: !!unconfirmedSensitiveCols(imp.payload).length, icon: "check", data: { "apply-all": true } })}` : ""}${Kit.button({ label: html`${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}`, icon: !chat && ready ? "" : "check", variant: !chat && ready ? "quiet" : "main", confirm: !chat ? L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.") : "", disabled: (chat && !(readyNew + readyChanged)) || (!chat && !!unconfirmedSensitiveCols(imp.payload).length), data: { "save-button": true } })}</div>`}
+  ${applied ? "" : html`<div class="row" data-save-actions>${!chat && ready ? html`${Kit.button({ label: L(lang, `احفظ كل الجاهز (${ready})`, `Save all ready (${ready})`), name: "all", value: "1", confirm: confirmText, disabled: !!unconfirmedSensitiveCols(imp.payload).length, icon: "check", data: { "apply-all": true } })}` : ""}${Kit.button({ label: html`${L(lang, paged ? "احفظ الصفوف اللي علّمتها في الصفحة دي" : "احفظ الصفوف اللي علّمتها", paged ? "Save the ticked rows on this page" : "Save the ticked rows")}${chat ? html` (<span data-save-count>${readyNew + readyChanged}</span>)` : ""}`, icon: !chat && ready ? "" : "check", variant: !chat && ready ? "quiet" : "main", confirm: !chat ? L(lang, "نحفظ الصفوف اللي علّمتها؟ تقدر تتراجع بعد كده.", "Save the ticked rows? You can undo it.") : "", disabled: (chat && !(readyNew + readyChanged)) || (!chat && (!(ready + (counts.review || 0)) || !!unconfirmedSensitiveCols(imp.payload).length)), data: { "save-button": true } })}</div>`}
 </form>
 ${editForms}${chatDialogs}</div>`;
 }

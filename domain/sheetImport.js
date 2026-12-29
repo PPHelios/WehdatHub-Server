@@ -33,10 +33,10 @@ const COLUMNS = [
   ["listing_type", /^(purpose|sale rent|rent sale|sale or rent|rent or sale|بيع او ايجار|بيع ايجار|الغرض)$/],
   ["remaining_amount", /(remaining|المتبقي)/],
   ["down_payment_value", /(upfront cash|cash paid|paid|down payment|المدفوع|المقدم|مقدم)/],
-  // Years before the amount: "Installment years" / "سنوات القسط" are the length, not the installment.
+  // Years and frequency before the amount: "Installment years" / "نظام القسط" contain "القسط" too.
   ["installment_years", /(tenure|years|سنوات|سنين)/],
-  ["installment_value", /(quarterly check|installment amount|installment|قيمه القسط|القسط)/],
   ["payment_frequency", /(frequency|دوريه القسط|نظام القسط)/],
+  ["installment_value", /(quarterly check|installment amount|installment|قيمه القسط|القسط)/],
   ["price_value", /^(price|total price|asking price|selling price|sale price|rent|monthly rent|rent price|rental price|السعر|سعر|اجمالي السعر|السعر الاجمالي|سعر البيع|سعر الايجار|الايجار|ايجار|الايجار الشهري)( egp)?$/],
   // Anchored: "Area name" is a place (the district line below), not the size.
   ["area_value", /^(area|bua|built up area|built up|size|المساحه|مساحه|م2)( (sqm|sq m|m2|m|م2|م|متر|بالمتر|متر مربع|مربع))*$/],
@@ -54,7 +54,7 @@ const COLUMNS = [
 ];
 
 // A header with a typo ("descibation", "deatils") is still the column it was meant to be.
-const FUZZY = [["description", "description"], ["details", "details_text"], ["bedrooms", "bedrooms"], ["bathrooms", "bathrooms"], ["location", "address"], ["compound", "compound"], ["price", "price_value"], ["phone", "owner_phone"], ["feedback", "notes"],
+const FUZZY = [["description", "description"], ["details", "details_text"], ["bedrooms", "bedrooms"], ["bathrooms", "bathrooms"], ["location", "address"], ["compound", "compound"], ["price", "price_value"], ["phone", "owner_phone"], ["phone number", "owner_phone"], ["feedback", "notes"],
   // Arabic words (a header is already folded by normalizeSearch).
   ["الكمبوند", "compound"], ["المساحه", "area_value"], ["التليفون", "owner_phone"], ["الموبايل", "owner_phone"], ["ملاحظات", "notes"], ["التشطيب", "finishing"], ["الحمامات", "bathrooms"], ["التسليم", "delivery"]];
 function editDistance(a, b) {
@@ -64,8 +64,8 @@ function editDistance(a, b) {
   return d[a.length][b.length];
 }
 function fuzzyColumn(h) {
-  if (!/^([a-z]{5,14}|[ء-ي]{5,14})$/.test(h)) return null;
-  for (const [word, key] of FUZZY) if (Math.abs(word.length - h.length) <= 2 && editDistance(word, h) <= (word.length >= 10 ? 3 : word.length >= 7 ? 2 : 1)) return key;
+  if (!/^([a-z ]{5,18}|[ء-ي]{5,14})$/.test(h)) return null;
+  for (const [word, key] of FUZZY) if (word.includes(" ") === h.includes(" ") && Math.abs(word.length - h.length) <= 2 && editDistance(word, h) <= (word.length >= 10 ? 3 : word.length >= 7 ? 2 : 1)) return key;
   return null;
 }
 
@@ -147,10 +147,10 @@ const TYPE_LOOKUP = new Map(
   Object.entries({ ...TYPE_TERMS, villa: [...TYPE_TERMS.villa, "standalone villa"] }).flatMap(([key, words]) => words.map((w) => [normalizeSearch(w), key]))
 );
 const TYPE_WORDS = [["apartment", "apartment"], ["penthouse", "penthouse"], ["townhouse", "townhouse"], ["twinhouse", "twin_villa"], ["standalone", "villa"], ["duplex", "duplex"], ["studio", "studio"], ["chalet", "chalet"], ["triplex", "triplex"], ["basement", "basement"], ["mazonette", "maisonette"], ["mizonette", "maisonette"], ["maisonette", "maisonette"], ["skyloft", "sky_loft"]];
-/** Garden anywhere in the type cell ("apartment with garden", "ground with garden"): the unit gets the private-garden feature. */
-const gardenIn = (v) => /garden/.test(normalizeSearch(v));
-/** Words after a type that say where the unit is or what it has ("apartment 4th floor", "town house corner", "studio with roof"). */
-const TYPE_NOISE = /\b(ground|floor|corner|middle|roof|with|without|garden|first|use|type|single|and|for|both|[a-e]|\d+\w{0,2})\b/g;
+/** Garden anywhere in the type cell ("apartment with garden", "شقة بحديقة"): the unit gets the private-garden feature. */
+const gardenIn = (v) => /(garden|حديق|جنين)/.test(normalizeSearch(v));
+/** Words after a type that say where the unit is or what it has ("apartment 4th floor", "town house corner", "شقة بحديقة"). */
+const TYPE_NOISE = /(\b(ground|floor|corner|middle|roof|with|without|garden|first|use|type|single|and|for|both|[a-e]|\d+\w{0,2})\b|بحديقه|بجنينه|مع حديقه|مع جنينه|بروف|مع روف)/g;
 /** The type a normalized text names: an exact term, else a term it contains. */
 function typeIn(t) {
   if (TYPE_LOOKUP.has(t)) return TYPE_LOOKUP.get(t);
