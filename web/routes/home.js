@@ -57,8 +57,11 @@ function register(web, { pool, page }) {
   });
   // A step that opening its page completes: ticked, then opened.
   web.get("/onboarding/step/:id", async (req, res, next) => {
+    const step = Checklist.STEPS[req.params.id];
+    if (!step) return next();
+    if (req.session.broker.sample_of) return res.redirect(303, Checklist.HREFS[step.target]);
     if (!(await Onboarding.markSeen(pool, req.session.broker, req.params.id, new Date(), { channel: "web" }))) return next();
-    return res.redirect(303, Checklist.HREFS[Checklist.STEPS[req.params.id].target]);
+    return res.redirect(303, Checklist.HREFS[step.target]);
   });
   // The first steps' Telegram step: the broker links their own account.
   web.get("/onboarding/telegram", async (req, res) => {
@@ -241,7 +244,7 @@ function todayPage({ broker, agency, actions, steps, tips = null, tipIdx = null,
   const back = homeAddress(scope, { window, agenda, tasks: taskPage });
   const filters = [["all", en ? "Start here" : "ابدأ من هنا"], ["calls", en ? "Calls" : "مكالمات"], ["viewings", en ? "Viewings" : "معاينات"]];
   const taskIcons = { viewing: "calendar", call: "phone", late: "bell", hot: "star", matches: "units" };
-  const greet = en ? `Hello ${broker.name}` : `أهلاً ${broker.name}`;
+  const greet = html`${en ? "Hello " : "أهلاً "}<bdi>${broker.name}</bdi>`;
   // Team and Company have no agenda: only the viewer's own showing within the hour, labelled Me. "Me" keeps the agenda
   // (the same rule as the app's home).
   const ownerView = scope !== "me";
@@ -255,7 +258,7 @@ function todayPage({ broker, agency, actions, steps, tips = null, tipIdx = null,
   const stepsFirst = Boolean(steps?.reopened || (!shown.length && !start?.items?.length));
   return html`<section class="today-head home-header">
   <div class="row between"><div class="grow">${Kit.pageHeading({ title: greet })}
-  <span class="today-meta">${fmtDay(now, en)} · ${agency.name}</span>
+  <span class="today-meta">${fmtDay(now, en)} · <bdi>${agency.name}</bdi></span>
   </div>${Kit.button({ href: "/app/leads/new", icon: "plus", label: en ? "Add lead" : "ضيف ليد" })}</div>
   ${searchBar({ lang: en ? "en" : "ar", label: en ? "Search" : "بحث", placeholder: en ? "Search: 3-bed flat in New Cairo under 5M" : "دوّر: شقة 3 غرف في التجمع تحت 5 مليون" })}
   <div class="ui-row home-search-links">${Kit.button({ href: "/app/search", variant: "quiet", size: "sm", icon: "search", label: en ? "Search with filters" : "بحث بالفلاتر" })}${require("../../lib/authz").isDataEntry(broker) ? "" : Kit.button({ href: "/app/ask", variant: "quiet", size: "sm", icon: "chat", label: en ? "Ask the assistant" : "اسأل المساعد" })}</div>

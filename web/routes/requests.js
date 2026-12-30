@@ -53,7 +53,7 @@ ${out.items.length
   ? html`<ul class="request-list">${out.items.map(
       (it) => html`<li class="ui-card request-card" data-request="${it.id}">
   <p class="request-title"><strong>${summary(it)}</strong>${it.alerts ? html`<span class="request-alert" title="${L(lang, "هيوصلك تنبيه لما تنزل وحدة مناسبة", "You'll get an alert when a unit fits")}" aria-label="${L(lang, "التنبيهات شغالة", "Alerts on")}">${icon("bell", 15)}</span>` : ""}</p>
-  ${it.lead ? html`<a class="ui-chip request-lead" href="/app/leads/${it.lead.ref}" data-lead-link><bdi dir="ltr">${it.lead.ref}</bdi> · ${Card.displayName({ name: it.lead.name, phone_e164: it.lead.phone_e164 }, lang)}</a>` : html`<span class="ui-muted">${L(lang, "من غير ليد", "No client linked")}</span>`}
+  ${it.lead ? html`<a class="ui-chip request-lead" href="/app/leads/${it.lead.ref}" data-lead-link><bdi dir="ltr">${it.lead.ref}</bdi> · <bdi>${Card.displayName({ name: it.lead.name, phone_e164: it.lead.phone_e164 }, lang)}</bdi></a>` : html`<span class="ui-muted">${L(lang, "من غير ليد", "No client linked")}</span>`}
   <p class="ui-muted request-meta">${broker.id && it.broker_name && req.query.all !== "0" ? html`<bdi>${it.broker_name}</bdi> · ` : ""}${day(it.fulfilled_at || it.created_at)}</p>
   <div class="ui-row request-actions">
     ${tab === "pending" ? Kit.button({ href: `/app/search?f=${it.token}`, variant: "quiet", size: "sm", icon: "home", label: `${it.matches} ${L(lang, "وحدة مناسبة", "fit now")}` }) : Kit.button({ href: `/app/search?f=${it.token}`, variant: "quiet", size: "sm", icon: "search", label: L(lang, "ابحث تاني", "Search again") })}

@@ -139,9 +139,10 @@ function register(web, { pool, page, assets }) {
   // The one /app page with ad tracking: visits and store-button clicks (web/static/landing/tags.js).
   web.get("/signup", publicSecurityHeaders, async (req, res) => {
     const lang = req.lang;
-    const show = (body) => page(req, res, { title: title(lang), langSwitch: true, head: html`<script defer src="${assets.url("landing/tags.js")}"></script>`, body });
     const { enabled, tiers } = await Signup.trialSettings(pool);
-    if (!enabled || !Object.values(tiers).some((tier) => tier.enabled)) return show(closedPage(lang));
+    const closed = !enabled || !Object.values(tiers).some((tier) => tier.enabled);
+    const show = (body, pageTitle = title(lang)) => page(req, res, { title: pageTitle, langSwitch: true, head: html`<script defer src="${assets.url("landing/tags.js")}"></script>`, body });
+    if (closed) return show(closedPage(lang), L(lang, "التسجيل مقفول دلوقتي", "Sign-up is closed"));
     const cfg = getConfig();
     const ch = await require("../../services/signinChannels").channels(pool);
     if (!ch.any) return show(pausedPage(lang));

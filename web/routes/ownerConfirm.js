@@ -55,7 +55,7 @@ ${total > rows.length ? html`<p class="muted">${L(lang, `أول ${rows.length} �
       body: html`${Kit.pageHeading({ title: L(lang, "بيانات ناقصة", "Missing details"), back: { href: "/app/units", label: L(lang, "الوحدات", "Units") } })}
 ${seg(L(lang, "اللي محتاج يتظبط", "What to fix"), Object.keys(TABS).map((k) => [listUrl(k, brokerId), `${L(lang, ...TABS[k])} (${counts[k]})`]), listUrl(tab, brokerId))}
 ${people.length ? html`<p class="row wrap" data-fix-brokers>${Kit.chip({ text: L(lang, "الكل", "All"), href: listUrl(tab), current: !brokerId, cls: brokerId ? "" : "on" })}${people.map((b) => Kit.chip({ text: b.name, count: b[tab], href: listUrl(tab, b.id), current: b.id === brokerId, cls: b.id === brokerId ? "on" : "" }))}</p>` : ""}
-${counts[tab] ? (tab === "confirm" ? confirmTab() : fixTab(fixes[tab])) : Kit.emptyState({ title: L(lang, ...NONE[tab]) })}`
+${counts[tab] ? (tab === "confirm" ? confirmTab() : fixTab(fixes[tab])) : Kit.emptyState({ lang, retry: false, title: L(lang, ...NONE[tab]) })}`
     });
   });
 

@@ -395,7 +395,7 @@ function doNotContactPage({ numbers, more, q, offset, lang, csrf }) {
   return html`${Kit.pageHeading({ title: L(lang, "ممنوع الاتصال", "Do not contact"), glyph: "stop", back: { href: "/app/cold-calls", label: L(lang, "قوائم المكالمات", "Cold calls") } })}
 <form method="get" class="row"><input name="q" value="${q}" inputmode="tel" dir="ltr" placeholder="${L(lang, "دور برقم", "Search a number")}" aria-label="${L(lang, "دور برقم", "Search a number")}">${Kit.button({ label: L(lang, "دور", "Search"), variant: "quiet", size: "sm" })}</form>
 ${numbers.length ? html`<ul class="stack">${numbers.map((n) => html`<li class="ui-card row between" data-cc-dnc>
-  <span>${phoneLtr(Phone.displayPhone(n.phone_e164))} <span class="muted ui-small">· ${n.created_by_name || "—"} · ${when(n.created_at)}</span></span>
+  <span>${phoneLtr(Phone.displayPhone(n.phone_e164))} <span class="muted ui-small">· <bdi>${n.created_by_name || "—"}</bdi> · <bdi>${when(n.created_at)}</bdi></span></span>
   <form method="post" action="/app/cold-calls/do-not-contact/remove"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="phone" value="${n.phone_e164}">
     ${Kit.button({ label: L(lang, "شيل المنع", "Lift block"), confirm: L(lang, "الرقم ده هيرجع للاتصال في كل الشيتات. متأكد؟", "This number goes back to calling on every sheet. Are you sure?"), variant: "quiet", size: "sm" })}</form>
 </li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش أرقام ممنوعة. أي رقم تعلّمه «ممنوع الاتصال» وإنت بتكلّم، أو حد يطلب ما نتصلش بيه، بيتضاف هنا وبيتخطّاه الاستيراد بعد كده.", "No blocked numbers. A number you mark \"do not contact\" during calls, or that asks not to be called, is added here and later imports skip it.")}</p>`}

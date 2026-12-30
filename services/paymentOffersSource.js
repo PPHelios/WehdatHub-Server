@@ -97,7 +97,11 @@ function resaleOf(l) {
     remaining,
     installment: installment || null,
     frequency: PaymentMath.STEP_MONTHS[l.payment_frequency] ? l.payment_frequency : null,
-    end: l.installments_end ? new Date(l.installments_end).toISOString().slice(0, 10) : null,
+    end: l.installments_end
+      ? (l.installments_end instanceof Date
+        ? `${l.installments_end.getFullYear()}-${String(l.installments_end.getMonth() + 1).padStart(2, "0")}-${String(l.installments_end.getDate()).padStart(2, "0")}`
+        : String(l.installments_end).slice(0, 10))
+      : null,
     paid: paid || null,
     maintenance: d.maintenance_paid === true ? 0 : amount(d.maintenance_fee) || null
   };

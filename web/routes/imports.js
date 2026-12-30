@@ -885,6 +885,9 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
     const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
     if (!gate.allowed) return importPage(req, res, importHub(req, { tab: 0, notice: Kit.notice({ tone: "bad", text: html`${L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.")}` }) }), 429);
     const file = (req.files?.sheet || [])[0];
+    if (!file?.buffer?.length) {
+      return importPage(req, res, importHub(req, { tab: 0, notice: Kit.notice({ tone: "bad", data: { "import-error": "missing" }, text: L(lang, "اختار ملف إكسيل أو CSV الأول.", "Choose an Excel or CSV file first.") }) }), 422);
+    }
     let sheet;
     if (file?.buffer && file.buffer.length > BIG_SERVER_SHEET) {
       return importPage(req, res, importHub(req, { tab: 0, notice: Kit.notice({ tone: "bad", data: { "import-error": "big" }, text: L(lang, "الملف كبير. افتحه من متصفح حديث (كروم أو سفاري) عشان يتقري في المتصفح بدل السيرفر.", "The file is large. Open this page in a current browser (Chrome or Safari) so the file is read in the browser, not on the server.") }) }), 422);

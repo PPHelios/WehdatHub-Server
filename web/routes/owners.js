@@ -108,7 +108,7 @@ function register(web, { pool, page }) {
       nav: "units",
       body: html`<div class="owners-workspace">
 <header class="workspace-list-header row between">
-  ${Kit.pageHeading({ title: L(lang, "المُلّاك", "Owners") })}
+  ${Kit.pageHeading({ title: L(lang, "المُلّاك", "Owners"), back: { href: "/app/", label: L(lang, "الرئيسية", "Home") } })}
   ${pendingCount ? Kit.button({ href: "/app/owners/requests", label: html`${L(lang, "طلبات الأسماء", "Name requests")} (${pendingCount})`, variant: "quiet", size: "sm" }) : ""}
 </header>
 <div class="owner-toolbar">
@@ -162,7 +162,7 @@ ${n > 0 || list.more ? html`<div class="row">${n > 0 ? html`${Kit.button({ href:
     return page(req, res, {
       title: L(lang, "طلبات تعديل الأسماء", "Name requests"),
       nav: "units",
-      body: html`${Kit.pageHeading({ title: L(lang, "طلبات تعديل الأسماء", "Name requests") })}
+      body: html`${Kit.pageHeading({ title: L(lang, "طلبات تعديل الأسماء", "Name requests"), back: { href: "/app/owners", label: L(lang, "المُلّاك", "Owners") } })}
 ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => html`<li class="ui-card" data-request="${r.id}"><b>${r.code}</b> · ${r.old_value || "—"} ${L(lang, "←", "→")} <b>${r.new_value}</b> <span class="muted ui-small">${r.requested_by_name || ""} · ${stamp(r.created_at, lang)}</span>
 <form method="post" action="/app/owners/requests/${r.id}" class="row"><input type="hidden" name="_csrf" value="${req.session.csrf}">${Kit.button({ type: "submit", name: "decision", value: "approve", label: L(lang, "موافقة", "Approve") })}${Kit.button({ type: "submit", variant: "quiet", name: "decision", value: "reject", label: L(lang, "رفض", "Reject") })}</form></li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش طلبات.", "No requests.")}</p>`}`
     });
@@ -199,7 +199,7 @@ ${rows.length ? html`<ul class="stack" data-owner-requests>${rows.map((r) => htm
   ${req.query.requested ? Kit.notice({ tone: "ok", text: L(lang, "طلب التعديل اتبعت للموافقة", "Change sent for approval") }) : ""}
   <div class="owner-profile-grid">
     <header class="ui-card owner-summary">
-      <div class="owner-identity"><div>${Kit.pageHeading({ title: phoneOrText(owner.name) || L(lang, "بدون اسم", "No name") })}${owner.code ? html`<small><bdi dir="ltr">${owner.code}</bdi></small>` : ""}</div>${owner.is_private ? Kit.tag({ text: "VIP", icon: "star", tone: "info" }) : ""}</div>
+      <div class="owner-identity"><div>${Kit.pageHeading({ title: phoneOrText(owner.name) || L(lang, "بدون اسم", "No name"), back: { href: "/app/owners", label: L(lang, "المُلّاك", "Owners") } })}${owner.code ? html`<small><bdi dir="ltr">${owner.code}</bdi></small>` : ""}</div>${owner.is_private ? Kit.tag({ text: "VIP", icon: "star", tone: "info" }) : ""}</div>
       ${owner.phones?.length ? html`<div class="contact-chips">${owner.phones.map((p) => Kit.button({ href: Phone.telUrl(`+${p}`), variant: "quiet", icon: "phone", cls: "phone", label: phoneLtr(Phone.displayPhone(`+${p}`)), attrs: { dir: "ltr" } }))}</div>` : ""}
       ${owner.flag ? Kit.notice({ tone: "warn", text: owner.flag }) : ""}
       ${owner.notes ? html`<p class="owner-notes">${owner.notes}</p>` : ""}
