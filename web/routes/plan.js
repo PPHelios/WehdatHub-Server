@@ -119,6 +119,7 @@ function paymentCard(p, payTo, lang) {
     ${Kit.button({ type: "submit", label: L(lang, "حوّلت المبلغ", "I've transferred") })}
   </form>
   <form method="post" action="/app/plan/payments/${p.id}/cancel" data-confirm="${L(lang, "تلغي طلب الدفع ده؟", "Cancel this payment request?")}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", label: L(lang, "إلغاء الطلب", "Cancel request") })}</form>`}
+  <p class="ui-small muted">${L(lang, "بإتمام الدفع فأنت توافق على", "By paying you agree to our")} <a href="/terms?lang=${lang}">${L(lang, "شروط الخدمة (بما فيها سياسة الاسترداد والإلغاء)", "Terms of Service (including Refund & Cancellation Policy)")}</a>.</p>
 </section>`;
 }
 
@@ -133,6 +134,7 @@ function payMethodsCard(payTo, lang) {
   </ol>
   ${payTo.instapay ? html`<p class="row" data-copy-scope><span>InstaPay:</span> <strong data-copy-src dir="ltr">${payTo.instapay}</strong> ${Kit.button({ label: L(lang, "نسخ", "Copy"), icon: "clipboard", variant: "quiet", size: "sm", attrs: { "data-copy": "self" } })}</p>` : ""}
   ${payTo.bank ? html`<p>${L(lang, "تحويل بنكي", "Bank transfer")}: <span dir="auto">${payTo.bank}</span></p>` : ""}
+  <p class="ui-small muted">${L(lang, "بإتمام الدفع فأنت توافق على", "By paying you agree to our")} <a href="/terms?lang=${lang}">${L(lang, "شروط الخدمة (بما فيها سياسة الاسترداد والإلغاء)", "Terms of Service (including Refund & Cancellation Policy)")}</a>.</p>
 </section>`;
 }
 

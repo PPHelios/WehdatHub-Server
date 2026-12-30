@@ -42,14 +42,32 @@ describe("legal pages", () => {
     expect(s.en.join(" ")).toMatch(/Settings → App settings → "Delete account"/);
   });
 
-  test("Terms 6 covers auto-renewal, 24h cancellation, store refunds, and deletion; Privacy 6 has no RevenueCat name", () => {
+  test("Terms 6 covers billing, Paymob KYC refund policy, auto-renewal, 24h cancellation, store refunds, and deletion; Privacy 6 has no RevenueCat name", () => {
     const t6 = TERMS.sections[5];
-    expect(t6.ar.length).toBe(2);
-    expect(t6.en.length).toBe(2);
-    expect(t6.en.join(" ")).toMatch(/renew automatically.*24 hours/i);
-    expect(t6.en.join(" ")).toMatch(/does not automatically cancel/i);
-    expect(t6.ar.join(" ")).toMatch(/٢٤ ساعة/);
-    expect(t6.ar.join(" ")).toMatch(/لا يُلغي تلقائيًا/);
+    expect(t6.ar.length).toBe(6);
+    expect(t6.en.length).toBe(6);
+    const en = t6.en.join(" ");
+    const ar = t6.ar.join(" ");
+    expect(en).toMatch(/final and non-refundable once activated/i);
+    expect(en).toMatch(/captured and settled more than once/i);
+    expect(en).toMatch(/temporary bank holds/i);
+    expect(en).toMatch(/original payment method/i);
+    expect(en).toMatch(/Cash refunds are not permitted/i);
+    expect(en).toMatch(/7 business days/i);
+    expect(en).toMatch(/7–14 business days/i);
+    expect(en).toMatch(/InstaPay or bank transfer/i);
+    expect(en).toMatch(/renew automatically.*24 hours/i);
+    expect(en).toMatch(/does not automatically cancel/i);
+    expect(en).toMatch(/@/);
+    expect(ar).toMatch(/نهائية وغير قابلة للاسترداد/);
+    expect(ar).toMatch(/الحجز المؤقت لمعاملة فاشلة/);
+    expect(ar).toMatch(/نفس وسيلة الدفع الأصلية/);
+    expect(ar).toMatch(/لا يُسمح بالاسترداد النقدي/);
+    expect(ar).toMatch(/٧ أيام عمل/);
+    expect(ar).toMatch(/٧ إلى ١٤ يوم عمل/);
+    expect(ar).toMatch(/إنستاباي/);
+    expect(ar).toMatch(/٢٤ ساعة/);
+    expect(ar).toMatch(/لا يُلغي تلقائيًا/);
     const p6 = PRIVACY.sections[5];
     expect(p6.ar.length).toBe(p6.en.length);
     for (const lang of ["ar", "en"]) {
