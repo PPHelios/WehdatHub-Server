@@ -61,7 +61,7 @@ const KIND_LABEL = {
 const FILL_LABEL = { name: ["الاسم", "name"], source: ["المصدر", "source"], notes: ["الملاحظات", "notes"], phones: ["رقم جديد", "new number"], request: ["الطلب", "request"] };
 const ORDER = ["new", "merge", "colleague", "erased_before", "repeated", "invalid"];
 
-const who = (i, lang) => html`${i.name || L(lang, "بدون اسم", "No name")} · <span style="white-space:nowrap">${i.phones.map((p, n) => html`${n ? " · " : ""}${phoneLtr(Phone.displayPhone(p))}`)}</span>`;
+const who = (i, lang) => html`${i.name || L(lang, "بدون اسم", "No name")} · <span class="nowrap">${i.phones.map((p, n) => html`${n ? " · " : ""}${phoneLtr(Phone.displayPhone(p))}`)}</span>`;
 
 function formBody(req, { error = null, assets = null } = {}) {
   const lang = langOf(req);

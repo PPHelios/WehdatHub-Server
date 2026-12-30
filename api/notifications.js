@@ -11,14 +11,12 @@ const { refLabel } = require("../domain/leadCard");
 const { addCairoDaysYmd, cairoMidnight } = require("../domain/assistantRouter");
 
 const PAGE = 20;
-const AR_RE = /[\u0600-\u06FF]/;
 const LABELS = { ...Notifications.KIND_LABELS, ...Notifications.DAILY_LABELS };
 function localizeTitle(kind, stored, lang) {
   const pair = LABELS[kind];
   if (!pair) return stored;
-  const wantEn = lang === "en";
-  const hasAr = AR_RE.test(String(stored || ""));
-  if ((wantEn && hasAr) || (!wantEn && !hasAr)) return pair[wantEn ? 1 : 0];
+  const s = String(stored || "");
+  if (s === pair[0] || s === pair[1]) return pair[lang === "en" ? 1 : 0];
   return stored;
 }
 

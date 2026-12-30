@@ -95,20 +95,20 @@ describe("the sheet's own wording (from the rejected-rows file)", () => {
   });
 
   test("a cell with several prices takes the long-term or monthly one", () => {
-    expect(Mixed.cellPrice("long 90k / short 100k / day 6k")).toEqual({ value: 90000, usd: false });
-    expect(Mixed.cellPrice("110k year/ 150k month / 7500day")).toEqual({ value: 150000, usd: false });
-    expect(Mixed.cellPrice("DAY 5,290 / WEEK 4,761 / month 92,000/")).toEqual({ value: 92000, usd: false });
+    expect(Mixed.cellPrice("long 90k / short 100k / day 6k")).toEqual({ value: 90000, usd: false, eur: false });
+    expect(Mixed.cellPrice("110k year/ 150k month / 7500day")).toEqual({ value: 150000, usd: false, eur: false });
+    expect(Mixed.cellPrice("DAY 5,290 / WEEK 4,761 / month 92,000/")).toEqual({ value: 92000, usd: false, eur: false });
     expect(Mixed.cellPrice("120k monthly / every 3 months 105k long term 95k").usd).toBe(false);
   });
 
   test("with no long-term or monthly price, the first price is taken", () => {
-    expect(Mixed.cellPrice("85k / 80k depending on terms")).toEqual({ value: 85000, usd: false });
+    expect(Mixed.cellPrice("85k / 80k depending on terms")).toEqual({ value: 85000, usd: false, eur: false });
   });
 
   test("a dollar price stays in dollars; a dollar cell with an EGP long-term price takes the EGP", () => {
-    expect(Mixed.cellPrice("1000$")).toEqual({ value: 1000, usd: true });
-    expect(Mixed.cellPrice("2000$ / 60K")).toEqual({ value: 2000, usd: true });
-    expect(Mixed.cellPrice("long 80k/1600$")).toEqual({ value: 80000, usd: false });
+    expect(Mixed.cellPrice("1000$")).toEqual({ value: 1000, usd: true, eur: false });
+    expect(Mixed.cellPrice("2000$ / 60K")).toEqual({ value: 2000, usd: true, eur: false });
+    expect(Mixed.cellPrice("long 80k/1600$")).toEqual({ value: 80000, usd: false, eur: false });
   });
 
   test("an installment plan in the price cell: total, down payment and installments; the text goes to the description", () => {
