@@ -10,6 +10,7 @@ const Leases = require("../../services/leases");
 const Targets = require("../../services/targets");
 const { resolveInterval, MAX_FILTER_DAYS, thisYear } = require("../../domain/assistantRouter");
 const Dash = require("../../services/dashboards");
+const W = require("../../domain/winLoss");
 const Stages = require("../../domain/leadStages");
 const Commission = require("../../domain/commission");
 const Billing = require("../../services/billing");
@@ -90,7 +91,7 @@ function recoveryCard(r, lang, { q = "" } = {}) {
   if (!r || (!r.neglected && !r.futureOpportunity && !r.reopened && !r.lostTotal)) return "";
   const linkCount = (n, tab) => (n ? html`<a href="/app/leads?tab=${tab}${q}">${n}</a>` : String(n));
   const reasons = (r.lostReasons || []).length
-    ? html`<ul class="ui-inbox">${r.lostReasons.map((x) => html`<li><span>${x.reason === "unspecified" ? L(lang, "بدون سبب", "Unspecified") : x.reason}</span><b>${x.count}</b></li>`)}</ul>`
+    ? html`<ul class="ui-inbox">${r.lostReasons.map((x) => html`<li><span>${x.reason === "unspecified" ? L(lang, "بدون سبب", "Unspecified") : W.REASONS[x.reason] ? W.label(x.reason, lang) : x.reason === "budget" ? L(lang, "الميزانية", "Budget") : x.reason === "bought_elsewhere" ? L(lang, "اشترى من مكان تاني", "Bought elsewhere") : x.reason}</span><b>${x.count}</b></li>`)}</ul>`
     : "";
   return UI.card({
     title: L(lang, "المتابعة والاسترداد", "Recovery & neglected leads"),

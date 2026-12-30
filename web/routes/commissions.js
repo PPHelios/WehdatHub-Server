@@ -273,7 +273,7 @@ ${kind === "money" ? moneyBody : kind === "resale" ? resaleBody : developersBody
     return page(req, res, {
       title: st.developer.name,
       nav: "deals",
-      body: html`<header class="row between finance-page-head">${Kit.pageHeading({ title: `${L(lang, "كشف عمولات", "Commission statement")}: ${st.developer.name}`, glyph: "spreadsheet" })}${Kit.button({ href: `/app/commissions/developers/${st.developer.id}?format=xlsx`, variant: "quiet", icon: "spreadsheet", label: L(lang, "نزّل كشف Excel", "Download Excel statement"), data: { "statement-xlsx": "" } })}</header>
+      body: html`<header class="row between finance-page-head">${Kit.pageHeading({ title: `${L(lang, "كشف عمولات", "Commission statement")}: ${st.developer.name}`, glyph: "spreadsheet", back: { href: "/app/commissions", label: L(lang, "العمولات", "Commissions") } })}${Kit.button({ href: `/app/commissions/developers/${st.developer.id}?format=xlsx`, variant: "quiet", icon: "spreadsheet", label: L(lang, "نزّل كشف Excel", "Download Excel statement"), data: { "statement-xlsx": "" } })}</header>
 <section class="ui-kpis ui-kpis-wrap" data-statement-totals="${st.totals.outstanding}">
   ${isBlankFigure(money(st.totals.expected, lang)) ? "" : Ui.kpi({ label: L(lang, "متوقع", "Expected"), value: money(st.totals.expected, lang) })}
   ${isBlankFigure(money(st.totals.paid, lang)) ? "" : Ui.kpi({ label: L(lang, "اتدفع", "Paid"), value: money(st.totals.paid, lang) })}

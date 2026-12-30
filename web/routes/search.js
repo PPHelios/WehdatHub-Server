@@ -416,7 +416,8 @@ ${items.length
   <div class="tracking-footer"><div class="tracking-counts">${Kit.tag({ text: L(lang, `${total} وحدة`, `${total} unit(s)`) })}
   ${fresh ? html`<span class="ok" data-new="${fresh}">${Kit.tag({ tone: "ok", text: L(lang, `${fresh} جديد`, `${fresh} new`) })}</span>` : ""}
   </div>
-  <form method="post" action="/app/searches/${s.id}/delete" data-confirm="${L(lang, `تمسح البحث «${s.name}»؟ مش هينفع ترجع.`, `Delete the saved search “${s.name}”? This can't be undone.`)}">${Kit.button({ label: L(lang, "حذف", "Delete"), variant: "quiet", icon: "trash", cls: "tracking-danger" })}</form></div>
+  <div class="row wrap">${Kit.toggle({ label: L(lang, "تغيير الاسم", "Rename"), glyph: "edit", body: html`<form method="post" action="/app/searches/${s.id}/rename" class="row wrap"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="text" name="name" value="${s.name}" maxlength="80" required aria-label="${L(lang, "اسم البحث", "Search name")}">${Kit.button({ label: L(lang, "حفظ", "Save"), size: "sm" })}</form>` })}
+  <form method="post" action="/app/searches/${s.id}/delete" data-confirm="${L(lang, `تمسح البحث «${s.name}»؟ مش هينفع ترجع.`, `Delete the saved search “${s.name}”? This can't be undone.`)}">${Kit.button({ label: L(lang, "حذف", "Delete"), variant: "quiet", icon: "trash", cls: "tracking-danger" })}</form></div></div>
 </li>`
     )}</ul>`
   : Kit.emptyState({ lang, text: L(lang, "مفيش بحث محفوظ لسه. ابحث ودوس «احفظ البحث».", "No saved searches yet. Run a search, then choose Save search."), retry: false, action: Kit.button({ href: "/app/search", label: L(lang, "ابدأ بحث", "Start a search"), variant: "quiet" }) })}`
@@ -439,6 +440,13 @@ ${items.length
       nav: "search",
       body: html`<header class="row between tracking-header">${Kit.pageHeading({ title: rows[0].name, glyph: "star" })}${Kit.button({ href: "/app/searches", label: L(lang, "البحث المحفوظ", "Saved searches"), variant: "quiet", size: "sm" })}</header>${resultsSection({ brokerId: broker.id, covers, res: out, filters, token, page: 1, lang, savedId: rows[0].id })}${refineForm(filters, lang)}`
     });
+  });
+
+  web.post("/searches/:id/rename", async (req, res) => {
+    const out = await Saved.rename(pool, req.session.broker, req.params.id, req.body.name);
+    if (out.error === "invalid") return res.status(400).send(L(langOf(req), "اكتب اسم صحيح للبحث.", "Enter a valid search name."));
+    if (out.error === "not_found") return res.status(404).send(L(langOf(req), "البحث ده مش موجود.", "Saved search not found."));
+    return res.redirect(303, "/app/searches");
   });
 
   web.post("/searches/:id/delete", async (req, res) => {

@@ -67,7 +67,7 @@ function loginForm({ pre, next, message = null, lang = "ar", ch, helpSaved = fal
     ${Kit.pageHeading({ title: L(lang, "الدخول", "Sign in"), description })}
   </div>
   ${message ? Kit.notice({ tone: "info", text: message }) : ""}
-  <form method="post" action="/app/login" class="stack">
+  <form method="post" action="/app/login" class="stack" novalidate>
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="next" value="${next}">
     ${ch.any ? phoneField(lang, { name: "phone", label: L(lang, "رقم الموبايل", "Mobile number"), required: true }) : ""}

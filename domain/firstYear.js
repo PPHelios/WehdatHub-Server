@@ -18,6 +18,7 @@ const amount = (v) => (Number(v) > 0 ? Math.round(Number(v)) : 0);
 /** A developer unit: the first plan's numbers (domain/paymentMath.js). Undated parts are named, never counted. */
 function fromPlan(listing, plan, now) {
   const raw = (listing.payment_terms?.plans || []).filter((p) => ClientPlans.usable(p))[plan.index];
+  if (!raw) return fromResale(listing, now);
   const terms = ClientPlans.withTerms(raw, listing, now);
   const fees = plan.fees.map((f) => ({ label: f.label, amount: f.amount, currency: f.currency }));
   const r = F.computePlan(ClientPlans.basePrice(listing), terms, { start: now, delivery: terms.delivery_after_months, fees });

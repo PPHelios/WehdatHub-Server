@@ -116,7 +116,7 @@ ${Kit.pageHeading({ title: L(lang, "مراجعة البحث", "Search review"), 
 <details class="ui-card" data-howto${total === 0 && !text ? raw(" open") : ""}><summary>${L(lang, "إزاي أستخدمها؟", "How to use this page")}</summary>
 <p>${L(lang, "الأرقام فوق بتقول البحث ماشي كويس ولا لأ. ", "The figures show how search is doing. ")}<strong>${L(lang, "الطابور", "Queue")}</strong> ${L(lang, "فيه كل بحث فيه مشكلة (بلاغ من بروكر، فحص الليل، أو متكرر) مرة واحدة: افتحه وعلّم الكلمة (بنعرض الأثر قبل الحفظ) أو ضيفه كحالة اختبار لو القاعدة غلط، وبعدين «أعد الفحص». ", "has every problem search once (a broker report, the nightly check, or a repeat): open it and teach a word (the impact is shown before saving), or keep it as a test case when the rule is wrong, then Re-check. ")}<strong>${L(lang, "الكلمات", "Vocabulary")}</strong> ${L(lang, "كلمات الذكاء المقترحة والمعتمدة. ", "holds the words the AI proposed and the approved ones. ")}<strong>${L(lang, "حالات الاختبار", "Test cases")}</strong> ${L(lang, "بتتشغل كل مرة وبتبين نجحت ولا فشلت.", "run every time and show pass or fail.")}</p></details>
 ${Period.tabs(PATH, params, p.key, lang)}
-<p class="muted ui-small" data-last-checked>${L(lang, "آخر فحص ليل لحد", "Nightly check data up to")}: ${last}</p>
+<p class="muted ui-small" data-last-checked>${L(lang, "آخر فحص ليلي لحد", "Nightly check data up to")}: ${last}</p>
 <div class="grid" data-summary>
 ${card("بحث", "Searches", n.searches, Period.change(n.searches, b.searches, lang))}
 ${card("بدون نتايج", "Zero results", pct(n.zero, n.searches), `${n.zero} · ${Period.change(n.zero, b.zero, lang)}`)}

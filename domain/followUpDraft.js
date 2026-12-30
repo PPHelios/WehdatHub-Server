@@ -4,7 +4,13 @@
 
 const MAX_TEXT = 900;
 
-const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
+const COMPOUND_PREFIX = /^(?:عبد|أبو|ابو|أم|ام|بن|ابن|آل)$/i;
+const firstName = (name) => {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "";
+  if (parts.length > 1 && COMPOUND_PREFIX.test(parts[0])) return `${parts[0]} ${parts[1]}`;
+  return parts[0];
+};
 
 /**
  * The message from a template, filled from the lead's own record (Parser consolidation, Phase 4: no AI call).

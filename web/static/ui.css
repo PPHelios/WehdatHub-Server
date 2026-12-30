@@ -2244,9 +2244,10 @@ main .start-row > a.grow, .start-row > .grow > summary { display: flex; flex-dir
 
 /* Dropdown. The arrow keeps its place whatever a page sets as the box's colour, so it is marked important. */
 .has-tabbar select:not([multiple], [size]) {
-  appearance: none; padding-inline-end: 38px; text-overflow: ellipsis; cursor: pointer;
+  -webkit-appearance: none; appearance: none; padding-inline-end: 38px; text-overflow: ellipsis; cursor: pointer;
   background-image: var(--arrow-down) !important; background-repeat: no-repeat !important; background-size: 16px !important; background-position: right 13px center !important;
 }
+.has-tabbar select:not([multiple], [size])::-ms-expand { display: none; }
 .has-tabbar select:not([multiple], [size]):dir(rtl) { background-position: left 13px center !important; }
 
 /* File picker (static/ui.js wraps each file box): our words in the page's language, and the chosen file's name. The real box lies on top, unseen. */
@@ -2256,6 +2257,23 @@ main .start-row > a.grow, .start-row > .grow > summary { display: flex; flex-dir
 .ui-file:focus-within { border-color: var(--brand-ink); box-shadow: 0 0 0 3px var(--brand-soft); }
 .ui-file-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--t-body-sm); }
 .ui-file.is-picked .ui-file-name { color: var(--ink); font-weight: 600; }
+
+/* Full-width inline Add-as-lead form on Cold Calls rows + wrap-friendly edge fixes */
+.cc-lead-panel[open] { flex: 1 0 100%; inline-size: 100%; }
+.cc-lead-panel .ui-btn, .cc-lead-panel input, .cc-lead-panel select, .cc-lead-panel textarea { max-inline-size: 100%; }
+.chipbar { flex-wrap: wrap; }
+/* Keep sticky form action bars from covering lower inputs on /units/new, /edit, /projects/new */
+main:has(.form-bar), main:has(.ui-sticky-actions) { padding-block-end: 96px; }
+/* Floating bottom search bar clearance on /app/search */
+body:has(.searchbox) main { padding-block-end: 120px; }
+/* Compound ads list alignment */
+.compound-ads-list, ul:has(> li > .ui-card) { list-style: none; padding-inline-start: 0; }
+/* Owner Today dark-mode contrast */
+:root[data-theme="dark"] .ui-kpi b, :root[data-theme="dark"] .ui-kpi strong, :root[data-theme="dark"] .ui-tabs a[aria-current="page"] { color: var(--ink); }
+:root[data-theme="dark"] .brand { color: var(--ink); }
+/* Client Requests new-request card bottom clearance */
+.request-new-card { margin-block-end: 16px; padding-block-end: 16px; }
+.request-new-card .request-form { padding-block-end: 6px; }
 
 /* Opening rows: the same thin arrow where the browser would draw its black triangle. Rows with their own arrow keep it. */
 :where(.has-tabbar details) > :where(summary) { list-style-position: inside; list-style-image: var(--arrow-end); cursor: pointer; }

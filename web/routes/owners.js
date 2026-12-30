@@ -23,6 +23,7 @@ const PAGE = 50;
 const unitStatus = (status, lang) => ({
   active: L(lang, "نشطة", "Active"),
   sold: L(lang, "مباعة", "Sold"),
+  rented: L(lang, "مؤجرة", "Rented"),
   archived: L(lang, "مؤرشفة", "Archived")
 })[status] || status;
 

@@ -1113,7 +1113,10 @@ ${tabs("import_tab", [...(dataEntry ? [] : [
   // The remembered decisions of a chat (the browser asks before reading the zip: "since the last import" needs the date). Same service as the app's API.
   web.get("/import/decisions", importersOnly, async (req, res) => {
     const fp = String(req.query.chat_fp || "");
-    if (!ChatFp.isChatFp(fp)) return res.status(400).json({ error: "bad_chat_fp" });
+    if (!ChatFp.isChatFp(fp)) {
+      if (req.accepts("html") && !req.get("x-requested-with") && String(req.get("accept") || "").includes("text/html")) return res.redirect(303, "/app/import");
+      return res.status(400).json({ error: "bad_chat_fp" });
+    }
     const out = await Decisions.list(pool, req.session.broker.agency_id, fp);
     return res.set("Cache-Control", "no-store").json({ last_import_at: out.last_import_at, count: Object.keys(out.decisions).length });
   });

@@ -23,7 +23,15 @@ async function list(pool, viewer, { offset = 0, now = new Date(), from = null, t
   let extra = owner ? "" : ` AND o.action = ANY($${args.push(MANAGER_TYPES)}::text[])`;
   if (to) extra += ` AND o.created_at < $${args.push(to)}`;
   if (person) extra += ` AND o.broker_id = $${args.push(person)}`;
-  if (action) extra += ` AND o.action ILIKE $${args.push("%" + String(action).replace(/[%_]/g, "!$&") + "%")} ESCAPE '!'`;
+  if (action) {
+    const q = String(action).trim().toLowerCase();
+    const matched = Object.entries(NAMED)
+      .filter(([k, [ar, en]]) => k.toLowerCase().includes(q) || ar.toLowerCase().includes(q) || en.toLowerCase().includes(q))
+      .map(([k]) => k);
+    const pat = "%" + String(action).replace(/[%_]/g, "!$&") + "%";
+    if (matched.length) extra += ` AND (o.action ILIKE $${args.push(pat)} ESCAPE '!' OR o.action = ANY($${args.push(matched)}::text[]))`;
+    else extra += ` AND o.action ILIKE $${args.push(pat)} ESCAPE '!'`;
+  }
   args.push(PAGE + 1, offset);
   const { rows } = await pool.query(
     `SELECT o.id, o.created_at, o.action AS operation_type, o.payload AS metadata, o.ip, o.user_agent, o.target_type, b.name AS broker_name

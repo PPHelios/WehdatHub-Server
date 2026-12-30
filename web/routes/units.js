@@ -326,9 +326,21 @@ ${Kit.pager({ page: pageNo + 1, pages, lang, link: (n) => link({ page: n - 1 }) 
   });
   web.get("/units/:code/wanted", async (req, res) => {
     const { broker } = req.session;
+    const lang = langOf(req);
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
-    if (!listing || listing.status !== "active" || Authz.isDataEntry(broker)) return res.status(listing ? 200 : 404).type("html").send("");
-    return res.type("html").send(String(openRow(await wantedSection(pool, broker, listing, langOf(req), req.session.csrf))));
+    const hx = Boolean(req.get("hx-request"));
+    if (!listing || listing.status !== "active" || Authz.isDataEntry(broker)) {
+      if (hx) return res.status(listing ? 200 : 404).type("html").send("");
+      return res.status(listing ? 200 : 404).send(page(req, res, { title: L(lang, "ليدز عايزين الوحدة", "Matching leads"), nav: "units", body: emptyState({ lang, text: L(lang, "مفيش ليدز مطابقين للوحدة دي دلوقتي.", "No matching leads for this unit right now."), retry: false, action: listing ? Kit.button({ href: `/app/units/${encodeURIComponent(listing.code)}`, label: L(lang, "رجوع للوحدة", "Back to unit") }) : Kit.button({ href: "/app/units", label: L(lang, "رجوع للوحدات", "Back to units") }) }) }));
+    }
+    const section = await wantedSection(pool, broker, listing, lang, req.session.csrf);
+    if (hx) return res.type("html").send(String(openRow(section)));
+    return page(req, res, {
+      title: L(lang, `ليدز عايزين ${listing.code}`, `Matching leads · ${listing.code}`),
+      nav: "units",
+      body: html`${Kit.pageHeading({ title: L(lang, "ليدز عايزين الوحدة", "Matching leads"), sub: listing.code, glyph: "leads", back: { href: `/app/units/${encodeURIComponent(listing.code)}`, label: listing.code } })}
+      ${section || emptyState({ lang, total0: true, text: L(lang, "مفيش ليدز مطابقين للوحدة دي دلوقتي.", "No matching leads for this unit right now."), retry: false, action: Kit.button({ href: `/app/units/${encodeURIComponent(listing.code)}`, label: L(lang, "رجوع للوحدة", "Back to unit") }) })}`
+    });
   });
   web.get("/unit-reports", async (req, res) => {
     const lang = langOf(req);

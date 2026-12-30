@@ -141,7 +141,7 @@ async function load(db, actor, { unit = null, project = null } = {}, { now = new
     listing = await Catalogue.withDelivery(db, listing);
     const proj = listing.project_id ? await projectById(db, actor, listing.project_id) : null;
     const delivery = F.planDeliveryMonths(listing, now);
-    const plans = (listing.payment_terms?.plans || []).filter(ClientPlans.usable).slice(0, ClientPlans.MAX_PLANS).map((p, i) => ({ key: `u${i}`, raw: p, name: String(p.name || "").slice(0, 80), phase: null, delivery_months: delivery, plan: F.planInput(p, listing) }));
+    const plans = (listing.payment_terms?.plans || []).filter(ClientPlans.usable).slice(0, ClientPlans.MAX_PLANS).map((p, i) => ({ key: `u${i}`, raw: p, name: String(p.name || (Number(p.years) ? `${p.down_payment_pct ?? 0}% / ${p.years}y` : "Cash")).slice(0, 80), phase: null, delivery_months: delivery, plan: F.planInput(p, listing) }));
     const text = listing.inventory_type === "resale_unit" ? foundResale(listing) : null;
     const own = ownResale(listing);
     if (own) plans.length = 0;

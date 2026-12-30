@@ -67,7 +67,7 @@ ${sheets.length
     <div class="row between"><strong>${s.title}</strong>${Kit.tag({ text: s.source_label })}</div>
     <p class="muted ui-small">${L(lang, "صفوف متاحة", "Rows")}: ${s.visible_rows} · ${L(lang, "جديد", "Unworked")}: ${s.unworked_count} · ${L(lang, "اتحوّل", "Converted")}: ${s.converted_count}${s.need_unit_count ? ` · ${statusLabel("need_unit", lang)}: ${s.need_unit_count}` : ""}${s.unit_collected_count ? ` · ${statusLabel("unit_collected", lang)}: ${s.unit_collected_count}` : ""}</p>
   </a>`)}</div>${sheets.length >= 30 ? html`<p>${Kit.button({ href: `/app/cold-calls?status=${status}&offset=${offset + 30}`, label: L(lang, "أقدم", "Older"), variant: "quiet" })}</p>` : ""}`
-  : emptyState({ lang, text: L(lang, "مفيش قوائم مكالمات لسه.", "No cold call sheets yet."), retry: false, action: canUpload ? html`${Kit.button({ href: "/app/cold-calls/import", label: L(lang, "ارفع أول شيت", "Upload first sheet") })}` : "" })}`;
+  : emptyState({ lang, text: status === "archived" ? L(lang, "مفيش قوائم مؤرشفة.", "No archived sheets.") : L(lang, "مفيش قوائم مكالمات لسه.", "No cold call sheets yet."), retry: false, action: status !== "archived" && canUpload ? html`${Kit.button({ href: "/app/cold-calls/import", label: L(lang, "ارفع أول شيت", "Upload first sheet") })}` : "" })}`;
 }
 
 function importForm({ brokers, lang, csrf, error = null, assets = null }) {
@@ -261,7 +261,7 @@ function sheetPage({ sheet, solo = false, rows, counts, runs = null, queue = nul
             : Kit.button({ label: L(lang, "ضيف كمالك", "Add as owner"), variant: sheetKind === "owners" ? "main" : "quiet", size: "sm", icon: "home" })}
           </form>` : ""}
         ${canConvertLead ? html`
-          <details class="fgroup"><summary class="cc-lead-toggle">${icon("plus", 14)} ${L(lang, "ضيف كليد", "Add as lead")}</summary>
+          <details class="fgroup cc-lead-panel"><summary class="cc-lead-toggle">${icon("plus", 14)} ${L(lang, "ضيف كليد", "Add as lead")}</summary>
           <form method="post" action="/app/cold-calls/rows/${r.id}/convert" class="stack" data-cc-ajax data-request-form>
             <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${r.version}">
             <label>${L(lang, "الاسم", "Name")}<input name="name" maxlength="60" value="${r.name || ""}"></label>

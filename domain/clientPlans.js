@@ -67,7 +67,7 @@ function clientPlans(listing, lang = "ar") {
       discount_pct: s.discount_pct,
       summary: {
         price: s.effective_price,
-        down_payment: s.down_payment,
+        down_payment: resale && !Number(s.years) && Number(listing.down_payment_value) > 0 ? Math.round(Number(listing.down_payment_value)) : s.down_payment,
         installments: s.total_installments_count,
         installment: s.installment_amount,
         milestones: s.milestones.map((m) => ({ pct: m.pct, amount: m.amount, months: m.due_after_months })),

@@ -20,7 +20,7 @@ const { L } = require("../../lib/copy");
 function closedPage(lang) {
   return html`<div class="ui-card auth">${Kit.pageHeading({ title: L(lang, "التسجيل مقفول دلوقتي", "Sign-up is closed for now") })}
 <p>${L(lang, "سيب بياناتك في فورم «احجز عرض مباشر» وهنكلمك.", "Leave your details in the \"Book a live demo\" form and we'll call you.")}</p>
-<p>${Kit.button({ href: `/?lang=${lang}#try`, label: L(lang, "احجز عرض مباشر", "Book a live demo") })}</p></div>`;
+<p>${Kit.button({ href: `/?lang=${lang}#book`, label: L(lang, "احجز عرض توضيحي", "Book a demo") })}</p></div>`;
 }
 
 const hostOf = (url) => new URL(url).hostname;
@@ -100,7 +100,7 @@ function installPage(lang, { android, ios, ref, platform, tiers, ch }) {
   </div>
   ${cards.length
     ? html`<div class="ui-grid" id="install">${cards.map(([os, url]) => card(lang, os, url, platform === "desktop"))}</div>`
-    : Kit.notice({ tone: "info", text: html`${L(lang, "التطبيق جاي قريب.", "The app is coming soon.")} <a href="/?lang=${lang}#try">${L(lang, "احجز عرض مباشر", "Book a live demo")}</a>` })}
+    : Kit.notice({ tone: "info", text: html`${L(lang, "التطبيق جاي قريب.", "The app is coming soon.")} <a href="/?lang=${lang}#book">${L(lang, "احجز عرض توضيحي", "Book a demo")}</a>` })}
   <section class="ui-card stack" data-after-trial>
     <h2>${L(lang, "بعد التجربة إيه اللي هيحصل؟", "What happens after the trial?")}</h2>
     <p class="muted">${L(lang, "لو حابب تكمّل، اختار الباقة المناسبة ليك من حسابك على الموقع. مفيش تجديد تلقائي أو خصم من غير موافقتك، وبياناتك مش بتتمسح.", "If you want to continue, choose a plan from your account on the website. There is no auto-renewal or surprise charge, and your data is never deleted.")}</p>

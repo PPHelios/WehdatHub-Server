@@ -67,7 +67,7 @@ function aiLogPage(lang, log, filters, base, title, balance = null) {
 <section class="ui-card ui-usage" data-ai-log-totals-card>
   <div class="ui-kpis ui-kpis-wrap">${Ui.kpi({ label: T("نص", "Text"), value: log.totals.text })}${Ui.kpi({ label: T("فويس", "Voice"), value: log.totals.voice })}${Ui.kpi({ label: T("صفحات", "Pages"), value: log.totals.page })}</div>
   <p class="ui-muted" data-ai-log-totals>${T(`نص: ${log.totals.text} · فويس: ${log.totals.voice} · صفحات: ${log.totals.page}`, `Text: ${log.totals.text} · Voice: ${log.totals.voice} · Pages: ${log.totals.page}`)}</p>
-  <div class="ui-prog" data-ai-log-credits><span>${T(`الرصيد المستخدم: ${log.totals.credits}`, `Credits used: ${log.totals.credits}`)}</span>${balance ? html`<b dir="ltr">${balance.used} / ${balance.limit}</b>` : ""}${balance ? html`<progress aria-label="${T("الرصيد المستخدم", "Credits used")}" max="${balance.limit}" value="${Math.min(balance.used, balance.limit)}"></progress>` : ""}</div>
+  <div class="ui-prog" data-ai-log-credits><span>${T(`الفلتر الحالي: ${log.totals.credits} رصيد`, `Filtered log: ${log.totals.credits}`)}</span>${balance ? html` · <b dir="ltr">${T("رصيد الشركة:", "Pool:")} ${balance.used} / ${balance.limit}</b>` : ""}${balance ? html`<progress aria-label="${T("الرصيد المستخدم", "Credits used")}" max="${balance.limit}" value="${Math.min(balance.used, balance.limit)}"></progress>` : ""}</div>
   ${balance ? html`<p class="ui-muted">${T(`المتبقي ${left}`, `${left} left`)}</p>` : ""}
   <p class="ui-muted">${T("كل عملية بالذكاء الاصطناعي بتاخد رصيد من رصيد الشركة الشهري.", "Every AI action uses credits from the agency's monthly pool.")}</p>
 </section>

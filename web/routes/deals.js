@@ -295,21 +295,30 @@ ${rows.length
     const lang = langOf(req);
     const { broker } = req.session;
     const solo = broker.workspace?.mode === "solo";
-    const metric = req.query.metric;
     if (!isAgencyOwner(broker)) return res.sendStatus(403);
-    const range = require("../../domain/assistantRouter").resolveInterval({ from: req.query.from, to: req.query.to, maxDays: require("../../domain/assistantRouter").MAX_FILTER_DAYS });
-    if (!["received", "paid"].includes(metric) || range.error) return res.sendStatus(422);
+    const metric = ["received", "paid"].includes(req.query.metric) ? req.query.metric : !req.query.metric ? "received" : "";
+    const nowDay = Stages.cairoDay(new Date());
+    const [yy, mm] = nowDay.split("-").map(Number);
+    const defaultFrom = `${nowDay.slice(0, 8)}01`;
+    const defaultTo = `${mm === 12 ? yy + 1 : yy}-${String(mm === 12 ? 1 : mm + 1).padStart(2, "0")}-01`;
+    const fromQ = req.query.from || defaultFrom;
+    const toQ = req.query.to || defaultTo;
+    const range = require("../../domain/assistantRouter").resolveInterval({ from: fromQ, to: toQ, maxDays: require("../../domain/assistantRouter").MAX_FILTER_DAYS });
+    if (!metric || range.error) return res.sendStatus(422);
     const offset = Math.min(10000, Math.max(0, parseInt(req.query.offset, 10) || 0));
     const out = await require("../../services/homePerformance").cashActivity(pool, broker, { from: range.from.toISOString(), to: range.to.toISOString() }, { metric, offset });
-    const here = (o) => `/app/deals/cash?metric=${metric}&from=${encodeURIComponent(req.query.from)}&to=${encodeURIComponent(req.query.to)}&offset=${o}`;
+    const here = (o) => `/app/deals/cash?metric=${metric}&from=${encodeURIComponent(fromQ)}&to=${encodeURIComponent(toQ)}&offset=${o}`;
+    const totalByCur = new Map();
+    for (const row of out.items) totalByCur.set(row.currency, (totalByCur.get(row.currency) || 0) + (Number(row.amount) || 0));
+    const totalText = [...totalByCur.entries()].map(([c, v]) => require("../../domain/describe").money(Math.round(v), lang, c)).join(" · ");
     return page(req, res, {
       title: metric === "received" ? L(lang, "التحصيل", "Collections") : L(lang, "المدفوعات", "Payouts"),
       nav: "deals",
-      body: html`${Ui.pageHeading({ title: metric === "received" ? (solo ? L(lang, "تحصيلك", "Your collections") : L(lang, "تحصيل الشركة", "Agency collections")) : (solo ? L(lang, "مدفوعاتك", "Your payouts") : L(lang, "مدفوعات الشركة", "Agency payouts")), glyph: "chart" })}
-<p class="muted" dir="ltr">${String(req.query.from).slice(0, 10)} → ${String(req.query.to).slice(0, 10)}</p>
+      body: html`${Ui.pageHeading({ title: metric === "received" ? (solo ? L(lang, "تحصيلك", "Your collections") : L(lang, "تحصيل الشركة", "Agency collections")) : (solo ? L(lang, "مدفوعاتك", "Your payouts") : L(lang, "مدفوعات الشركة", "Agency payouts")), glyph: "chart", back: { href: "/app/deals", label: L(lang, "الصفقات", "Deals") } })}
+<p class="muted"><bdi dir="ltr">${String(fromQ).slice(0, 10)} → ${String(toQ).slice(0, 10)}</bdi>${totalText ? html` · <strong>${totalText}</strong>` : ""}</p>
 ${out.items.length
-  ? html`<ul class="list finance-grid" data-cash-list>${out.items.map((row) => html`<li class="ui-card finance-record">${Ui.kpi({ label: row.day, value: html`<bdi dir="ltr">${row.amount} ${row.currency}</bdi>` })}${Kit.button({ href: `/app/deals/${Deals.refLabel(row.ref)}`, variant: "quiet", icon: "deal", label: Deals.refLabel(row.ref) })}</li>`)}</ul>`
-  : emptyState({ lang, text: L(lang, "مفيش حركات في الفترة دي.", "No entries in this period.") })}
+  ? html`<ul class="list finance-grid" data-cash-list>${out.items.map((row) => html`<li class="ui-card finance-record">${Ui.kpi({ label: row.day, value: html`<bdi>${require("../../domain/describe").money(Math.round(Number(row.amount) || 0), lang, row.currency)}</bdi>` })}${Kit.button({ href: `/app/deals/${Deals.refLabel(row.ref)}`, variant: "quiet", icon: "deal", label: Deals.refLabel(row.ref) })}</li>`)}</ul>`
+  : emptyState({ lang, text: L(lang, "مفيش حركات في الفترة دي.", "No entries in this period."), retry: false })}
 <p class="row finance-pagination">${offset > 0 ? Kit.button({ href: here(Math.max(0, offset - 30)), variant: "quiet", label: L(lang, "→ الأحدث", "← Newer") }) : ""} ${out.more ? Kit.button({ href: here(offset + 30), variant: "quiet", label: L(lang, "الأقدم ←", "Older →") }) : ""}</p>
 `
     });

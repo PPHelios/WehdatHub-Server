@@ -9,7 +9,7 @@ const Support = require("../../services/support");
 const { phoneField } = require("./phoneHelp");
 const { L } = require("../../lib/copy");
 
-const STATUS_TONE = { open: "warn", waiting_user: "info", snoozed: "neutral", resolved: "ok" };
+const STATUS_TONE = { open: "warn", waiting_user: "info", snoozed: "", resolved: "ok" };
 
 const fmtDate = (v, lang) => {
   if (!v) return "";
@@ -28,13 +28,13 @@ const fmtDate = (v, lang) => {
 
 const statusTag = (status, lang) => Kit.tag({
   text: Support.labelText(lang, Support.STATUS_LABELS_BROKER, status),
-  tone: STATUS_TONE[status] || "neutral",
+  tone: STATUS_TONE[status] || "",
   data: { "support-status": status }
 });
 
 const categoryTag = (category, lang) => Kit.tag({
   text: Support.labelText(lang, Support.CATEGORY_LABELS, category),
-  tone: "neutral"
+  tone: ""
 });
 
 /** Bilingual login-page hint + collapsible help form (no public WhatsApp needed, privacy-safe confirmation). */

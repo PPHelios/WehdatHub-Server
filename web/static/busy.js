@@ -5,7 +5,13 @@
 (function () {
   var SEL = "button, input, select, textarea, a.btn, a.ui-btn, summary";
   var depth = 0, off = [], timer = null, spun = [];
-  function skip(el) { return !el || (el.closest && el.closest("[data-no-lock]")) || (el.getAttribute && /(^|\s)every\s|homeChanged/.test(el.getAttribute("hx-trigger") || "")); }
+  function isDownload(el) {
+    if (!el || el.tagName !== "A") return false;
+    if (el.hasAttribute("download")) return true;
+    var href = el.getAttribute("href") || "";
+    return /\.(xlsx|csv|pdf|ics|zip)(\?|#|$)/i.test(href);
+  }
+  function skip(el) { return !el || isDownload(el) || (el.closest && el.closest("[data-no-lock]")) || (el.getAttribute && /(^|\s)every\s|homeChanged/.test(el.getAttribute("hx-trigger") || "")); }
   function lock(trigger) {
     var all = document.querySelectorAll(SEL);
     for (var i = 0; i < all.length; i++) {

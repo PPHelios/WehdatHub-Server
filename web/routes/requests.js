@@ -39,7 +39,7 @@ function register(web, { pool, page }) {
       body: html`${Kit.pageHeading({ title: L(lang, "طلبات الليدز", "Client requests") })}
 ${req.query.alertsOff ? Kit.notice({ tone: "warn", text: L(lang, ...require("../../services/savedSearches").ALERTS_OFF) }) : ""}
 ${err ? Kit.notice({ tone: "bad", text: err[lang === "en" ? 1 : 0], data: { error: "" } }) : ""}
-<details class="ui-card sheet"${req.query.error ? " open" : ""}>
+<details class="ui-card sheet request-new-card"${req.query.error ? " open" : ""}>
   <summary><span class="ui-row">${icon("plus", 18)} ${L(lang, "طلب جديد", "New request")}</span></summary>
   <form method="post" action="/app/requests" class="ui-compact-form request-form" data-add-request>
     <input type="hidden" name="_csrf" value="${csrf}">

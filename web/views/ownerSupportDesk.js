@@ -11,11 +11,11 @@ const Support = require("../../services/support");
 const { fmtDate } = require("./support");
 const { L } = require("../../lib/copy");
 
-const STATUS_TONE = { open: "warn", waiting_user: "info", snoozed: "neutral", resolved: "ok" };
+const STATUS_TONE = { open: "warn", waiting_user: "info", snoozed: "", resolved: "ok" };
 
 const ownerStatusTag = (status, lang) => Kit.tag({
   text: Support.labelText(lang, Support.STATUS_LABELS_OWNER, status),
-  tone: STATUS_TONE[status] || "neutral",
+  tone: STATUS_TONE[status] || "",
   data: { "owner-support-status": status }
 });
 
@@ -217,7 +217,7 @@ function deskView({ list, selected, summary, trends, query, lang, csrf, notice =
                 <div class="muted ui-small">${[t.brokerName, t.agencyName, t.brokerPhone || t.contactPhone].filter(Boolean).join(" · ") || L(lang, "زائر", "Visitor")}</div>
                 <div class="row support-row-meta">
                   ${t.overdue ? overdueTag(lang) : ownerStatusTag(t.status, lang)}
-                  ${t.labels.slice(0, 3).map((l) => Kit.tag({ text: labelChipText(lang, l), tone: l === "urgent" ? "bad" : "neutral" }))}
+                  ${t.labels.slice(0, 3).map((l) => Kit.tag({ text: labelChipText(lang, l), tone: l === "urgent" ? "bad" : "" }))}
                   <span class="muted ui-small">${fmtDate(t.lastMessageAt, lang)}</span>
                 </div>
               </div>
@@ -245,7 +245,7 @@ function detailPane({ selected, lang, csrf, query }) {
       <div class="row support-row-meta">
         ${t.overdue ? overdueTag(lang) : ownerStatusTag(t.status, lang)}
         ${t.isMatchedAccount ? Kit.tag({ text: L(lang, "حساب مطابق بالرقم", "Matched account"), tone: "info" }) : ""}
-        ${t.source === "login_page" ? Kit.tag({ text: L(lang, "صفحة الدخول", "Login page"), tone: "neutral" }) : ""}
+        ${t.source === "login_page" ? Kit.tag({ text: L(lang, "صفحة الدخول", "Login page"), tone: "" }) : ""}
       </div>
     </div>
   </div>
