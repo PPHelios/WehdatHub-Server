@@ -63,3 +63,63 @@ test("POST /app/leads/import/grid parses multi-tab workbook grids, supports colu
   expect(ops.map((o) => o.operation_type)).toEqual(["lead_import_preview", "lead_import_apply"]);
   expect(JSON.stringify(ops)).not.toMatch(/01011112222|01233334444|أحمد|سارة/);
 });
+
+test("peopleGrid recovers phones under a corrupted header and yields an empty mapped Phone column", () => {
+  const PeopleGrid = require("../../lib/peopleGrid");
+  const corrupted = PeopleGrid.buildSheet([
+    {
+      name: "Leads",
+      rows: [
+        { n: 1, v: ["Name", "1029244950", "Notes"] },
+        { n: 2, v: ["Faten Soliman", "01029244950", "New Cairo"] },
+        { n: 3, v: ["Karim Adel", "01122334455", "Zayed"] }
+      ]
+    }
+  ], { mode: "leads" });
+  expect(corrupted.rows).toHaveLength(2);
+  expect(corrupted.rows[0].cells.phone).toBe("01029244950");
+
+  const emptyYield = PeopleGrid.buildSheet([
+    {
+      name: "Cold",
+      rows: [
+        { n: 1, v: ["Name", "Phone", "Alt Contact", "Notes"] },
+        { n: 2, v: ["Mona Hassan", "", "01233334444", "Mivida"] },
+        { n: 3, v: ["Omar Tarek", "", "01055556666", "Villette"] }
+      ]
+    }
+  ], { mode: "cold_calls" });
+  expect(emptyYield.rows).toHaveLength(2);
+  expect(emptyYield.rows[0].cells.phone).toBe("01233334444");
+});
+
+test("GET /app/leads/import/:id/failed.xlsx downloads problem rows as Excel", async () => {
+  const { agent, csrf } = await signIn(h, "broker");
+  const res = await agent
+    .post("/app/leads/import/grid")
+    .set("X-CSRF-Token", csrf)
+    .send({
+      filename: "bad.xlsx",
+      tabs: [
+        {
+          name: "Sheet1",
+          rows: [
+            { n: 1, v: ["Name", "Phone"] },
+            { n: 2, v: ["Good", "01011112222"] },
+            { n: 3, v: ["Bad", "12345"] }
+          ]
+        }
+      ]
+    });
+  const { url } = JSON.parse(res.text);
+  const preview = await agent.get(url);
+  expect(preview.text).toContain(`${url}/failed.xlsx`);
+  const dl = await agent.get(`${url}/failed.xlsx`).buffer(true).parse((r, cb) => {
+    const chunks = [];
+    r.on("data", (c) => chunks.push(c));
+    r.on("end", () => cb(null, Buffer.concat(chunks)));
+  });
+  expect(dl.status).toBe(200);
+  expect(dl.headers["content-type"]).toContain("spreadsheetml.sheet");
+  expect(dl.body.slice(0, 2).toString()).toBe("PK");
+});

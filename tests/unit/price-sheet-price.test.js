@@ -15,6 +15,6 @@ describe("price sheet price cell", () => {
 
   test("a cell with several prices takes the monthly or long-term one; dollars are held", () => {
     expect(rowToEntry({ property_type: "apartment", area: "120", price: "long 90k / short 100k / day 6k" }).price).toBe(90000);
-    expect(rowToEntry({ property_type: "apartment", area: "120", price: "1800$" }).error).toBe("price");
+    expect(rowToEntry({ property_type: "apartment", area: "120", price: "1800$" }).error).toBe("currency");
   });
 });

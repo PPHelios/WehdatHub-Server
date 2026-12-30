@@ -78,7 +78,8 @@ function fromResale(listing, now) {
  */
 function firstYear(listing, { now = new Date() } = {}) {
   if (listing.listing_type === "rent" || (listing.details?.currency && listing.details.currency !== "EGP")) return null;
-  const plan = ClientPlans.clientPlans(listing, "en")[0];
+  const hasStoredPlans = (listing.payment_terms?.plans || []).some(ClientPlans.usable);
+  const plan = hasStoredPlans ? ClientPlans.clientPlans(listing, "en")[0] : null;
   return plan ? fromPlan(listing, plan, now) : fromResale(listing, now);
 }
 

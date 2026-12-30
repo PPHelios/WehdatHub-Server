@@ -55,8 +55,34 @@
     return n - 1;
   };
 
+  /** Maps cell style index (s="…") → "$" or "€" when its Excel number format marks dollars or euros. */
+  const BUILTIN_USD = new Set(["5", "6", "7", "8"]);
+  function currencyStyles(xml) {
+    const out = new Map();
+    if (!xml) return out;
+    const custom = new Map();
+    for (const m of xml.matchAll(/<numFmt\b[^>]*>/g)) {
+      const id = attr(m[0], "numFmtId");
+      const code = attr(m[0], "formatCode") || "";
+      if (id !== null) custom.set(id, code);
+    }
+    const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml);
+    if (!xfs) return out;
+    let i = 0;
+    for (const m of xfs[1].matchAll(/<xf\b[^>]*>/g)) {
+      const id = attr(m[0], "numFmtId");
+      const code = (id !== null && custom.get(id)) || "";
+      // Strip bracket tokens like [$-409] so locale tags don't trigger a false dollar match.
+      const clean = code.replace(/\[[^\]]*\]/g, "");
+      if ((id !== null && BUILTIN_USD.has(id)) || clean.includes("$") || /\bUSD\b/i.test(clean)) out.set(i, "$");
+      else if (clean.includes("€") || /\bEUR\b/i.test(clean)) out.set(i, "€");
+      i++;
+    }
+    return out;
+  }
+
   /** One sheet's XML → the rows that have values: [{ n: sheet row number, v: [value | null, …] }] (column A first). */
-  function parseSheet(xml, shared, onRow) {
+  function parseSheet(xml, shared, onRow, currencies) {
     const rows = [];
     let colsCut = false;
     const rowRe = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g;
@@ -94,7 +120,9 @@
           else if (type === "e") val = null;
           else {
             const num = Number(raw);
-            val = Number.isFinite(num) ? num : raw;
+            const sAttr = attr(cm[1], "s");
+            const cur = currencies && sAttr !== null && Number.isFinite(num) ? currencies.get(Number(sAttr)) : null;
+            val = Number.isFinite(num) ? (cur ? `${num}${cur}` : num) : raw;
           }
         }
         if (val === null || val === undefined || (typeof val === "string" && val.trim() === "")) continue;
@@ -168,6 +196,8 @@
     if (relsEntry) for (const m of (await zip.text(relsEntry)).matchAll(/<Relationship\b[^>]*>/g)) rels.set(attr(m[0], "Id"), attr(m[0], "Target"));
     const ssEntry = find("xl/sharedStrings.xml");
     const shared = ssEntry ? sharedStrings(await zip.text(ssEntry)) : [];
+    const stEntry = find("xl/styles.xml");
+    const currencies = stEntry ? currencyStyles(await zip.text(stEntry)) : new Map();
 
     const sheets = [...wbXml.matchAll(/<sheet\b[^>]*>/g)].map((m) => ({ name: attr(m[0], "name") || "", rid: attr(m[0], "r:id"), state: attr(m[0], "state") || "visible" }));
     const skipped = [];
@@ -211,7 +241,7 @@
       const rows = parseSheet(xml, shared, function (seq, share) {
         rowsInTab = seq;
         report(i, t.name, seq, t.entry.size * share);
-      });
+      }, currencies);
       xml = null;
       rowsBefore += rowsInTab;
       bytesBefore += t.entry.size;

@@ -75,6 +75,9 @@ async function updateRowStatus(pool, actor, rowId, { status, notes = undefined, 
     }
     const prior = { status: found.status, callback_at: found.callback_at, callback_reminded_at: found.callback_reminded_at, callback_run_id: found.callback_run_id, no_answer_count: found.no_answer_count };
     let spread = [];
+    if (status === "no_answer") {
+      undo = { kind: "no_answer", ...prior };
+    }
     if (status === "wrong_number") {
       if (slot === 1) wrong1 = true; else wrong2 = true;
       // Another good number keeps the row callable as a fresh contact.
@@ -119,7 +122,8 @@ async function updateRowStatus(pool, actor, rowId, { status, notes = undefined, 
     const otherSheets = new Set(spread.map((s) => s.sheet_id)).size;
     const extra = status === "wrong_number"
       ? { undoable: true, callbackCancelled: hadCallback, otherSheets }
-      : status === "do_not_contact" ? { undoable: true, undoKind: "dnc", callbackCancelled: hadCallback } : {};
+      : status === "do_not_contact" ? { undoable: true, undoKind: "dnc", callbackCancelled: hadCallback }
+      : status === "no_answer" ? { undoable: true, undoKind: "no_answer", callbackCancelled: hadCallback } : {};
     if (spread.length) {
       await Audit.recordStrict(client, {
         agencyId: actor.agency_id, brokerId: actor.id, action: "cold_call_wrong_number_spread",
@@ -274,7 +278,7 @@ async function listDoNotContact(pool, actor, { q = "", limit = 100, offset = 0 }
   return { numbers: rows.slice(0, lim), more: rows.length > lim };
 }
 
-/** Reverses the last wrong-number or do-not-contact mark on a row, if nothing changed since. */
+/** Reverses the last wrong-number, do-not-contact, or no-answer mark on a row, if nothing changed since. */
 async function undoLastMark(pool, actor, rowId, { version } = {}) {
   if (!UUID_RE.test(String(rowId || ""))) return { error: "not_found" };
   if (version == null || version === "" || !Number.isFinite(Number(version))) return { error: "version_required" };
@@ -290,7 +294,8 @@ async function undoLastMark(pool, actor, rowId, { version } = {}) {
     const undo = found.wrong_undo;
     if (!undo || Number(version) !== found.version) return { conflict: true };
     const dnc = undo.kind === "dnc";
-    const slot = dnc ? 0 : undo.slot;
+    const noAnswer = undo.kind === "no_answer";
+    const slot = dnc || noAnswer ? 0 : undo.slot;
     await client.query(
       `UPDATE cold_call_rows
           SET status = $3, callback_at = $4, callback_run_id = $5, no_answer_count = $6, callback_reminded_at = $8,
@@ -323,11 +328,13 @@ async function undoLastMark(pool, actor, rowId, { version } = {}) {
       `DELETE FROM cold_call_run_events WHERE id = (
          SELECT id FROM cold_call_run_events WHERE agency_id = $1 AND row_id = $2 AND kind = $3
           ORDER BY occurred_at DESC, id DESC LIMIT 1)`,
-      [actor.agency_id, rowId, dnc ? "do_not_contact" : "wrong_number"]
+      [actor.agency_id, rowId, dnc ? "do_not_contact" : noAnswer ? "no_answer" : "wrong_number"]
     );
     await Audit.recordStrict(client, {
-      agencyId: actor.agency_id, brokerId: actor.id, action: dnc ? "cold_call_do_not_contact_undone" : "cold_call_wrong_number_undone",
-      targetType: "cold_call_row", targetId: rowId, payload: dnc ? { numbers: undo.phones?.length || 0 } : { slot, rows: undo.spread?.length || 0 }
+      agencyId: actor.agency_id, brokerId: actor.id,
+      action: dnc ? "cold_call_do_not_contact_undone" : noAnswer ? "cold_call_no_answer_undone" : "cold_call_wrong_number_undone",
+      targetType: "cold_call_row", targetId: rowId,
+      payload: dnc ? { numbers: undo.phones?.length || 0 } : noAnswer ? {} : { slot, rows: undo.spread?.length || 0 }
     });
     return { ok: true, sheetId: found.sheet_id, sheets: [...new Set((undo.spread || []).map((o) => o.sheet_id))] };
   });

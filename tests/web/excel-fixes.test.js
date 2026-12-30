@@ -75,7 +75,7 @@ describe("Excel fixes in the review", () => {
     expect(page.text).not.toMatch(/data-notes=/);
   });
 
-  test("a euro price and a text-only row each show their reason; an owner phone that is not a valid number is flagged", async () => {
+  test("a euro price is kept in euros with a warning; an owner phone that is not a valid number is flagged", async () => {
     const { agent, csrf } = await signIn(h, "manager");
     const head = [...HEAD, "تليفون المالك"];
     const r = await upload(
@@ -90,7 +90,7 @@ describe("Excel fixes in the review", () => {
     );
     expect(r.status).toBe(303);
     const page = await agent.get(r.headers.location);
-    expect(page.text).toMatch(/السعر بعملة غير الجنيه/);
+    expect(page.text).toMatch(/السعر باليورو: اتسجل 150000€ من غير تحويل/);
     expect(page.text).toMatch(/data-notes="3"[^>]*>تليفون المالك مش شكل رقم صحيح/);
   });
 

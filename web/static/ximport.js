@@ -8,8 +8,8 @@
   if (!form || typeof ZipRead === "undefined" || typeof XlsxRead === "undefined" || typeof DecompressionStream === "undefined") return;
   var ar = document.documentElement.lang === "ar";
   var TEXT = ar
-    ? { reading: "قراءة الملف", sending: "إرسال الصفوف", checking: "مراجعة الصفوف مع المخزون", part: "الجزء", tab: "تاب", of: "من", rows: "صف", fail: "مقدرناش نقرأ الملف. جرب تحفظه تاني كـ .xlsx.", net: "حصلت مشكلة في الاتصال. جرب تاني.", keep: "سيب الصفحة مفتوحة لحد ما يخلص.", xls: "احفظ الملف كـ .xlsx وارفعه تاني.", big: "الملف كبير: امسح التابات أو الأعمدة اللي مش محتاجها.", retry: "أعد رفع الأجزاء اللي فشلت", openWs: "افتح مساحة الاستيراد" }
-    : { reading: "Reading the file", sending: "Sending the rows", checking: "Checking the rows against your inventory", part: "Part", tab: "Tab", of: "of", rows: "rows", fail: "Could not read the file. Try saving it again as .xlsx.", net: "A connection problem. Try again.", keep: "Keep this page open until it finishes.", xls: "Save the file as .xlsx and try again.", big: "File too large: remove tabs or columns you don't need.", retry: "Retry failed parts", openWs: "Open import workspace" };
+    ? { reading: "قراءة الملف", sending: "إرسال الصفوف", checking: "مراجعة الصفوف مع المخزون", part: "الجزء", tab: "تاب", of: "من", rows: "صف", fail: "مقدرناش نقرأ الملف. جرب تحفظه تاني كـ .xlsx.", net: "حصلت مشكلة في الاتصال. جرب تاني.", expired: "الصفحة قديمة أو الجلسة انتهت. حدّث الصفحة وجرّب تاني.", keep: "سيب الصفحة مفتوحة لحد ما يخلص.", xls: "احفظ الملف كـ .xlsx وارفعه تاني.", big: "الملف كبير: امسح التابات أو الأعمدة اللي مش محتاجها.", retry: "أعد رفع الأجزاء اللي فشلت", openWs: "افتح مساحة الاستيراد" }
+    : { reading: "Reading the file", sending: "Sending the rows", checking: "Checking the rows against your inventory", part: "Part", tab: "Tab", of: "of", rows: "rows", fail: "Could not read the file. Try saving it again as .xlsx.", net: "A connection problem. Try again.", expired: "This page is out of date or your session expired. Reload and try again.", keep: "Keep this page open until it finishes.", xls: "Save the file as .xlsx and try again.", big: "File too large: remove tabs or columns you don't need.", retry: "Retry failed parts", openWs: "Open import workspace" };
   // The note after a split file: both languages, short. Each part is reviewed and saved on its own page.
   var NOTE = "الملف اتقسم لـ {n} أجزاء. راجع كل جزء واحفظه بالترتيب. الأكواد اللي بتتكرر بين الأجزاء بتتراجع بعد ما الأجزاء اللي قبلها تتحفظ.\nThe file was split into {n} parts. Review and save each part in order. Codes repeated across parts are checked after the earlier parts are saved.";
   var status = form.querySelector("[data-xi-status]");
@@ -191,7 +191,7 @@
             if (r.ok && r.data.url) urls[k] = r.data.url;
             else {
               failed.push(k);
-              if (!firstErr) firstErr = label + (r.data.message || (r.status === 413 ? TEXT.big : TEXT.net));
+              if (!firstErr) firstErr = label + (r.data.message || (r.status === 413 ? TEXT.big : r.status === 403 || r.status === 401 ? TEXT.expired : TEXT.net));
             }
           } catch (err) {
             failed.push(k);

@@ -55,10 +55,12 @@ function scopesOf(question) {
 }
 
 /** The grounded prompt. blocks = [{ title, as_of, text }]. */
-function prompt(question, blocks, { lang, today }) {
+function prompt(question, blocks, { lang, today, solo = false }) {
   const data = blocks.length ? blocks.map((b) => `### ${b.title}${b.as_of ? ` (data as of ${b.as_of})` : ""}\n${b.text}`).join("\n\n") : "(no data)";
-  return `You are the assistant of an Egyptian real-estate agency. Today is ${today}.
-Answer the broker's question using ONLY the DATA below, which is the agency's own records.
+  const persona = solo
+    ? "You are the personal assistant of an independent solo Egyptian real-estate broker. Today is " + today + ".\nAnswer the broker's question using ONLY the DATA below, which is their own records. Speak directly to them in singular phrasing (never say \"our agency\", \"we have\", \"team\", or list \"assigned employee\" / \"الموظف المسؤول\")."
+    : "You are the assistant of an Egyptian real-estate agency. Today is " + today + ".\nAnswer the broker's question using ONLY the DATA below, which is the agency's own records.";
+  return `${persona}
 Rules:
 - Never assume or use outside knowledge. You may calculate from numbers in the DATA (down payment, monthly installment, totals) and say it is a calculation.
 - If the DATA gives two different values for the same fact, show both, each with its date; never pick one silently.

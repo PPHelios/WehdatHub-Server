@@ -92,10 +92,18 @@ async function markSeen(pool, id, ids) {
   await pool.query("UPDATE saved_searches SET seen_ids = $2::uuid[], last_run_at = NOW() WHERE id = $1", [id, ids]);
 }
 
+async function rename(pool, broker, id, name) {
+  if (!UUID.test(String(id))) return { error: "not_found" };
+  const label = String(name || "").trim().slice(0, 80);
+  if (!label) return { error: "invalid" };
+  const r = await pool.query(`UPDATE saved_searches SET name = $4 WHERE id = $3 AND ${mine}`, [broker.agency_id, broker.id, id, label]);
+  return r.rowCount > 0 ? { ok: true, name: label } : { error: "not_found" };
+}
+
 async function remove(pool, broker, id) {
   if (!UUID.test(String(id))) return false;
   const r = await pool.query(`DELETE FROM saved_searches WHERE id = $3 AND ${mine}`, [broker.agency_id, broker.id, id]);
   return r.rowCount > 0;
 }
 
-module.exports = { ALERTS_OFF, run, MAX_ALERTING, alertingCount, MAX_SAVED, save, list, get, markSeen, remove };
+module.exports = { ALERTS_OFF, run, MAX_ALERTING, alertingCount, MAX_SAVED, save, list, get, markSeen, rename, remove };

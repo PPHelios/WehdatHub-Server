@@ -238,13 +238,14 @@ async function ask(pool, broker, question, { channel = "web", now = new Date(), 
 
   // A paid ask holds its credits before the AI call and captures them on the answer, so concurrent asks cannot overspend. The AI
   // calls behind a held ask are free. Asks from the helper (freeAi) and voice notes are charged by their own paths.
+  const ws = await require("../lib/workspace").stateOf(pool, broker.agency_id, { role: broker.role }).catch(() => ({ solo: false }));
   const paid = !freeAi && !voicePaid && !ViewGuard.active();
   let hold = null;
   let res;
   try {
     if (paid) hold = await HelperActions.hold(pool, broker, { credits: await Credits.creditsFor(pool, "assistant"), kind: "legacy_ai", now });
     const r = await AI.generateWithCascade({
-      contents: A.prompt(q, blocks, { lang, today: cairoDay(now) }),
+      contents: A.prompt(q, blocks, { lang, today: cairoDay(now), solo: Boolean(ws?.solo) }),
       config: { responseMimeType: "application/json", temperature: 0 },
       operationType: "assistant",
       // Viewing another agency: no pool or broker in the AI context, so no usage log and no credit is charged there.

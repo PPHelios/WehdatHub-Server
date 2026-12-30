@@ -58,6 +58,8 @@ async function summaryText(pool, now = new Date()) {
     [TYPES, since]
   );
   for (const r of bySev) if (r.sev in sev) sev[r.sev] = r.n;
+  // Daily Telegram digest is only for real server/swallowed errors; low/medium refusals stay on /app/failures.
+  if (sev.high === 0) return null;
   return [`📋 Wehdat Hub failures, last 24 h: ${total} (${sev.high} high, ${sev.medium} medium, ${sev.low} low)`,...lines, "Details: /app/failures"].join("\n");
 }
 

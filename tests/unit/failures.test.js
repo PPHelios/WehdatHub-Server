@@ -21,10 +21,15 @@ test("daily summary: nothing to say sends nothing and leaves operation records i
   expect(pool.query).toHaveBeenCalledTimes(1);
 });
 
-test("daily summary lists counts by reason and agency", async () => {
-  const pool = { query: jest.fn().mockResolvedValueOnce({ rows: [{ agency: "NCH", reason: "http_404", n: 4 }, { agency: "NCH", reason: "writes_off", n: 1 }] }).mockResolvedValueOnce({ rows: [{ sev: "low", n: 4 }, { sev: "medium", n: 1 }] }) };
-  const out = await Failures.summaryJob().run({ pool, now: Date.now() });
-  expect(alertOwner.mock.calls[0][0]).toMatch(/failures, last 24 h: 5 \(0 high, 1 medium, 4 low\)[\s\S]*4 × http_404 \(NCH\)/);
+test("daily summary skips low/medium-only noise and sends when high failures exist", async () => {
+  const quietPool = { query: jest.fn().mockResolvedValueOnce({ rows: [{ agency: "NCH", reason: "http_404", n: 4 }, { agency: "NCH", reason: "writes_off", n: 1 }] }).mockResolvedValueOnce({ rows: [{ sev: "low", n: 4 }, { sev: "medium", n: 1 }] }) };
+  const quietOut = await Failures.summaryJob().run({ pool: quietPool, now: Date.now() });
+  expect(alertOwner).not.toHaveBeenCalled();
+  expect(quietOut.counts).toEqual({ sent: 0 });
+
+  const highPool = { query: jest.fn().mockResolvedValueOnce({ rows: [{ agency: "NCH", reason: "http_500", n: 2 }, { agency: "NCH", reason: "http_404", n: 4 }] }).mockResolvedValueOnce({ rows: [{ sev: "high", n: 2 }, { sev: "low", n: 4 }] }) };
+  const out = await Failures.summaryJob().run({ pool: highPool, now: Date.now() });
+  expect(alertOwner.mock.calls[0][0]).toMatch(/failures, last 24 h: 6 \(2 high, 0 medium, 4 low\)[\s\S]*2 × http_500 \(NCH\)/);
   expect(out.counts.sent).toBe(1);
 });
 

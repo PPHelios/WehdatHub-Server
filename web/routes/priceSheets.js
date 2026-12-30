@@ -6,6 +6,7 @@
 // C9: a project linked to the developer's shared Google Sheet, checked daily (services/sheetSync.js).
 "use strict";
 
+const express = require("express");
 const Kit = require("../views/kit");
 
 const Stages = require("../../domain/leadStages");
@@ -17,11 +18,14 @@ const Catalogue = require("../../services/catalogue");
 const Commission = require("../../domain/commission");
 const Plans = require("../../domain/plans");
 const RateLimit = require("../../lib/rateLimit");
+const Sheets = require("../../lib/sheets");
+const ImportFailed = require("../../lib/importFailed");
 const Session = require("../session");
 const { isManager } = require("../../lib/authz");
 const { uploads } = require("../uploads");
 const { html } = require("../html");
 const { icon } = require("../icons");
+const { fileDropzone } = require("../views/ui");
 
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
@@ -38,7 +42,7 @@ const READ_ERRORS = {
   NOT_XLSX: ["الملف لازم يكون إكسيل .xlsx أو CSV.", "The file must be an .xlsx workbook or a CSV."],
   NOT_TEXT: ["الملف لازم يكون إكسيل .xlsx أو CSV.", "The file must be an .xlsx workbook or a CSV."],
   TOO_LARGE: ["الملف أكبر من 5 ميجا أو بياناته كتير أوي.", "The file is larger than 5 MB or holds too much data."],
-  TOO_MANY_ROWS: ["الشيت فيه أكتر من 2000 صف.", "The sheet has more than 2,000 rows."],
+  TOO_MANY_ROWS: [`الشيت فيه أكتر من ${Sheets.MAX_ROWS.toLocaleString("en")} صف.`, `The sheet has more than ${Sheets.MAX_ROWS.toLocaleString("en")} rows.`],
   NO_HEADER: ["مش لاقيين صف العناوين (كود الوحدة، النوع، المساحة، السعر…).", "No header row found (unit code, type, area, price…)."],
   NO_PRICE: ["الشيت مفيهوش عمود سعر.", "The sheet has no price column."],
   OFF: ["قراءة ملفات PDF والصور مش مفعّلة لشركتك.", "Reading PDFs and photos isn't switched on for your agency."],
@@ -56,6 +60,7 @@ const READ_ERRORS = {
 };
 const ROW_ERRORS = {
   price: ["سعر ناقص أو مش مفهوم", "Missing or unreadable price"],
+  currency: ["السعر بعملة أجنبية (لازم جنيه مصري)", "Price in a foreign currency (EGP required)"],
   area: ["مساحة مش مفهومة", "Unreadable area"],
   property_type: ["نوع مش معروف (أو موديل من غير نوع)", "Unknown type (or a model without a type)"],
   status: ["حالة مش مفهومة (متاح / مباع)", "Unreadable status (available / sold)"]
@@ -108,7 +113,7 @@ function readForm(lang, base, reading) {
   </form>`;
 }
 
-function pricesSection(lang, manager, { project, units, sheets, increases, phases, reading = null, now = new Date() }) {
+function pricesSection(lang, manager, { project, units, sheets, increases, phases, reading = null, assets = null, now = new Date() }) {
   const base = `/app/catalogue/projects/${project.id}`;
   const fresh = PriceSheets.freshness(project, { now });
   const badge = project.prices_updated_at
@@ -120,12 +125,14 @@ function pricesSection(lang, manager, { project, units, sheets, increases, phase
   ${badge}
   ${priced.length ? html`<div class="scroll"><table><thead><tr><th>${L(lang, "الكود", "Code")}</th><th>${L(lang, "كود المطور", "Developer code")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "المساحة", "Area")}</th><th>${L(lang, "السعر", "Price")}</th><th>${L(lang, "للمتر", "Per m²")}</th></tr></thead>
   <tbody>${priced.map((u) => html`<tr data-unit-price="${u.code}"><td><a href="/app/units/${encodeURIComponent(u.code)}">${u.code}</a></td><td dir="ltr">${u.developer_unit_code || (u.inventory_type === "developer_model" ? L(lang, "موديل", "Model") : "—")}</td><td>${typeLabel(u.property_type)}${u.bedrooms !== null && u.bedrooms !== undefined ? ` · ${u.bedrooms} ${L(lang, "غرف", "bd")}` : ""}</td><td dir="ltr">${u.area_value ? `${Number(u.area_value)}${u.details?.area_to ? `–${u.details.area_to}` : ""}` : "—"}</td><td>${u.details?.price_from ? L(lang, "من ", "from ") : ""}${money(Number(u.price_value), lang)}${u.status === "sold" ? html` <span class="muted">(${L(lang, "مباعة", "sold")})</span>` : ""}</td><td>${u.area_value ? money(Math.round(Number(u.price_value) / Number(u.area_value)), lang) : "—"}</td></tr>`)}</tbody></table></div>` : ""}
-  ${manager ? html`<form method="post" action="${base}/sheets" enctype="multipart/form-data" class="stack" data-sheet-upload data-progress>
-    <label>${L(lang, "حمل شيت المطور (.xlsx أو CSV)", "Upload the developer's sheet (.xlsx or CSV)")} <input type="file" name="sheet" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label>
+  ${manager ? html`<form method="post" action="${base}/sheets" enctype="multipart/form-data" class="stack" data-sheet-upload data-people-grid data-grid-url="${base}/sheets/grid" data-no-split="1" data-progress>
+    ${fileDropzone({ name: "sheet", accept: ".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", label: L(lang, "حمل شيت المطور (.xlsx أو CSV)", "Upload the developer's sheet (.xlsx or CSV)"), hint: L(lang, `XLSX أو CSV · لحد ${Sheets.MAX_ROWS.toLocaleString("en")} صف (CSV لحد 5 ميجا)`, `XLSX or CSV · up to ${Sheets.MAX_ROWS.toLocaleString("en")} rows (CSV up to 5 MB)`), lang })}
     <p class="muted">${L(lang, "الأعمدة: كود الوحدة، النوع، المبنى أو المرحلة، الدور، المساحة (أو من–إلى)، الغرف، الحديقة، الروف، السعر، الحالة. صف من غير كود = موديل «يبدأ من». هتشوف الجديد والمتغير قبل أي حفظ.", "Columns: unit code, type, building or phase, floor, area (or from–to), bedrooms, garden, roof, price, status. A row without a code is a model (\"from\" price). You see what is new and what changed before anything is saved.")}</p>
     <p class="muted">${L(lang, "المطلوب في كل صف: السعر بس.", "Required in each row: the price only.")} <a href="/app/static/samples/price-sheet-sample.csv" download>${L(lang, "نزّل شيت مثال", "Download a sample sheet")}</a></p>
+    <div data-pg-status hidden></div>
     ${Kit.button({ label: L(lang, "معاينة الشيت", "Preview the sheet"), variant: "quiet" })}
   </form>
+  ${assets ? html`<script src="${assets.url("zipread.js")}" defer></script><script src="${assets.url("xlsxread.js")}" defer></script><script src="${assets.url("peopleImport.js")}" defer></script>` : ""}
   ${readForm(lang, base, reading)}
   ${syncForm(lang, base, project)}
   <form method="post" action="${base}/increases" class="row" data-increase-form>
@@ -134,7 +141,7 @@ function pricesSection(lang, manager, { project, units, sheets, increases, phase
     ${phases.length ? html`<label>${L(lang, "المرحلة", "Phase")} <select name="phase_id"><option value="">${L(lang, "كل المشروع", "Whole project")}</option>${phases.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>` : ""}
     ${Kit.button({ label: L(lang, "سجّل الزيادة", "Schedule it"), variant: "quiet" })}
   </form>
-  <p class="muted">${L(lang, "في اليوم ده كل وحدات المشروع (أو المرحلة) المتاحة بتزيد بالنسبة دي، مقربة لأقرب 1,000. اكتب -5 للتخفيض.", "On that date every available unit of the project (or phase) moves by that %, rounded to the nearest 1,000. Type -5 for a cut.")}</p>` : ""}
+  <p class="muted">${L(lang, "في اليوم ده كل وحدات المشروع (أو المرحلة) المتاحة بتزيد بالنسبة دي، مقربة لأقرب 1,000. اكتب -5 للتخفيض. لو اخترت النهاردة هتتطبق فوراً.", "On that date every available unit of the project (or phase) moves by that %, rounded to the nearest 1,000. Type -5 for a cut. Picking today applies immediately.")}</p>` : ""}
   ${increases.length ? html`<ul>${increases.map((i) => html`<li data-increase="${i.id}" data-increase-status="${i.status}">${Number(i.pct) > 0 ? "+" : ""}${Number(i.pct)}% · <span dir="ltr">${day(i.effective_on)}</span>${i.phase_name ? ` · ${i.phase_name}` : ""} · ${i.status === "applied" ? L(lang, `اتطبقت على ${i.units ?? 0} وحدة`, `applied to ${i.units ?? 0} units`) : L(lang, "مستنية ميعادها", "scheduled")}${manager && i.status === "scheduled" ? html` <form method="post" action="${base}/increases/${i.id}/cancel" class="inline" data-confirm="${L(lang, `تلغي زيادة ${Number(i.pct)}%؟ مش هينفع ترجع.`, `Cancel the ${Number(i.pct)}% increase? This can't be undone.`)}">${Kit.button({ label: L(lang, "إلغاء", "Cancel"), variant: "quiet", size: "sm" })}</form>` : ""}</li>`)}</ul>` : ""}
   ${manager && sheets.length ? html`<details><summary>${L(lang, "الشيتات السابقة", "Earlier sheets")}</summary><ul>${sheets.map((s) => html`<li data-sheet="${s.id}"><span dir="ltr">${day(s.created_at)}</span> · ${s.file_name || "—"} · ${s.status === "applied" ? L(lang, "اتطبق", "applied") : html`<a href="${base}/sheets/${s.id}">${L(lang, "معاينة", "preview")}</a>`} · ${L(lang, "جديد", "new")} ${s.summary?.new ?? 0} · ${L(lang, "متغير", "changed")} ${s.summary?.changed ?? 0}</li>`)}</ul></details>` : ""}
 </section>`;
@@ -156,8 +163,8 @@ ${s.unmapped?.length ? html`<p class="muted">${L(lang, "أعمدة اتجاهل�
 <form method="post" action="${base}/sheets/${sheet.id}/apply" class="stack">
 ${by("new").length ? html`<section class="ui-card"><h2>${icon("plus", 16)} ${L(lang, "وحدات جديدة", "New units")}</h2><div class="scroll"><table><thead><tr><th>#</th><th>${L(lang, "كود المطور", "Developer code")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "المساحة", "Area")}</th><th>${L(lang, "السعر", "Price")}</th><th>${L(lang, "للمتر", "Per m²")}</th></tr></thead><tbody>${by("new").map((e) => row(e, html`<td data-new-price>${e.price_from ? L(lang, "من ", "from ") : ""}${money(e.price, lang)}</td><td>${money(e.per_m2, lang)}</td>`))}</tbody></table></div></section>` : ""}
 ${by("changed").length ? html`<section class="ui-card"><h2>${icon("edit", 16)} ${L(lang, "اتغيرت", "Changed")}</h2><div class="scroll"><table><thead><tr><th>#</th><th>${L(lang, "كود المطور", "Developer code")}</th><th>${L(lang, "النوع", "Type")}</th><th>${L(lang, "المساحة", "Area")}</th><th>${L(lang, "السعر", "Price")}</th><th>${L(lang, "الحالة", "Status")}</th></tr></thead><tbody>${by("changed").map((e) => row(e, html`<td data-changed="${e.code}">${money(e.old_price, lang)} → <strong>${money(e.price, lang)}</strong></td><td>${e.sold ? Kit.tag({ tone: "bad", text: L(lang, "مباعة", "Sold") }) : e.old_status === "sold" ? Kit.tag({ tone: "ok", text: L(lang, "رجعت متاحة", "Available again") }) : ""}</td>`))}</tbody></table></div></section>` : ""}
-${by("removed").length ? html`<section class="ui-card"><h2>${L(lang, "مش موجودة في الشيت الجديد", "No longer listed")}</h2><p class="muted">${L(lang, "علّم اللي اتباعت عشان تختفي من البحث. اللي مش متعلم بيفضل زي ما هو.", "Tick the ones that sold so they leave search. Unticked ones stay as they are.")}</p><ul>${by("removed").map((e) => html`<li><label><input type="checkbox" name="sold" value="${e.listing_id}"${live ? "" : " disabled"}> ${e.code}${e.dev_code ? ` · ${e.dev_code}` : ""} · ${typeLabel(e.property_type)} · ${money(e.old_price, lang)}</label></li>`)}</ul></section>` : ""}
-${by("invalid").length || by("repeated").length ? html`<section class="ui-card"><h2>${icon("bell", 16)} ${L(lang, "صفوف مش هتتحفظ", "Rows that will not be saved")}</h2><ul>${by("invalid").map((e) => html`<li data-invalid-row="${e.rowNumber}">${L(lang, "صف", "Row")} ${e.rowNumber}: ${errText(e.error)}</li>`)}${by("repeated").map((e) => html`<li data-repeated-row="${e.rowNumber}">${L(lang, "صف", "Row")} ${e.rowNumber}: ${L(lang, `الكود ${e.dev_code || ""} متكرر في الشيت`, `code ${e.dev_code || ""} appears twice in the sheet`)}</li>`)}</ul></section>` : ""}
+${by("removed").length ? html`<section class="ui-card"><h2>${L(lang, "مش موجودة في الشيت الجديد", "No longer listed")}</h2><p class="muted">${L(lang, "علّم اللي اتباعت عشان تختفي من البحث. اللي مش متعلم بيفضل زي ما هو.", "Tick the ones that sold so they leave search. Unticked ones stay as they are.")}</p><div class="stack">${by("removed").map((e) => html`<label class="check"><input type="checkbox" name="sold" value="${e.listing_id}"${live ? "" : " disabled"}> <span>${e.code}${e.dev_code ? ` · ${e.dev_code}` : ""} · ${typeLabel(e.property_type)} · ${money(e.old_price, lang)}</span></label>`)}</div></section>` : ""}
+${by("invalid").length || by("repeated").length ? html`<section class="ui-card"><h2>${icon("bell", 16)} ${L(lang, "صفوف مش هتتحفظ", "Rows that will not be saved")}</h2><ul>${by("invalid").map((e) => html`<li data-invalid-row="${e.rowNumber}">${L(lang, "صف", "Row")} ${e.rowNumber}: ${errText(e.error)}</li>`)}${by("repeated").map((e) => html`<li data-repeated-row="${e.rowNumber}">${L(lang, "صف", "Row")} ${e.rowNumber}: ${L(lang, `الكود ${e.dev_code || ""} متكرر في الشيت`, `code ${e.dev_code || ""} appears twice in the sheet`)}</li>`)}</ul><p>${Kit.button({ href: `${base}/sheets/${sheet.id}/failed.xlsx`, label: L(lang, "نزّل الصفوف اللي فيها مشكلة (.xlsx)", "Download problem rows (.xlsx)"), icon: "spreadsheet", variant: "quiet", size: "sm", attrs: { download: true } })}</p></section>` : ""}
 ${live ? html`${Kit.button({ label: L(lang, "تطبيق الشيت", "Apply the sheet") })}` : ""}
 </form>
 ${live ? html`<form method="post" action="${base}/sheets/${sheet.id}/discard" data-confirm="${L(lang, `تلغي الشيت ${sheet.file_name || ""}؟ مش هينفع ترجع.`, `Discard the sheet ${sheet.file_name || ""}? This can't be undone.`)}">${Kit.button({ label: L(lang, "إلغاء الشيت", "Discard"), variant: "quiet" })}</form>` : ""}`;
@@ -168,6 +175,20 @@ function register(web, { pool, page }) {
   const notFound = (req, res) => res.status(404).type("text/plain").send(L(langOf(req), "مش موجود", "Not found"));
   const back = (req, extra) => `/app/catalogue/projects/${req.params.id}?${extra}#prices`;
   const projectOf = async (req) => (await Catalogue.getProject(pool, req.session.broker, req.params.id))?.project || null;
+
+  web.post("/catalogue/projects/:id/sheets/grid", express.json({ limit: "6mb" }), async (req, res) => {
+    const lang = langOf(req);
+    const broker = req.session.broker;
+    const say = (status, message) => res.status(status).json({ message });
+    if (!isManager(broker)) return say(403, L(lang, "للمديرين بس", "Managers only"));
+    const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
+    if (!gate.allowed) return say(429, L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment."));
+    const r = await PriceSheets.uploadGrid(pool, broker, req.params.id, req.body?.tabs, { fileName: String(req.body?.filename || "").slice(0, 200) });
+    if (r.error === "forbidden") return say(403, L(lang, "للمديرين بس", "Managers only"));
+    if (r.error === "not_found") return say(404, L(lang, "مش موجود", "Not found"));
+    if (r.error) return say(422, (READ_ERRORS[r.error] || READ_ERRORS.NO_HEADER)[lang === "en" ? 1 : 0]);
+    return res.json({ url: `/app/catalogue/projects/${req.params.id}/sheets/${r.sheet.id}` });
+  });
 
   web.post("/catalogue/projects/:id/sheets", uploadSheet, async (req, res) => {
     const lang = langOf(req);
@@ -234,6 +255,50 @@ function register(web, { pool, page }) {
     if (c.error === "not_found") return notFound(req, res);
     if (c.status === "preview") return res.redirect(303, `/app/catalogue/projects/${req.params.id}/sheets/${c.sheet.id}`);
     return res.redirect(303, c.status === "error" ? back(req, `sync_error=${c.error}`) : back(req, `sync=${c.status}`));
+  });
+
+  web.get("/catalogue/projects/:id/sheets/:sid/failed.xlsx", async (req, res) => {
+    const lang = langOf(req);
+    const broker = req.session.broker;
+    if (!isManager(broker)) return forbidden(req, res);
+    const project = await projectOf(req);
+    const sheet = project && (await PriceSheets.getSheet(pool, broker, project.id, req.params.sid));
+    if (!sheet) return notFound(req, res);
+    const errText = (e) => ROW_ERRORS[e]?.[lang === "en" ? 1 : 0] || require("../../lib/errorText").ofOrGeneric(e, lang);
+    const rows = [];
+    for (const e of sheet.entries || []) {
+      if (e.action === "invalid") {
+        rows.push({
+          row: e.rowNumber ?? "",
+          dev_code: e.raw?.dev_code || "",
+          type: e.raw?.property_type || "",
+          area: e.raw?.area || "",
+          price: e.raw?.price || e.raw?.price_from || "",
+          reason: errText(e.error)
+        });
+      } else if (e.action === "repeated") {
+        rows.push({
+          row: e.rowNumber ?? "",
+          dev_code: e.dev_code || "",
+          type: e.property_type || "",
+          area: e.area || "",
+          price: e.price || "",
+          reason: L(lang, `الكود ${e.dev_code || ""} متكرر في الشيت`, `code ${e.dev_code || ""} appears twice in the sheet`)
+        });
+      }
+    }
+    if (!rows.length) return res.status(404).type("text/plain").send(L(lang, "مفيش صفوف فيها مشكلة.", "No problem rows."));
+    const { buffer } = await ImportFailed.simpleFailedWorkbook(rows, [
+      { key: "row", ar: "صف", en: "Row", width: 10 },
+      { key: "dev_code", ar: "كود المطور", en: "Developer code", width: 18 },
+      { key: "type", ar: "النوع", en: "Type", width: 18 },
+      { key: "area", ar: "المساحة", en: "Area", width: 14 },
+      { key: "price", ar: "السعر", en: "Price", width: 18 },
+      { key: "reason", ar: "السبب", en: "Reason", width: 42 }
+    ], { lang });
+    res.type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.set("Content-Disposition", 'attachment; filename="price-sheet-failed.xlsx"');
+    return res.send(buffer);
   });
 
   web.get("/catalogue/projects/:id/sheets/:sid", async (req, res) => {

@@ -13,6 +13,9 @@ test.each([
   ["You have received a new enquiry on Bayut.\nName: Khaled El-Sawy\nProperty Link: https://www.bayut.eg/pm/503956661/2662e7a7", "lead"],
   ["استفسار جديد على بيوت\nالاسم: خالد الصاوي\nhttps://www.bayut.eg/pm/503956661/2662e7a7", "lead"],
   ["استفسار جديد من بروبرتي فايندر\nالاسم: سارة\nhttps://www.propertyfinder.eg/ar/plp/11223344", "lead"],
+  ["New lead from Property Finder\nName: Omar Hassan\nPhone: 01122334455\nInterested in 3BR apartment in Hyde Park up to 9M", "lead"],
+  ["Villa for sale in Zayed 300 sqm price 18 million EGP — interested in quick sale", "unit"],
+  ["توين هاوس للايجار في بالم هيلز قطامية\n260 متر - متشطب بالكامل بالتكييفات\nالإيجار 85,000 شهري", "unit"],
   ["تمام يا فندم", "unsure"],
   ["", "unsure"]
 ])("%s → %s", (text, kind) => expect(kindOf(text)).toBe(kind));

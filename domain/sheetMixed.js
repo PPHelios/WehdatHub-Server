@@ -147,38 +147,52 @@ function pickPrice(raw, rule) {
 /** A price stated in dollars alone ("2000$", "$3000", "1500 USD") → the amount; null for anything with other numbers. */
 function dollars(raw) {
   const m = /^\s*(?:\$\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*(?:\$|usd|dollars?|دولار)?\s*$/i.exec(clean(raw));
-  if (!m || !FOREIGN.test(clean(raw))) return null;
+  if (!m || !/(\$|usd|us\s*dollars?|dollars?|دولار)/i.test(clean(raw))) return null;
+  const v = num(m[1]) * (m[2] ? 1000 : 1);
+  return v > 0 ? v : null;
+}
+
+/** A price stated in euros alone ("2000€", "€3000", "1500 EUR") → the amount; null for anything with other numbers. */
+function euros(raw) {
+  const m = /^\s*(?:€\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*(?:€|eur|euros?|يورو)?\s*$/i.exec(clean(raw));
+  if (!m || !/(€|\beur\b|euros?|يورو)/i.test(clean(raw))) return null;
   const v = num(m[1]) * (m[2] ? 1000 : 1);
   return v > 0 ? v : null;
 }
 
 /**
  * The price a price cell means, by the owner's rules: a cell with several prices takes the long-term or monthly one
- * (else the first, never a daily one); a dollar amount stays in dollars; a cell with dollars and an EGP price takes the EGP.
- * → { value, usd } where value is the raw cell when nothing is read (the caller then reports it).
+ * (else the first, never a daily one); a dollar or euro amount stays in its currency; a cell with USD/EUR and EGP takes the EGP.
+ * → { value, usd, eur } where value is the raw cell when nothing is read (the caller then reports it).
  */
 function cellPrice(raw) {
   const text = String(raw ?? "").trim();
-  if (!text) return { value: raw, usd: false };
+  if (!text) return { value: raw, usd: false, eur: false };
   const usd = dollars(text);
-  if (usd !== null) return { value: usd, usd: true };
+  if (usd !== null) return { value: usd, usd: true, eur: false };
+  const eur = euros(text);
+  if (eur !== null) return { value: eur, usd: false, eur: true };
   if (!FOREIGN.test(text)) {
-    if (priceText(text)?.ambiguous !== true) return { value: raw, usd: false };
+    if (priceText(text)?.ambiguous !== true) return { value: raw, usd: false, eur: false };
     const v = pickPrice(text, "long") ?? pickPrice(text, "first");
-    return { value: v ?? raw, usd: false };
+    return { value: v ?? raw, usd: false, eur: false };
   }
-  // The EGP prices only: a part written in dollars is never read as pounds ("short 130$ / long 2700$" is dollars).
+  // The EGP prices only: a part written in dollars or euros is never read as pounds ("short 130$ / long 2700$" is dollars).
   const parts = clean(text).split(/\s*(?:\/|;|\+)\s*/);
   const egpParts = parts.filter((p) => !FOREIGN.test(p));
   const egp = egpParts.length ? pickPrice(egpParts.join(" / "), "long") : null;
-  if (egp) return { value: egp, usd: false };
-  // Only dollars stay dollars; a euro or any other currency is reported to the person, never read as dollars.
+  if (egp) return { value: egp, usd: false, eur: false };
   const dollarParts = parts.filter((p) => /(\$|usd|us\s*dollars?|dollars?|دولار)/i.test(p));
-  const pick = dollarParts.length ? pickPrice(dollarParts.join(" / "), "long") ?? pickPrice(dollarParts.join(" / "), "first") : null;
-  if (pick) return { value: pick, usd: true };
+  const pickUsd = dollarParts.length ? pickPrice(dollarParts.join(" / "), "long") ?? pickPrice(dollarParts.join(" / "), "first") : null;
+  if (pickUsd) return { value: pickUsd, usd: true, eur: false };
+  const euroParts = parts.filter((p) => /(€|\beur\b|euros?|يورو)/i.test(p));
+  const pickEur = euroParts.length ? pickPrice(euroParts.join(" / "), "long") ?? pickPrice(euroParts.join(" / "), "first") : null;
+  if (pickEur) return { value: pickEur, usd: false, eur: true };
   const seg = parts.find((p) => FOREIGN.test(p));
   const d = seg ? dollars(seg) : null;
-  return d !== null ? { value: d, usd: true } : { value: raw, usd: false };
+  if (d !== null) return { value: d, usd: true, eur: false };
+  const e = seg ? euros(seg) : null;
+  return e !== null ? { value: e, usd: false, eur: true } : { value: raw, usd: false, eur: false };
 }
 
 /** A figure as written: "3,000,000", "1.200.000", "7.326,000", "1,338,355.2", "7,200,00" → the digits. */
@@ -245,4 +259,4 @@ function gardenSplit(raw) {
   return null;
 }
 
-module.exports = { areas, rooms, priceText, priceIn, pickPrice, dollars, readText, FOREIGN, cellPrice, installmentOf, gardenSplit };
+module.exports = { areas, rooms, priceText, priceIn, pickPrice, dollars, euros, readText, FOREIGN, cellPrice, installmentOf, gardenSplit };

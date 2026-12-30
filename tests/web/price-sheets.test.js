@@ -172,4 +172,75 @@ describe("the pages", () => {
     const code = (await h.query("SELECT code FROM listings WHERE developer_unit_code = 'B12-304'"))[0].code;
     expect((await b.agent.get(`/app/units/${code}`)).text).toMatch(/data-prices-fresh="fresh"/);
   });
+
+  test("multi-tab .xlsx skips cover tab and reads Building A + Building B with Bedroom and Cash Price headers", async () => {
+    const ExcelJS = require("exceljs");
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Cover").addRows([["Developer Price List 2026"], ["Updated December"]]);
+    wb.addWorksheet("Building A").addRows([
+      ["Unit Code", "Building", "Type", "Area", "Bedroom", "Cash Price", "Status"],
+      ["A-101", "B12", "Apartment", 150, 3, 8500000, "Available"]
+    ]);
+    wb.addWorksheet("Building B").addRows([
+      ["Unit Code", "Building", "Type", "Area", "BR", "Gross Price", "Status"],
+      ["B-202", "B12", "Villa", 260, 4, 19500000, "Available"]
+    ]);
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const { admin, project } = await seed();
+    expect(Sheet.columnFor("Bedroom")).toBe("bedrooms");
+    expect(Sheet.columnFor("BR")).toBe("bedrooms");
+    expect(Sheet.columnFor("Cash Price")).toBe("price");
+    expect(Sheet.columnFor("Gross Price")).toBe("price");
+    const up = await PriceSheets.upload(h.pool, admin, project.id, buf, { fileName: "multi.xlsx" });
+    expect(up.ok).toBe(true);
+    expect(up.sheet.summary).toMatchObject({ new: 2, invalid: 0, repeated: 0 });
+    expect(up.sheet.entries.map((e) => e.dev_code).sort()).toEqual(["A-101", "B-202"]);
+  });
+
+  test("GET /catalogue/projects/:id/sheets/:sid/failed.xlsx downloads invalid and repeated rows", async () => {
+    const { project } = await seed();
+    const { agent, csrf } = await signIn(h, "admin");
+    const up = await agent.post(`/app/catalogue/projects/${project.id}/sheets`).field("_csrf", csrf).attach("sheet", csv(SHEET_1), { filename: "badya.csv", contentType: "text/csv" });
+    const previewUrl = up.headers.location;
+    const preview = await agent.get(previewUrl);
+    expect(preview.text).toContain(`${previewUrl}/failed.xlsx`);
+    const dl = await agent.get(`${previewUrl}/failed.xlsx`).buffer(true).parse((r, cb) => {
+      const chunks = [];
+      r.on("data", (c) => chunks.push(c));
+      r.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(dl.status).toBe(200);
+    expect(dl.headers["content-type"]).toContain("spreadsheetml.sheet");
+    expect(dl.body.slice(0, 2).toString()).toBe("PK");
+  });
+
+  test("POST /catalogue/projects/:id/sheets/grid accepts browser-parsed multi-tab JSON and blocks brokers", async () => {
+    const { project } = await seed();
+    const { agent, csrf } = await signIn(h, "admin");
+    const res = await agent
+      .post(`/app/catalogue/projects/${project.id}/sheets/grid`)
+      .set("X-CSRF-Token", csrf)
+      .send({
+        filename: "developer.xlsx",
+        tabs: [
+          { name: "Cover", rows: [{ n: 1, v: ["Price List"] }] },
+          { name: "Building A", rows: [{ n: 1, v: ["Unit Code", "Type", "Area", "Bedroom", "Cash Price"] }, { n: 2, v: ["G-101", "Apartment", 140, 2, 7500000] }] },
+          { name: "Building B", rows: [{ n: 1, v: ["Unit Code", "Type", "Area", "BR", "Gross Price"] }, { n: 2, v: ["G-202", "Villa", 260, 4, 18000000] }] }
+        ]
+      });
+    expect(res.status).toBe(200);
+    const { url } = JSON.parse(res.text);
+    expect(url).toMatch(/\/sheets\/[0-9a-f-]{36}$/);
+    const preview = (await agent.get(url)).text;
+    expect(preview).toMatch(/2 (جديد|new)/);
+    expect(preview).toContain("G-101");
+    expect(preview).toContain("G-202");
+
+    const b = await signIn(h, "broker");
+    const denied = await b.agent
+      .post(`/app/catalogue/projects/${project.id}/sheets/grid`)
+      .set("X-CSRF-Token", b.csrf)
+      .send({ filename: "x.xlsx", tabs: [] });
+    expect(denied.status).toBe(403);
+  });
 });

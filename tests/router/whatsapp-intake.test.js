@@ -205,8 +205,8 @@ test("a photo that never arrives is given up on, and the broker is told; so is a
   await process_("broker");
   expect(await listOf("broker")).toEqual([["شقة", 0]]);
   const [n] = await notices("broker");
-  expect(n.body).toMatch(/1 صور/);
-  expect(n.body).toMatch(/1 رسايل/);
+  expect(n.body).toMatch(/صورة واحدة/);
+  expect(n.body).toMatch(/رسالة واحدة/);
 });
 
 test("after a restart in the middle, the minute job finishes the work, once", async () => {

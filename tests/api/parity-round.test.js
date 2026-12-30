@@ -58,6 +58,10 @@ test("saved searches: save, list, open, delete (own only)", async () => {
   expect(list.body.items.map((x) => x.name)).toEqual(["Hyde Park"]);
   expect((await api("get", `/saved-searches/${saved.body.id}`, broker)).body.name).toBe("Hyde Park");
   expect((await api("get", `/saved-searches/${saved.body.id}`, colleague)).status).toBe(404);
+  expect((await api("post", `/saved-searches/${saved.body.id}/rename`, broker, { name: "   " })).status).toBe(422);
+  expect((await api("post", `/saved-searches/${saved.body.id}/rename`, colleague, { name: "Stolen" })).status).toBe(404);
+  expect((await api("post", `/saved-searches/${saved.body.id}/rename`, broker, { name: "New Cairo" })).body).toEqual({ ok: true, name: "New Cairo" });
+  expect((await api("get", `/saved-searches/${saved.body.id}`, broker)).body.name).toBe("New Cairo");
   expect((await api("post", `/saved-searches/${saved.body.id}/delete`, broker)).status).toBe(200);
   expect((await api("get", "/saved-searches", broker)).body.items).toEqual([]);
 });

@@ -297,7 +297,7 @@ function clarifyCard(lang, base, notes) {
 </section>`;
 }
 
-function projectPage(lang, manager, data, developers, { notice = null, prices = null, commissionTerms = null, highlights = null, plansRead = null, gallery = null, photos = [], askContext = null } = {}) {
+function projectPage(lang, manager, data, developers, { notice = null, prices = null, pricesOpen = false, commissionTerms = null, highlights = null, plansRead = null, gallery = null, photos = [], askContext = null } = {}) {
   const { project: p, developer: d, phases, plans, materials, units, unitTotal = units.length } = data;
   const base = `/app/catalogue/projects/${p.id}`;
   const phaseName = (id) => phases.find((x) => x.id === id)?.name;
@@ -330,7 +330,7 @@ ${askContext ? html`<section class="ui-card stack" id="ask-context" data-ask-con
 ${p.notes ? html`<section class="ui-card" id="project-notes" data-project-notes><h3>${icon("clipboard", 16)} ${L(lang, "ملاحظات المشروع", "Project notes")}</h3><p>${p.notes}</p></section>` : ""}
 ${manager ? clarifyCard(lang, base, p.notes) : ""}
 ${highlights ? html`<details class="proj-fold"><summary>${icon("spark", 15)} ${L(lang, "نقاط مميزة وقراءة البروشور", "Highlights and brochure")}</summary>${highlights}</details>` : ""}
-${prices ? html`<details class="proj-fold" id="prices-fold"><summary>${icon("tag", 15)} ${L(lang, "الأسعار وزيادات الأسعار", "Prices and price increases")}</summary>${prices}</details>` : ""}
+${prices ? html`<details class="proj-fold" id="prices-fold"${pricesOpen ? html` open` : ""}><summary>${icon("tag", 15)} ${L(lang, "الأسعار وزيادات الأسعار", "Prices and price increases")}</summary>${prices}</details>` : ""}
 
 <details class="proj-fold" id="phases-fold"><summary>${L(lang, "المراحل", "Phases")}${phases.length ? ` (${phases.length})` : ""}</summary><section class="ui-card" id="phases">
   <h2>${L(lang, "المراحل", "Phases")}</h2>
@@ -509,7 +509,7 @@ function register(web, { pool, page, assets }) {
       PriceSheets.listIncreases(pool, actor, data.project.id)
     ]);
     const reading = manager ? await PriceReading.usage(pool, actor.agency_id) : null;
-    const prices = pricesSection(lang, manager, { project: data.project, units: data.units, sheets, increases, phases: data.phases, reading });
+    const prices = pricesSection(lang, manager, { project: data.project, units: data.units, sheets, increases, phases: data.phases, reading, assets });
     // C8: the developer's commission terms (managers only).
     const commissionTerms = manager ? termsSection(lang, data.project.id, await Commissions.getTerms(pool, actor, data.project.id)) : null;
     // C6: highlights (everyone) with the brochure reader (managers).
@@ -522,7 +522,8 @@ function register(web, { pool, page, assets }) {
     const photos = (galleryData?.images || []).filter((i) => i.role === "shared" && String(i.mime || "").startsWith("image/")).map((i) => Storage.photoUrl(i.url));
     // What Ask reads about this project (the stored context: details, offers, facts, notes), shown as it is.
     const askContext = await require("../../services/projectContext").contextFor(pool, actor.agency_id, data.project.id).catch(() => null);
-    return page(req, res, { title: data.project.name, nav: "catalogue", body: html`<div class="proj-page">${projectPage(lang, manager, data, developers, { notice: notice || pricesNotice(req.query, lang) || savedNotice(req), prices, commissionTerms, highlights, plansRead, gallery, photos, askContext })}</div>` }, status);
+    const pricesOpen = ["sheet_error", "sync_error", "sync", "increase_error", "applied", "increased", "scheduled", "discarded"].some((k) => Boolean(req.query[k]));
+    return page(req, res, { title: data.project.name, nav: "catalogue", body: html`<div class="proj-page">${projectPage(lang, manager, data, developers, { notice: notice || pricesNotice(req.query, lang) || savedNotice(req), prices, pricesOpen, commissionTerms, highlights, plansRead, gallery, photos, askContext })}</div>` }, status);
   };
 
   /** Runs a service write and answers: 403, 404, the page again with the error (400), or a redirect. */

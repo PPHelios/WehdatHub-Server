@@ -980,6 +980,7 @@
       "priceIn": ["raw"],
       "pickPrice": ["raw", "rule"],
       "dollars": ["raw"],
+      "euros": ["raw"],
       "readText": ["raw"],
       "FOREIGN": "Object",
       "cellPrice": ["raw"],
@@ -1437,7 +1438,8 @@
     "lib/importFailed.js": {
       "failedRowsWorkbook": ["payload", "params"],
       "fixedRowsWorkbook": ["payload", "params"],
-      "diffRowsWorkbook": ["payload", "params"]
+      "diffRowsWorkbook": ["payload", "params"],
+      "simpleFailedWorkbook": ["rows", "columns", "params"]
     },
     "lib/importTemplate.js": {
       "build": ["params"]
@@ -3524,6 +3526,7 @@
       "projectOf": ["db", "actor", "projectId"],
       "STALE_DAYS": "Number",
       "upload": ["pool", "actor", "projectId", "buffer", "params"],
+      "uploadGrid": ["pool", "actor", "projectId", "tabsIn", "params"],
       "getSheet": ["db", "actor", "projectId", "sheetId"],
       "listSheets": ["db", "actor", "projectId", "params"],
       "apply": ["pool", "actor", "projectId", "sheetId", "params"],
@@ -3669,6 +3672,7 @@
       "list": ["pool", "broker"],
       "get": ["pool", "broker", "id"],
       "markSeen": ["pool", "id", "ids"],
+      "rename": ["pool", "broker", "id", "name"],
       "remove": ["pool", "broker", "id"]
     },
     "services/search.js": {

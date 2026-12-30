@@ -68,7 +68,7 @@ function register(api, { pool }) {
     let table;
     try {
       table = await Sheets.readTable(file?.buffer, { matcher: ColdCallImport.columnFor, minColumns: 1, noHeader: "No phone column", align: Sheets.contentAligner({ owner_phone: "phone", owner_name: "name" }, ["property_type", "area_value", "price_value", "bedrooms"]) });
-      if (!table.mapped.includes("phone") && !table.mapped.includes("phone2")) throw new Error("No phone column");
+      if (!table.mapped.includes("phone") && !table.mapped.includes("phone2")) throw Object.assign(new Error("No phone column"), { code: "NO_PHONE_COLUMN" });
     } catch (err) {
       const error = ColdCalls.importErrorCode(err);
       return res.status(422).json({ error, message: ErrorText.ofOrGeneric(error, broker.preferred_lang) });
