@@ -50,6 +50,7 @@ async function readinessOf(db, broker, now = new Date()) {
        EXISTS (SELECT 1 FROM unit_owners o WHERE o.agency_id = $1) AS has_owner,
        (SELECT count(*)::int FROM brokers x WHERE x.agency_id = $1 AND x.is_active) AS broker_count,
        EXISTS (SELECT 1 FROM agencies a WHERE a.id = $1 AND NULLIF(a.logo_url, '') IS NOT NULL) AS has_logo,
+       EXISTS (SELECT 1 FROM agencies a WHERE a.id = $1 AND jsonb_typeof(a.crm_settings->'fx') = 'object' AND EXISTS (SELECT 1 FROM jsonb_each_text(a.crm_settings->'fx') kv WHERE kv.value IS NOT NULL AND kv.value <> '')) AS has_fx_rates,
        EXISTS (SELECT 1 FROM brokers b WHERE b.id = $2 AND NULLIF(b.avatar_path, '') IS NOT NULL) AS has_avatar,
        (EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.broker_id = $2) OR EXISTS (SELECT 1 FROM device_tokens dt WHERE dt.broker_id = $2)) AS has_notifications
      WHERE $1::uuid IS NOT NULL AND $2::uuid IS NOT NULL`,
@@ -71,6 +72,7 @@ async function readinessOf(db, broker, now = new Date()) {
       has_owner: Boolean(r.has_owner),
       has_brokers_2: Number(r.broker_count || 0) >= 2,
       no_logo: !r.has_logo,
+      no_fx_rates: !r.has_fx_rates,
       no_avatar: !r.has_avatar,
       no_notifications: !r.has_notifications
     }

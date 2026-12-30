@@ -11,6 +11,7 @@ const TIP_HREFS = {
   unit_new: "/app/units/new",
   import: "/app/import",
   notifications_setup: "/app/settings#push",
+  fx_rates: "/app/settings#fx",
   unit_share: "/app/units",
   units: "/app/units",
   compare: "/app/compare",
@@ -247,6 +248,16 @@ const TIPS = [
     arBody: "افتح الخريطة عشان تشوف الوحدات والمشاريع حسب المكان وتقارن المناطق بسرعة.",
     enTitle: "Explore on the map",
     enBody: "Open the map to browse units and projects by location and compare areas fast."
+  },
+  {
+    id: "fx_rates",
+    who: ["solo", "manager", "owner"],
+    ready: "no_fx_rates",
+    target: "fx_rates",
+    arTitle: "ظبّط أسعار العملات",
+    arBody: "لو بتتعامل بالدولار أو اليورو، حدّد أسعار التحويل عشان الإجماليات والمقارنات تبقى دقيقة.",
+    enTitle: "Set exchange rates",
+    enBody: "If you price or close deals in USD or EUR, set your rates so totals and comparisons stay accurate."
   },
   {
     id: "support_suggestions",

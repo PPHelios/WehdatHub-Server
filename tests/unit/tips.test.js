@@ -68,6 +68,11 @@ describe("domain/tips", () => {
     expect(noUnit).toContain("support_suggestions");
     const withUnit = Tips.buildTips({ kind: "solo", ready: { has_unit: true } }, "ar").items.map((i) => i.id);
     expect(withUnit).toContain("use_map");
+    expect(withUnit).not.toContain("fx_rates");
+
+    const missingFx = Tips.buildTips({ kind: "solo", ready: { no_fx_rates: true } }, "en").items.map((i) => i.id);
+    expect(missingFx).toContain("fx_rates");
+    expect(Tips.buildTips({ kind: "broker", ready: { no_fx_rates: true } }, "en").items.map((i) => i.id)).not.toContain("fx_rates");
   });
 });
 
