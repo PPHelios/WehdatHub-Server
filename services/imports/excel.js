@@ -41,6 +41,7 @@ const NOTE = {
   compound: (raw, to, lang) => (lang === "en" ? `Compound "${raw}" matched to your existing "${to}"` : `الكمبوند "${raw}" اتربط بـ "${to}" الموجود عندك`),
   phone: (lang) => (lang === "en" ? "Owner phone does not look like a valid number (foreign numbers need the country code)" : "تليفون المالك مش شكل رقم صحيح (الرقم الأجنبي لازم يبدأ بكود الدولة)"),
   dollar: (usd, lang) => (lang === "en" ? `Priced in dollars: saved as $${usd}, not converted` : `السعر بالدولار: اتسجل ${usd}$ من غير تحويل`),
+  euro: (eur, lang) => (lang === "en" ? `Priced in euros: saved as €${eur}, not converted` : `السعر باليورو: اتسجل ${eur}€ من غير تحويل`),
   compoundUnknown: (name, near, lang) => (lang === "en"
     ? `Compound "${name}" is not on the list.${near.length ? ` Did you mean: ${near.join(", ")}?` : ""} Open Edit to pick it from the list, or save it as a new compound.`
     : `الكمبوند "${name}" مش في القائمة.${near.length ? ` قصدك: ${near.join("، ")}؟` : ""} افتح تعديل واختاره من القائمة، أو احفظه ككمبوند جديد.`),
@@ -188,12 +189,14 @@ async function planExcel(pool, broker, sheet, { lang = "ar", source = null, seen
       }
     }
     const usd = price.usd ? price.value : null;
+    const eur = price.eur ? price.value : null;
     if (usd && row.draft) row.draft.details = { ...(row.draft.details || {}), currency: "USD" };
+    if (eur && row.draft) row.draft.details = { ...(row.draft.details || {}), currency: "EUR" };
     // A cell with several prices: the price the rule did not pick is kept in the description, with the one it picked.
-    if (!price.usd && price.value !== r.cells.price_value && row.draft) {
+    if (!price.usd && !price.eur && price.value !== r.cells.price_value && row.draft) {
       row.draft.details = { ...(row.draft.details || {}), clean_summary: [row.draft.details?.clean_summary, String(r.cells.price_value).trim()].filter(Boolean).join(" · ") };
     }
-    parsed.push({ rowNumber: r.rowNumber, tab: r.tab || null, sheetRow: r.sheetRow || null, ...row, cells: r.cells, fromText, dollar: usd ? { usd } : null, codeMade: Boolean(r.code_made), codeOdd: Boolean(r.code_odd), hint: SheetImport.statusHint(r.cells) });
+    parsed.push({ rowNumber: r.rowNumber, tab: r.tab || null, sheetRow: r.sheetRow || null, ...row, cells: r.cells, fromText, dollar: usd ? { usd } : null, euro: eur ? { eur } : null, codeMade: Boolean(r.code_made), codeOdd: Boolean(r.code_odd), hint: SheetImport.statusHint(r.cells) });
   }
   const codes = [...new Set(parsed.map((p) => normalizeCode(p.code)).filter(Boolean))];
   const { rows: found } = await pool.query("SELECT * FROM listings WHERE " + Vis.units("listings") + " AND agency_id = $1 AND code_norm = ANY($2::text[])", [broker.agency_id, codes]);
@@ -242,6 +245,7 @@ async function planExcel(pool, broker, sheet, { lang = "ar", source = null, seen
     const code = normalizeCode(p.code);
     const base = { row: p.rowNumber, tab: p.tab, sheet_row: p.sheetRow, code: code || null, notes: [] };
     if (p.dollar) base.notes.push(NOTE.dollar(p.dollar.usd, lang));
+    if (p.euro) base.notes.push(NOTE.euro(p.euro.eur, lang));
     if (p.codeMade) base.notes.push(NOTE.codeMade(lang));
     if (p.codeOdd) base.notes.push(NOTE.codePattern(lang));
     if (p.fromText.length) base.notes.push(NOTE.fromText(p.fromText, lang));
@@ -415,6 +419,7 @@ function readCells(cells = {}) {
   const price = Mixed.installmentOf(cells.price_value) ? { value: cells.price_value, usd: false } : Mixed.cellPrice(cells.price_value);
   const row = SheetImport.rowToDraft(price.value === cells.price_value ? cells : { ...cells, price_value: price.value });
   if (price.usd && row.draft) row.draft.details = { ...(row.draft.details || {}), currency: "USD" };
+  if (price.eur && row.draft) row.draft.details = { ...(row.draft.details || {}), currency: "EUR" };
   return row;
 }
 

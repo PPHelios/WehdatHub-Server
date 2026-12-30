@@ -55,6 +55,7 @@ async function processGroup(pool, broker, id, { AI, ctx, lang = "ar" }) {
           const price = Mixed.installmentOf(read.cells.price_value) ? { value: read.cells.price_value, usd: false } : Mixed.cellPrice(read.cells.price_value);
           const ex = { fields: SheetImport.rowToDraft(price.value === read.cells.price_value ? read.cells : { ...read.cells, price_value: price.value }).draft || {} };
           if (price.usd) ex.fields.details = { ...(ex.fields.details || {}), currency: "USD" };
+          if (price.eur) ex.fields.details = { ...(ex.fields.details || {}), currency: "EUR" };
           // "All rent" / "All sale" from the review page fills only posts that did not say.
           if (!ex.fields.listing_type && defaults.listing_type) ex.fields.listing_type = defaults.listing_type;
           // The compound's English name too, so the duplicate check matches "هايد بارك" with "Hyde Park".
