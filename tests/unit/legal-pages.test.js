@@ -52,9 +52,12 @@ describe("legal pages", () => {
     expect(en).toMatch(/captured and settled more than once/i);
     expect(en).toMatch(/temporary bank holds/i);
     expect(en).toMatch(/original payment method/i);
+    expect(en).toMatch(/90 days/i);
     expect(en).toMatch(/Cash refunds are not permitted/i);
     expect(en).toMatch(/7 business days/i);
     expect(en).toMatch(/7–14 business days/i);
+    expect(en).toMatch(/chargeback/i);
+    expect(en).toMatch(/proof of service delivery/i);
     expect(en).toMatch(/InstaPay or bank transfer/i);
     expect(en).toMatch(/renew automatically.*24 hours/i);
     expect(en).toMatch(/does not automatically cancel/i);
@@ -62,18 +65,25 @@ describe("legal pages", () => {
     expect(ar).toMatch(/نهائية وغير قابلة للاسترداد/);
     expect(ar).toMatch(/الحجز المؤقت لمعاملة فاشلة/);
     expect(ar).toMatch(/نفس وسيلة الدفع الأصلية/);
+    expect(ar).toMatch(/٩٠ يومًا/);
     expect(ar).toMatch(/لا يُسمح بالاسترداد النقدي/);
     expect(ar).toMatch(/٧ أيام عمل/);
     expect(ar).toMatch(/٧ إلى ١٤ يوم عمل/);
+    expect(ar).toMatch(/كدليل على تسليم الخدمة/);
     expect(ar).toMatch(/إنستاباي/);
     expect(ar).toMatch(/٢٤ ساعة/);
     expect(ar).toMatch(/لا يُلغي تلقائيًا/);
+    const { mountLegal } = require("../../web/routes/legal");
+    expect(typeof mountLegal).toBe("function");
     const p6 = PRIVACY.sections[5];
     expect(p6.ar.length).toBe(p6.en.length);
     for (const lang of ["ar", "en"]) {
-      expect(p6[lang].join(" ")).not.toMatch(/RevenueCat/i);
+      expect(p6[lang].join(" ")).not.toMatch(/RevenueCat|Paymob|xPay/i);
+      expect(text(TERMS, lang)).not.toMatch(/Paymob|xPay/i);
     }
     expect(p6.en.join(" ")).toMatch(/In-app subscription management providers/i);
     expect(p6.ar.join(" ")).toMatch(/مزودو إدارة الاشتراكات داخل التطبيق/);
+    expect(p6.en.join(" ")).toMatch(/payment service providers and their affiliates.*both inside and outside the Arab Republic of Egypt/i);
+    expect(p6.ar.join(" ")).toMatch(/مزودي خدمات الدفع والشركات التابعة لهم.*داخل جمهورية مصر العربية وخارجها/);
   });
 });

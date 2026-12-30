@@ -206,8 +206,9 @@ function loadConfig(env = process.env) {
     leads: {
       hashKey: env.LEAD_HASH_KEY || (staging ? "staging-sample-data-hash-key" : isProd ? "" : "dev-only-lead-hash-key")
     },
-    // The public support address (legal pages); kept here so no route hardcodes the site's host (tests/unit/slug-links.test.js).
+    // The public support address and WhatsApp-only number (legal pages); kept here so no route hardcodes them (tests/unit/slug-links.test.js).
     supportEmail: "support@wehdathub.com",
+    supportPhone: "+201505596682",
     webPush: {
       publicKey: env.WEB_PUSH_PUBLIC_KEY || "",
       privateKey: env.WEB_PUSH_PRIVATE_KEY || "",
