@@ -60,6 +60,7 @@ const READ_ERRORS = {
 };
 const ROW_ERRORS = {
   price: ["سعر ناقص أو مش مفهوم", "Missing or unreadable price"],
+  currency: ["السعر بعملة أجنبية (لازم جنيه مصري)", "Price in a foreign currency (EGP required)"],
   area: ["مساحة مش مفهومة", "Unreadable area"],
   property_type: ["نوع مش معروف (أو موديل من غير نوع)", "Unknown type (or a model without a type)"],
   status: ["حالة مش مفهومة (متاح / مباع)", "Unreadable status (available / sold)"]

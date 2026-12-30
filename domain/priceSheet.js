@@ -58,9 +58,11 @@ function areaRange(v) {
 const SOLD = /^(sold|reserved|booked|hold|on hold|مباع|مباعه|اتباع|محجوز|محجوزه|حجز)$/;
 const AVAILABLE = /^(available|avail|open|متاح|متاحه|available now)$/;
 
+const SUMMARY_ROW = /^(total|grand\s*total|sub\s*total|subtotal|sum|summary|اجمالي|الاجمالي|مجموع|المجموع)$/i;
+
 /**
  * One sheet row → { kind: "unit" | "model", dev_code, property_type, building, floor, area, area_to, bedrooms,
- * garden, roof, price, price_from, sold } or { error }. A row without a unit code is a model; a model's price is
+ * garden, roof, price, price_from, sold } or { error } or { skip: true }. A row without a unit code is a model; a model's price is
  * always a "from" price.
  */
 function rowToEntry(cells = {}) {
@@ -72,9 +74,14 @@ function rowToEntry(cells = {}) {
   if (has("area_to")) areaTo = num(cells.area_to);
   if (has("area") && !area) return { error: "area" };
   if (areaTo && area && areaTo <= area) areaTo = null;
+  const bedrooms = has("bedrooms") ? (/studio|استوديو/i.test(String(cells.bedrooms)) ? 1 : num(cells.bedrooms) || null) : null;
+  // Skip footer summary/totals rows (e.g. "TOTAL" / "الإجمالي") so they never become live units.
+  const labelForSummary = [devCode, text(cells.property_type, 40), text(cells.building, 40)].filter(Boolean).map((x) => normalizeSearch(x).trim());
+  if (!area && bedrooms === null && labelForSummary.some((x) => SUMMARY_ROW.test(x))) return { skip: true, reason: "summary" };
   const priceFromCol = has("price_from") ? money(cells.price_from) : null;
-  // A cell with several EGP prices takes the monthly or long-term one (domain/sheetMixed.js). Dollars stay held: a price plan has no currency.
+  // A cell with several EGP prices takes the monthly or long-term one (domain/sheetMixed.js). Foreign currencies stay held: a price plan has no currency.
   // cellPrice gives back the raw text when it reads no number ("wait", "6400net"): only a read number is a price.
+  if (has("price") && /(\$|usd\b|€|eur\b|£|gbp\b|dollar|دولار|يورو)/i.test(String(cells.price))) return { error: "currency" };
   const readPrice = has("price") ? Mixed.cellPrice(cells.price) : null;
   const priceCol = has("price") ? money(cells.price) ?? (readPrice && !readPrice.usd && typeof readPrice.value === "number" ? readPrice.value : null) : null;
   // "from 9.2M" written in the price cell also marks a "from" price.
@@ -85,7 +92,6 @@ function rowToEntry(cells = {}) {
   const statusText = has("status") ? normalizeSearch(String(cells.status)) : "";
   const sold = SOLD.test(statusText);
   if (statusText && !sold && !AVAILABLE.test(statusText)) return { error: "status" };
-  const bedrooms = has("bedrooms") ? (/studio|استوديو/i.test(String(cells.bedrooms)) ? 1 : num(cells.bedrooms) || null) : null;
   const kind = devCode ? "unit" : "model";
   if (kind === "model" && !type) return { error: "property_type" };
   return {
@@ -134,6 +140,7 @@ function preview(rows = [], existing = []) {
   const entries = [];
   for (const r of rows) {
     const e = rowToEntry(r.cells);
+    if (e.skip) continue;
     if (e.error) {
       entries.push({ rowNumber: r.rowNumber, action: "invalid", error: e.error, raw: r.cells });
       continue;

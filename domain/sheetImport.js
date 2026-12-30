@@ -30,7 +30,7 @@ const COLUMNS = [
   ["compound", /(compound|project|الكمبوند|كمبوند|المشروع)/],
   ["market", /(market|inventory|السوق|نوع المخزون)/],
   ["property_type", /^(property type|type|unit type|نوع|النوع|نوع العقار|نوع الوحده)$/],
-  ["listing_type", /^(purpose|sale rent|rent sale|sale or rent|rent or sale|بيع او ايجار|بيع ايجار|الغرض)$/],
+  ["listing_type", /^(purpose|transaction|tx type|deal type|sale rent|rent sale|sale or rent|rent or sale|بيع او ايجار|بيع ايجار|الغرض|المعامله|معامله|نوع المعامله)$/],
   ["remaining_amount", /(remaining|المتبقي)/],
   ["down_payment_value", /(upfront cash|cash paid|paid|down payment|المدفوع|المقدم|مقدم)/],
   // Years and frequency before the amount: "Installment years" / "نظام القسط" contain "القسط" too.
