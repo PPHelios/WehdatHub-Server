@@ -31,6 +31,7 @@ const DONE_SQL = {
   search: () => `(EXISTS (SELECT 1 FROM search_log q WHERE q.agency_id = $1 AND q.broker_id = $2)
     OR EXISTS (SELECT 1 FROM usage_events u WHERE u.agency_id = $1 AND u.broker_id = $2 AND u.event IN ('ask', 'search', 'voice_search', 'assistant_query_run')))`,
   photos: (own) => `EXISTS (SELECT 1 FROM listing_images i JOIN listings l ON l.id = i.listing_id WHERE ${Vis.allUnits()} AND i.agency_id = $1${own ? " AND l.broker_id = $2" : ""})`,
+  fx_rates: () => "EXISTS (SELECT 1 FROM agencies a WHERE a.id = $1 AND jsonb_typeof(a.crm_settings->'fx') = 'object' AND EXISTS (SELECT 1 FROM jsonb_each_text(a.crm_settings->'fx') kv WHERE kv.value IS NOT NULL AND kv.value <> ''))",
   notifications: () => `(EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.broker_id = $2) OR EXISTS (SELECT 1 FROM device_tokens dt WHERE dt.broker_id = $2))`
 };
 
@@ -91,7 +92,7 @@ async function listOf(db, broker, { state, telegramOn, now = new Date() }) {
     readinessOf(db, broker, now)
   ]);
   const done = { ...doneRow };
-  for (const id of ids) if (Checklist.isSeenStep(id)) done[id] = Boolean(state.steps?.[id]);
+  for (const id of ids) if (Checklist.isSeenStep(id)) done[id] = Boolean(done[id] || state.steps?.[id]);
   if (done.call) done.lead_open = true;
   return Checklist.build({ kind, mode, done, telegram: Boolean(telegramOn && !state.telegram), ready, firstUnitCode }, langOf(broker));
 }

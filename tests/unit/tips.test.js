@@ -72,20 +72,22 @@ describe("domain/tips", () => {
 });
 
 describe("domain/checklist updates", () => {
-  test("owner list is trimmed to 6 core items; solo and manager include import", () => {
+  test("owner list includes fx_rates; solo and manager include import and fx_rates", () => {
     const owner = Checklist.build({ kind: "owner", mode: "agency", done: {} }, "en");
-    expect(owner.steps.map((s) => s.id)).toEqual(["invite", "permissions", "unit", "lead", "assign", "notifications"]);
+    expect(owner.steps.map((s) => s.id)).toEqual(["invite", "permissions", "unit", "lead", "assign", "fx_rates", "notifications"]);
     const teamOwner = Checklist.build({ kind: "owner", mode: "team", done: {} }, "en");
-    expect(teamOwner.steps.map((s) => s.id)).toEqual(["invite", "team_style", "unit", "lead", "assign", "notifications"]);
+    expect(teamOwner.steps.map((s) => s.id)).toEqual(["invite", "team_style", "unit", "lead", "assign", "fx_rates", "notifications"]);
 
     const solo = Checklist.build({ kind: "solo", done: { unit: true }, firstUnitCode: "U-7" }, "en");
     expect(solo.steps.map((s) => s.id)).toContain("import");
+    expect(solo.steps.map((s) => s.id)).toContain("fx_rates");
     const share = solo.steps.find((s) => s.id === "share");
     expect(share.href).toBe("/app/units/U-7?highlight=share");
     expect(share.unitCode).toBe("U-7");
 
     const mgr = Checklist.build({ kind: "manager", done: { lead: true }, ready: { overdue: false } }, "en");
     expect(mgr.steps.map((s) => s.id)).toContain("import");
+    expect(mgr.steps.map((s) => s.id)).toContain("fx_rates");
     expect(mgr.steps.map((s) => s.id)).not.toContain("late");
     expect(mgr.steps.find((s) => s.id === "assign").target).toBe("leads_unassigned");
   });
