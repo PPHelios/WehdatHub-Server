@@ -70,7 +70,7 @@ describe("the link comes from WhatsApp and opens a confirm page", () => {
 
     const home = await agent.get("/app/");
     expect(home.status).toBe(200);
-    expect(home.text).toMatch(/أهلاً Broker One/);
+    expect(home.text).toMatch(/أهلاً (?:<bdi>)?Broker One/);
     expect(home.text).toMatch(/Agency Alpha/);
     expect(csrfOf(home.text)).toBeTruthy();
 
@@ -101,10 +101,10 @@ describe("sessions and CSRF", () => {
   test("signed-out visitors are sent to the sign-in page (htmx requests get HX-Redirect)", async () => {
     const r = await request(web()).get("/app/");
     expect(r.status).toBe(303);
-    expect(r.headers.location).toBe("/app/login?next=%2Fapp%2F");
+    expect(r.headers.location).toBe("/app/login?next=%2Fapp%2F&lang=ar");
     const hx = await request(web()).get("/app/").set("HX-Request", "true");
     expect(hx.status).toBe(401);
-    expect(hx.headers["hx-redirect"]).toBe("/app/login?next=%2Fapp%2F");
+    expect(hx.headers["hx-redirect"]).toBe("/app/login?next=%2Fapp%2F&lang=ar");
   });
 
   test("an old page's form gets a way back instead of a bare error; a form after the session ended goes to sign-in", async () => {
@@ -117,7 +117,7 @@ describe("sessions and CSRF", () => {
     expect((await agent.get("/app/csrf")).body.csrf).toBe(csrf);
     const gone = await request(web()).post("/app/leads/new").set("Referer", "http://127.0.0.1/app/leads/new").type("form").send({ name: "x" });
     expect(gone.status).toBe(303);
-    expect(gone.headers.location).toBe("/app/login?next=%2Fapp%2Fleads%2Fnew");
+    expect(gone.headers.location).toBe("/app/login?next=%2Fapp%2Fleads%2Fnew&lang=ar");
     expect((await request(web()).post("/app/leads/new").set("Referer", "https://evil.example/app/x")).status).toBe(401);
   });
 

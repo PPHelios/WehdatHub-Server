@@ -141,7 +141,7 @@ test("money totals open the dated list (agency owner), nobody else", async () =>
   expect(money).toMatch(/data-money-drill="received" href="\/app\/deals\/cash\?metric=received&(?:amp;)?from=\d{4}-\d{2}-\d{2}&(?:amp;)?to=\d{4}-\d{2}-\d{2}"/);
   const drill = await agent.get("/app/deals/cash?metric=received&from=2025-01-01&to=2025-02-01");
   expect(drill.status).toBe(200);
-  expect(drill.text).toContain("data-retry"); // no entries: the shared empty state
+  expect(drill.text).toMatch(/No entries in this period\.|مفيش حركات في الفترة دي\./); // no entries: the shared empty state (without retry)
   expect((await agent.get("/app/deals/cash?metric=nope&from=2026-12-01&to=2027-01-01")).status).toBe(422);
   const { agent: b } = await signIn(h, "broker");
   expect((await b.get("/app/deals/cash?metric=received&from=2026-12-01&to=2027-01-01")).status).toBe(403);

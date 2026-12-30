@@ -74,16 +74,16 @@ function dealCard(deal, { lang, view, solo, csrf, back, manager }) {
   const tel = clientOwes ? telUrl(deal.phone) : null;
   const wa = clientOwes ? waMeUrl(deal.phone) : null;
   const act = (action, fields, button) => html`<form method="post" action="/app/commissions/money/${refLabel(deal.ref)}" class="row"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="back" value="${back}"><input type="hidden" name="idem" value="${crypto.randomUUID()}"><input type="hidden" name="moneyAction" value="${action}">${fields}${button}</form>`;
-  const left = (p) => amount({ [p.currency]: p.outstanding_minor });
+  const left = (p) => amount({ [p.currency]: p.outstanding_minor }, lang);
   const facts = view === "payout"
-    ? deal.payees.map((p) => [p.type === "external" ? p.name || L(lang, "مكتب تاني", "Other office") : p.name, amount({ [p.currency]: p.minor })])
+    ? deal.payees.map((p) => [p.type === "external" ? p.name || L(lang, "مكتب تاني", "Other office") : p.name, amount({ [p.currency]: p.minor }, lang)])
     : deal.parties.map((p) => [`${payerLabel(p.payer, lang)}${p.name ? ` · ${p.name}` : ""}`, BigInt(p.outstanding_minor) > 0n
-      ? html`${p.outstanding_minor === p.agreed_minor ? left(p) : html`${left(p)} ${L(lang, "باقي من", "left of")} ${amount({ [p.currency]: p.agreed_minor })}`}${held(p) > 0n ? html` · <span data-with-broker="${p.payer}">${L(lang, "مع البروكر", "with the broker")} ${amount({ [p.currency]: p.with_brokers_minor })}</span>` : ""}`
-      : html`${L(lang, "اتحصّل كله", "All in")} · ${amount({ [p.currency]: p.agreed_minor })}`]);
+      ? html`${p.outstanding_minor === p.agreed_minor ? left(p) : html`${left(p)} ${L(lang, "باقي من", "left of")} ${amount({ [p.currency]: p.agreed_minor }, lang)}`}${held(p) > 0n ? html` · <span data-with-broker="${p.payer}">${L(lang, "مع البروكر", "with the broker")} ${amount({ [p.currency]: p.with_brokers_minor }, lang)}</span>` : ""}`
+      : html`${L(lang, "اتحصّل كله", "All in")} · ${amount({ [p.currency]: p.agreed_minor }, lang)}`]);
   return html`<article class="finance-record ui-card" data-money-row="${deal.dealId}">
     <header class="row between finance-record-head"><div><a class="ui-card-sub finance-record-link" dir="ltr" href="${href}">${refLabel(deal.ref)}${deal.unit ? ` · ${deal.unit}` : ""}</a><h3 dir="auto">${deal.client || "—"}</h3></div>
       ${deal.daysLate ? html`<span class="ui-pill bad" data-late="${deal.daysLate}">${icon("calendar", 14)} ${L(lang, `متأخرة ${deal.daysLate} يوم`, `${deal.daysLate} ${deal.daysLate === 1 ? "day" : "days"} late`)}</span>` : ""}</header>
-    ${Ui.kpi({ label: labelOf(view, lang, solo), value: amount(deal.total) })}
+    ${Ui.kpi({ label: labelOf(view, lang, solo), value: amount(deal.total, lang) })}
     ${Ui.recordFacts([...facts, ...(open.length ? [[L(lang, "ميعاد التحصيل", "Due"), html`<bdi dir="ltr">${deal.dueOn || L(lang, "مش متحدد", "Not set")}</bdi>`]] : []), ...(!solo && deal.closer ? [[L(lang, "اللي قفل", "Closed by"), deal.closer]] : [])])}
     <div class="row">
       ${tel ? Kit.button({ href: tel, icon: "phone", variant: "quiet", size: "sm", label: L(lang, "اتصل", "Call") }) : ""}

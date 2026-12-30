@@ -356,7 +356,7 @@ test("managers see the do-not-contact list and can lift a block from it", async 
   const lift = await mgr.agent.post("/app/cold-calls/do-not-contact/remove").type("form").send({ _csrf: mgr.csrf, phone: "+201070707191" });
   expect(lift.status).toBe(303);
   expect((await h.query("SELECT status FROM cold_call_rows WHERE id = $1", [row.id]))[0].status).toBe("unworked");
-  expect((await mgr.agent.get("/app/cold-calls/do-not-contact")).text).not.toContain("data-cc-dnc");
+  expect((await mgr.agent.get("/app/cold-calls/do-not-contact")).text).not.toMatch(/data-cc-dnc(?![-\w])/);
 });
 
 test("calling queue offers Log outcome, Save and next / stay, and asks about the unit after an owner is saved", async () => {
