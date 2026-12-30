@@ -19,7 +19,7 @@ const { L } = require("../../lib/copy");
 
 function closedPage(lang) {
   return html`<div class="ui-card auth">${Kit.pageHeading({ title: L(lang, "التسجيل مقفول دلوقتي", "Sign-up is closed for now") })}
-<p>${L(lang, "سيب بياناتك في فورم «احجز عرض مباشر» وهنكلمك.", "Leave your details in the \"Book a live demo\" form and we'll call you.")}</p>
+<p>${L(lang, "سيب بياناتك في فورم «احجز عرض توضيحي» وهنكلمك.", "Leave your details in the \"Book a live demo\" form and we'll call you.")}</p>
 <p>${Kit.button({ href: `/?lang=${lang}#book`, label: L(lang, "احجز عرض توضيحي", "Book a demo") })}</p></div>`;
 }
 

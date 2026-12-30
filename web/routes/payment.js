@@ -354,14 +354,23 @@ function register(web, { pool, page, assets }) {
     return { lang, target, source, state, body, quote, query: queryOf(target, source.lead?.ref, state) };
   }
 
-  const chooser = (req, res) => {
+  const chooser = async (req, res) => {
     const lang = langOf(req);
     const s = V.t(lang);
     const lead = String(req.query.lead || "").slice(0, 20);
+    const { rows: unitRows } = await pool.query(
+      `SELECT code, title, compound, location, price_display FROM listings
+        WHERE ${Vis.units("listings")} AND agency_id = $1 AND status = 'active' AND listing_type = 'sale'
+        ORDER BY updated_at DESC LIMIT 200`,
+      [me(req).agency_id]
+    );
     const body = html`${Kit.pageHeading({ title: s.calculator, glyph: "calculator" })}
     <form method="get" action="/app/payment" class="ui-card stack">
       ${lead ? hidden("lead", lead) : ""}
-      ${Kit.textInput({ name: "unit", label: L(lang, "كود الوحدة", "Unit code"), dir: "ltr", required: true })}
+      <label>${L(lang, "اختر وحدة أو اكتب كودها", "Pick a unit or type its code")}
+        <input name="unit" list="pay-units" dir="ltr" required autocomplete="off" placeholder="${L(lang, "كود الوحدة أو الكمبوند", "Unit code or compound")}">
+      </label>
+      <datalist id="pay-units">${unitRows.map((u) => html`<option value="${u.code}">${[u.title || u.compound || u.location, u.price_display].filter(Boolean).join(" · ")}</option>`)}</datalist>
       ${Kit.button({ label: s.calculate })}
     </form>
     <p class="row wrap">${Kit.button({ href: "/app/catalogue", label: L(lang, "مشاريع المطورين", "Catalogue"), variant: "quiet", icon: "building" })} ${Kit.button({ href: `/app/payment/fit${lead ? `?lead=${encodeURIComponent(lead)}` : ""}`, label: s.budgetFit, variant: "quiet" })} ${Kit.button({ href: "/app/payment/offers", label: s.offers, variant: "quiet" })}</p>`;
@@ -496,9 +505,10 @@ function register(web, { pool, page, assets }) {
     const post = (name, button) => html`<form method="post" action="${action(name)}" class="inline">${csrf}${button}</form>`;
     const who = o.lead ? html`<a href="/app/leads/${o.lead.ref}">${o.lead.name || o.lead.ref}</a>` : o.client_name;
     const mayWithdraw = o.status !== "revoked" && (o.mine || require("../../lib/authz").isManager(me(req)));
-    const done = DONE[req.query.done];
+    const done = req.query.done === "saved" ? null : DONE[req.query.done];
     const reasons = o.reasons.length ? V.fill(s.outside, { s: V.reasonsText(o.reasons, lang) }) : "";
     const body = html`${Kit.pageHeading({ title: s.offer, glyph: "card", back: { href: "/app/payment/offers", label: s.offers } })}
+    ${req.query.done === "saved" && !sent && !error ? Kit.notice({ tone: "ok", text: L(lang, "التعديل اتحفظ.", "Changes saved."), data: { "offer-done": "saved" } }) : ""}
     ${done && !sent && !error ? Kit.notice({ tone: req.query.done === "waiting" ? "warn" : "ok", text: s[done], data: { "offer-done": req.query.done } }) : ""}
     ${error ? Kit.notice({ tone: "bad", text: error, data: { "offer-error": true } }) : ""}
     <section class="ui-card stack" data-offer="${o.id}">
@@ -533,7 +543,17 @@ function register(web, { pool, page, assets }) {
       : ""}
     <p class="row wrap" data-offer-actions>
       ${o.status === "ready" ? Kit.button({ href: `/app/payment/offers/${o.id}/pdf`, label: s.pdf, variant: "quiet", icon: "book" }) : ""}
+      ${o.code ? Kit.button({ href: `/app/payment?unit=${encodeURIComponent(o.code)}${o.lead ? `&lead=${encodeURIComponent(o.lead.ref)}` : ""}`, label: L(lang, "إعادة الحساب في الحاسبة", "Recalculate in calculator"), variant: "quiet", icon: "calculator" }) : o.project_id ? Kit.button({ href: `/app/payment?project=${encodeURIComponent(o.project_id)}${o.lead ? `&lead=${encodeURIComponent(o.lead.ref)}` : ""}`, label: L(lang, "إعادة الحساب في الحاسبة", "Recalculate in calculator"), variant: "quiet", icon: "calculator" }) : ""}
     </p>
+    ${o.status !== "revoked" && (o.mine || require("../../lib/authz").isManager(me(req)))
+      ? html`<details class="ui-card offer-edit" data-offer-edit><summary><strong>${L(lang, "تعديل بيانات العرض", "Edit offer details")}</strong></summary>
+        <form method="post" action="${action("edit")}" class="stack">${csrf}
+          ${Kit.textInput({ name: "title", label: L(lang, "عنوان العرض", "Offer title"), value: o.title || "", width: "full", maxlength: 120, required: true })}
+          ${Kit.textInput({ name: "client_name", label: s.clientName, value: o.client_name || "", width: "full", maxlength: 80 })}
+          ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ التعديل", "Save changes") })}
+        </form>
+      </details>`
+      : ""}
     ${o.sent_at
       ? Kit.card({ data: { "offer-opens": o.opens }, body: V.pairs([[s.opens, o.opens], [s.pdfs, o.pdfs], [s.showings, o.showings], [s.lastOpened, o.last_opened_at ? V.date(o.last_opened_at) : s.notOpened]]) })
       : ""}
@@ -553,6 +573,7 @@ function register(web, { pool, page, assets }) {
     });
   change("approve", "approved", (req) => Offers.approve(pool, me(req), req.params.id));
   change("decline", "declined", (req) => Offers.decline(pool, me(req), req.params.id, { note: req.body.note || "" }));
+  change("edit", "saved", (req) => Offers.update(pool, me(req), req.params.id, { title: req.body.title, clientName: req.body.client_name }));
   change("revoke", "withdrawn", (req) => Offers.revoke(pool, me(req), req.params.id));
 
   web.post("/payment/offers/:id/send", async (req, res) => {

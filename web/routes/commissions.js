@@ -26,6 +26,7 @@ const { icon } = require("../icons");
 const { guidedEmpty } = require("../views/empty");
 
 const PAGE = 20;
+const { arCount } = require("../../domain/arabicCount");
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const money = (n, lang) => (n === null || n === undefined ? "—" : Commission.money(Number(n), lang));
@@ -84,7 +85,7 @@ const errText = (out, lang) => (ERRORS[out.field] || ERRORS[out.error])?.[lang =
 
 const TONE = { expected: "info", claimable: "warn", claimed: "info", partly_paid: "warn", paid: "ok", cancelled: "" };
 function badge(c, lang) {
-  const late = c.overdue_days > 0 ? html` <span class="ui-pill bad" data-overdue="${c.overdue_days}">${icon("calendar", 14)} ${L(lang, `متأخرة ${c.overdue_days} يوم`, `${c.overdue_days} days late`)}</span>` : "";
+  const late = c.overdue_days > 0 ? html` <span class="ui-pill bad" data-overdue="${c.overdue_days}">${icon("calendar", 14)} ${L(lang, `متأخرة ${arCount(c.overdue_days, "يوم", "يومين", "أيام")}`, `${c.overdue_days} days late`)}</span>` : "";
   return html`<span class="ui-dot ${TONE[c.status] ?? ""}" data-commission-status="${c.status}">${Commissions.statusWord(c.status, lang)}</span>${late}`;
 }
 const dash = html`<span class="ui-muted">—</span>`;

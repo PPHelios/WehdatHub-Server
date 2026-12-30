@@ -6,7 +6,7 @@ const crypto = require("node:crypto");
 const { html } = require("../html");
 const { icon } = require("../icons");
 const { L } = require("../../lib/copy");
-const { amountsText } = require("../../domain/dealMoney");
+const { amountsText, moneyWords } = require("../../domain/dealMoney");
 const { telUrl, waMeUrl } = require("../../domain/phone");
 const Ui = require("./ui");
 const Kit = require("./kit");
@@ -14,7 +14,7 @@ const { guidedEmpty } = require("./empty");
 
 const VIEWS = ["collected", "owed", "late", "payout", "office"];
 const has = (totals) => Object.keys(totals || {}).length > 0;
-const amount = (totals) => html`<bdi dir="ltr">${amountsText(totals)}</bdi>`;
+const amount = (totals, lang = "ar") => html`<bdi dir="${lang === "en" ? "ltr" : "auto"}">${moneyWords(amountsText(totals), lang === "en")}</bdi>`;
 const refLabel = (ref) => `D-${String(ref).padStart(4, "0")}`;
 
 function labelOf(view, lang, solo) {
@@ -47,7 +47,7 @@ const tilesFor = (summary, solo) => VIEWS.filter((v) => summary[v] && !(solo && 
 /** link(view) is where a tile goes; current marks the open one. */
 function tiles({ summary, counts }, { lang, solo, link, current = null }) {
   const note = { owed: counts.owed && L(lang, `${counts.owed} صفقة`, `${counts.owed} ${counts.owed === 1 ? "deal" : "deals"}`), late: counts.late && L(lang, `${counts.late} صفقة`, `${counts.late} ${counts.late === 1 ? "deal" : "deals"}`) };
-  return html`<section class="ui-kpis ui-kpis-wrap ui-metrics" data-money-totals>${tilesFor(summary, solo).map((v) => html`<a class="ui-metric-link" href="${link(v)}" data-money-view="${v}"${v === current ? html` aria-current="page"` : ""}>${Ui.kpi({ label: labelOf(v, lang, solo), value: amount(summary[v]), delta: note[v] || "", tone: v === "late" && counts.late ? "bad" : "" })}</a>`)}</section>`;
+  return html`<section class="ui-kpis ui-kpis-wrap ui-metrics" data-money-totals>${tilesFor(summary, solo).map((v) => html`<a class="ui-metric-link" href="${link(v)}" data-money-view="${v}"${v === current ? html` aria-current="page"` : ""}>${Ui.kpi({ label: labelOf(v, lang, solo), value: amount(summary[v], lang), delta: note[v] || "", tone: v === "late" && counts.late ? "bad" : "" })}</a>`)}</section>`;
 }
 
 /** Brokers with no rate count as earning the whole commission, which hides the office's share. */

@@ -390,9 +390,16 @@ ${compare && compare.runs.length > 1 ? html`<section class="ui-card stack"><h2>$
 }
 
 /** Owner/manager list of blocked numbers, each with Lift block. */
-function doNotContactPage({ numbers, more, q, offset, lang, csrf }) {
+function doNotContactPage({ numbers, more, q, offset, error = "", saved = false, lang, csrf }) {
   const when = (d) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d));
   return html`${Kit.pageHeading({ title: L(lang, "ممنوع الاتصال", "Do not contact"), glyph: "stop", back: { href: "/app/cold-calls", label: L(lang, "قوائم المكالمات", "Cold calls") } })}
+${saved ? Kit.notice({ tone: "ok", text: L(lang, "الرقم اتضاف لقائمة ممنوع الاتصال.", "Number added to Do not contact.") }) : ""}
+${error === "invalid_phone" ? Kit.notice({ tone: "bad", text: L(lang, "اكتب رقم موبايل صحيح.", "Enter a valid phone number.") }) : ""}
+<form method="post" action="/app/cold-calls/do-not-contact/add" class="ui-card row wrap" data-cc-dnc-add>
+  <input type="hidden" name="_csrf" value="${csrf}">
+  <label class="grow">${L(lang, "إضافة رقم يدوياً", "Add a number manually")}<input name="phone" inputmode="tel" dir="ltr" required maxlength="24" placeholder="01012345678"></label>
+  ${Kit.button({ type: "submit", label: L(lang, "إضافة للمنع", "Add to block list"), icon: "stop", size: "sm" })}
+</form>
 <form method="get" class="row"><input name="q" value="${q}" inputmode="tel" dir="ltr" placeholder="${L(lang, "دور برقم", "Search a number")}" aria-label="${L(lang, "دور برقم", "Search a number")}">${Kit.button({ label: L(lang, "دور", "Search"), variant: "quiet", size: "sm" })}</form>
 ${numbers.length ? html`<ul class="stack">${numbers.map((n) => html`<li class="ui-card row between" data-cc-dnc>
   <span>${phoneLtr(Phone.displayPhone(n.phone_e164))} <span class="muted ui-small">· <bdi>${n.created_by_name || "—"}</bdi> · <bdi>${when(n.created_at)}</bdi></span></span>

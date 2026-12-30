@@ -202,7 +202,7 @@ function moneyOverview(lang, summary, goal, ownTarget, defaults, { drill = false
   </section>`;
 }
 
-function register(web, { pool, page }) {
+function register(web, { pool, page, assets }) {
   /* The list and the month's totals */
   web.get("/deals", async (req, res) => {
     const lang = langOf(req);
@@ -222,14 +222,30 @@ function register(web, { pool, page }) {
     const interval = counted ? Dash.periodInterval({ from: String(req.query.from || ""), to: String(req.query.to || "") }) : null;
     if (counted && (interval.error || !req.query.from || !req.query.to)) return res.status(422).send(L(lang, "الفترة غير صحيحة", "Invalid date range"));
     const status = Deals.STATUSES.includes(req.query.status) ? req.query.status : null;
+    const q = !counted ? String(req.query.q || "").trim().slice(0, 60) : "";
+    const brokerFilter = !counted && manager && !solo && /^[0-9a-f-]{36}$/i.test(String(req.query.broker || "")) ? String(req.query.broker) : null;
     const source = counted && req.query.source ? String(req.query.source).slice(0, 60) : null;
     const params = counted ? { counted: "1", from: interval.since.toISOString(), to: interval.until.toISOString(), ...scope.params, ...(source ? { source } : {}) } : {};
     if (status) params.status = status;
+    if (q) params.q = q;
+    if (brokerFilter) params.broker = brokerFilter;
     const pageLink = page => `/app/deals?${new URLSearchParams({ ...params, page })}`;
-    const { rows, more } = await Deals.listDeals(pool, broker, { status, offset: n * 20,
+    const { rows, more } = await Deals.listDeals(pool, broker, { status, q, brokerId: brokerFilter, offset: n * 20,
       closedOnly: counted, closerIds: scope?.ids, closingScope,
       dealType: home ? (home === "leases" ? "rent" : "sale") : null,
       market: home && home !== "leases" ? home : null, from: params.from, to: params.to, source });
+    const teamList = !counted && manager && !solo ? await colleagues(pool, broker) : [];
+    const dealFilters = !counted ? Ui.filterBar({
+      action: "/app/deals",
+      cls: "deal-filter",
+      data: { "deal-filters": "" },
+      fields: [
+        Ui.field(L(lang, "بحث", "Search"), html`<input name="q" value="${q}" placeholder="${L(lang, "D-0001 / كود وحدة / اسم عميل", "D-0001 / unit code / client")}">`),
+        Ui.field(L(lang, "الحالة", "Status"), html`<select name="status"><option value="">${L(lang, "الكل", "All")}</option>${Deals.STATUSES.map((s) => html`<option value="${s}"${status === s ? html` selected` : ""}>${plainStatus(s, lang)}</option>`)}</select>`),
+        ...(!solo && manager && teamList.length ? [Ui.field(L(lang, "البروكر", "Broker"), html`<select name="broker"><option value="">${L(lang, "الكل", "All")}</option>${teamList.map((b) => html`<option value="${b.id}"${brokerFilter === b.id ? html` selected` : ""}>${b.name}</option>`)}</select>`)] : [])
+      ],
+      submit: L(lang, "تصفية", "Filter")
+    }) : "";
     const homeLabel = home && { primary: L(lang, "مبيعات برايمري", "Primary sales"), resale: L(lang, "مبيعات ريسيل", "Resale sales"), leases: L(lang, "عقود إيجار", "Leases signed") }[home];
     const dateLabel = counted ? L(lang, "تاريخ الاحتساب", "Counted on") : L(lang, "التاريخ", "Closed");
     const totals = counted ? [] : await Deals.monthlyTotals(pool, broker);
@@ -260,6 +276,7 @@ ${Ui.table({ head: [L(lang, "الشهر", "Month"), L(lang, "صفقات", "Deals
       : html`<td class="num" data-label="${L(lang, "نصيبك", "Your share")}">${cell(t.mine, lang)}</td>`}</tr>`) })}</details>`
   : guidedEmpty({ symbol: "deal", title: L(lang, "مفيش صفقات لسه.", "No deals yet."), text: L(lang, "ابدأ بتحديد الليد والوحدة.", "Start by choosing the client and unit."), href: "/app/deals/new", label: L(lang, "سجّل صفقة", "Record deal") })}
 </section>`}
+${dealFilters}
 ${rows.length
   ? html`<section aria-labelledby="deals-list-title">
     <div class="ui-card-head"><h2 id="deals-list-title">${L(lang, "سجل الصفقات", "Deal records")}</h2></div>
@@ -405,8 +422,11 @@ ${notice ? Kit.notice({ tone: "bad", text: notice }) : ""}
   <label>${L(lang, "ملاحظات", "Notes")}<textarea name="notes" maxlength="1000">${v.notes || ""}</textarea></label>
   <p class="muted">${L(lang, "المسودة بتسيب الليد والوحدة زي ما هما. بعد تأكيد التوقيع الديل بيتقفل والليد بيتسجّل إنه اشترى.", "A draft leaves the client and unit as they are. Confirming the signing marks the client Won.")}</p>
   ${confirmBoxes(values, warning, lang)}
+  <div class="ui-notice info stack" data-split-preview role="status" hidden></div>
   ${Kit.button({ type: "submit", label: L(lang, "سجل الصفقة", "Save the deal"), data: { "tg-main": "" } })}
-</form></div>`
+</form>
+${assets ? html`<script src="${assets.url("dealSplit.js")}" defer></script>` : ""}
+</div>`
     }, status);
   }
 

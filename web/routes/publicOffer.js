@@ -133,7 +133,14 @@ function offerOgSpec(resolved, lang) {
 function mountPublic(app, { pool, assets }) {
   const send = (res, status, { lang = "ar", title, head = null, body }) =>
     res.status(status).type("html").send(String(layout({ assets: assets.url, lang, title, robots: "noindex, nofollow", scripts: false, manifest: false, head, body })));
-  const notFound = (res) => send(res, 404, { title: "غير موجود", body: Kit.errorPage({ code: "404", title: "الصفحة غير موجودة", text: "Page not found.", glyph: "search" }) });
+  const notFound = (res) => send(res, 404, {
+    title: "اللينك مش شغال",
+    body: Kit.errorPage({
+      glyph: "link",
+      title: "اللينك ده مش شغال أو انتهت صلاحيته",
+      text: html`اطلب من البروكر يبعتلك لينك عرض جديد.<br><span lang="en" dir="ltr">This shared offer link is invalid or has expired. Ask your broker for a fresh link.</span>`
+    })
+  });
   const tooMany = (res, gate) => res.status(429).set("Retry-After", String(gate.retryAfterSec)).send("Too many requests");
   const skip = (req) => !SLUG.test(req.params.slug) || RESERVED_SLUGS.includes(req.params.slug);
 

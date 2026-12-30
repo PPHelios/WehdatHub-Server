@@ -77,7 +77,11 @@ function noStore(req, res, next) {
 /** Signed-in brokers only. Pages redirect to the sign-in page (htmx via HX-Redirect); other requests get 401. */
 function requireBroker(req, res, next) {
   if (req.session) return next();
-  const back = req.method === "GET" ? `?next=${encodeURIComponent(req.originalUrl)}` : "";
+  const langParam = req.lang === "en" || req.lang === "ar" ? req.lang : req.cookies?.aq_lang === "en" ? "en" : "";
+  const qs = [];
+  if (req.method === "GET") qs.push(`next=${encodeURIComponent(req.originalUrl)}`);
+  if (langParam) qs.push(`lang=${langParam}`);
+  const back = qs.length ? `?${qs.join("&")}` : "";
   if (req.get("HX-Request")) {
     res.set("HX-Redirect", `/app/login${back}`);
     return res.sendStatus(401);
@@ -85,7 +89,7 @@ function requireBroker(req, res, next) {
   if (req.method === "GET") return res.redirect(303, `/app/login${back}`);
   // A form left open after the session ended: sign in, then back to the page the form was on.
   const from = sameSiteReferer(req);
-  if (from) return res.redirect(303, `/app/login?next=${encodeURIComponent(from)}`);
+  if (from) return res.redirect(303, `/app/login?next=${encodeURIComponent(from)}${langParam ? `&lang=${langParam}` : ""}`);
   return res.status(401).send("Sign in first");
 }
 

@@ -51,7 +51,7 @@ function register(web, { pool, page, assets = null }) {
     const offset = Math.max(0, Number(req.query.offset) || 0);
     const out = await ColdCalls.listDoNotContact(pool, req.session.broker, { q, offset });
     if (out.error) return next();
-    return ccPage(req, res, L(lang, "أرقام ما تتكلمش", "Do not contact"), V.doNotContactPage({ ...out, q, offset, lang, csrf: req.session.csrf }));
+    return ccPage(req, res, L(lang, "أرقام ما تتكلمش", "Do not contact"), V.doNotContactPage({ ...out, q, offset, error: String(req.query.error || ""), saved: req.query.saved === "1", lang, csrf: req.session.csrf }));
   });
 
 
@@ -341,6 +341,13 @@ function register(web, { pool, page, assets = null }) {
     if (out.conflict) return jsonErr(res, 409, "conflict", lang, { row: withStatusLabel(out.row, lang) });
     if (out.error) return jsonErr(res, out.error === "cold_call_row_forbidden" ? 403 : out.error === "not_found" ? 404 : 422, out.error, lang);
     return req.is("json") ? res.json({ ...out, row: withStatusLabel(out.row, lang) }) : res.redirect(303, `/app/cold-calls/${out.row.sheet_id}${req.body?.calling === "1" ? "?calling=1" : ""}`);
+  });
+
+  web.post("/cold-calls/do-not-contact/add", jsonBody, async (req, res) => {
+    const lang = langOf(req);
+    const out = await ColdCalls.blockNumber(pool, req.session.broker, { phone: String(req.body?.phone || "") });
+    if (out.error) return req.is("json") ? jsonErr(res, out.error === "forbidden" ? 403 : 422, out.error, lang) : res.redirect(303, `/app/cold-calls/do-not-contact?error=${out.error}`);
+    return req.is("json") ? res.json({ ok: true, phone: out.phone_e164 }) : res.redirect(303, "/app/cold-calls/do-not-contact?saved=1");
   });
 
   web.post("/cold-calls/do-not-contact/remove", jsonBody, async (req, res) => {

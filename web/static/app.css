@@ -1028,7 +1028,10 @@ select.need { border: 2px solid var(--brand); }
 /* The search box floats at the bottom of the Search page, like in the app: always in reach, above the bottom bar. */
 .searchbox.float { position: fixed; z-index: 28; inset-inline: 0; margin-inline: auto; width: min(720px, calc(100% - 24px)); inset-block-end: calc(var(--tabbar-h) + 12px + var(--bottom-safe)); padding-block: 4px; border: 1px solid var(--line); border-radius: 30px; box-shadow: var(--shadow-lg); }
 main:has(.searchbox.float) { padding-block-end: 112px; }
-@media (min-width: 1024px) { .searchbox.float { inset-block-end: 16px; inset-inline-start: var(--sidebar-width); } }
+@media (min-width: 1024px) {
+  .searchbox.float { position: sticky; inset-block-start: 66px; inset-block-end: auto; inset-inline-start: auto; width: 100%; max-width: 720px; margin-block-end: var(--sp-md); }
+  main:has(.searchbox.float) { padding-block-end: 0; }
+}
 
 /* Tablet and laptop: lists become cards side by side, forms use the width. */
 @media (min-width: 720px) {

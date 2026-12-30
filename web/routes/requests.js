@@ -60,6 +60,14 @@ ${out.items.length
     ${tab === "pending" ? html`<form method="post" action="/app/requests/${it.id}/fulfil"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", icon: "check", label: L(lang, "اتنفذ", "Mark fulfilled") })}</form>` : ""}
     <form method="post" action="/app/requests/${it.id}/delete" class="request-delete" data-confirm="${L(lang, `تمسح الطلب «${summary(it)}»؟ مش هينفع ترجع.`, `Delete the request “${summary(it)}”? This can't be undone.`)}"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", icon: "trash", label: L(lang, "امسح", "Delete"), attrs: { "aria-label": L(lang, "امسح الطلب", "Delete the request") } })}</form>
   </div>
+  ${tab === "pending" ? html`<details class="request-edit"><summary class="ui-small">${L(lang, "تعديل الطلب", "Edit request")}</summary>
+    <form method="post" action="/app/requests/${it.id}/edit" class="ui-compact-form request-form" data-edit-request>
+      <input type="hidden" name="_csrf" value="${csrf}">
+      <label class="request-q">${L(lang, "الليد عايز إيه؟", "What does the client want?")}<input name="q" required maxlength="300" value="${summary(it) === "—" ? "" : summary(it)}"></label>
+      <label>${L(lang, "الليد (اختياري): الكود أو الموبايل", "Client (optional): reference or phone")}<input name="lead" maxlength="40" dir="ltr" value="${it.lead ? it.lead.ref : ""}" placeholder="L-0042 / 01012345678"></label>
+      ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ التعديل", "Save changes") })}
+    </form>
+  </details>` : ""}
 </li>`
     )}</ul>
 ${out.pages > 1
@@ -74,6 +82,12 @@ ${out.pages > 1
     if (out.error) return res.redirect(303, `/app/requests?error=${out.error}`);
     if (out.alertsBlocked) return res.redirect(303, "/app/requests?alertsOff=1");
     return res.redirect(303, out.lead ? `/app/leads/${out.lead.ref}#requests` : "/app/requests");
+  });
+
+  web.post("/requests/:id/edit", async (req, res) => {
+    const out = await Requests.update(pool, req.session.broker, req.params.id, { q: req.body.q, lead: req.body.lead });
+    if (out.error) return res.redirect(303, `/app/requests?error=${out.error}`);
+    return res.redirect(303, "/app/requests");
   });
 
   web.post("/requests/:id/fulfil", async (req, res) => {
