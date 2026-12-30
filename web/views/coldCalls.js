@@ -261,7 +261,7 @@ function sheetPage({ sheet, solo = false, rows, counts, runs = null, queue = nul
             : Kit.button({ label: L(lang, "ضيف كمالك", "Add as owner"), variant: sheetKind === "owners" ? "main" : "quiet", size: "sm", icon: "home" })}
           </form>` : ""}
         ${canConvertLead ? html`
-          <details class="fgroup"><summary class="ui-btn quiet sm">${icon("plus", 14)} ${L(lang, "ضيف كليد", "Add as lead")}</summary>
+          <details class="fgroup"><summary class="cc-lead-toggle">${icon("plus", 14)} ${L(lang, "ضيف كليد", "Add as lead")}</summary>
           <form method="post" action="/app/cold-calls/rows/${r.id}/convert" class="stack" data-cc-ajax data-request-form>
             <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${r.version}">
             <label>${L(lang, "الاسم", "Name")}<input name="name" maxlength="60" value="${r.name || ""}"></label>

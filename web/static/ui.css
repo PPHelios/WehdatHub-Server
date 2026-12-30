@@ -1949,6 +1949,7 @@ main .today-info a.listrow { margin: 0; padding: 8px; background: transparent; }
 .cc-row-title { gap: 0; min-inline-size: 0; overflow-wrap: anywhere; }
 .cc-row-options > .stack { margin-block-start: var(--sp-md); }
 .cc-row-options { border-block-start: 1px solid var(--line); padding-block-start: var(--sp-sm); }
+details.fgroup > summary.cc-lead-toggle { display: inline-flex; align-items: center; gap: var(--ui-1); min-block-size: var(--btn-h-sm, 34px); padding-inline: var(--sp-sm); border: 1px solid var(--line); border-radius: var(--ui-r-btn, var(--ui-r-md)); background: transparent; color: var(--ink); font-size: var(--t-body-sm); font-weight: 600; cursor: pointer; }
 .flyer-img { max-inline-size: 100%; max-block-size: 70vh; inline-size: auto; block-size: auto; object-fit: contain; }
 
 /* Button text that shows on wide screens only; the icon stays on phones. */
