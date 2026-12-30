@@ -30,6 +30,11 @@ function register(api, { pool }) {
     const photoOf = new Map(photos.map((p) => [p.listing_id, p.url]));
     return res.json({ name: saved.name, total: out.total, items: out.rows.map((r) => ({ ...unitView(r), mine: r.broker_id === b.id, photo: photoOf.has(r.id) ? Storage.photoUrl(photoOf.get(r.id)) : null, thumb: photoOf.has(r.id) ? Storage.thumbUrl(photoOf.get(r.id)) : null })) });
   });
+  api.post("/saved-searches/:id/rename", async (req, res) => {
+    const out = await Saved.rename(pool, req.session.broker, req.params.id, req.body?.name);
+    if (out.error) return res.status(out.error === "not_found" ? 404 : 422).json({ error: out.error });
+    return res.json(out);
+  });
   api.post("/saved-searches/:id/delete", async (req, res) => {
     return (await Saved.remove(pool, req.session.broker, req.params.id)) ? res.json({ ok: true }) : res.status(404).json({ error: "not_found" });
   });

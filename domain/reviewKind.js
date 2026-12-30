@@ -7,13 +7,13 @@ const { looksLikeLead } = require("./leadIntake");
 
 // «مطلوب 5 مليون» is the owner's price, not a client asking for a unit.
 const ASKING_PRICE = /مطلوب(?=\s*[:\-]?\s*\d[\d.,]*\s*(?:مليون|ألف|الف|جنيه|ج|m\b|k\b|egp|\d{3}))/gi;
-const CLIENT_ASKS = /(?:^|\s)(?:مطلوب|عايز|عايزة|عايزه|عاوز|عاوزة|عاوزه|محتاج|محتاجة|محتاجه|بدور على|بندور على|looking for|wanted)(?=\s|$)/i;
+const CLIENT_ASKS = /(?:^|\s)(?:مطلوب|عايز|عايزة|عايزه|عاوز|عاوزة|عاوزه|محتاج|محتاجة|محتاجه|بدور على|بندور على|looking for|wanted|new lead from)(?=\s|$)/i;
 
 function kindOf(text) {
   const t = latin(String(text || "")).replace(ASKING_PRICE, "السعر").trim();
   if (!t) return "unsure";
+  if (CLIENT_ASKS.test(t) || (looksLikeLead(t) && !looksLikeListing(t))) return "lead";
   if (looksLikeListing(t)) return "unit";
-  if (looksLikeLead(t) || CLIENT_ASKS.test(t)) return "lead";
   return "unsure";
 }
 

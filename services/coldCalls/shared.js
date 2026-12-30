@@ -14,7 +14,13 @@ const callSlotSql = (r) => `CASE WHEN ${slotOk(r, 1, "phone_e164", "phone1_wrong
 const TERMINAL_STATUSES = ["existing_lead", "converted", "need_unit", "unit_collected"];
 
 /** The user-facing error for a file the parsers refused. */
-const importErrorCode = (err) => (err?.code === "TOO_MANY_ROWS" ? "cold_call_too_many_rows" : err?.code === "TOO_LARGE" ? "cold_call_file_too_large" : "cold_call_file_unreadable");
+const importErrorCode = (err) => {
+  if (err?.code === "TOO_MANY_ROWS") return "cold_call_too_many_rows";
+  if (err?.code === "TOO_LARGE") return "cold_call_file_too_large";
+  if (err?.code === "EMPTY_FILE") return "cold_call_file_empty";
+  if (err?.code === "NO_HEADER" || err?.code === "NO_PHONE_COLUMN") return "cold_call_no_phone_column";
+  return "cold_call_file_unreadable";
+};
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

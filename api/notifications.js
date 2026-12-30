@@ -11,6 +11,16 @@ const { refLabel } = require("../domain/leadCard");
 const { addCairoDaysYmd, cairoMidnight } = require("../domain/assistantRouter");
 
 const PAGE = 20;
+const AR_RE = /[\u0600-\u06FF]/;
+const LABELS = { ...Notifications.KIND_LABELS, ...Notifications.DAILY_LABELS };
+function localizeTitle(kind, stored, lang) {
+  const pair = LABELS[kind];
+  if (!pair) return stored;
+  const wantEn = lang === "en";
+  const hasAr = AR_RE.test(String(stored || ""));
+  if ((wantEn && hasAr) || (!wantEn && !hasAr)) return pair[wantEn ? 1 : 0];
+  return stored;
+}
 
 function register(api, { pool }) {
   // The broker's inbox, newest first. ?page=1.. ; `unread` is the badge number. followUpRef: the lead of an open
@@ -25,7 +35,7 @@ function register(api, { pool }) {
     const manager = Authz.isManager(broker);
     return res.json({
       items: rows.map((r) => ({
-        id: r.id, kind: r.kind, title: r.title, body: req.get("x-app-platform") === "ios" ? forIphone(r.body) : r.body, url: r.url, created_at: r.created_at, read: Boolean(r.read_at),
+        id: r.id, kind: r.kind, title: localizeTitle(r.kind, r.title, broker.preferred_lang), body: req.get("x-app-platform") === "ios" ? forIphone(r.body) : r.body, url: r.url, created_at: r.created_at, read: Boolean(r.read_at),
         followUpRef: r.follow_up_ref ? refLabel(r.follow_up_ref) : null,
         targetViewingId: r.target_viewing_id || null,
         targetEventId: r.target_event_id || null,

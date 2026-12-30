@@ -251,8 +251,8 @@ async function tell(pool, broker, { added, lost, unread, full, left, mixed, id }
     left.length && L(en, `خدنا أول ${UNITS_PER_FORWARD} وحدة. ${left.length} ما اتضافوش${from ? `، من أول «${from}»` : ""}. ${mayImport(broker) ? "الباقي حمّله من «استيراد من واتساب»." : "ابعت الباقي بعد 10 دقايق، 20 في المرة."}`, `We took the first ${UNITS_PER_FORWARD} units. ${left.length} were left out${from ? `, starting from “${from}”` : ""}. ${mayImport(broker) ? "Add the rest with WhatsApp import." : "Forward the rest in 10 minutes, 20 at a time."}`),
     mixed && L(en, "المرة الجاية ابعت الوحدات لوحدها والعملاء لوحدهم.", "Next time, forward units and clients separately."),
     full && L(en, "القائمة وصلت 200 عنصر. احفظ أو شيل منها وابعت الباقي تاني.", "Your list reached 200 items. Save or remove some, then forward the rest again."),
-    lost && L(en, `${lost} صور ما وصلتش. ابعتها تاني.`, `${lost} photos did not arrive. Forward them again.`),
-    unread && L(en, `${unread} رسايل مش نص ولا صور، ومش بناخدها.`, `${unread} messages were not text or photos, so they were left out.`)
+    lost && L(en, lost === 1 ? "صورة واحدة ما وصلتش. ابعتها تاني." : `${lost} صور ما وصلتش. ابعتها تاني.`, lost === 1 ? "1 photo did not arrive. Forward it again." : `${lost} photos did not arrive. Forward them again.`),
+    unread && L(en, unread === 1 ? "رسالة واحدة مش نص ولا صور، ومش بناخدها." : `${unread} رسايل مش نص ولا صور، ومش بناخدها.`, unread === 1 ? "1 message was not text or photos, so it was left out." : `${unread} messages were not text or photos, so they were left out.`)
   ].filter(Boolean);
   await Notifications.notifyBroker(pool, broker, {
     kind: "system_alert",
