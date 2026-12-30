@@ -86,6 +86,37 @@ async function fulfil(pool, actor, id) {
   return writeRequest(pool, actor, id, "UPDATE saved_searches s SET fulfilled_at = COALESCE(s.fulfilled_at, now()), alerts_enabled = false, updated_at = now()");
 }
 
+/** Updates an open request's filters (and optionally its linked lead). */
+async function update(pool, actor, id, { q, filters, lead: leadText } = {}) {
+  if (!UUID.test(String(id))) return { error: "not_found" };
+  const f = SearchLink.sanitizeFilters(filters || (q ? Q.fallbackParse(String(q).slice(0, 500)).filters : {}));
+  if (!f || !Q.hasAnyFilter({ filters: f }) || f.code) return { error: "invalid" };
+  const sc = scope(actor);
+  const { rows } = await pool.query(
+    `SELECT s.id, s.lead_id FROM saved_searches s WHERE s.id = $${sc.params.length + 2} AND s.agency_id = $1${sc.sql} AND ${IS_REQUEST} AND s.fulfilled_at IS NULL`,
+    [actor.agency_id, ...sc.params, id]
+  );
+  if (!rows.length) return { error: "not_found" };
+  let leadId = rows[0].lead_id;
+  if (leadText !== undefined) {
+    const key = String(leadText || "").trim();
+    if (!key) leadId = null;
+    else {
+      let lead = Card.parseRef(key) ? await Leads.getLead(pool, actor, key) : null;
+      if (!lead) lead = (await Leads.findByPhone(pool, actor, key)).lead;
+      if (!lead) return { error: "lead_not_found" };
+      leadId = lead.id;
+    }
+  }
+  const name = Card.requestSummary(f, "ar").replace(/\s+/g, " ").trim().slice(0, 80) || "طلب";
+  const { rowCount } = await pool.query(
+    `UPDATE saved_searches SET filters = $3::jsonb, name = $4, lead_id = $5, updated_at = now()
+      WHERE id = $1 AND agency_id = $2 AND fulfilled_at IS NULL`,
+    [id, actor.agency_id, JSON.stringify(f), name, leadId]
+  );
+  return rowCount ? { ok: true, id } : { error: "not_found" };
+}
+
 /**
  * Adds a request from a text description ({ q }) or filters ({ filters }), optionally linked to a lead by code (L-0042) or phone.
  * @returns {{ ok, id, lead } | { error: "invalid"|"lead_not_found"|"forbidden"|"too_many_requests"|"too_many_requests_broker" }}
@@ -109,4 +140,4 @@ async function add(pool, actor, { q, filters, lead: leadText, alerts = true } = 
   return { ok: true, id: r.request.id, lead: { ref: Card.refLabel(lead.ref), name: lead.name || "" }, ...(r.alertsBlocked ? { alertsBlocked: r.alertsBlocked } : {}) };
 }
 
-module.exports = { PAGE, list, add, remove, fulfil };
+module.exports = { PAGE, list, add, update, remove, fulfil };

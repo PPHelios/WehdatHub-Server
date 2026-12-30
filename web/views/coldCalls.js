@@ -67,7 +67,7 @@ ${sheets.length
     <div class="row between"><strong>${s.title}</strong>${Kit.tag({ text: s.source_label })}</div>
     <p class="muted ui-small">${L(lang, "صفوف متاحة", "Rows")}: ${s.visible_rows} · ${L(lang, "جديد", "Unworked")}: ${s.unworked_count} · ${L(lang, "اتحوّل", "Converted")}: ${s.converted_count}${s.need_unit_count ? ` · ${statusLabel("need_unit", lang)}: ${s.need_unit_count}` : ""}${s.unit_collected_count ? ` · ${statusLabel("unit_collected", lang)}: ${s.unit_collected_count}` : ""}</p>
   </a>`)}</div>${sheets.length >= 30 ? html`<p>${Kit.button({ href: `/app/cold-calls?status=${status}&offset=${offset + 30}`, label: L(lang, "أقدم", "Older"), variant: "quiet" })}</p>` : ""}`
-  : emptyState({ lang, text: L(lang, "مفيش قوائم مكالمات لسه.", "No cold call sheets yet."), retry: false, action: canUpload ? html`${Kit.button({ href: "/app/cold-calls/import", label: L(lang, "ارفع أول شيت", "Upload first sheet") })}` : "" })}`;
+  : emptyState({ lang, text: status === "archived" ? L(lang, "مفيش قوائم مؤرشفة.", "No archived sheets.") : L(lang, "مفيش قوائم مكالمات لسه.", "No cold call sheets yet."), retry: false, action: status !== "archived" && canUpload ? html`${Kit.button({ href: "/app/cold-calls/import", label: L(lang, "ارفع أول شيت", "Upload first sheet") })}` : "" })}`;
 }
 
 function importForm({ brokers, lang, csrf, error = null, assets = null }) {
@@ -261,7 +261,7 @@ function sheetPage({ sheet, solo = false, rows, counts, runs = null, queue = nul
             : Kit.button({ label: L(lang, "ضيف كمالك", "Add as owner"), variant: sheetKind === "owners" ? "main" : "quiet", size: "sm", icon: "home" })}
           </form>` : ""}
         ${canConvertLead ? html`
-          <details class="fgroup"><summary class="cc-lead-toggle">${icon("plus", 14)} ${L(lang, "ضيف كليد", "Add as lead")}</summary>
+          <details class="fgroup cc-lead-panel"><summary class="cc-lead-toggle">${icon("plus", 14)} ${L(lang, "ضيف كليد", "Add as lead")}</summary>
           <form method="post" action="/app/cold-calls/rows/${r.id}/convert" class="stack" data-cc-ajax data-request-form>
             <input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="version" value="${r.version}">
             <label>${L(lang, "الاسم", "Name")}<input name="name" maxlength="60" value="${r.name || ""}"></label>
@@ -390,12 +390,19 @@ ${compare && compare.runs.length > 1 ? html`<section class="ui-card stack"><h2>$
 }
 
 /** Owner/manager list of blocked numbers, each with Lift block. */
-function doNotContactPage({ numbers, more, q, offset, lang, csrf }) {
+function doNotContactPage({ numbers, more, q, offset, error = "", saved = false, lang, csrf }) {
   const when = (d) => new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" }).format(new Date(d));
   return html`${Kit.pageHeading({ title: L(lang, "ممنوع الاتصال", "Do not contact"), glyph: "stop", back: { href: "/app/cold-calls", label: L(lang, "قوائم المكالمات", "Cold calls") } })}
+${saved ? Kit.notice({ tone: "ok", text: L(lang, "الرقم اتضاف لقائمة ممنوع الاتصال.", "Number added to Do not contact.") }) : ""}
+${error === "invalid_phone" ? Kit.notice({ tone: "bad", text: L(lang, "اكتب رقم موبايل صحيح.", "Enter a valid phone number.") }) : ""}
+<form method="post" action="/app/cold-calls/do-not-contact/add" class="ui-card row wrap" data-cc-dnc-add>
+  <input type="hidden" name="_csrf" value="${csrf}">
+  <label class="grow">${L(lang, "إضافة رقم يدوياً", "Add a number manually")}<input name="phone" inputmode="tel" dir="ltr" required maxlength="24" placeholder="01012345678"></label>
+  ${Kit.button({ type: "submit", label: L(lang, "إضافة للمنع", "Add to block list"), icon: "stop", size: "sm" })}
+</form>
 <form method="get" class="row"><input name="q" value="${q}" inputmode="tel" dir="ltr" placeholder="${L(lang, "دور برقم", "Search a number")}" aria-label="${L(lang, "دور برقم", "Search a number")}">${Kit.button({ label: L(lang, "دور", "Search"), variant: "quiet", size: "sm" })}</form>
 ${numbers.length ? html`<ul class="stack">${numbers.map((n) => html`<li class="ui-card row between" data-cc-dnc>
-  <span>${phoneLtr(Phone.displayPhone(n.phone_e164))} <span class="muted ui-small">· ${n.created_by_name || "—"} · ${when(n.created_at)}</span></span>
+  <span>${phoneLtr(Phone.displayPhone(n.phone_e164))} <span class="muted ui-small">· <bdi>${n.created_by_name || "—"}</bdi> · <bdi>${when(n.created_at)}</bdi></span></span>
   <form method="post" action="/app/cold-calls/do-not-contact/remove"><input type="hidden" name="_csrf" value="${csrf}"><input type="hidden" name="phone" value="${n.phone_e164}">
     ${Kit.button({ label: L(lang, "شيل المنع", "Lift block"), confirm: L(lang, "الرقم ده هيرجع للاتصال في كل الشيتات. متأكد؟", "This number goes back to calling on every sheet. Are you sure?"), variant: "quiet", size: "sm" })}</form>
 </li>`)}</ul>` : html`<p class="muted">${L(lang, "مفيش أرقام ممنوعة. أي رقم تعلّمه «ممنوع الاتصال» وإنت بتكلّم، أو حد يطلب ما نتصلش بيه، بيتضاف هنا وبيتخطّاه الاستيراد بعد كده.", "No blocked numbers. A number you mark \"do not contact\" during calls, or that asks not to be called, is added here and later imports skip it.")}</p>`}

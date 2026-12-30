@@ -218,6 +218,9 @@ function register(web, { pool, page, assets = null }) {
     const gate = await RateLimit.hit(pool, `upload:broker:${broker.id}`, RateLimit.LIMITS.uploadBroker);
     if (!gate.allowed) return importPage(req, res, formBody(req, { error: L(lang, "حملت ملفات كتير. استنى شوية.", "Too many uploads. Wait a moment.") }), 429);
     const file = (req.files?.file || [])[0];
+    if (!file?.buffer?.length) {
+      return importPage(req, res, formBody(req, { error: L(lang, "اختار ملف إكسيل أو CSV الأول.", "Choose an Excel or CSV file first.") }), 422);
+    }
     let table;
     try {
       table = await Sheets.readTable(file?.buffer, { matcher: LeadImport.columnFor, minColumns: 1, noHeader: "No phone column" });

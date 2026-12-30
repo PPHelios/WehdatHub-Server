@@ -26,6 +26,7 @@ const { icon } = require("../icons");
 const { guidedEmpty } = require("../views/empty");
 
 const PAGE = 20;
+const { arCount } = require("../../domain/arabicCount");
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const money = (n, lang) => (n === null || n === undefined ? "—" : Commission.money(Number(n), lang));
@@ -84,7 +85,7 @@ const errText = (out, lang) => (ERRORS[out.field] || ERRORS[out.error])?.[lang =
 
 const TONE = { expected: "info", claimable: "warn", claimed: "info", partly_paid: "warn", paid: "ok", cancelled: "" };
 function badge(c, lang) {
-  const late = c.overdue_days > 0 ? html` <span class="ui-pill bad" data-overdue="${c.overdue_days}">${icon("calendar", 14)} ${L(lang, `متأخرة ${c.overdue_days} يوم`, `${c.overdue_days} days late`)}</span>` : "";
+  const late = c.overdue_days > 0 ? html` <span class="ui-pill bad" data-overdue="${c.overdue_days}">${icon("calendar", 14)} ${L(lang, `متأخرة ${arCount(c.overdue_days, "يوم", "يومين", "أيام")}`, `${c.overdue_days} days late`)}</span>` : "";
   return html`<span class="ui-dot ${TONE[c.status] ?? ""}" data-commission-status="${c.status}">${Commissions.statusWord(c.status, lang)}</span>${late}`;
 }
 const dash = html`<span class="ui-muted">—</span>`;
@@ -273,7 +274,7 @@ ${kind === "money" ? moneyBody : kind === "resale" ? resaleBody : developersBody
     return page(req, res, {
       title: st.developer.name,
       nav: "deals",
-      body: html`<header class="row between finance-page-head">${Kit.pageHeading({ title: `${L(lang, "كشف عمولات", "Commission statement")}: ${st.developer.name}`, glyph: "spreadsheet" })}${Kit.button({ href: `/app/commissions/developers/${st.developer.id}?format=xlsx`, variant: "quiet", icon: "spreadsheet", label: L(lang, "نزّل كشف Excel", "Download Excel statement"), data: { "statement-xlsx": "" } })}</header>
+      body: html`<header class="row between finance-page-head">${Kit.pageHeading({ title: `${L(lang, "كشف عمولات", "Commission statement")}: ${st.developer.name}`, glyph: "spreadsheet", back: { href: "/app/commissions", label: L(lang, "العمولات", "Commissions") } })}${Kit.button({ href: `/app/commissions/developers/${st.developer.id}?format=xlsx`, variant: "quiet", icon: "spreadsheet", label: L(lang, "نزّل كشف Excel", "Download Excel statement"), data: { "statement-xlsx": "" } })}</header>
 <section class="ui-kpis ui-kpis-wrap" data-statement-totals="${st.totals.outstanding}">
   ${isBlankFigure(money(st.totals.expected, lang)) ? "" : Ui.kpi({ label: L(lang, "متوقع", "Expected"), value: money(st.totals.expected, lang) })}
   ${isBlankFigure(money(st.totals.paid, lang)) ? "" : Ui.kpi({ label: L(lang, "اتدفع", "Paid"), value: money(st.totals.paid, lang) })}

@@ -75,7 +75,7 @@ function kpis(r, lang) {
   const t = r.totals, p = r.previous.totals;
   const d = (cur, prev, good) => delta(cur, prev, good);
   const one = (label, value, dl) => Ui.kpi({ label, value, delta: dl.text, tone: dl.tone });
-  return html`<div class="ui-kpis" data-kpis>
+  return html`<div class="ui-kpis ui-kpis-wrap" data-kpis>
   ${one(L(lang, "المصروف", "Spend"), money(t.spend, lang), d(t.spend, p.spend))}
   ${one(L(lang, "ليدز", "Leads"), num(t.leads), d(t.leads, p.leads, "up"))}
   ${one(L(lang, "تكلفة الليد", "Cost per lead"), money(t.perLead, lang), d(t.perLead, p.perLead, "down"))}
@@ -172,7 +172,7 @@ function detailPage({ d, lang, notice = null, form = null }) {
   return html`${Kit.pageHeading({ title: c.name })}
 <p>${Kit.button({ href: "/app/campaigns", variant: "quiet", label: `‹ ${T("كل الحملات", "All campaigns")}` })}</p>
 ${notice || ""}
-<div class="ui-kpis" data-kpis>${Ui.kpi({ label: T("المصروف", "Spend"), value: money(c.spend, lang) })}${Ui.kpi({ label: T("ليدز", "Leads"), value: num(c.leads) })}${Ui.kpi({ label: T("تكلفة الليد", "Cost per lead"), value: money(c.perLead, lang) })}${Ui.kpi({ label: T("معاينات", "Showings"), value: num(c.showings) })}${Ui.kpi({ label: T("تكلفة المعاينة", "Cost per showing"), value: money(c.perShowing, lang) })}${Ui.kpi({ label: T("صفقات", "Deals"), value: num(c.deals) })}${Ui.kpi({ label: T("تكلفة الصفقة", "Cost per deal"), value: money(c.perDeal, lang) })}</div><p>${verdictChip(c.verdict, lang)}</p>
+<div class="ui-kpis ui-kpis-wrap" data-kpis>${Ui.kpi({ label: T("المصروف", "Spend"), value: money(c.spend, lang) })}${Ui.kpi({ label: T("ليدز", "Leads"), value: num(c.leads) })}${Ui.kpi({ label: T("تكلفة الليد", "Cost per lead"), value: money(c.perLead, lang) })}${Ui.kpi({ label: T("معاينات", "Showings"), value: num(c.showings) })}${Ui.kpi({ label: T("تكلفة المعاينة", "Cost per showing"), value: money(c.perShowing, lang) })}${Ui.kpi({ label: T("صفقات", "Deals"), value: num(c.deals) })}${Ui.kpi({ label: T("تكلفة الصفقة", "Cost per deal"), value: money(c.perDeal, lang) })}</div><p>${verdictChip(c.verdict, lang)}</p>
 ${Ui.card({ title: T("تعديل الحملة", "Edit the campaign"), body: form })}
 ${Ui.card({
     title: T("آخر الليدز", "Latest leads"), id: "campaign-leads",

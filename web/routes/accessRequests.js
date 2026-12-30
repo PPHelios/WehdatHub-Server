@@ -58,6 +58,7 @@ function register(web, { pool, page }) {
       ? emptyState({
         lang,
         total0: true,
+        retry: false,
         text: html`<strong>${L(lang, text || changed ? "مفيش طلبات مطابقة" : status === "pending" ? "مفيش طلبات مستنية" : "مفيش طلبات هنا", text || changed ? "No matching requests" : status === "pending" ? "No requests waiting" : "No requests here")}</strong><br>${L(lang, text || changed ? "جرّب تغيّر البحث أو الفلتر علشان تلاقي الطلب اللي بتدور عليه." : status === "pending" ? "لما بروكر يطلب بيانات وحدة خاصة، هتلاقي طلبه هنا وتقدر ترد عليه." : "الطلبات اللي حالتها كده هتظهر هنا.", text || changed ? "Try changing the search or filter to find the request." : status === "pending" ? "When a broker asks for a unit's private details, their request will appear here for you to answer." : "Requests with this status will appear here.")}`,
         action: text || changed || status !== "pending"
           ? Kit.button({ href: `${PATH}${Period.qs({ period: p.key })}`, variant: "quiet", label: L(lang, "امسح الفلاتر", "Clear filters") })

@@ -6,7 +6,7 @@
 const { callSlotSql, TERMINAL_STATUSES, importErrorCode } = require("./coldCalls/shared");
 const { SHEET_KINDS, STATUSES, publishSheet, canManageImport, planSheet, createSheet, listSheets, getSheet, assignSheet, setSheetArchived, assignableBrokers, savePlan, loadPlan, updatePlan } = require("./coldCalls/sheets");
 const { nextRow, getRow, assignRow, updateRowNotes } = require("./coldCalls/rows");
-const { WORKABLE_STATUSES, updateRowStatus, unblockNumbers, listDoNotContact, undoLastMark } = require("./coldCalls/calling");
+const { WORKABLE_STATUSES, updateRowStatus, blockNumber, unblockNumbers, listDoNotContact, undoLastMark } = require("./coldCalls/calling");
 const { convertRowToLead, convertRowToOwner, unitPrefillForRow } = require("./coldCalls/convert");
 
 module.exports = {
@@ -30,6 +30,7 @@ module.exports = {
   assignRow,
   updateRowStatus,
   undoLastMark,
+  blockNumber,
   unblockNumbers,
   listDoNotContact,
   callSlotSql,

@@ -52,7 +52,7 @@ test("managers see and export; brokers can't; the owner sees any agency", async 
   expect(page.status).toBe(200);
   expect(page.text).toContain("Text: 2 · Voice: 1 · Pages: 2");
   expect(page.text).toContain("Document page");
-  expect(page.text).toContain("Credits used: 25");
+  expect(page.text).toContain("Filtered log: 25");
   expect((await agent.get("/app/usage")).text).toContain("data-ai-log-link");
 
   const xlsx = await agent.get("/app/usage/log.xlsx?month=2026-10&lang=en").buffer(true).parse((res, cb) => {
@@ -68,7 +68,7 @@ test("managers see and export; brokers can't; the owner sees any agency", async 
   const b = await signIn(h, "broker");
   const mine = await b.agent.get("/app/usage/log?month=2026-10&lang=en");
   expect(mine.status).toBe(200);
-  expect(mine.text).toContain("Credits used: 4");
+  expect(mine.text).toContain("Filtered log: 4");
   expect(mine.text).not.toContain("Document page");
   expect((await agent.get(`/app/owner/agencies/${h.AGENCY_A}/ai-log`)).status).toBe(404);
 

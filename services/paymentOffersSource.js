@@ -97,7 +97,11 @@ function resaleOf(l) {
     remaining,
     installment: installment || null,
     frequency: PaymentMath.STEP_MONTHS[l.payment_frequency] ? l.payment_frequency : null,
-    end: l.installments_end ? new Date(l.installments_end).toISOString().slice(0, 10) : null,
+    end: l.installments_end
+      ? (l.installments_end instanceof Date
+        ? `${l.installments_end.getFullYear()}-${String(l.installments_end.getMonth() + 1).padStart(2, "0")}-${String(l.installments_end.getDate()).padStart(2, "0")}`
+        : String(l.installments_end).slice(0, 10))
+      : null,
     paid: paid || null,
     maintenance: d.maintenance_paid === true ? 0 : amount(d.maintenance_fee) || null
   };
@@ -141,7 +145,7 @@ async function load(db, actor, { unit = null, project = null } = {}, { now = new
     listing = await Catalogue.withDelivery(db, listing);
     const proj = listing.project_id ? await projectById(db, actor, listing.project_id) : null;
     const delivery = F.planDeliveryMonths(listing, now);
-    const plans = (listing.payment_terms?.plans || []).filter(ClientPlans.usable).slice(0, ClientPlans.MAX_PLANS).map((p, i) => ({ key: `u${i}`, raw: p, name: String(p.name || "").slice(0, 80), phase: null, delivery_months: delivery, plan: F.planInput(p, listing) }));
+    const plans = (listing.payment_terms?.plans || []).filter(ClientPlans.usable).slice(0, ClientPlans.MAX_PLANS).map((p, i) => ({ key: `u${i}`, raw: p, name: String(p.name || (Number(p.years) ? `${p.down_payment_pct ?? 0}% / ${p.years}y` : "Cash")).slice(0, 80), phase: null, delivery_months: delivery, plan: F.planInput(p, listing) }));
     const text = listing.inventory_type === "resale_unit" ? foundResale(listing) : null;
     const own = ownResale(listing);
     if (own) plans.length = 0;

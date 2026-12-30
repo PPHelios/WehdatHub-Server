@@ -370,7 +370,7 @@ async function getTeamDealSummary(pool, actor, key) {
   return { ...rows[0], team_share: Number(rows[0].team_share), teamSummary: true };
 }
 
-function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, source = null, dealType = null, excludeCancelled = false, closedOnly = false, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
+function buildDealWhere(actor, { status = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, source = null, q = null, dealType = null, excludeCancelled = false, closedOnly = false, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
   const manager = Authz.isManager(actor);
   const params = [actor.agency_id, actor.id];
   const baseWhere = ["d.agency_id = $1", "$2::uuid IS NOT NULL"];
@@ -428,11 +428,23 @@ function buildDealWhere(actor, { status = null, from = null, to = null, brokerId
     params.push(String(area).trim().toLowerCase());
     where.push(`lower(d.area_key) = $${params.length}`);
   }
+  const needle = String(q || "").trim();
+  if (needle) {
+    const refNum = parseRef(needle);
+    params.push(`%${needle.toLowerCase()}%`);
+    const likeIdx = params.length;
+    if (refNum) {
+      params.push(refNum);
+      where.push(`(d.ref = $${params.length} OR lower(COALESCE(d.unit_code, '')) LIKE $${likeIdx} OR lower(COALESCE(d.client_name, '')) LIKE $${likeIdx})`);
+    } else {
+      where.push(`(lower(COALESCE(d.unit_code, '')) LIKE $${likeIdx} OR lower(COALESCE(d.client_name, '')) LIKE $${likeIdx})`);
+    }
+  }
   return { params, baseParams, baseWhere, where, scopeBrokerId: manager ? (UUID.test(String(brokerId)) ? brokerId : null) : actor.id };
 }
 
 /** Role-scoped list, newest first, with the viewer's own share. */
-async function listDeals(pool, actor, { closerIds = null, status = null, limit = PAGE, offset = 0, report = null, week = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, source = null, excludeCancelled = false, closedOnly = false, dealType = null, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
+async function listDeals(pool, actor, { closerIds = null, status = null, limit = PAGE, offset = 0, report = null, week = null, from = null, to = null, brokerId = null, brokerRole = "closer", market = null, area = null, source = null, q = null, excludeCancelled = false, closedOnly = false, dealType = null, closingScope = null, bookedOnly = false, shareOnly = false, closerOnly = false } = {}) {
   const { params, where } = buildDealWhere(actor, {
     closerOnly,
     status: report && !(from && to) ? null : status,
@@ -443,6 +455,7 @@ async function listDeals(pool, actor, { closerIds = null, status = null, limit =
     market,
     area,
     source,
+    q,
     closedOnly,
     dealType,
     closingScope,

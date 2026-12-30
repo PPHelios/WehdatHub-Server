@@ -305,6 +305,23 @@ async function revoke(pool, actor, id, { now = new Date() } = {}) {
   return get(pool, actor, r.id, { now });
 }
 
+/** Updates a non-revoked offer's display title and client name (maker or manager). */
+async function update(pool, actor, id, { title, clientName, now = new Date() } = {}) {
+  const r = await row(pool, actor, id);
+  if (!r) return { error: "not_found" };
+  if (r.status === "revoked") return { error: "revoked" };
+  if (r.broker_id !== actor.id && !Authz.isManager(actor)) return { error: "forbidden" };
+  const nextTitle = title !== undefined ? String(title || "").trim().slice(0, 120) : r.snapshot.title;
+  if (!nextTitle) return { error: "invalid", field: "title" };
+  const nextClient = clientName !== undefined ? (String(clientName || "").trim().slice(0, 80) || null) : r.client_name;
+  const nextSnapshot = { ...r.snapshot, title: nextTitle };
+  await pool.query(
+    "UPDATE payment_offers SET snapshot = $3::jsonb, client_name = $4, updated_at = $5 WHERE id = $1 AND agency_id = $2",
+    [r.id, actor.agency_id, JSON.stringify(nextSnapshot), nextClient, now.toISOString()]
+  );
+  return get(pool, actor, r.id, { now });
+}
+
 /**
  * The link and the WhatsApp message of a ready offer; the first send is recorded (sent_at, the lead's timeline).
  * commission: the broker's text ("2.5%" or money, in commission_currency); "" removes it, undefined keeps it.
@@ -357,6 +374,7 @@ module.exports = {
   get,
   approve,
   decline,
+  update,
   revoke,
   send,
   pdf,

@@ -4,7 +4,7 @@ title_en: How to manage your team and lead rules
 section: team
 route: /app/team
 order: 1
-updated: 2026-12-20
+updated: 2026-12-30
 ---
 
 # إزاي تدير فريقك وقواعد توزيع الليدز
@@ -18,11 +18,11 @@ updated: 2026-12-20
 2. في «أعضاء الفريق»، راجع الأعضاء النشطين أو «الموقوفين».
    ![أعضاء الفريق](../_assets/manage-team--step-2.ar.webp)
 3. افتح «مين ياخد الليدز الجديدة» عشان تحدد البروكرز اللي يستلموا الليدز.
-   ![توزيع الليدز](../_assets/manage-team--step-1.ar.webp)
+   ![توزيع الليدز](../_assets/manage-team--step-3.ar.webp)
 4. ظبط «قاعدة الرد على الليدز» عشان تحدد الوقت قبل ما الليد يتحول لزميل تاني.
-   ![قاعدة الرد](../_assets/manage-team--step-1.ar.webp)
-5. راجع «صلاحيات التعاون» و«طريقة شغل الفريق» و«الإشعارات للفريق كله».
-   ![إعدادات الفريق](../_assets/manage-team--step-2.ar.webp)
+   ![قاعدة الرد](../_assets/manage-team--step-3.ar.webp)
+5. من «الإعدادات» ← «إعدادات الشركة»، راجع «صلاحيات التعاون» و«طريقة شغل الفريق» و«الإشعارات للفريق كله».
+   ![إعدادات الشركة](../_assets/manage-team--step-4.ar.webp)
 
 **لو عضو مشي:** دوس «إيقاف العضو». ليدزه المفتوحة بتستنى حد يستلمها، فدوس «وزّعهم دلوقتي». وتقدر ترجّعه ومعاه الليدز اللي لسه محدش استلمها.
 
@@ -42,13 +42,13 @@ At the end your team is set up and incoming leads follow the distribution rules 
 1. Open "Team" from the menu.
    ![Team page](../_assets/manage-team--step-1.en.webp)
 2. Under "Team members", check active members or the "Deactivated" tab.
-   ![Team members](../_assets/manage-team--step-1.en.webp)
+   ![Team members](../_assets/manage-team--step-2.en.webp)
 3. Open "Who gets new leads" to pick which brokers receive new leads.
-   ![Who gets new leads](../_assets/manage-team--step-1.en.webp)
+   ![Who gets new leads](../_assets/manage-team--step-3.en.webp)
 4. Set "Lead response" rules for the time before a lead moves to a colleague.
-   ![Lead response](../_assets/manage-team--step-1.en.webp)
-5. Review "Collaboration permissions", "How the team works", and "Notifications for everyone".
-   ![Team settings](../_assets/manage-team--step-1.en.webp)
+   ![Lead response](../_assets/manage-team--step-3.en.webp)
+5. From "Settings" → "Agency settings", review "Collaboration permissions", "How the team works", and "Notifications for everyone".
+   ![Agency settings](../_assets/manage-team--step-4.en.webp)
 
 **If someone leaves:** tap "Deactivate member". Their open leads wait for a new broker, so tap "Assign them now". You can restore the member with any leads nobody has taken.
 

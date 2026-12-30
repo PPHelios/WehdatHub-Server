@@ -600,8 +600,8 @@ ${developerForm(lang, d, `/app/catalogue/developers/${d.id}`)}
   };
   web.get("/catalogue/projects/:id/calculator.xlsx", (req, res) => {
     if (!PROJECT_ID.test(req.params.id)) return notFound(req, res);
-    const { unit, query } = calculatorOf(req);
-    return res.redirect(303, `/app/payment${unit ? "/schedule.xlsx" : ""}?${query}`);
+    const { query } = calculatorOf(req);
+    return res.redirect(303, `/app/payment/schedule.xlsx?${query}`);
   });
 
   // The ticked files as one WhatsApp message: shown first, then opened. Only what a client may see, whatever ids are asked.

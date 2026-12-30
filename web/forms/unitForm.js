@@ -225,7 +225,11 @@ function composeFromForm({ existing = null, form, lang = "ar" }) {
 }
 
 const fmt = (v) => (v === null || v === undefined ? "" : String(v));
-const toMonth = (v) => (v ? (v instanceof Date ? v.toISOString() : String(v)).slice(0, 7) : "");
+const toMonth = (v) => {
+  if (!v) return "";
+  if (v instanceof Date) return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}`;
+  return String(v).slice(0, 7);
+};
 
 /** A listing (stored or composed) → form values. */
 function formFromUnit(l = {}) {

@@ -41,17 +41,17 @@ const tooMany = (page, req, res, gate) => {
 };
 
 /** "The code didn't arrive?": the likely reasons, never whether this number is registered. */
-function noCodeHelp(lang, ch) {
+function noCodeHelp(lang, ch, signupOpen = true) {
   return html`<details data-no-code><summary>${L(lang, "مش واصلك حاجة؟", "Nothing arrived?")}</summary><ul class="muted">
     <li>${L(lang, "راجع الرقم: لازم يكون نفس الرقم المسجل عندنا.", "Check the number: it must be the one registered with us.")}</li>
     <li>${L(lang, "الكود بيوصل على تيليجرام بس لو حسابك مربوط بيه. لو مدير فريقك ضافك، افتح لينك الدعوة الأول.", "Codes reach Telegram only when your account is connected to it. If your team added you, open the invite link first.")}</li>
     ${ch.whatsapp ? html`<li>${L(lang, "ممكن تدخل بواتساب بدل تيليجرام.", "You can sign in with WhatsApp instead.")}</li>` : ""}
-    <li>${L(lang, "لسه معندكش حساب؟", "No account yet?")} <a href="/app/signup">${L(lang, "ابدأ تجربة مجانية", "Start a free trial")}</a></li>
+    <li>${L(lang, "لسه معندكش حساب؟", "No account yet?")} <a href="/app/signup">${signupOpen ? L(lang, "ابدأ تجربة مجانية", "Start a free trial") : L(lang, "احجز عرض توضيحي", "Book a demo")}</a></li>
   </ul></details>`;
 }
 
 // One main way first (WhatsApp when it is on, otherwise Telegram code), the others under "More ways". Only channels that work right now are shown.
-function loginForm({ pre, next, message = null, lang = "ar", ch, helpSaved = false, helpError = null }) {
+function loginForm({ pre, next, message = null, lang = "ar", ch, helpSaved = false, helpError = null, signupOpen = true }) {
   const bot = getConfig().telegram.botUsername;
   const wa = Kit.button({ type: "submit", label: L(lang, "ادخل بواتساب", "Sign in with WhatsApp"), attrs: { name: "mode", value: "whatsapp", "data-wa-login-btn": "" } });
   const tgCode = (variant) => Kit.button({ type: "submit", ...(variant ? { variant } : {}), name: "mode", value: "code", label: L(lang, "ابعتلي كود على تيليجرام", "Send me a Telegram code") });
@@ -67,7 +67,7 @@ function loginForm({ pre, next, message = null, lang = "ar", ch, helpSaved = fal
     ${Kit.pageHeading({ title: L(lang, "الدخول", "Sign in"), description })}
   </div>
   ${message ? Kit.notice({ tone: "info", text: message }) : ""}
-  <form method="post" action="/app/login" class="stack">
+  <form method="post" action="/app/login" class="stack" novalidate>
     <input type="hidden" name="_csrf" value="${pre}">
     <input type="hidden" name="next" value="${next}">
     ${ch.any ? phoneField(lang, { name: "phone", label: L(lang, "رقم الموبايل", "Mobile number"), required: true }) : ""}
@@ -78,13 +78,13 @@ function loginForm({ pre, next, message = null, lang = "ar", ch, helpSaved = fal
       ${Kit.button({ href: `https://t.me/${bot}`, variant: "quiet", icon: "send", label: L(lang, "افتح بوت وحدات هب", "Open the Wehdat Hub bot"), attrs: { rel: "noopener" } })}
     </div></details>` : ""}
   </form>
-  ${message ? noCodeHelp(lang, ch) : ""}
+  ${message ? noCodeHelp(lang, ch, signupOpen) : ""}
   <div id="passkey-login" class="stack" data-csrf="${pre}" data-next="${next}" hidden>
     <p class="or"><span>${L(lang, "أو", "or")}</span></p>
     ${Kit.button({ type: "button", variant: "quiet", icon: "key", label: L(lang, "ادخل ببصمة الإصبع أو الوجه", "Sign in with a passkey"), attrs: { "data-passkey-login": "" } })}
     <p class="muted" data-passkey-status></p>
   </div>
-  <div class="auth-tip"><p>${L(lang, "أول مرة هنا؟", "New here?")} <a href="/app/signup">${L(lang, "نزّل التطبيق وابدأ تجربة مجانية", "Get the app and start a free trial")}</a></p></div>
+  <div class="auth-tip"><p>${L(lang, "أول مرة هنا؟", "New here?")} <a href="/app/signup">${signupOpen ? L(lang, "نزّل التطبيق وابدأ تجربة مجانية", "Get the app and start a free trial") : L(lang, "احجز عرض توضيحي", "Book a demo")}</a></p></div>
   ${require("../views/support").loginHelpSection({ pre, lang, saved: helpSaved, error: helpError })}
 </div>`;
 }
@@ -160,11 +160,12 @@ const expiredPage = (lang) => Kit.notice({ tone: "bad", title: L(lang, "اللي
 
 function register(web, { pool, page }) {
   const channels = () => SigninChannels.channels(pool);
+  const signupOpen = () => require("../../services/signup").isOpen(pool);
 
   web.get("/login", S.noStore, async (req, res) => {
     if (req.session) return res.redirect(303, S.safeNext(req.query.next));
     const pre = S.issuePreToken(req, res);
-    return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.query.next), lang: req.lang, ch: await channels() }) });
+    return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.query.next), lang: req.lang, ch: await channels(), signupOpen: await signupOpen() }) });
   });
 
   // Asking for a link on the web: the answer is the same whether or not the number is registered.
@@ -187,7 +188,7 @@ function register(web, { pool, page }) {
           const msg = r.error === "whatsapp_off"
             ? waOffText(req.lang)
             : L(req.lang, "اكتب رقم موبايل مصري صحيح.", "Enter a valid Egyptian mobile number.");
-          return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.body.next), lang: req.lang, message: msg, ch: await channels() }) }, r.error === "whatsapp_off" ? 503 : 422);
+          return page(req, res, { title: L(req.lang, "الدخول", "Sign in"), langSwitch: true, body: loginForm({ pre, next: S.safeNext(req.body.next), lang: req.lang, message: msg, ch: await channels(), signupOpen: await signupOpen() }) }, r.error === "whatsapp_off" ? 503 : 422);
         }
         return page(req, res, {
           title: L(req.lang, "الدخول بواتساب", "WhatsApp sign-in"),
@@ -238,6 +239,7 @@ function register(web, { pool, page }) {
       body: loginForm({
         pre,
         ch: await channels(),
+        signupOpen: await signupOpen(),
         next: S.safeNext(req.body.next),
         lang: req.lang,
         message: L(
@@ -399,19 +401,23 @@ function register(web, { pool, page }) {
 
   web.post("/logout", S.noStore, S.requireBroker, S.verifyCsrf, async (req, res) => {
     const who = req.session.broker;
+    const lang = who.preferred_lang === "en" ? "en" : "ar";
     logOperation(pool, { agency_id: who.agency_id, broker_id: who.id, operation_type: "web_logout", metadata: { ip: req.ip } });
     await WebAuth.revokeSession(pool, req.sid);
     S.clearSessionCookie(res);
-    return res.redirect(303, "/app/login");
+    res.cookie("aq_lang", lang, { path: "/app", maxAge: 365 * 24 * 3600 * 1000, sameSite: "lax", secure: Boolean(getConfig().isProd), httpOnly: true });
+    return res.redirect(303, `/app/login?lang=${lang}`);
   });
 
   // "Sign out of all devices" (Settings): every session, phone and browser of this person, this one included.
   web.post("/logout-all", S.noStore, S.requireBroker, S.verifyCsrf, async (req, res) => {
     const who = req.session.broker.test_real || req.session.broker;
+    const lang = who.preferred_lang === "en" ? "en" : "ar";
     await WebAuth.revokeAllSessions(pool, who.id);
     logOperation(pool, { agency_id: who.agency_id, broker_id: who.id, operation_type: "web_logout_all", metadata: { ip: req.ip } });
     S.clearSessionCookie(res);
-    return res.redirect(303, "/app/login");
+    res.cookie("aq_lang", lang, { path: "/app", maxAge: 365 * 24 * 3600 * 1000, sameSite: "lax", secure: Boolean(getConfig().isProd), httpOnly: true });
+    return res.redirect(303, `/app/login?lang=${lang}`);
   });
 }
 

@@ -390,7 +390,17 @@ function mountPublic(app, { pool, assets }) {
     res
       .status(404)
       .type("html")
-      .send(String(layout({ assets: assets.url, title: "غير موجود", scripts: false, manifest: false, body: Kit.errorPage({ code: "404", title: "الصفحة غير موجودة", text: "Page not found.", glyph: "search" }) })));
+      .send(String(layout({
+        assets: assets.url,
+        title: "اللينك مش شغال",
+        scripts: false,
+        manifest: false,
+        body: Kit.errorPage({
+          glyph: "link",
+          title: "اللينك ده مش شغال أو انتهت صلاحيته",
+          text: html`ممكن تكون الوحدة اتقفلت أو اللينك اتلغى. اطلب من البروكر لينك جديد.<br><span lang="en" dir="ltr">This shared unit link is invalid or has expired. It may have been revoked — ask your broker for a new link.</span>`
+        })
+      })));
 
   /** The link behind /:slug/:code?s=, or null (unknown, revoked or expired). Sends the 404/429 itself when it returns null. */
   async function load(req, res) {

@@ -284,29 +284,55 @@ function register(web, { pool, page, assets = null }) {
     const lang = langOf(req);
     if (isCrmOwner(broker) || require("../../lib/authz").isDataEntry(broker)) return res.sendStatus(403);
     const tomorrow = req.query.tomorrow === "1";
+    const view = ["week", "day"].includes(req.query.view) ? req.query.view : "upcoming";
     const now = new Date();
-    const from = Stages.cairoDayAt(now, tomorrow ? 1 : 0, 0);
-    const to = Stages.cairoDayAt(now, tomorrow ? 2 : 60, 0);
+    const validDay = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.day || "")) ? String(req.query.day) : null;
+    const anchorDay = validDay ? new Date(`${validDay}T12:00:00Z`) : now;
+    const shiftDay = (ymd, delta) => {
+      const dt = new Date(`${ymd}T12:00:00Z`);
+      dt.setUTCDate(dt.getUTCDate() + delta);
+      return dt.toISOString().slice(0, 10);
+    };
+    const anchorYmd = validDay || Stages.cairoDay(now);
+    const weekBack = Stages.cairoWeekBackDays(anchorDay);
+    const weekStartYmd = shiftDay(anchorYmd, -weekBack);
+    const weekEndYmd = shiftDay(weekStartYmd, 7);
     const homeQueue = ["today", "overdue"].includes(req.query.homeQueue) ? req.query.homeQueue : null;
     const scope = Today.homeScope(broker, req.query.scope);
     const n = Math.max(0, parseInt(req.query.page, 10) || 0);
     if (homeQueue && ReadCaps.answerTooDeep(res, broker, n * PAGE, 10000, lang)) return;
+    const from = view === "week"
+      ? new Date(`${weekStartYmd}T00:00:00+02:00`)
+      : view === "day"
+        ? new Date(`${anchorYmd}T00:00:00+02:00`)
+        : Stages.cairoDayAt(now, tomorrow ? 1 : 0, 0);
+    const to = view === "week"
+      ? new Date(`${weekEndYmd}T00:00:00+02:00`)
+      : view === "day"
+        ? new Date(`${shiftDay(anchorYmd, 1)}T00:00:00+02:00`)
+        : Stages.cairoDayAt(now, tomorrow ? 2 : 60, 0);
     const result = homeQueue ? await Leads.listLeads(pool, broker, {
       ...Today.homeLeadScope(broker, scope), viewingTab: homeQueue, showingRows: true, limit: PAGE, offset: n * PAGE
     }, { now }) : null;
     if (result && !(await ReadCaps.allowListRows(res, pool, broker, "leads", result.rows.length, lang, result.rows.map((r) => r.id)))) return;
-    const rows = result ? result.rows.map(row => ({ ...row, starts_at: row.at })) : await Viewings.calendarFor(pool, broker, { from, to, limit: PAGE, offset: n * PAGE });
+    const rows = result ? result.rows.map(row => ({ ...row, starts_at: row.at })) : await Viewings.calendarFor(pool, broker, { from, to, limit: view === "week" ? 200 : PAGE, offset: view === "week" ? 0 : n * PAGE });
     const hasMore = result ? result.more : Boolean(rows.hasMore);
-    const queuePath = homeQueue ? `/app/calendar?homeQueue=${homeQueue}&scope=${scope}` : `/app/calendar${tomorrow ? "?tomorrow=1" : ""}`;
+    const queuePath = homeQueue ? `/app/calendar?homeQueue=${homeQueue}&scope=${scope}` : view !== "upcoming" ? `/app/calendar?view=${view}&day=${anchorYmd}` : `/app/calendar${tomorrow ? "?tomorrow=1" : ""}`;
     const pageSep = queuePath.includes("?") ? "&" : "?";
     const locale = lang === "en" ? "en-GB" : "ar-EG-u-nu-latn";
     const day = new Intl.DateTimeFormat(locale, { timeZone: "Africa/Cairo", dateStyle: "full" });
+    const shortDay = new Intl.DateTimeFormat(locale, { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "short" });
     const time = new Intl.DateTimeFormat(locale, { timeZone: "Africa/Cairo", timeStyle: "short" });
     const groups = new Map();
+    const byYmd = new Map();
     for (const row of rows) {
-      const key = day.format(new Date(row.starts_at));
+      const dt = new Date(row.starts_at);
+      const key = day.format(dt);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
+      const ymd = Stages.cairoDay(dt);
+      if (!byYmd.has(ymd)) byYmd.set(ymd, []);
+      byYmd.get(ymd).push(row);
     }
     const title = L(lang, "التقويم والمعاينات", "Calendar & showings");
     const status = {
@@ -318,13 +344,27 @@ function register(web, { pool, page, assets = null }) {
       cancelled: L(lang, "اتلغت", "Cancelled")
     };
     const statusTone = { proposed: "tone-neutral", confirmed: "tone-ok", reschedule: "tone-warn", attended: "tone-ok", no_show: "tone-bad", cancelled: "tone-neutral" };
+    const calEntry = (row) => html`<li><a class="cal-row" href="${V.leadPath(row)}"><b class="calendar-time">${time.format(new Date(row.starts_at))}</b><span class="cal-who"><span><strong>${row.name || Card.refLabel(row.ref)}</strong>${row.name ? html` <bdi dir="ltr" class="ui-muted">${Card.refLabel(row.ref)}</bdi>` : ""}</span>${row.place || row.code ? html`<span class="ui-muted cal-place">${row.place || ""}${row.place && row.code ? " · " : ""}${row.code ? html`<bdi dir="ltr">${row.code}</bdi>` : ""}</span>` : ""}</span>${homeQueue ? html`<span class="ui-muted">${row.broker_name}</span>` : row.kind === "call" ? Kit.tag({ text: L(lang, "مكالمة متابعة", "Follow-up call"), tone: "info", icon: "phone" }) : Kit.tag({ text: `${L(lang, "معاينة", "Showing")} · ${status[row.status]}`, tone: { "tone-ok": "ok", "tone-warn": "warn", "tone-bad": "bad" }[statusTone[row.status]] || "" })}</a>${homeQueue === "overdue" ? showingButtons(row, req.session.csrf, lang) : ""}</li>`;
+    const weekDays = view === "week" ? Array.from({ length: 7 }, (_, i) => shiftDay(weekStartYmd, i)) : [];
+    const mainBody = view === "week"
+      ? html`<div class="row between">${Kit.button({ href: `/app/calendar?view=week&day=${shiftDay(weekStartYmd, -7)}`, variant: "quiet", size: "sm", label: L(lang, "→ الأسبوع اللي فات", "← Prev week") })}<strong dir="ltr">${weekStartYmd} – ${shiftDay(weekStartYmd, 6)}</strong>${Kit.button({ href: `/app/calendar?view=week&day=${shiftDay(weekStartYmd, 7)}`, variant: "quiet", size: "sm", label: L(lang, "الأسبوع الجاي ←", "Next week →") })}</div>
+<div class="cal-week" data-cal-week>${weekDays.map((ymd) => {
+  const entries = byYmd.get(ymd) || [];
+  const label = shortDay.format(new Date(`${ymd}T12:00:00Z`));
+  return html`<section class="ui-card cal-week-day${ymd === Stages.cairoDay(now) ? " is-today" : ""}" data-cal-day="${ymd}">
+  <h3><a href="/app/calendar?view=day&day=${ymd}">${label}</a></h3>
+  ${entries.length ? html`<ul class="cal-list">${entries.map((row) => html`<li><a class="cal-row" href="${V.leadPath(row)}"><b class="calendar-time">${time.format(new Date(row.starts_at))}</b><span>${row.name || Card.refLabel(row.ref)}</span></a></li>`)}</ul>` : html`<p class="ui-muted ui-small">—</p>`}
+</section>`;
+})}</div>`
+      : html`${view === "day" ? html`<div class="row between">${Kit.button({ href: `/app/calendar?view=day&day=${shiftDay(anchorYmd, -1)}`, variant: "quiet", size: "sm", label: L(lang, "→ اليوم اللي فات", "← Prev day") })}<strong>${day.format(anchorDay)}</strong>${Kit.button({ href: `/app/calendar?view=day&day=${shiftDay(anchorYmd, 1)}`, variant: "quiet", size: "sm", label: L(lang, "اليوم الجاي ←", "Next day →") })}</div>` : ""}
+${groups.size ? [...groups].map(([label, entries]) => html`<section class="ui-card cal-day"><h2>${label}</h2><ul class="cal-list">${entries.map(calEntry)}</ul></section>`) : guidedEmpty({ symbol: "calendar", title: L(lang, "مفيش معاينات أو مكالمات في الفترة دي.", "No showings or calls in this period."), text: L(lang, "افتح ليد واحجز له معاينة أو مكالمة متابعة، وهتظهر هنا مع الوقت.", "Open a lead to book a showing or a follow-up call. It will appear here with its time."), href: "/app/leads", label: L(lang, "روح للليدز", "Go to leads") })}`;
     return page(req, res, {
       title, nav: "leads",
       body: html`${Kit.pageHeading({ title })}
-<nav class="ui-seg" aria-label="${title}"><a href="/app/calendar"${!tomorrow && !homeQueue ? html` aria-current="page"` : ""}>${L(lang, "المعاينات الجاية", "Upcoming")}</a><a href="/app/calendar?tomorrow=1"${tomorrow ? html` aria-current="page"` : ""}>${L(lang, "بكرة", "Tomorrow")}</a></nav>
+<nav class="ui-seg" aria-label="${title}"><a href="/app/calendar"${view === "upcoming" && !tomorrow && !homeQueue ? html` aria-current="page"` : ""}>${L(lang, "المعاينات الجاية", "Upcoming")}</a><a href="/app/calendar?tomorrow=1"${view === "upcoming" && tomorrow ? html` aria-current="page"` : ""}>${L(lang, "بكرة", "Tomorrow")}</a><a href="/app/calendar?view=week&day=${anchorYmd}"${view === "week" ? html` aria-current="page"` : ""}>${L(lang, "الأسبوع", "Week")}</a><a href="/app/calendar?view=day&day=${anchorYmd}"${view === "day" ? html` aria-current="page"` : ""}>${L(lang, "اليوم", "Day")}</a></nav>
 ${homeQueue ? html`<h2>${homeQueue === "today" ? L(lang, "معاينات النهارده", "Today’s showings") : L(lang, "معاينات متأخرة", "Overdue showings")}</h2>` : ""}
-${groups.size ? [...groups].map(([label, entries]) => html`<section class="ui-card cal-day"><h2>${label}</h2><ul class="cal-list">${entries.map((row) => html`<li><a class="cal-row" href="${V.leadPath(row)}"><b class="calendar-time">${time.format(new Date(row.starts_at))}</b><span class="cal-who"><span><strong>${row.name || Card.refLabel(row.ref)}</strong>${row.name ? html` <bdi dir="ltr" class="ui-muted">${Card.refLabel(row.ref)}</bdi>` : ""}</span>${row.place || row.code ? html`<span class="ui-muted cal-place">${row.place || ""}${row.place && row.code ? " · " : ""}${row.code ? html`<bdi dir="ltr">${row.code}</bdi>` : ""}</span>` : ""}</span>${homeQueue ? html`<span class="ui-muted">${row.broker_name}</span>` : row.kind === "call" ? Kit.tag({ text: L(lang, "مكالمة متابعة", "Follow-up call"), tone: "info", icon: "phone" }) : Kit.tag({ text: `${L(lang, "معاينة", "Showing")} · ${status[row.status]}`, tone: { "tone-ok": "ok", "tone-warn": "warn", "tone-bad": "bad" }[statusTone[row.status]] || "" })}</a>${homeQueue === "overdue" ? showingButtons(row, req.session.csrf, lang) : ""}</li>`)}</ul></section>`) : guidedEmpty({ symbol: "calendar", title: L(lang, "مفيش معاينات أو مكالمات في الفترة دي.", "No showings or calls in this period."), text: L(lang, "افتح ليد واحجز له معاينة أو مكالمة متابعة، وهتظهر هنا مع الوقت.", "Open a lead to book a showing or a follow-up call. It will appear here with its time."), href: "/app/leads", label: L(lang, "روح للليدز", "Go to leads") })}
-${n || hasMore ? html`<nav class="row between">${n ? html`<a href="${queuePath}${pageSep}page=${n - 1}">${L(lang, "→ السابق", "← Previous")}</a>` : ""}${hasMore ? html`<a href="${queuePath}${pageSep}page=${n + 1}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</nav>` : ""}`
+${mainBody}
+${view !== "week" && (n || hasMore) ? html`<nav class="row between">${n ? html`<a href="${queuePath}${pageSep}page=${n - 1}">${L(lang, "→ السابق", "← Previous")}</a>` : ""}${hasMore ? html`<a href="${queuePath}${pageSep}page=${n + 1}">${L(lang, "التالي ←", "Next →")}</a>` : ""}</nav>` : ""}`
     });
   });
 

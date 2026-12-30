@@ -39,7 +39,7 @@ function register(web, { pool, page }) {
       body: html`${Kit.pageHeading({ title: L(lang, "طلبات الليدز", "Client requests") })}
 ${req.query.alertsOff ? Kit.notice({ tone: "warn", text: L(lang, ...require("../../services/savedSearches").ALERTS_OFF) }) : ""}
 ${err ? Kit.notice({ tone: "bad", text: err[lang === "en" ? 1 : 0], data: { error: "" } }) : ""}
-<details class="ui-card sheet"${req.query.error ? " open" : ""}>
+<details class="ui-card sheet request-new-card"${req.query.error ? " open" : ""}>
   <summary><span class="ui-row">${icon("plus", 18)} ${L(lang, "طلب جديد", "New request")}</span></summary>
   <form method="post" action="/app/requests" class="ui-compact-form request-form" data-add-request>
     <input type="hidden" name="_csrf" value="${csrf}">
@@ -53,13 +53,21 @@ ${out.items.length
   ? html`<ul class="request-list">${out.items.map(
       (it) => html`<li class="ui-card request-card" data-request="${it.id}">
   <p class="request-title"><strong>${summary(it)}</strong>${it.alerts ? html`<span class="request-alert" title="${L(lang, "هيوصلك تنبيه لما تنزل وحدة مناسبة", "You'll get an alert when a unit fits")}" aria-label="${L(lang, "التنبيهات شغالة", "Alerts on")}">${icon("bell", 15)}</span>` : ""}</p>
-  ${it.lead ? html`<a class="ui-chip request-lead" href="/app/leads/${it.lead.ref}" data-lead-link><bdi dir="ltr">${it.lead.ref}</bdi> · ${Card.displayName({ name: it.lead.name, phone_e164: it.lead.phone_e164 }, lang)}</a>` : html`<span class="ui-muted">${L(lang, "من غير ليد", "No client linked")}</span>`}
+  ${it.lead ? html`<a class="ui-chip request-lead" href="/app/leads/${it.lead.ref}" data-lead-link><bdi dir="ltr">${it.lead.ref}</bdi> · <bdi>${Card.displayName({ name: it.lead.name, phone_e164: it.lead.phone_e164 }, lang)}</bdi></a>` : html`<span class="ui-muted">${L(lang, "من غير ليد", "No client linked")}</span>`}
   <p class="ui-muted request-meta">${broker.id && it.broker_name && req.query.all !== "0" ? html`<bdi>${it.broker_name}</bdi> · ` : ""}${day(it.fulfilled_at || it.created_at)}</p>
   <div class="ui-row request-actions">
     ${tab === "pending" ? Kit.button({ href: `/app/search?f=${it.token}`, variant: "quiet", size: "sm", icon: "home", label: `${it.matches} ${L(lang, "وحدة مناسبة", "fit now")}` }) : Kit.button({ href: `/app/search?f=${it.token}`, variant: "quiet", size: "sm", icon: "search", label: L(lang, "ابحث تاني", "Search again") })}
     ${tab === "pending" ? html`<form method="post" action="/app/requests/${it.id}/fulfil"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", icon: "check", label: L(lang, "اتنفذ", "Mark fulfilled") })}</form>` : ""}
     <form method="post" action="/app/requests/${it.id}/delete" class="request-delete" data-confirm="${L(lang, `تمسح الطلب «${summary(it)}»؟ مش هينفع ترجع.`, `Delete the request “${summary(it)}”? This can't be undone.`)}"><input type="hidden" name="_csrf" value="${csrf}">${Kit.button({ type: "submit", variant: "quiet", size: "sm", icon: "trash", label: L(lang, "امسح", "Delete"), attrs: { "aria-label": L(lang, "امسح الطلب", "Delete the request") } })}</form>
   </div>
+  ${tab === "pending" ? html`<details class="request-edit"><summary class="ui-small">${L(lang, "تعديل الطلب", "Edit request")}</summary>
+    <form method="post" action="/app/requests/${it.id}/edit" class="ui-compact-form request-form" data-edit-request>
+      <input type="hidden" name="_csrf" value="${csrf}">
+      <label class="request-q">${L(lang, "الليد عايز إيه؟", "What does the client want?")}<input name="q" required maxlength="300" value="${summary(it) === "—" ? "" : summary(it)}"></label>
+      <label>${L(lang, "الليد (اختياري): الكود أو الموبايل", "Client (optional): reference or phone")}<input name="lead" maxlength="40" dir="ltr" value="${it.lead ? it.lead.ref : ""}" placeholder="L-0042 / 01012345678"></label>
+      ${Kit.button({ type: "submit", size: "sm", label: L(lang, "حفظ التعديل", "Save changes") })}
+    </form>
+  </details>` : ""}
 </li>`
     )}</ul>
 ${out.pages > 1
@@ -74,6 +82,12 @@ ${out.pages > 1
     if (out.error) return res.redirect(303, `/app/requests?error=${out.error}`);
     if (out.alertsBlocked) return res.redirect(303, "/app/requests?alertsOff=1");
     return res.redirect(303, out.lead ? `/app/leads/${out.lead.ref}#requests` : "/app/requests");
+  });
+
+  web.post("/requests/:id/edit", async (req, res) => {
+    const out = await Requests.update(pool, req.session.broker, req.params.id, { q: req.body.q, lead: req.body.lead });
+    if (out.error) return res.redirect(303, `/app/requests?error=${out.error}`);
+    return res.redirect(303, "/app/requests");
   });
 
   web.post("/requests/:id/fulfil", async (req, res) => {

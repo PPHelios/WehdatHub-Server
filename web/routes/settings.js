@@ -242,7 +242,7 @@ async function agencySection({ pool, req, broker, lang, brandHtml }) {
       showTeamNotify && { href: "/app/team#notify-policy", glyph: "bell", title: L(lang, "إشعارات الفريق", "Team notifications"), description: L(lang, "حدد الإشعارات توصل فين وكل قد إيه.", "Choose how and when team alerts arrive.") },
       { href: "/app/usage#ai-limits", glyph: "chart", title: L(lang, "استهلاك الذكاء الاصطناعي", "AI usage"), description: solo ? L(lang, "راجع استهلاكك الشهري.", "Review your monthly usage.") : L(lang, "راجع الاستهلاك والحدود لكل شخص.", "Review usage and limits for each person."), data: { "ai-usage-link": "" } },
       owner && { href: "/app/usage/ai", glyph: "spark", title: L(lang, "ميزات الذكاء الاصطناعي", "AI features"), description: solo ? L(lang, "حدد الميزات المتاحة ليك.", "Manage which AI features are on.") : L(lang, "حدد الميزات المتاحة لشركتك.", "Manage which AI features your agency can use.") },
-      !solo && isManager(broker) && { href: "/app/units-export.xlsx", glyph: "download", title: L(lang, "تنزيل كل الوحدات (إكسيل)", "Download all units (Excel)"), description: L(lang, "نسخة كاملة للمديرين، وكل تنزيل بيتسجل.", "Full export for managers; every download is logged.") }
+      !solo && isManager(broker) && !showPrivacy && { href: "/app/units-export.xlsx", glyph: "download", title: L(lang, "تنزيل كل الوحدات (إكسيل)", "Download all units (Excel)"), description: L(lang, "نسخة كاملة للمديرين، وكل تنزيل بيتسجل.", "Full export for managers; every download is logged.") }
     ])}
   </section>
 </section>`;
@@ -362,7 +362,6 @@ ${crm ? "" : html`<section class="ui-card stack" id="delete-account">
     <div class="ui-row ui-row-between"><span>${L(lang, "تيليجرام", "Telegram")}</span><span class="ui-chip">${broker.telegram_chat_id ? L(lang, "متوصّل", "Connected") : L(lang, "مش متوصّل", "Not connected")}</span></div>
     <div class="ui-row ui-row-between"><span>${L(lang, "إشعارات المتصفح", "Browser notifications")}</span><span class="ui-chip">${pushes ? L(lang, `مفعلة (${pushes})`, `Enabled (${pushes})`) : L(lang, "مقفولة", "Disabled")}</span></div>
   </div>
-  <form method="post" action="/app/push/test">${Kit.button({ label: L(lang, "ابعت إشعار تجربة", "Send test notification"), type: "submit", variant: "quiet", size: "sm" })}</form>
 </section>
 <form method="post" action="/app/settings"${kinds.length ? "" : html` id="alert-preferences"`} class="stack" data-savebar data-savebar-text="${L(lang, "في تغييرات لسه ما اتحفظتش", "Unsaved changes")}" data-savebar-save="${L(lang, "حفظ", "Save")}" data-savebar-discard="${L(lang, "تراجع", "Discard")}" data-savebar-leave="${L(lang, "في تغييرات ما اتحفظتش. تسيب الصفحة وتضيعها؟", "You have unsaved changes. Leave and lose them?")}">
   <input type="hidden" name="notifications_only" value="1">

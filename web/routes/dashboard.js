@@ -10,6 +10,7 @@ const Leases = require("../../services/leases");
 const Targets = require("../../services/targets");
 const { resolveInterval, MAX_FILTER_DAYS, thisYear } = require("../../domain/assistantRouter");
 const Dash = require("../../services/dashboards");
+const W = require("../../domain/winLoss");
 const Stages = require("../../domain/leadStages");
 const Commission = require("../../domain/commission");
 const Billing = require("../../services/billing");
@@ -27,6 +28,7 @@ const { logOperation } = require("../../lib/db");
 const Audit = require("../../services/audit");
 const Vis = require("../../lib/visibility");
 
+const { arCount } = require("../../domain/arabicCount");
 const { L } = require("../../lib/copy");
 const langOf = (req) => (req.session.broker.preferred_lang === "en" ? "en" : "ar");
 const money = (n, lang) => Commission.money(n, lang);
@@ -34,7 +36,7 @@ const minutes = (m, lang) => {
   if (m === null || m === undefined) return "—";
   if (m < 60) return L(lang, `${m} د`, `${m} min`);
   if (m < 48 * 60) return L(lang, `${Math.round(m / 60)} س`, `${Math.round(m / 60)} h`);
-  return L(lang, `${Math.round(m / 1440)} يوم`, `${Math.round(m / 1440)} d`);
+  return L(lang, arCount(Math.round(m / 1440), "يوم", "يومين", "أيام"), `${Math.round(m / 1440)} d`);
 };
 const notFound = (req, res, page) =>
   page(req, res, { title: L(langOf(req), "غير موجود", "Not found"), body: Kit.errorPage({ code: 404, title: L(langOf(req), "الصفحة غير موجودة", "Page not found"), text: "", action: Kit.button({ href: "/app/", label: L(langOf(req), "الرئيسية", "Home"), variant: "quiet", size: "sm" }) }) }, 404);
@@ -90,7 +92,7 @@ function recoveryCard(r, lang, { q = "" } = {}) {
   if (!r || (!r.neglected && !r.futureOpportunity && !r.reopened && !r.lostTotal)) return "";
   const linkCount = (n, tab) => (n ? html`<a href="/app/leads?tab=${tab}${q}">${n}</a>` : String(n));
   const reasons = (r.lostReasons || []).length
-    ? html`<ul class="ui-inbox">${r.lostReasons.map((x) => html`<li><span>${x.reason === "unspecified" ? L(lang, "بدون سبب", "Unspecified") : x.reason}</span><b>${x.count}</b></li>`)}</ul>`
+    ? html`<ul class="ui-inbox">${r.lostReasons.map((x) => html`<li><span>${x.reason === "unspecified" ? L(lang, "بدون سبب", "Unspecified") : W.REASONS[x.reason] ? W.label(x.reason, lang) : x.reason === "budget" ? L(lang, "الميزانية", "Budget") : x.reason === "bought_elsewhere" ? L(lang, "اشترى من مكان تاني", "Bought elsewhere") : x.reason}</span><b>${x.count}</b></li>`)}</ul>`
     : "";
   return UI.card({
     title: L(lang, "المتابعة والاسترداد", "Recovery & neglected leads"),
@@ -115,7 +117,7 @@ function agencyPage(d, lang, { team = "", leasesCard = "", open = 0, unitWarning
   const Charts = require("../views/charts");
   // "↑ 12% vs the previous 30 days": the equivalent period just before; "New activity" when previous was zero.
   const vsText = from && to ? L(lang, "عن الفترة اللي قبلها", "vs the period before")
-    : Number(d.days) === 1 ? L(lang, "عن امبارح", "vs yesterday") : L(lang, `عن الـ ${d.days} يوم قبلها`, `vs the previous ${d.days} days`);
+    : Number(d.days) === 1 ? L(lang, "عن امبارح", "vs yesterday") : L(lang, `عن الـ ${arCount(Number(d.days), "يوم", "يومين", "أيام")} اللي قبلها`, `vs the previous ${d.days} days`);
   const delta = (attr) => {
     const now = attr === "commission" ? d.deals.commission : attr === "deals" ? d.deals.n : attr === "leads" ? d.leads : null;
     const before = d.previous ? d.previous[attr] : null;
@@ -178,7 +180,7 @@ ${Growth.adsCard(d.commission.ads, lang)}` : "";
 <header class="agency-dashboard-head">
 ${Kit.pageHeading({ title: dashboardTitle(d, lang) })}
 ${UI.dateFilter({ action: "/app/dashboard", en: lang === "en", data: { "dash-filters": "" }, from, to, hidden: { days: d.days },
-  periods: [...Dash.PERIODS.map((p) => [`/app/dashboard?days=${p}${q}`, L(lang, `${p} يوم`, p === 1 ? "1 day" : `${p} days`), !from && !to && p === d.days]), [`/app/dashboard?from=${thisYear().from}&to=${thisYear().to}${q}`, L(lang, "السنة دي", "This year"), from === thisYear().from && to === thisYear().to]],
+  periods: [...Dash.PERIODS.map((p) => [`/app/dashboard?days=${p}${q}`, L(lang, arCount(p, "يوم", "يومين", "أيام"), p === 1 ? "1 day" : `${p} days`), !from && !to && p === d.days]), [`/app/dashboard?from=${thisYear().from}&to=${thisYear().to}${q}`, L(lang, "السنة دي", "This year"), from === thisYear().from && to === thisYear().to]],
   more: html`
   ${d.team.length ? html`<select name="broker" data-autosubmit aria-label="${L(lang, "البروكر", "Broker")}"><option value="">${L(lang, "كل الفريق", "Whole team")}</option>${d.team.map((b) => html`<option value="${b.id}"${b.id === d.brokerId ? html` selected` : ""}>${b.name}</option>`)}</select>` : ""}
   ${d.teamLeads.length ? html`<select name="team" data-autosubmit aria-label="${L(lang, "فريق تيم ليد", "Team lead's team")}"><option value="">${L(lang, "كل الشركة", "Whole agency")}</option>${d.teamLeads.map((t) => html`<option value="${t.id}"${t.id === d.teamLeadId ? html` selected` : ""}>${L(lang, `فريق ${t.name}`, `${t.name}'s team`)}</option>`)}</select>` : ""}
@@ -250,7 +252,7 @@ ${topSourcesCard}
 ${leasesCard}
 </div>`],
   [L(lang, "الفريق", "Team"), html`${Growth.teamsCard(d.commission?.teams, lang, { minutes, period: from && to ? `&from=${from}&to=${to}` : `&days=${d.days}` })}
-${UI.card({ title: from && to ? L(lang, `ترتيب البروكرز (${from} – ${to})`, `Leaderboard (${from} – ${to})`) : L(lang, `ترتيب البروكرز (آخر ${d.days} يوم)`, `Leaderboard (last ${d.days} days)`), id: "leaderboard", body: html`${d.board.length
+${UI.card({ title: from && to ? L(lang, `ترتيب البروكرز (${from} – ${to})`, `Leaderboard (${from} – ${to})`) : L(lang, `ترتيب البروكرز (آخر ${arCount(d.days, "يوم", "يومين", "أيام")})`, `Leaderboard (last ${d.days} days)`), id: "leaderboard", body: html`${d.board.length
     ? html`${UI.table({ head: [L(lang, "البروكر", "Broker"), L(lang, "صفقات", "Deals"), L(lang, "العمولة", "Commission"), L(lang, "تحصيل متأخر", "Late collections"), L(lang, "ليدز جديدة", "New leads"), L(lang, "مكالمات", "Contacted"), L(lang, "تحريك للأمام", "Moved forward"), L(lang, "معاينات", "Showings"), L(lang, "وحدات أضافها", "Units added"), L(lang, "وقت الرد", "Response time"), L(lang, "ليدز مفتوحين", "Open leads")], body: d.board.map((b, i) => html`<tr data-broker="${b.id}"><td class="primary"><span class="ui-person"><span class="ui-avatar ui-rank">${i + 1}</span><strong>${b.name}</strong></span></td><td class="num" data-label="${L(lang, "صفقات", "Deals")}">${b.deals}</td><td class="num" data-label="${L(lang, "العمولة", "Commission")}">${UI.amountBar(money(b.commission, lang), b.commission, maxCommission)}</td><td class="num" data-label="${L(lang, "تحصيل متأخر", "Late collections")}">${b.late ? html`<a href="/app/commissions?kind=money&view=late&period=all&broker=${b.id}">${money(b.late, lang)}</a>` : "—"}</td><td class="num" data-label="${L(lang, "ليدز جديدة", "New leads")}">${b.leads}</td><td class="num" data-label="${L(lang, "مكالمات", "Contacted")}">${b.contacted}</td><td class="num" data-label="${L(lang, "تحريك للأمام", "Moved forward")}">${b.forward}</td><td class="num" data-label="${L(lang, "معاينات", "Showings")}">${b.viewings}</td><td class="num" data-label="${L(lang, "وحدات أضافها", "Units added")}">${b.units}</td><td class="num" data-label="${L(lang, "وقت الرد", "Response time")}">${minutes(b.responseMin, lang)}</td><td class="num" data-label="${L(lang, "ليدز مفتوحين", "Open leads")}">${b.open}</td></tr>`) })}
   <p class="muted ui-small">${L(lang, "الترتيب: الصفقات، بعدين العمولة، بعدين التحريك للأمام. بنحسب الوقت من وصول الليد لأول تواصل. المتوسط يعني نص الأوقات أقصر منه ونصها أطول.", "Ranked by deals, then commission, then moves forward. Response time = median from a lead arriving to its first contact.")}</p>`
     : html`<p class="muted">${L(lang, "مفيش نشاط في الفترة دي.", "No activity in this period.")}</p>`}` })}`],

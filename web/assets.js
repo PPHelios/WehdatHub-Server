@@ -57,6 +57,7 @@ const FILES = {
   "landing/theme-init.js": path.join(STATIC_DIR, "landing", "theme-init.js"),
   // The payment calculator's live update (web/routes/payment.js).
   "calculator.js": path.join(STATIC_DIR, "calculator.js"),
+  "dealSplit.js": path.join(STATIC_DIR, "dealSplit.js"),
   "landing/tags.js": path.join(STATIC_DIR, "landing", "tags.js"),
   "app.css": path.join(STATIC_DIR, "app.css"),
   "theme.js": path.join(STATIC_DIR, "theme.js"),

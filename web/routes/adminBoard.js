@@ -69,7 +69,7 @@ function tabBody(tab, data, lang, { agency = "", days = 7 } = {}) {
     return html`${data.trials ? trialFunnel(data.trials, lang) : ""}<div class="charts">${Charts.bars(data.series, "active_brokers", { title: L(lang, "بروكرز نشطين كل يوم", "Active brokers per day"), lang })}
 ${Charts.bars(data.series, "units", { title: L(lang, "وحدات جديدة", "New units"), lang })}
 ${Charts.bars(data.series, "leads", { title: L(lang, "ليدز جديدة", "New leads"), lang })}
-${Charts.bars(data.series, "ai_calls", { title: L(lang, "مكالمات الذكاء", "AI calls"), lang })}
+${Charts.bars(data.series, "ai_calls", { title: L(lang, "طلبات الذكاء", "AI calls"), lang })}
 ${Charts.bars(data.series, "errors", { title: L(lang, "أخطاء", "Errors"), lang })}</div>
 <h3>${L(lang, "الأخطاء حسب المصدر", "Errors by source")}</h3>
 ${table([L(lang, "المصدر", "Source"), L(lang, "مرات", "Times"), ""], data.errorsBySource.map((x) => [x.source, num(x.n), html`<a href="/app/failures">${L(lang, "افتح", "Open")}</a>`]), lang)}
@@ -105,7 +105,7 @@ ${table([L(lang, "الحدث", "Event"), L(lang, "مرات", "Times"), L(lang, "
       ad_studio: L(lang, "إعلانات اتنسخت أو اتشاركت", "Ads copied or shared"),
       lead_created: L(lang, "تسجيل ليد", "Lead created")
     };
-    return html`${kv([[L(lang, "المدفوع (ج.م)", "Paid in (EGP)"), data.paidInEgp], [L(lang, "تكلفة الذكاء (ج.م تقريبًا)", "AI cost (EGP, est.)"), data.aiEgp], [L(lang, "مكالمات الذكاء", "AI calls"), data.aiCalls], [L(lang, "شركات نشطة", "Active agencies"), data.agencies], [L(lang, "بروكرز نشطين", "Active brokers"), data.brokers], [L(lang, "وحدات جديدة", "New units"), data.units], [L(lang, "ليدز جديدة", "New leads"), data.leads], [L(lang, "أخطاء", "Errors"), data.errors]], lang)}
+    return html`${kv([[L(lang, "المدفوع (ج.م)", "Paid in (EGP)"), data.paidInEgp], [L(lang, "تكلفة الذكاء (ج.م تقريبًا)", "AI cost (EGP, est.)"), data.aiEgp], [L(lang, "طلبات الذكاء", "AI calls"), data.aiCalls], [L(lang, "شركات نشطة", "Active agencies"), data.agencies], [L(lang, "بروكرز نشطين", "Active brokers"), data.brokers], [L(lang, "وحدات جديدة", "New units"), data.units], [L(lang, "ليدز جديدة", "New leads"), data.leads], [L(lang, "أخطاء", "Errors"), data.errors]], lang)}
 ${data.active ? html`<h3>${L(lang, "النشطين (أي استخدام، حتى التصفح)", "Active (any use, browsing too)")}</h3>
 ${data.active.since ? html`<p class="muted ui-small">${L(lang, `التصفح بيتحسب من ${data.active.since}، فمتقارنش بأرقام قبل كده.`, `Browsing is counted from ${data.active.since}; don't compare with earlier numbers.`)}</p>` : ""}
 ${table([L(lang, "الفترة", "Window"), L(lang, "أشخاص", "People"), L(lang, "شركات", "Agencies")], [["day", L(lang, "النهارده", "Today")], ["week", L(lang, "آخر 7 أيام", "Last 7 days")], ["month", L(lang, "آخر 30 يوم", "Last 30 days")]].map(([k, label]) => [label, num(data.active[k].people), num(data.active[k].agencies)]), lang)}` : ""}

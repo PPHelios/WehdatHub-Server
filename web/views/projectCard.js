@@ -38,7 +38,11 @@ function projectCard(lang, g, { browse = false, send = !browse } = {}) {
   const quiet = [s.acres ? `${s.acres} ${L(lang, "فدان", "feddan")}` : null, (s.types || []).join(" · ") || null, g.delivery ? `${L(lang, "الاستلام", "Delivery")} ${g.delivery}` : null].filter(Boolean);
   const place = [g.place, g.governorate].filter(Boolean).join(" · ");
   const counts = browse
-    ? [g.offers_count ? `${g.offers_count} ${L(lang, "عرض متاح", "unit offers")}` : null, g.units ? `${g.units} ${L(lang, "وحدة", "units")}` : null, g.plans ? `${g.plans} ${L(lang, "نظام سداد", "plans")}` : null].filter(Boolean).join(" · ") || L(lang, "مفيش تفاصيل وحدات لسه", "No unit details yet")
+    ? [
+        g.offers_count ? (lang === "en" ? `${g.offers_count} ${g.offers_count === 1 ? "unit offer" : "unit offers"}` : `${g.offers_count} ${g.offers_count === 1 ? "عرض متاح" : g.offers_count === 2 ? "عرضان متاحان" : g.offers_count <= 10 ? "عروض متاحة" : "عرض متاح"}`) : null,
+        g.units ? (lang === "en" ? `${g.units} ${g.units === 1 ? "unit" : "units"}` : `${g.units} وحدة`) : null,
+        g.plans ? (lang === "en" ? `${g.plans} ${g.plans === 1 ? "plan" : "plans"}` : `${g.plans} نظام سداد`) : null
+      ].filter(Boolean).join(" · ") || L(lang, "مفيش تفاصيل وحدات لسه", "No unit details yet")
     : "";
   return html`<article class="ui-card pj-card${browse ? " pj-browse" : ""}" data-ask-project="${g.id}" data-project="${g.id}">
   <a class="pj-cover${g.cover_url ? "" : " pj-empty"}" href="${open}" data-track="open" data-detail="${g.id}" aria-label="${name}">

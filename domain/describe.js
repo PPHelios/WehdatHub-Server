@@ -72,7 +72,10 @@ function money(value, lang = "ar", currency = "EGP") {
     return `${n.toLocaleString("en-US")}${cur || " EGP"}`;
   }
   if (n >= 1e6) return `${round(n / 1e6, 2)} مليون${cur || " ج.م"}`;
-  if (n >= 1e3) return `${round(n / 1e3, 1)} ألف${cur || " ج.م"}`;
+  if (n >= 1e3) {
+    const k = round(n / 1e3, 1);
+    return `${k} ${Number.isInteger(k) && k >= 3 && k <= 10 ? "آلاف" : "ألف"}${cur || " ج.م"}`;
+  }
   return `${n.toLocaleString("en-US")}${cur || " ج.م"}`;
 }
 

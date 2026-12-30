@@ -76,14 +76,18 @@ function register(web, { pool, page }) {
 
   web.get("/leave-team", (req, res) => {
     const lang = langOf(req);
-    return show(req, res, html`${Kit.pageHeading({ title: L(lang, "سيب الفريق", "Leave the team"), glyph: "team" })}
+    return page(req, res, {
+      title: L(lang, "سيب الفريق", "Leave the team"),
+      nav: "settings",
+      body: html`${Kit.pageHeading({ title: L(lang, "سيب الفريق", "Leave the team"), glyph: "team" })}
 <section class="ui-card stack" data-leave-team>
   <p>${L(lang, "دخولك للفريق هينتهي فورًا، والليدز المفتوحة بتاعتك هترجع للمدير.", "Your access ends at once, and your open leads go back to the manager.")}</p>
   <form method="post" action="/app/leave-team" class="row">
     ${Kit.button({ type: "submit", danger: true, label: L(lang, "أيوه، سيب الفريق", "Yes, leave the team") })}
     ${Kit.button({ href: "/app/settings", variant: "quiet", label: L(lang, "إلغاء", "Cancel") })}
   </form>
-</section>`);
+</section>`
+    });
   });
 
   web.post("/leave-team", async (req, res) => {

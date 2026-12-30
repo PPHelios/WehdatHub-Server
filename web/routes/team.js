@@ -36,13 +36,18 @@ const { phoneField } = require("../views/phoneHelp");
 /** Does the viewer's workspace get this feature? Unknown workspace (or agency tier) → yes, so nothing changes there. */
 const can = (viewer, feature) => !viewer?.workspace || Segments.allows(viewer.workspace, feature);
 
-/** The upgrade card (owner only: brokers never see prices): the next plan up with more seats than now, its monthly price, and the pay link. */
+/** The upgrade card (owner only: brokers never see prices): the next plan up with more seats than now, its shortest available billing period, and the pay link. */
 function upgradeCard(lang, seats) {
-  const next = Plans.PLANS.filter((p) => p.seats > seats && p.priceEgp).sort((a, b) => a.seats - b.seats)[0];
+  const next = Plans.PLANS.filter((p) => p.seats > seats && (p.priceEgp || Object.keys(p.prices || {}).length)).sort((a, b) => a.seats - b.seats)[0];
   if (!next) return Kit.notice({ tone: "bad", text: errorText("seats", lang) });
+  const months = [1, 6, 12].find((m) => next.prices?.[m] != null);
+  const price = months ? next.prices[months] : next.priceEgp;
+  const periodAr = months === 6 ? "لـ 6 شهور" : months === 12 ? "في السنة" : "في الشهر";
+  const periodEn = months === 6 ? "for 6 months" : months === 12 ? "a year" : "a month";
+  const fmtPrice = Number(price).toLocaleString("en-US");
   return html`<section class="ui-card stack" data-upgrade-card>
   <div class="ui-card-head"><h2>${icon("team", 20)} ${L(lang, "باقة فيها أماكن للفريق", "A plan with team seats")}</h2></div>
-  <p>${L(lang, `عشان تضيف زميل محتاج باقة «${Plans.planName(next, "ar")}»: ${next.priceEgp} جنيه في الشهر لحد ${next.seats} أعضاء.`, `To add a teammate you need the ${Plans.planName(next, "en")} plan: ${next.priceEgp} EGP a month for up to ${next.seats} people.`)}</p>
+  <p>${L(lang, `عشان تضيف زميل محتاج باقة «${Plans.planName(next, "ar")}»: ${fmtPrice} جنيه ${periodAr} لحد ${next.seats} عضو.`, `To add a teammate you need the ${Plans.planName(next, "en")} plan: ${fmtPrice} EGP ${periodEn} for up to ${next.seats} people.`)}</p>
   <p>${Kit.button({ href: "/app/billing", label: L(lang, "رقّي الباقة", "Upgrade your plan") })}</p>
 </section>`;
 }

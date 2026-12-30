@@ -349,4 +349,25 @@ async function undoLastMark(pool, actor, rowId, { version } = {}) {
   return { ok: true, row: await getRow(pool, actor, rowId) };
 }
 
-module.exports = { WORKABLE_STATUSES, updateRowStatus, usablePhones, unblockNumbers, listDoNotContact, undoLastMark };
+/** A manager adds a number directly to the agency's do-not-contact list. */
+async function blockNumber(pool, actor, { phone } = {}) {
+  if (!Authz.isManager(actor)) return { error: "forbidden" };
+  const normalized = Phone.normalizePhone(String(phone || ""));
+  if (!normalized) return { error: "invalid_phone" };
+  const e164 = `+${normalized}`;
+  await withTransaction(pool, async (client) => {
+    await client.query(
+      `INSERT INTO cold_call_do_not_contact (agency_id, phone_e164, created_by)
+       VALUES ($1, $2, $3) ON CONFLICT (agency_id, phone_e164) DO NOTHING`,
+      [actor.agency_id, e164, actor.id]
+    );
+    await Audit.recordStrict(client, {
+      agencyId: actor.agency_id, brokerId: actor.id, action: "cold_call_do_not_contact_added",
+      targetType: "cold_call_do_not_contact", targetId: null, payload: { manual: true }
+    });
+  });
+  logOperation(pool, { agency_id: actor.agency_id, broker_id: actor.id, operation_type: "cold_call_do_not_contact_added" });
+  return { ok: true, phone_e164: e164 };
+}
+
+module.exports = { WORKABLE_STATUSES, updateRowStatus, usablePhones, blockNumber, unblockNumbers, listDoNotContact, undoLastMark };

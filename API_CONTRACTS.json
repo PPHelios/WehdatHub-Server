@@ -2567,6 +2567,7 @@
       "PAGE": "Number",
       "list": ["pool", "actor", "params"],
       "add": ["pool", "actor", "params"],
+      "update": ["pool", "actor", "id", "params"],
       "remove": ["pool", "actor", "id"],
       "fulfil": ["pool", "actor", "id"]
     },
@@ -2621,6 +2622,7 @@
       "assignRow": ["pool", "actor", "rowId", "assigneeId", "expectedVersion", "params"],
       "updateRowStatus": ["pool", "actor", "rowId", "params", "params"],
       "undoLastMark": ["pool", "actor", "rowId", "params"],
+      "blockNumber": ["pool", "actor", "params"],
       "unblockNumbers": ["pool", "actor", "rowId", "params"],
       "listDoNotContact": ["pool", "actor", "params"],
       "callSlotSql": ["r"],
@@ -3384,6 +3386,7 @@
       "get": ["db", "actor", "id", "params"],
       "approve": ["pool", "actor", "id", "opts"],
       "decline": ["pool", "actor", "id", "params", "opts"],
+      "update": ["pool", "actor", "id", "params"],
       "revoke": ["pool", "actor", "id", "params"],
       "send": ["pool", "actor", "id", "params"],
       "pdf": ["pool", "actor", "id"],
@@ -4525,7 +4528,7 @@
       "body": ["data", "params"],
       "noRateNotice": ["noRate", "lang", "canSet", "solo"],
       "labelOf": ["view", "lang", "solo"],
-      "amount": ["totals"]
+      "amount": ["totals", "lang"]
     },
     "web/views/credits.js": {
       "creditTable": ["actions", "lang"]
