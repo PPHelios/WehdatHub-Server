@@ -160,7 +160,7 @@ function blocksFor(l, ctx, opts, lang) {
   const [headline, ...rest] = facts;
   const unitLines = rest.filter((s) => !isPriceLine(s));
   const hooks = hooksFor(l, ctx.signals).filter((h) => (opts.hooks || []).includes(h.key));
-  const summary = Describe.cleanSummary(en ? l.details?.summary_en : l.details?.clean_summary);
+  const summary = Describe.cleanSummary(en ? l.details?.summary_en : l.details?.clean_summary, l);
   const prices = priceLines(rest.filter(isPriceLine), opts.price, lang);
   const contact = contactLines(opts.contact, l, ctx, lang, p.format, { solo: Boolean(ctx.solo) }).join("\n") || null;
   const section = (title, lines) => (lines.length ? [title, ...lines].join("\n") : null);

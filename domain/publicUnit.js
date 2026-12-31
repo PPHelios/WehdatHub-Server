@@ -50,7 +50,7 @@ function toPublicUnit(listing, { agency = {}, broker = null, images = [], lang =
   const en = lang === "en";
   const [headline, ...lines] = Describe.factLines(listing, lang).map(strip);
   const facts = lines.filter((x) => !x.startsWith("💰")); // the price has its own field
-  const summaryRaw = Describe.cleanSummary(en ? listing.details?.summary_en : listing.details?.clean_summary);
+  const summaryRaw = Describe.cleanSummary(en ? listing.details?.summary_en : listing.details?.clean_summary, listing);
   const summary = summaryRaw && (!en || !/[؀-ۿ]/.test(summaryRaw)) ? summaryRaw.slice(0, 600) : null;
   const price = Describe.priceLabel(listing, lang);
   const imgs = images.map((i) => httpsOnly(i.url)).filter(Boolean).slice(0, MAX_IMAGES);

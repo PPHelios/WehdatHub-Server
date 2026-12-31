@@ -382,16 +382,82 @@ function savedCard(l, { lang = "ar" } = {}) {
 /* Client copy (forwardable): every captured fact, nothing internal        */
 /* ---------------------------------------------------------------------- */
 
+/* The summary is AI-written from the pasted WhatsApp text, which is where owner numbers, co-broker names and
+ * commission notes slip in. It reaches clients on every surface (client copy, ads, the public link), so this
+ * scrub is deliberately conservative: when in doubt the sentence is dropped. */
+const ARABIC_DIGITS = /[٠-٩۰-۹]/g;
+const toAsciiDigits = (t) =>
+  t.replace(ARABIC_DIGITS, (c) => String(c.charCodeAt(0) - (c.charCodeAt(0) >= 0x06f0 ? 0x06f0 : 0x0660)));
+
+// Text patterns removed in place (run after digits are made ASCII).
 const SUMMARY_SCRUB = [
   /https?:\/\/\S+/gi,
-  /wa\.me\/\S+/gi,
-  /(?:\+?20|0)?1[0125]\d{8}\b/g,
+  /\bwww\.\S+/gi,
+  /\b(?:wa\.me|t\.me|bit\.ly)\/\S+/gi,
+  /[\w.+-]+@[\w-]+\.[\w.-]+/g,
+  // Egyptian mobile, any spacing or separators, with or without 0 / +20 / 0020.
+  /(?<!\d)(?:(?:(?:\+|00)?20|0)[\s.\-]?)?1[0125](?:[\s.\-]?\d){8}(?!\d)/g,
+  // Landlines (Cairo 02, Giza/Alex/others 03-09) and 5-digit hotlines written as 16xxx / 19xxx.
+  /(?<!\d)0[2-9]\d?(?:[\s.\-]?\d){7,8}(?!\d)/g,
+  /(?<!\d)1[69]\d{3}(?!\d)/g,
+  // Any other international-looking number.
+  /(?<!\d)\+\d(?:[\s().\-]?\d){8,}/g,
+  // "Mr. Ahmed", "الأستاذ أحمد", "م/ محمد": the title and up to two name words.
+  /(?<![\p{L}\p{N}])(?:(?:الأستاذ|الاستاذ|أستاذ|استاذ|الأستاذة|الاستاذة|الحاج|الحاجة|المهندس|المهندسة|الدكتور|الدكتورة)\s+|(?:م|أ|د)\/\s*|(?:Mr|Mrs|Ms|Eng|Dr)\.?\s+|Hajj\s+)[^\s\d,.;:،؛!؟?()]+(?:\s+[^\s\d,.;:،؛!؟?()]+)?/giu,
   /(?:للتواصل|للاستفسار|اتصل|كلمنا|call us|contact us)[^\n]*/gi
 ];
-function cleanSummary(text) {
-  let t = String(text || "");
+
+// A sentence or line that mentions any of these is dropped whole (owner, co-broker, commission, contact channels).
+const PRIVATE_SEGMENT =
+  /عمول|كوميشن|commission|سمسار|وسيط|بروكر|broker|زميل|مشارك|شريك|المالك|مالك|صاحب\s*(?:الوحد|الشق|العقار|الأرض|المحل)|owner|landlord|واتس|whats\s?app|تليفون|تلفون|موبايل|محمول|هاتف|رقم\s*(?:المالك|التليفون|الموبايل|الهاتف|الواتس)|phone|mobile|\btel\b|call|اتصل|تواصل|كلم|contact|dm\b/i;
+
+const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const digitsOf = (t) => toAsciiDigits(String(t || "")).replace(/\D/g, "");
+
+/** The listing's own private values (owner, co-broker, commission, address…) as removable patterns. */
+function privatePatterns(l) {
+  const d = l?.details || {};
+  const out = [];
+  const phone = digitsOf(d.owner_phone);
+  if (phone.length >= 7) out.push(new RegExp(`(?<!\\d)${phone.slice(-9).split("").join("[\\s.\\-]?")}(?!\\d)`, "g"));
+  for (const v of [d.owner_name, d.co_broker, d.owner_lead]) {
+    const name = String(v || "").trim();
+    if (name.length < 2) continue;
+    out.push(new RegExp(escapeRe(name), "gi"));
+    for (const token of name.split(/\s+/)) if (token.length >= 3) out.push(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(token)}(?![\\p{L}\\p{N}])`, "giu"));
+  }
+  for (const v of [d.commission, d.address, d.notes]) {
+    const t = String(v || "").trim();
+    if (t.length >= 4) out.push(new RegExp(escapeRe(t), "gi"));
+  }
+  const unitNo = String(d.unit_no || "").trim();
+  if (unitNo.length >= 3) out.push(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(unitNo)}(?![\\p{L}\\p{N}])`, "giu"));
+  return out;
+}
+
+/**
+ * The client-safe summary. `l` (the listing) is optional: when given, its stored private fields are removed too.
+ * Order matters: ASCII digits first (so spaced or Arabic-Indic numbers match), stored values, patterns, then
+ * whole sentences about owners, co-brokers, commission or contact.
+ */
+function cleanSummary(text, l = null) {
+  let t = toAsciiDigits(String(text || ""));
+  for (const re of l ? privatePatterns(l) : []) t = t.replace(re, "");
   for (const re of SUMMARY_SCRUB) t = t.replace(re, "");
-  return t.replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n").trim();
+  t = t
+    .split("\n")
+    .map((line) =>
+      line
+        .split(/(?<=[.!؟?؛])\s+/)
+        .filter((seg) => !PRIVATE_SEGMENT.test(seg))
+        .join(" ")
+    )
+    .join("\n");
+  return t
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s+([,.،؛:!؟?])/g, "$1")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
 }
 
 function contactLines(broker = {}, lang = "ar") {
@@ -410,7 +476,7 @@ function contactLines(broker = {}, lang = "ar") {
 function clientCopy(l, broker = {}, { lang = "ar" } = {}) {
   const en = lang === "en";
   const [headline, ...facts] = factLines(l, lang);
-  const summary = cleanSummary(en ? l.details?.summary_en : l.details?.clean_summary);
+  const summary = cleanSummary(en ? l.details?.summary_en : l.details?.clean_summary, l);
   return [
     `*${headline.replace(/^🏠 /, "🏠 ")}*`,
     `🏷️ ${en ? "Code" : "كود"}: \`${l.code}\``,
