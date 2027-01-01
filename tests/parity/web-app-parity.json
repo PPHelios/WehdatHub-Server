@@ -69,6 +69,7 @@
  "/leads/:ref/export": "api:/leads/:ref/export",
  "/leads/:ref/history": "api:/leads/:ref",
  "/leads/:ref/merge/preview": "api:/leads/:ref/merge/preview",
+ "/leads/:ref/sent-links": "web-only: Renders the inline lead summary from the shared Sent Links service",
  "/leads/:ref/viewing.ics": "api:/leads/:ref/viewing.ics",
  "/leads/:ref/viewing/pick": "api:/viewings",
  "/leads/board": "api:/leads/counts",
