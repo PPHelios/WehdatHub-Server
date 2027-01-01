@@ -4313,7 +4313,7 @@
     },
     "web/routes/openedLinks.js": {
       "register": ["web", "params"],
-      "linkSummary": ["pool", "actor", "filters", "lang"],
+      "linkSummary": ["pool", "actor", "filters", "lang", "params"],
       "previousShare": ["r", "lang"],
       "focusHref": ["r", "scope"]
     },

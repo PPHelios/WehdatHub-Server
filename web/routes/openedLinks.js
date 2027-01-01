@@ -98,9 +98,9 @@ function linkRow(r, lang, { focused, opens, returnTo, scope }) {
 </li>`;
 }
 
-async function linkSummary(pool, actor, filters, lang) {
+async function linkSummary(pool, actor, filters, lang, { leadId } = {}) {
   if (Authz.isDataEntry(actor)) return "";
-  const { rows, summary } = await OpenedLinks.unified(pool, actor, { ...filters, sort: "sent" });
+  const { rows, summary } = await OpenedLinks.unified(pool, actor, { ...(leadId ? { leadId } : filters), sort: "sent" });
   return Kit.card({
     id: "sent-links",
     title: L(lang, "اللينكات المرسلة", "Sent links"),

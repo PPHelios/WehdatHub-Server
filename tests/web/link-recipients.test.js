@@ -110,7 +110,10 @@ test("unit and lead histories link to the same activity; sending again asks once
   const leadPath = `/app/leads/${ref}`;
   const [{ token_hash: hash }] = await h.query("SELECT token_hash FROM share_links");
   const focus = `focus=unit%3A${hash}#sent-link`;
-  for (const path of ["/app/units/RC-7", leadPath]) {
+  expect((await b.agent.get(leadPath)).text).toContain(`hx-get="${leadPath}/sent-links"`);
+  const other = await signIn(h, "colleague");
+  expect((await other.agent.get(`${leadPath}/sent-links`)).status).toBe(404);
+  for (const path of ["/app/units/RC-7", `${leadPath}/sent-links`]) {
     const result = await b.agent.get(path);
     expect(result.text).toContain("data-sent-link-summary");
     expect(result.text).toContain(focus);

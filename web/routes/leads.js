@@ -966,7 +966,9 @@ ${!canAct ? "" : openRow(html`<section class="ui-card" id="follow-up"><h2>${icon
 ${!canAct ? "" : openRow(viewingSection({ askedCode: asked && unit === asked ? unit.code : "",  lead, viewing, unit, path, hidden, lang, slots, pickedAt: validPicked(req.query.at) }), Boolean(validPicked(req.query.at)))}
 ${openRow(offersSection({ offers, lead, unit, path, hidden, lang, canEdit: canEditLead(broker, lead) }))}
 ${openRow(paymentOffers)}
-${await linkSummary(pool, broker, { leadRef: Card.refLabel(lead.ref) }, lang)}
+<div hx-get="${path}/sent-links" hx-trigger="load" hx-swap="outerHTML" data-no-lock>
+  ${Kit.button({ href: `/app/links?leadRef=${Card.refLabel(lead.ref)}`, label: L(lang, "اللينكات المرسلة", "Sent links"), variant: "quiet", size: "sm" })}
+</div>
 ${leases.length
   ? openRow(html`<section class="ui-card" id="leases"><h2>${icon("key", 18)} ${L(lang, "إيجار", "Lease")}</h2><ul>${leases.map(
       (z) => html`<li data-tenant-lease="${z.code}"><a href="/app/units/${encodeURIComponent(z.code)}#lease">${z.code}</a> · ${L(lang, `من ${Stages.cairoDay(new Date(z.start_date))} لحد ${Stages.cairoDay(z.end)}`, `${Stages.cairoDay(new Date(z.start_date))} to ${Stages.cairoDay(z.end)}`)}</li>`
@@ -1070,6 +1072,14 @@ ${V.bottomBar(lead, lang, broker.name, hidden, { log: canAct })}</div>`
     if (!lead) next();
     return lead;
   };
+
+  web.get("/leads/:ref/sent-links", async (req, res, next) => {
+    const { broker } = req.session;
+    const lead = await loadOr404(req, next);
+    if (!lead) return;
+    const summary = await linkSummary(pool, broker, { leadRef: Card.refLabel(lead.ref) }, langOf(req), { leadId: lead.id });
+    return res.type("html").send(String(summary));
+  });
 
   // The agency owner moves a lead in or out of the private portfolio.
   web.post("/leads/:ref/portfolio", async (req, res, next) => {
