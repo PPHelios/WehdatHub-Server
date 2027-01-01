@@ -10,6 +10,8 @@ const request = require("supertest");
 const { createHarness, closeHarness } = require("../harness/app");
 const WebAuth = require("../../lib/webAuth");
 const Offers = require("../../services/paymentOffers");
+const Compare = require("../../lib/compareLinks");
+const Share = require("../../lib/shareLinks");
 const Leads = require("../../services/leads");
 const Privacy = require("../../services/privacy");
 const Catalogue = require("../../services/catalogue");
@@ -149,6 +151,8 @@ test("a lead the broker cannot see is refused; a sent offer is on the lead's tim
 test("the client link counts the client's opens only, and a withdrawn offer shows no numbers", async () => {
   const made = (await post("broker", "/payment/offers", { unit: "A-1", options: [{ plan: plan() }] })).body.offer;
   await h.query("UPDATE payment_offers SET created_at = now() - interval '1 minute' WHERE id = $1", [made.id]);
+  await post("broker", `/payment/offers/${made.id}/send`);
+  await h.query("UPDATE payment_offers SET sent_at = now() - interval '1 minute' WHERE id = $1", [made.id]);
   const token = Offers.tokenOf(made.id);
   const resolved = await Offers.resolveByToken(h.pool, "agency-alpha", token);
   expect(resolved).toMatchObject({ revoked: false, unavailable: false });
@@ -166,6 +170,7 @@ test("the client link counts the client's opens only, and a withdrawn offer show
   expect(await Offers.recordOpen(h.pool, resolved, { userAgent: ua, viewerAgencyId: h.AGENCY_A })).toMatchObject({ counted: false, skipped: "team" });
   expect(await Offers.recordOpen(h.pool, resolved, { userAgent: "WhatsApp/2" })).toMatchObject({ counted: false, skipped: "preview" });
   expect(await Offers.recordOpen(h.pool, resolved, { userAgent: ua })).toMatchObject({ counted: true, alerted: true, opens: 1 });
+  expect(await h.query("SELECT url FROM notifications WHERE kind = 'share_opened'")).toEqual([{ url: `/app/links?focus=offer:${made.id}#sent-link` }]);
   expect(await Offers.recordOpen(h.pool, resolved, { userAgent: ua })).toMatchObject({ counted: false });
   // Another visitor in the same seconds is another open.
   expect(await Offers.recordOpen(h.pool, resolved, { userAgent: ua, ip: "203.0.113.7" })).toMatchObject({ counted: true, alerted: false, opens: 2 });
@@ -174,6 +179,76 @@ test("the client link counts the client's opens only, and a withdrawn offer show
   expect((await read("broker", `/payment/offers/${made.id}`)).body.offer).toMatchObject({ opens: 2, pdfs: 1, showings: 1 });
   await post("broker", `/payment/offers/${made.id}/revoke`);
   expect(await Offers.resolveByToken(h.pool, "agency-alpha", token)).toMatchObject({ revoked: true, snapshot: null });
+});
+
+test("the sent-link history finds exact lead/unit matches and keeps stopped links in scope", async () => {
+  const broker = await actor("broker");
+  const { lead } = await Leads.captureLead(h.pool, broker, { name: "Sent History Client", phones: "01065271234" });
+  const leadRef = `L-${lead.ref}`;
+  const [listing] = await h.query("SELECT * FROM listings WHERE agency_id = $1 AND code = 'A-1'", [broker.agency_id]);
+  await Share.createShareLink(h.pool, broker, listing, { channel: "whatsapp", leadId: lead.id });
+  const [{ token_hash: unitHash }] = await h.query("SELECT token_hash FROM share_links WHERE lead_id = $1", [lead.id]);
+  await Share.createShareLink(h.pool, broker, listing, { channel: "web" });
+  const made = (await post("broker", "/payment/offers", { unit: "A-1", lead: leadRef, options: [{ plan: plan() }] })).body.offer;
+  const draft = (await post("broker", "/payment/offers", { unit: "A-1", lead: leadRef, options: [{ plan: plan() }] })).body.offer;
+  await post("broker", `/payment/offers/${made.id}/send`);
+
+  const comparison = await Compare.createCompareLink(h.pool, broker, ["RS-1", "A-1"], { lead: leadRef });
+  expect(comparison.ok).toBe(true);
+  await h.query("UPDATE compare_links SET created_at = now() - interval '12 days' WHERE lead_id = $1", [lead.id]);
+  const resolved = await Compare.resolveCompareLink(h.pool, "agency-alpha", comparison.token);
+  const compareFocus = `compare:${resolved.link.token_hash}`;
+  expect(await Compare.recordOpen(h.pool, resolved, { userAgent: "Mozilla/5.0 (iPhone)" })).toEqual({ counted: true, alerted: true });
+  expect(await h.query("SELECT url FROM notifications WHERE url = $1", [`/app/links?focus=${compareFocus}#sent-link`])).toHaveLength(1);
+
+  const scoped = `/opened-links?unified=1&unit=A-1&leadRef=${leadRef}`;
+  const history = await read("broker", scoped);
+  expect(history.status).toBe(200);
+  expect(history.body).toMatchObject({ total: 3, page: 0, pages: 1, summary: { total: 3, opened: 1, never: 2, stopped: 0 } });
+  expect(history.body.rows.map((row) => row.id).sort()).toEqual([unitHash, resolved.link.token_hash, made.id].sort());
+  expect(history.body.rows.find((row) => row.kind === "compare").codes).toEqual(["RS-1", "A-1"]);
+  expect((await read("broker", `/opened-links?unified=1&focus=offer:${draft.id}`)).body.total).toBe(0);
+  for (const q of ["Sent%20History", "%2B201065271234", leadRef]) expect((await read("broker", `${scoped}&q=${q}`)).body.total).toBe(3);
+  expect((await read("broker", `${scoped}&kind=compare&q=RS-1`)).body.total).toBe(1);
+  expect((await read("broker", `${scoped}&kind=compare&q=RS-2`)).body.total).toBe(0);
+
+  const focused = `/opened-links?unified=1&focus=${compareFocus}&days=7&q=unrelated&status=never`;
+  expect((await read("broker", focused)).body.rows).toMatchObject([{ kind: "compare", open_count: 1, can_stop: true }]);
+  expect((await read("colleague", focused)).body.total).toBe(0);
+  expect((await read("rival", focused)).body.total).toBe(0);
+  expect((await read("manager", focused)).body.total).toBe(1);
+
+  expect((await post("broker", `/opened-links/${resolved.link.token_hash}/revoke`)).status).toBe(200);
+  expect((await post("broker", `/opened-links/${unitHash}/revoke`)).status).toBe(200);
+  expect((await read("broker", `${scoped}&status=stopped`)).body).toMatchObject({ total: 2, summary: { total: 3, stopped: 2 } });
+  expect((await read("broker", `/opened-links/${unitHash}/opens?unified=1`)).status).toBe(200);
+  expect((await read("broker", `/opened-links/${unitHash}/opens`)).status).toBe(404);
+  expect((await read("broker", `/opened-links?leadRef=${leadRef}`)).body.total).toBe(0);
+
+  expect((await post("broker", `/payment/offers/${made.id}/revoke`)).status).toBe(200);
+  expect((await read("broker", `/opened-links?unified=1&focus=offer:${made.id}`)).body.rows).toMatchObject([
+    { state: "stopped", can_stop: false, can_view_offer: true }
+  ]);
+});
+
+test("sent-link histories hide recipient details and exclude them from search when the lead is inaccessible", async () => {
+  const broker = await actor("broker");
+  const colleague = await actor("colleague");
+  const { lead } = await Leads.captureLead(h.pool, colleague, { name: "Hidden Sent Client", phones: "01065270567" });
+  const [listing] = await h.query("SELECT * FROM listings WHERE agency_id = $1 AND code = 'USD-1'", [broker.agency_id]);
+  await Share.createShareLink(h.pool, broker, listing, { recipient: { leadId: lead.id, phone: lead.phone_e164 }, note: "Hidden Sent Client" });
+  const path = "/opened-links?unified=1&unit=USD-1";
+  const history = await read("broker", path);
+  expect(history.body.rows).toMatchObject([{ lead_id: null, recipient_phone: null, note: null, lead: { hidden: true, name: null, phone: null, ref: null } }]);
+  for (const q of ["Hidden%20Sent", "01065270567", `L-${lead.ref}`]) {
+    expect((await read("broker", `${path}&q=${q}`)).body.total).toBe(0);
+    expect((await read("manager", `${path}&q=${q}`)).body.total).toBe(1);
+    expect((await read("broker", `/opened-links?q=${q}`)).body.total).toBe(0);
+    expect((await read("manager", `/opened-links?q=${q}`)).body.total).toBe(1);
+  }
+  expect((await read("broker", "/opened-links?q=USD-1")).body.rows).toMatchObject([
+    { lead_id: null, lead_ref: null, lead_name: null, lead_phone: null, recipient_phone: null, note: null, lead: { hidden: true } }
+  ]);
 });
 
 test("the offer's PDF is a PDF", async () => {

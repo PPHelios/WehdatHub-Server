@@ -293,7 +293,7 @@ function register(api, { pool }) {
     const manager = Authz.isManager(b);
     const f = {
       q: String(req.query.q || "").slice(0, 60),
-      status: OpenedLinks.STATUSES.includes(req.query.status) ? req.query.status : "all",
+      status: (req.query.unified === "1" ? OpenedLinks.UNIFIED_STATUSES : OpenedLinks.STATUSES).includes(req.query.status) ? req.query.status : "all",
       channel: OpenedLinks.CHANNELS.includes(req.query.channel) ? req.query.channel : "all",
       source: OpenedLinks.SOURCES.includes(req.query.source) ? req.query.source : "all",
       broker: manager ? String(req.query.broker || "") : "",
@@ -301,6 +301,10 @@ function register(api, { pool }) {
       days: req.query.days,
       page: req.query.page
     };
+    if (req.query.unified === "1") {
+      return res.json(await OpenedLinks.unified(pool, b, { ...f, kind: req.query.kind, unit: req.query.unit,
+        leadRef: req.query.leadRef, focus: req.query.focus, sort: req.query.sort }));
+    }
     if (req.query.leadRef !== undefined) {
       const lead = await require("../services/leads").getLead(pool, b, String(req.query.leadRef));
       if (!lead) return res.status(404).json({ error: "not_found" });
@@ -317,7 +321,7 @@ function register(api, { pool }) {
   });
 
   api.get("/opened-links/:hash/opens", async (req, res) => {
-    const out = await OpenedLinks.opens(pool, req.session.broker, String(req.params.hash));
+    const out = await OpenedLinks.opens(pool, req.session.broker, String(req.params.hash), { history: req.query.unified === "1" });
     return out ? res.json(out) : res.status(404).json({ error: "not_found" });
   });
 }

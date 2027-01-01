@@ -118,7 +118,7 @@ async function recordOpen(pool, resolved, visit = {}, { now = new Date() } = {})
       kind: "share_opened",
       dedupeKey: `payment_offer_opened:${r.id}:${opens}`,
       title: en ? `👀 Your client opened the payment offer (${what})${opens > 1 ? ` (${opens} opens)` : ""}. A good moment to follow up.` : `👀 الليد فتح عرض السداد (${what})${opens > 1 ? ` (${opens} مرات)` : ""}. وقت مناسب تتابع معاه.`,
-      url: `/app/payment/offers/${r.id}`,
+      url: `/app/links?focus=offer:${r.id}#sent-link`,
       listingId: r.listing_id,
       push: { title: en ? "👀 Client opened a payment offer" : "👀 الليد فتح عرض السداد", body: "" }
     }).catch((e) => console.warn("Payment offer open notification failed:", e.message));

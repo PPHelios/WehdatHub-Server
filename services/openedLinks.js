@@ -7,22 +7,27 @@
 const Authz = require("../lib/authz");
 const Vis = require("../lib/visibility");
 const Phone = require("../domain/phone");
+const LeadScope = require("./leadScope");
 
 const PAGE = 20;
-const UUID = /^[0-9a-f-]{36}$/i;
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const HASH = /^[0-9a-f]{64}$/;
 const STATUSES = ["all", "never", "opened", "repeat", "recent"];
+const UNIFIED_STATUSES = [...STATUSES, "stopped", "expired", "active"];
 const CHANNELS = ["all", "whatsapp", "web"];
 const SOURCES = ["all", "bot", "web", "lead"];
 
 /** Builds the WHERE list and its parameters. Each condition takes its own values, so placeholders stay in step. */
-function conditions(viewer, f, now) {
+function conditions(viewer, f, now, { history = false } = {}) {
   const args = [viewer.agency_id];
-  const where = ["s.agency_id = $1", "s.revoked_at IS NULL", "s.expires_at > ?"];
+  const where = ["s.agency_id = $1"];
   const put = (sql, values) => {
     where.push(sql.replace(/\?/g, () => `$${args.push(values.shift())}`));
   };
-  // The expiry first: its placeholder is the current time.
-  where[2] = `s.expires_at > $${args.push(now.toISOString())}`;
+  if (!history) {
+    where.push("s.revoked_at IS NULL");
+    put("s.expires_at > ?", [now.toISOString()]);
+  }
 
   if (Authz.isDataEntry(viewer)) return { where: ["FALSE"], args };
   if (Authz.isTeamLead(viewer) && !Authz.isManager(viewer)) {
@@ -51,7 +56,7 @@ function conditions(viewer, f, now) {
   if (q) {
     const digits = Phone.toAsciiDigits(q).replace(/\D/g, "").replace(/^0+/, "");
     if (digits.length >= 4 && /^[\d\s+\-().٠-٩]+$/.test(q)) {
-      put("(s.recipient_phone LIKE '%' || ? || '%' OR EXISTS (SELECT 1 FROM unnest(ld.phones) p WHERE p LIKE '%' || ? || '%'))", [digits, digits]);
+      put("(((s.lead_id IS NULL OR ld.id IS NOT NULL) AND s.recipient_phone LIKE '%' || ? || '%') OR EXISTS (SELECT 1 FROM unnest(ld.phones) p WHERE p LIKE '%' || ? || '%'))", [digits, digits]);
     } else {
       const ref = /^l-?(\d{1,8})$/i.exec(q);
       const like = q.replace(/[%_\\]/g, (c) => `\\${c}`);
@@ -62,6 +67,12 @@ function conditions(viewer, f, now) {
   return { where, args };
 }
 
+const leadHeld = (actor, me) => `COALESCE((ld.assigned_broker_id = ${me}${Authz.isTeamLead(actor) ? ` OR la.team_lead_id = ${me}` : ""}), FALSE)`;
+
+function withLead({ lead_hidden, ...r }) {
+  return { ...r, lead: lead_hidden || r.lead_id ? { ref: r.lead_ref, name: r.lead_name, phone: r.lead_phone, hidden: lead_hidden } : null };
+}
+
 /**
  * One page of links for the viewer, with the filters applied.
  * f: { q, status, channel, broker, team, page } — broker and team are broker ids (managers and the owner only).
@@ -70,17 +81,23 @@ function conditions(viewer, f, now) {
 async function list(pool, viewer, f = {}, { now = new Date() } = {}) {
   if (Authz.isDataEntry(viewer)) return { rows: [], total: 0, pages: 1, page: 0 };
   const { where, args } = conditions(viewer, f, now);
+  const maySeeLead = Authz.isManager(viewer) || await LeadScope.open(pool, viewer)
+    ? "TRUE" : leadHeld(viewer, `$${args.push(viewer.id)}`);
+  const recipientVisible = `(s.lead_id IS NULL OR ld.id IS NOT NULL)`;
   const from = `FROM share_links s
     JOIN listings l ON l.id = s.listing_id AND l.agency_id = s.agency_id
-    LEFT JOIN brokers sb ON sb.id = s.broker_id
-    LEFT JOIN leads ld ON ld.id = s.lead_id AND ${Vis.leads("ld")}`;
+    LEFT JOIN brokers sb ON sb.id = s.broker_id AND sb.agency_id = s.agency_id
+    LEFT JOIN (leads ld LEFT JOIN brokers la ON la.id = ld.assigned_broker_id AND la.agency_id = ld.agency_id)
+      ON ld.id = s.lead_id AND ld.agency_id = s.agency_id AND ${Vis.leads("ld")} AND ${maySeeLead}`;
   const cond = `${Vis.units("l")} AND ${where.join(" AND ")}`;
   const { rows: count } = await pool.query(`SELECT count(*)::int AS n ${from} WHERE ${cond}`, args);
   const total = count[0].n;
   const pageNo = Math.max(0, Math.min(parseInt(f.page, 10) || 0, 10000));
   const { rows } = await pool.query(
-    `SELECT s.token_hash, s.channel, s.created_at, s.open_count, s.first_opened_at, s.last_opened_at, s.lead_id,
-            s.recipient_phone, s.source, s.note,
+    `SELECT s.token_hash, s.channel, s.created_at, s.open_count, s.first_opened_at, s.last_opened_at, ld.id AS lead_id,
+            NOT ${recipientVisible} AS lead_hidden, s.source,
+            CASE WHEN ${recipientVisible} THEN s.recipient_phone END AS recipient_phone,
+            CASE WHEN ${recipientVisible} THEN s.note END AS note,
             (SELECT count(DISTINCT o.visitor)::int FROM share_link_opens o WHERE o.token_hash = s.token_hash) AS devices,
             l.code AS unit_code, l.property_type, l.compound, sb.name AS sent_by, sb.team_lead_id AS sent_by_team_lead,
             ld.ref AS lead_ref, ld.name AS lead_name, ld.phone_e164 AS lead_phone, ld.assigned_broker_id
@@ -89,9 +106,138 @@ async function list(pool, viewer, f = {}, { now = new Date() } = {}) {
        LIMIT ${PAGE} OFFSET ${pageNo * PAGE}`,
     args
   );
-  const shown = [];
-  for (const r of rows) shown.push(await withLeadRights(pool, viewer, r));
-  return { rows: shown, total, pages: Math.max(1, Math.ceil(total / PAGE)), page: pageNo };
+  return { rows: rows.map(withLead), total, pages: Math.max(1, Math.ceil(total / PAGE)), page: pageNo };
+}
+
+// Offer links expire from creation, while their place in the history starts on the first share.
+const SENT_LINKS = `
+  SELECT 'unit' AS kind, token_hash AS id, agency_id, broker_id, lead_id, ARRAY[listing_id] AS listing_ids,
+         channel, source, note, recipient_phone, created_at, expires_at, revoked_at,
+         open_count, first_opened_at, last_opened_at, NULL::text AS offer_title,
+         NULL::int AS pdf_count, NULL::int AS showing_count
+    FROM share_links WHERE agency_id = $1
+  UNION ALL
+  SELECT 'compare', token_hash, agency_id, broker_id, lead_id, listing_ids,
+         NULL, NULL, NULL, NULL, created_at, expires_at, revoked_at,
+         open_count, NULL, last_opened_at, NULL, NULL, NULL
+    FROM compare_links WHERE agency_id = $1
+  UNION ALL
+  SELECT 'offer', id::text, agency_id, broker_id, lead_id, array_remove(ARRAY[listing_id], NULL),
+         NULL, NULL, NULL, recipient_phone, sent_at, created_at + interval '4320 hours',
+         CASE WHEN status = 'revoked' THEN updated_at END,
+         open_count, first_opened_at, last_opened_at, snapshot->>'title', pdf_count, showing_count
+    FROM payment_offers WHERE agency_id = $1 AND sent_at IS NOT NULL AND token_hash IS NOT NULL`;
+
+function sentFocus(value) {
+  const parts = /^(unit|compare|offer):(.+)$/.exec(String(value || ""));
+  if (!parts || !(parts[1] === "offer" ? UUID : HASH).test(parts[2])) return null;
+  return { kind: parts[1], id: parts[2].toLowerCase() };
+}
+
+/** The history shared by Sent Links and the exact lead/unit history in a share flow. */
+async function unified(pool, viewer, f = {}, { now = new Date() } = {}) {
+  const empty = { rows: [], total: 0, pages: 1, page: 0, summary: { total: 0, opened: 0, never: 0, stopped: 0, sent7: 0, opened48: 0, repeat: 0 } };
+  if (Authz.isDataEntry(viewer)) return empty;
+  const focus = sentFocus(f.focus);
+  if (f.focus && !focus) return empty;
+  if (focus) f = { kind: focus.kind };
+  if (f.leadRef !== undefined && f.leadRef !== "") {
+    const lead = await require("./leads").getLead(pool, viewer, String(f.leadRef));
+    if (!lead) return empty;
+    f = { ...f, leadId: lead.id };
+  }
+  const { where, args } = conditions(viewer, { ...f, q: "", status: "", leadId: null }, now, { history: true });
+  const param = (value) => `$${args.push(value)}`;
+  const me = param(viewer.id);
+  const time = `${param(now.toISOString())}::timestamptz`;
+  const manager = Authz.isManager(viewer);
+  const holds = leadHeld(viewer, me);
+  const maySeeLead = manager || await LeadScope.open(pool, viewer) ? "TRUE" : holds;
+  const state = `CASE WHEN s.revoked_at IS NOT NULL THEN 'stopped' WHEN s.expires_at <= ${time} THEN 'expired' ELSE 'active' END`;
+  if (["unit", "compare", "offer"].includes(f.kind)) where.push(`s.kind = ${param(f.kind)}`);
+  if (focus) where.push(`s.id = ${param(focus.id)}`);
+  if (f.leadId) where.push(`ld.id = ${param(f.leadId)} AND ${maySeeLead}`);
+  if (f.unit) where.push(`lower(${param(String(f.unit).trim())}) = ANY(u.lower_codes)`);
+
+  const maySeeRecipient = `(s.lead_id IS NULL OR (ld.id IS NOT NULL AND ${maySeeLead}))`;
+  const recipient = `CASE WHEN ${maySeeRecipient} THEN s.recipient_phone END`;
+  const q = String(f.q || "").trim().slice(0, 60);
+  if (q) {
+    const like = param(q.replace(/[%_\\]/g, (c) => `\\${c}`));
+    const search = [`EXISTS (SELECT 1 FROM unnest(u.codes || u.compounds) v WHERE v ILIKE '%' || ${like} || '%')`,
+      `(${maySeeLead} AND ld.name ILIKE '%' || ${like} || '%')`, `s.offer_title ILIKE '%' || ${like} || '%'`,
+      `sb.name ILIKE '%' || ${like} || '%'`];
+    const ref = /^l-?(\d{1,8})$/i.exec(q);
+    if (ref) search.push(`(${maySeeLead} AND ld.ref = ${param(Number(ref[1]))})`);
+    const ascii = Phone.toAsciiDigits(q);
+    const digits = ascii.replace(/\D/g, "").replace(/^0+/, "");
+    if (digits.length >= 4 && /^[\d\s+\-().]+$/.test(ascii)) {
+      const phone = param(digits);
+      search.push(`(${recipient}) LIKE '%' || ${phone} || '%'`,
+        `(${maySeeLead} AND EXISTS (SELECT 1 FROM unnest(ld.phones) p WHERE p LIKE '%' || ${phone} || '%'))`);
+    }
+    where.push(`(${search.join(" OR ")})`);
+  }
+
+  const cte = `WITH sent AS (${SENT_LINKS}), scoped AS (
+    SELECT s.kind, s.id, CASE WHEN s.kind <> 'offer' THEN s.id END AS token_hash,
+           u.codes, u.codes[1] AS unit_code, u.property_type, u.compound, s.offer_title,
+           sb.name AS sent_by, sb.name AS sender, sb.team_lead_id AS sent_by_team_lead,
+           s.channel, s.source, CASE WHEN ${maySeeRecipient} THEN s.note END AS note, ${recipient} AS recipient_phone,
+           s.created_at, s.expires_at, s.revoked_at, ${state} AS state,
+           s.open_count, s.first_opened_at, s.last_opened_at, s.pdf_count, s.showing_count,
+           s.lead_id IS NOT NULL AND (ld.id IS NULL OR NOT ${maySeeLead}) AS lead_hidden,
+           CASE WHEN ${maySeeLead} THEN ld.id END AS lead_id,
+           CASE WHEN ${maySeeLead} THEN ld.ref END AS lead_ref,
+           CASE WHEN ${maySeeLead} THEN ld.name END AS lead_name,
+           CASE WHEN ${maySeeLead} THEN ld.phone_e164 END AS lead_phone,
+           (${state} = 'active' AND (s.kind <> 'offer' OR ${manager} OR s.broker_id = ${me})) IS TRUE AS can_stop,
+           (s.kind = 'offer' AND (${manager} OR s.broker_id = ${me} OR ${holds})) IS TRUE AS can_view_offer
+      FROM sent s
+      LEFT JOIN brokers sb ON sb.id = s.broker_id AND sb.agency_id = s.agency_id
+      LEFT JOIN leads ld ON ld.id = s.lead_id AND ld.agency_id = s.agency_id AND ${Vis.leads("ld")}
+      LEFT JOIN brokers la ON la.id = ld.assigned_broker_id AND la.agency_id = s.agency_id
+      CROSS JOIN LATERAL (
+        SELECT COALESCE(array_agg(l.code ORDER BY ids.pos) FILTER (WHERE l.id IS NOT NULL), '{}') AS codes,
+               array_agg(lower(l.code) ORDER BY ids.pos) AS lower_codes,
+               COALESCE(array_agg(l.compound), '{}') AS compounds,
+               (array_agg(l.property_type ORDER BY ids.pos))[1] AS property_type,
+               (array_agg(l.compound ORDER BY ids.pos))[1] AS compound,
+               bool_and(${Vis.units("l")}) AS visible
+          FROM unnest(s.listing_ids) WITH ORDINALITY ids(id, pos)
+          LEFT JOIN listings l ON l.id = ids.id AND l.agency_id = s.agency_id
+      ) u
+     WHERE u.visible IS NOT FALSE AND ${where.join(" AND ")}
+  )`;
+  const status = {
+    never: "open_count = 0", opened: "open_count > 0", repeat: "open_count >= 2",
+    recent: `last_opened_at > ${time} - interval '48 hours'`,
+    stopped: "state = 'stopped'", expired: "state = 'expired'", active: "state = 'active'"
+  };
+  const filter = Object.hasOwn(status, f.status) ? status[f.status] : "TRUE";
+  const { rows: [counts] } = await pool.query(`${cte}
+    SELECT count(*) FILTER (WHERE ${filter})::int AS filtered,
+           count(*)::int AS total,
+           count(*) FILTER (WHERE open_count > 0)::int AS opened,
+           count(*) FILTER (WHERE open_count = 0)::int AS never,
+           count(*) FILTER (WHERE state = 'stopped')::int AS stopped,
+           count(*) FILTER (WHERE created_at > ${time} - interval '168 hours')::int AS sent7,
+           count(*) FILTER (WHERE last_opened_at > ${time} - interval '48 hours')::int AS opened48,
+           count(*) FILTER (WHERE open_count >= 2)::int AS repeat
+      FROM scoped`, args);
+  const { filtered: total, ...summary } = counts;
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  const page = Math.max(0, Math.min(parseInt(f.page, 10) || 0, pages - 1));
+  if (!total) return { rows: [], total, page, pages, summary };
+  const sorts = { sent: "", opened: "last_opened_at DESC NULLS LAST, ", "most-opened": "open_count DESC, " };
+  const order = Object.hasOwn(sorts, f.sort) ? sorts[f.sort] : "GREATEST(created_at, last_opened_at) DESC, ";
+  const { rows } = await pool.query(`${cte}
+    SELECT scoped.*,
+           CASE WHEN kind = 'unit' THEN (SELECT count(DISTINCT o.visitor)::int FROM share_link_opens o WHERE o.token_hash = scoped.id) ELSE 0 END AS devices
+      FROM scoped WHERE ${filter}
+     ORDER BY ${order}created_at DESC, kind, id
+     LIMIT ${PAGE} OFFSET ${page * PAGE}`, args);
+  return { rows: rows.map(withLead), total, page, pages, summary };
 }
 
 /**
@@ -99,9 +245,9 @@ async function list(pool, viewer, f = {}, { now = new Date() } = {}) {
  * visitor hash never leaves the server; repeat opens by one phone share a small device number (1 = first phone seen).
  * @returns {Promise<{ opens: { at, device, visitor }[] } | null>} null when the link is not visible to the viewer.
  */
-async function opens(pool, viewer, tokenHash, { now = new Date() } = {}) {
-  if (Authz.isDataEntry(viewer) || !/^[0-9a-f]{64}$/.test(String(tokenHash))) return null;
-  const { where, args } = conditions(viewer, {}, now);
+async function opens(pool, viewer, tokenHash, { now = new Date(), history = false } = {}) {
+  if (Authz.isDataEntry(viewer) || !HASH.test(String(tokenHash))) return null;
+  const { where, args } = conditions(viewer, {}, now, { history });
   where.push(`s.token_hash = $${args.push(tokenHash)}`);
   const { rows: seen } = await pool.query(
     `SELECT 1 FROM share_links s
@@ -124,41 +270,30 @@ async function opens(pool, viewer, tokenHash, { now = new Date() } = {}) {
  * @returns {Promise<{ ok: true, kind: 'unit' | 'compare' } | { error: 'not_found' }>}
  */
 async function revoke(pool, viewer, tokenHash, { now = new Date() } = {}) {
-  if (Authz.isDataEntry(viewer) || !/^[0-9a-f]{64}$/.test(String(tokenHash))) return { error: "not_found" };
+  if (Authz.isDataEntry(viewer) || !HASH.test(String(tokenHash))) return { error: "not_found" };
   const { where, args } = conditions(viewer, {}, now);
   where.push(`s.token_hash = $${args.push(tokenHash)}`);
   const { rows } = await pool.query(
-    `UPDATE share_links SET revoked_at = now() WHERE token_hash IN (
+    `UPDATE share_links SET revoked_at = now() WHERE revoked_at IS NULL AND token_hash IN (
        SELECT s.token_hash FROM share_links s JOIN listings l ON l.id = s.listing_id AND l.agency_id = s.agency_id
-         LEFT JOIN brokers sb ON sb.id = s.broker_id
+         LEFT JOIN brokers sb ON sb.id = s.broker_id AND sb.agency_id = s.agency_id
         WHERE ${Vis.allUnits()} AND ${where.join(" AND ")}) RETURNING listing_id`,
     args
   );
   let kind = "unit";
   if (!rows.length) {
-    const manager = Authz.isManager(viewer);
     const c = await pool.query(
-      `UPDATE compare_links SET revoked_at = now() WHERE token_hash = $1 AND agency_id = $2 AND revoked_at IS NULL${manager ? "" : " AND broker_id = $3"} RETURNING token_hash`,
-      manager ? [tokenHash, viewer.agency_id] : [tokenHash, viewer.agency_id, viewer.id]
+      `UPDATE compare_links SET revoked_at = now() WHERE revoked_at IS NULL AND token_hash IN (
+        SELECT s.token_hash FROM compare_links s
+          LEFT JOIN brokers sb ON sb.id = s.broker_id AND sb.agency_id = s.agency_id
+         WHERE ${where.join(" AND ")}
+      ) RETURNING token_hash`, args
     );
     if (!c.rows.length) return { error: "not_found" };
     kind = "compare";
   }
   await require("./audit").record(pool, { agencyId: viewer.agency_id, brokerId: viewer.id, action: "link_revoked", targetType: kind === "unit" ? "share_link" : "compare_link", targetId: tokenHash.slice(0, 16), payload: { kind } });
   return { ok: true, kind };
-}
-
-/** A lead's name and number are shown only to whoever may see that lead (lib/authz.js canViewLead). */
-async function withLeadRights(pool, viewer, r) {
-  if (!r.lead_id) return { ...r, lead: null };
-  let teamLead = null;
-  if (r.assigned_broker_id) {
-    const { rows } = await pool.query("SELECT team_lead_id FROM brokers WHERE id = $1", [r.assigned_broker_id]);
-    teamLead = rows[0]?.team_lead_id || null;
-  }
-  const lead = { agency_id: viewer.agency_id, assigned_broker_id: r.assigned_broker_id, assignee_team_lead_id: teamLead };
-  if (!Authz.canViewLead(viewer, lead, await require("./leadScope").open(pool, viewer))) return { ...r, lead: { ref: r.lead_ref, name: null, phone: null, hidden: true } };
-  return { ...r, lead: { ref: r.lead_ref, name: r.lead_name, phone: r.lead_phone, hidden: false } };
 }
 
 /**
@@ -187,4 +322,4 @@ async function summary(pool, viewer, { now = new Date() } = {}) {
   return rows[0];
 }
 
-module.exports = { PAGE, STATUSES, CHANNELS, SOURCES, conditions, list, opens, revoke, withLeadRights, summary };
+module.exports = { PAGE, STATUSES, UNIFIED_STATUSES, CHANNELS, SOURCES, conditions, list, unified, opens, revoke, summary };

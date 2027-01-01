@@ -233,7 +233,9 @@ describe("opened alerts", () => {
     expect((await h.query("SELECT open_count FROM share_links"))[0].open_count).toBe(1);
     expect(alerts()).toEqual([expect.objectContaining({ endpoint: pushTo("broker"), text: expect.stringMatching(/الليد فتح #PUB-1/) })]);
     expect((await titles())[0]).toMatch(/الليد فتح رابط الوحدة #PUB-1/);
-    expect((await h.query("SELECT url FROM notifications WHERE kind = 'share_opened' ORDER BY id LIMIT 1"))[0].url).toBe("/app/links?status=opened&q=PUB-1");
+    const [{ token_hash }] = await h.query("SELECT token_hash FROM share_links");
+    expect((await h.query("SELECT url FROM notifications WHERE kind = 'share_opened' ORDER BY id LIMIT 1"))[0].url).toBe(`/app/links?focus=unit:${token_hash}#sent-link`);
+    expect(alerts()[0].text).toContain(`/app/links?focus=unit:${token_hash}#sent-link`);
     await open(path);
     expect(alerts()).toHaveLength(1);
 

@@ -3224,13 +3224,14 @@
     "services/openedLinks.js": {
       "PAGE": "Number",
       "STATUSES": "Array",
+      "UNIFIED_STATUSES": "Array",
       "CHANNELS": "Array",
       "SOURCES": "Array",
-      "conditions": ["viewer", "f", "now"],
+      "conditions": ["viewer", "f", "now", "params"],
       "list": ["pool", "viewer", "f", "params"],
+      "unified": ["pool", "viewer", "f", "params"],
       "opens": ["pool", "viewer", "tokenHash", "params"],
       "revoke": ["pool", "viewer", "tokenHash", "params"],
-      "withLeadRights": ["pool", "viewer", "r"],
       "summary": ["pool", "viewer", "params"]
     },
     "services/ownerAgencies.js": {
