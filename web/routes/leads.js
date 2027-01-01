@@ -24,6 +24,9 @@ const LeadOffers = require("../../services/leadOffers");
 const { reasonsFor } = require("../../domain/matchReasons");
 const { refusalReasons } = require("../../domain/refusals");
 const LeadRequests = require("../../services/leadRequests");
+const OpenedLinks = require("../../services/openedLinks");
+const ShareLinks = require("../../lib/shareLinks");
+const { linkSummary, previousShare } = require("./openedLinks");
 const Privacy = require("../../services/privacy");
 const Viewings = require("../../services/viewings");
 const AI = require("../../lib/ai");
@@ -963,6 +966,7 @@ ${!canAct ? "" : openRow(html`<section class="ui-card" id="follow-up"><h2>${icon
 ${!canAct ? "" : openRow(viewingSection({ askedCode: asked && unit === asked ? unit.code : "",  lead, viewing, unit, path, hidden, lang, slots, pickedAt: validPicked(req.query.at) }), Boolean(validPicked(req.query.at)))}
 ${openRow(offersSection({ offers, lead, unit, path, hidden, lang, canEdit: canEditLead(broker, lead) }))}
 ${openRow(paymentOffers)}
+${await linkSummary(pool, broker, { leadRef: Card.refLabel(lead.ref) }, lang)}
 ${leases.length
   ? openRow(html`<section class="ui-card" id="leases"><h2>${icon("key", 18)} ${L(lang, "إيجار", "Lease")}</h2><ul>${leases.map(
       (z) => html`<li data-tenant-lease="${z.code}"><a href="/app/units/${encodeURIComponent(z.code)}#lease">${z.code}</a> · ${L(lang, `من ${Stages.cairoDay(new Date(z.start_date))} لحد ${Stages.cairoDay(z.end)}`, `${Stages.cairoDay(new Date(z.start_date))} to ${Stages.cairoDay(z.end)}`)}</li>`
@@ -1423,7 +1427,23 @@ ${h.rows.length ? "" : html`<p class="muted">${L(lang, "مفيش حاجة بال
     const lead = await loadOr404(req, next);
     if (!lead) return;
     const unit = await Store.findByCode(pool, actor(req).agency_id, String(req.body.code || ""));
-    const r = await LeadRequests.sendToClient(pool, actor(req), lead.id, unit, { lang: langOf(req) });
+    const lang = langOf(req);
+    if (unit && canView(actor(req), unit) && !ShareLinks.unshareable(unit) && canEditLead(actor(req), lead) && req.body.sendAgain !== unit.code) {
+      const { rows } = await OpenedLinks.unified(pool, actor(req), { kind: "unit", unit: unit.code, leadId: lead.id, sort: "sent" });
+      if (rows[0]) {
+        const path = V.leadPath(lead);
+        return page(req, res, {
+          title: L(lang, "ابعت لليد", "Send to client"), nav: "leads",
+          body: html`${Kit.pageHeading({ title: L(lang, "ابعت لليد", "Send to client"), back: { href: path, label: L(lang, "رجوع لليد", "Back to the lead") } })}
+            ${previousShare(rows[0], lang)}
+            <form method="post" action="${path}/send" class="row wrap">
+              <input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="code" value="${unit.code}">
+              ${Kit.button({ label: L(lang, "ابعت تاني", "Send again"), icon: "send", name: "sendAgain", value: unit.code })}
+            </form>`
+        });
+      }
+    }
+    const r = await LeadRequests.sendToClient(pool, actor(req), lead.id, unit, { lang });
     if (r.ok) return res.redirect(303, r.url);
     if (r.error === "forbidden") return res.status(403).send(L(langOf(req), "مش مسموح.", "Not allowed."));
     return leadPage(req, res, lead, { status: 422, notice: `${L(langOf(req), "الوحدة دي مش متاحة.", "This unit isn't available.")}` });

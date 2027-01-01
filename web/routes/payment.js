@@ -6,6 +6,7 @@
 const Kit = require("../views/kit");
 const V = require("../views/payment");
 const Offers = require("../../services/paymentOffers");
+const { focusHref } = require("./openedLinks");
 const { CURRENCIES } = require("../../domain/offerCommission");
 const Leads = require("../../services/leads");
 const Card = require("../../domain/leadCard");
@@ -542,6 +543,7 @@ function register(web, { pool, page, assets }) {
         </form>`
       : ""}
     <p class="row wrap" data-offer-actions>
+      ${o.sent_at ? Kit.button({ href: focusHref({ kind: "offer", id: o.id }), label: L(lang, "عرض نشاط اللينك", "View link activity"), variant: "quiet", icon: "link" }) : ""}
       ${o.status === "ready" ? Kit.button({ href: `/app/payment/offers/${o.id}/pdf`, label: s.pdf, variant: "quiet", icon: "book" }) : ""}
       ${o.code ? Kit.button({ href: `/app/payment?unit=${encodeURIComponent(o.code)}${o.lead ? `&lead=${encodeURIComponent(o.lead.ref)}` : ""}`, label: L(lang, "إعادة الحساب في الحاسبة", "Recalculate in calculator"), variant: "quiet", icon: "calculator" }) : o.project_id ? Kit.button({ href: `/app/payment?project=${encodeURIComponent(o.project_id)}${o.lead ? `&lead=${encodeURIComponent(o.lead.ref)}` : ""}`, label: L(lang, "إعادة الحساب في الحاسبة", "Recalculate in calculator"), variant: "quiet", icon: "calculator" }) : ""}
     </p>

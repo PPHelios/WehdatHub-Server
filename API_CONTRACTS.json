@@ -4313,7 +4313,9 @@
     },
     "web/routes/openedLinks.js": {
       "register": ["web", "params"],
-      "linkRow": ["r", "lang"]
+      "linkSummary": ["pool", "actor", "filters", "lang"],
+      "previousShare": ["r", "lang"],
+      "focusHref": ["r", "scope"]
     },
     "web/routes/ownerConfirm.js": {
       "register": ["web", "params"]

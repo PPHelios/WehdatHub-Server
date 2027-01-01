@@ -94,3 +94,31 @@ test("the opened links page searches by the number the link was sent to, and fil
   expect((await b.agent.get("/app/links?lang=en&source=bot")).text).not.toMatch(/data-opened-link/);
   expect((await b.agent.get("/app/links?lang=en&source=web")).text).toMatch(/data-opened-link/);
 });
+test("unit and lead histories link to the same activity; sending again asks once", async () => {
+  const broker = await brokerRow("broker");
+  const lead = (await Leads.captureLead(h.pool, broker, { phones: "01055512345", name: "Mona" })).lead;
+  const ref = require("../../domain/leadCard").refLabel(lead.ref);
+  await h.insertListing({ broker_id: broker.id, code: "RC-7" });
+  const b = await signIn(h, "broker");
+  const share = (body) => b.agent.post("/app/units/RC-7/share").type("form").send({ _csrf: b.csrf, to: ref, lang: "en", ...body });
+  expect((await share({})).text).toContain("data-share-url");
+  const reminder = await share({ note: "Second link" });
+  expect(reminder.text).toContain("data-previous-share");
+  expect(reminder.text).toContain('value="Second link"');
+  expect(reminder.text).not.toContain("data-share-url");
+  expect(await h.query("SELECT 1 FROM share_links")).toHaveLength(1);
+  const leadPath = `/app/leads/${ref}`;
+  const [{ token_hash: hash }] = await h.query("SELECT token_hash FROM share_links");
+  const focus = `focus=unit%3A${hash}#sent-link`;
+  for (const path of ["/app/units/RC-7", leadPath]) {
+    const result = await b.agent.get(path);
+    expect(result.text).toContain("data-sent-link-summary");
+    expect(result.text).toContain(focus);
+  }
+  expect((await share({ sendAgain: ref, note: "Second link" })).text).toContain("data-share-url");
+  const send = (body) => b.agent.post(`${leadPath}/send`).type("form").send({ _csrf: b.csrf, code: "RC-7", ...body });
+  expect((await send({})).text).toContain("data-previous-share");
+  expect(await h.query("SELECT 1 FROM share_links")).toHaveLength(2);
+  expect((await send({ sendAgain: "RC-7" })).headers.location).toMatch(/^https:\/\/wa\.me\//);
+  expect(await h.query("SELECT 1 FROM share_links")).toHaveLength(3);
+});

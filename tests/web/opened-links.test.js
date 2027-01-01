@@ -137,3 +137,23 @@ test("a manager filters by broker and by team lead", async () => {
   const a = await signIn(h, "admin");
   expect(rowsOn((await a.agent.get(`/app/links?lang=en&broker=${h.BROKERS.colleague.id}`)).text).map((x) => x.code)).toEqual(["TM-2"]);
 });
+test("exact activity highlights only the requested link and keeps its opens after it is stopped", async () => {
+  const { listing } = await linkFor("TRACK-1", h.BROKERS.broker, { opens: 1 });
+  await linkFor("TRACK-2", h.BROKERS.broker);
+  const [{ token_hash: hash }] = await h.query("SELECT token_hash FROM share_links WHERE listing_id = $1", [listing.id]);
+  await h.query("INSERT INTO share_link_opens (token_hash, device, visitor, opened_at) VALUES ($1, 'iphone', 'test', now())", [hash]);
+  const b = await signIn(h, "broker");
+  const focus = `/app/links?focus=unit%3A${hash}#sent-link`;
+  const initial = await b.agent.get(focus.split("#")[0]);
+  expect(rowsOn(initial.text).map((row) => row.code)).toEqual(["TRACK-1"]);
+  expect(initial.text).toContain('id="sent-link"');
+  expect(initial.text).toContain("data-opens-list");
+  const stopped = await b.agent.post(`/app/links/${hash}/revoke`).type("form").send({ _csrf: b.csrf, returnTo: focus });
+  expect(stopped.headers.location).toBe(focus);
+  const stoppedList = await b.agent.get("/app/links?status=stopped&kind=unit");
+  expect(rowsOn(stoppedList.text)).toEqual([{ code: "TRACK-1", opens: 1 }]);
+  expect(stoppedList.text).not.toContain("data-revoke-link");
+  expect((await b.agent.get(`/app/links/${hash}/opens?history=1`)).text).toContain("data-opens-list");
+  const colleague = await signIn(h, "colleague");
+  expect(rowsOn((await colleague.agent.get(focus.split("#")[0])).text)).toEqual([]);
+});

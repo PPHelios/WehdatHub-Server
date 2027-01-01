@@ -5,6 +5,7 @@
 const Kit = require("../views/kit");
 
 const Compare = require("../../lib/compareLinks");
+const { focusHref } = require("./openedLinks");
 const { html } = require("../html");
 
 const { L } = require("../../lib/copy");
@@ -38,7 +39,7 @@ ${fresh
   <label>${L(lang, "لغة الصفحة", "Page language")} <select name="lang"><option value="ar">عربي</option><option value="en">English</option></select></label>
   ${Kit.button({ label: L(lang, "اعمل لينك المقارنة", "Make the comparison link") })}
 </form>
-${recent.length ? Kit.card({ title: L(lang, "مقارناتك", "Your comparisons"), body: html`<ul class="muted">${recent.map((r) => html`<li data-compare-opens="${r.open_count}">${day(r.created_at)} · ${r.codes.join(" · ")} · ${L(lang, `اتفتح ${r.open_count} مرة`, `opened ${r.open_count} time(s)`)} ${r.answers.map((a) => Kit.tag({ text: `${a.code}: ${Compare.ANSWER_WORDS[a.answer][lang === "en" ? 1 : 0]}${a.reason ? ` (${Compare.REASONS[a.reason][lang === "en" ? 1 : 0]})` : ""}`, tone: a.answer === "no" ? "warn" : "ok" }))} ${recordForm(r, lang)} <form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف اللينك ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف اللينك", "Stop this link"), variant: "quiet", danger: true, size: "sm", icon: "stop", data: { "revoke-link": true } })}</form></li>`)}</ul>` }) : ""}`
+${recent.length ? Kit.card({ title: L(lang, "مقارناتك", "Your comparisons"), body: html`<ul class="muted">${recent.map((r) => html`<li data-compare-opens="${r.open_count}">${day(r.created_at)} · ${r.codes.join(" · ")} · ${L(lang, `اتفتح ${r.open_count} مرة`, `opened ${r.open_count} time(s)`)} ${r.answers.map((a) => Kit.tag({ text: `${a.code}: ${Compare.ANSWER_WORDS[a.answer][lang === "en" ? 1 : 0]}${a.reason ? ` (${Compare.REASONS[a.reason][lang === "en" ? 1 : 0]})` : ""}`, tone: a.answer === "no" ? "warn" : "ok" }))} ${Kit.button({ href: focusHref({ kind: "compare", id: r.token_hash }), label: L(lang, "عرض النشاط", "View activity"), variant: "quiet", size: "sm" })} ${recordForm(r, lang)} <form method="post" action="/app/links/${r.token_hash}/revoke" class="inline" data-confirm="${L(lang, "توقف اللينك ده؟ العميل مش هيقدر يفتحه تاني.", "Stop this link? The client will not be able to open it again.")}">${Kit.button({ label: L(lang, "وقّف اللينك", "Stop this link"), variant: "quiet", danger: true, size: "sm", icon: "stop", data: { "revoke-link": true } })}</form></li>`)}</ul>` }) : ""}`
     }, status);
   };
 

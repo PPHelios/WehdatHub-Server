@@ -1360,3 +1360,35 @@ test("a single stage click saves, while Lost requires a reason", async () => {
     await ctx.close();
   }
 });
+test.each([["en", "light"], ["ar", "dark"]])("Sent Links works on a phone in %s and %s mode", async (lang, theme) => {
+  const [broker] = await h.query("SELECT * FROM brokers WHERE id = $1", [h.BROKERS.broker.id]);
+  const longTitle = "Long Compound Name ".repeat(6);
+  const unit = await h.insertListing({ code: `SENT-${lang}`, compound: longTitle, broker_id: broker.id });
+  const { token } = await require("../../lib/shareLinks").createShareLink(h.pool, broker, unit, { channel: "web", lang });
+  const hash = require("node:crypto").createHash("sha256").update(token).digest("hex");
+  await h.query("UPDATE share_links SET open_count = 1, last_opened_at = now() WHERE token_hash = $1", [hash]);
+  const { ctx, pg, errors } = await openAs();
+  try {
+    await pg.setViewportSize({ width: 360, height: 760 });
+    await pg.emulateMedia({ colorScheme: theme });
+    await pg.goto(`${BASE}/app/links?lang=${lang}`);
+    expect(await pg.locator("html").getAttribute("dir")).toBe(lang === "ar" ? "rtl" : "ltr");
+    expect(await pg.locator("html").getAttribute("data-theme")).toBe(theme);
+    const tabs = pg.locator("nav.chipbar");
+    expect(await tabs.locator("a").count()).toBe(4);
+    await tabs.locator('a[href*="kind=unit"]').click();
+    expect(await tabs.locator('[aria-current="page"]').getAttribute("href")).toContain("kind=unit");
+    const filters = pg.locator('[data-links-filters] details');
+    await filters.locator("summary").click();
+    await filters.locator('[name="status"]').selectOption("opened");
+    await filters.locator('button[type="submit"]').click();
+    expect(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await pg.locator(`[data-opened-link] a[href$="/SENT-${lang}"]`).locator("xpath=../..").locator('a[href*="focus="]').click();
+    expect(await pg.locator("#sent-link").isVisible()).toBe(true);
+    expect(await pg.locator("#sent-link").textContent()).toContain(`SENT-${lang}`);
+    expect(await pg.locator("#sent-link [data-opens-detail]").getAttribute("open")).not.toBeNull();
+    expect(errors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});

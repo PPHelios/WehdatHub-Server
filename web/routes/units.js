@@ -12,6 +12,8 @@ const { PHASE_NAME_COLS } = require("../../lib/unitPhase");
 const { appBack } = require("../../lib/appBack");
 const Describe = require("../../domain/describe");
 const Share = require("../../lib/shareLinks");
+const OpenedLinks = require("../../services/openedLinks");
+const { linkSummary, previousShare, focusHref } = require("./openedLinks");
 const LeadRequests = require("../../services/leadRequests");
 const Card = require("../../domain/leadCard");
 const Storage = require("../../lib/supabase");
@@ -453,23 +455,23 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
   });
 
   /** Share section: a new client link (public page) and the broker's earlier links with their opens. */
-  async function shareSection(broker, listing, lang, fresh = null, notice = null, clientLang = "ar") {
-    const links = await Share.linksFor(pool, broker, listing);
+  async function shareSection(broker, listing, lang, fresh = null, clientLang = "ar", { to = "", note = "", previous = null } = {}) {
+    const { rows: links } = await OpenedLinks.unified(pool, broker, { kind: "unit", unit: listing.code, mine: true, status: "active", sort: "sent" });
     const copyIn = (l) => `${Describe.clientCopy(listing, broker, { lang: l })}
 
 🔗 ${fresh.url}`;
     const waBase = fresh ? (fresh.recipientPhone && Phone.waMeUrl(fresh.recipientPhone, copyIn(fresh.lang))) || `https://wa.me/?text=${encodeURIComponent(copyIn(fresh.lang))}` : "";
     const shareForm = html`<form method="post" action="/app/units/${encodeURIComponent(listing.code)}/share" class="ui-compact-form share-form" data-share-form>
     <label>${L(lang, "موبايل الليد أو كود الليد (اختياري)", "Client phone or lead reference (optional)")}
-      <input name="to" dir="ltr" inputmode="tel" maxlength="40" placeholder="01xxxxxxxxx · L-0042" autocomplete="off"></label>
+      <input name="to" dir="ltr" inputmode="tel" maxlength="40" placeholder="01xxxxxxxxx · L-0042" autocomplete="off" value="${to}"></label>
     <label>${L(lang, "لغة الرابط", "Link language")}<select name="lang"><option value="ar">العربية</option><option value="en"${clientLang === "en" ? raw(" selected") : ""}>English</option></select></label>
-    <label class="share-note">${L(lang, "ملاحظة (اختياري)", "Note (optional)")}<input name="note" maxlength="200"></label>
-    ${Kit.button({ label: L(lang, "اعمل رابط جديد", "Create link"), icon: "link" })}
+    <label class="share-note">${L(lang, "ملاحظة (اختياري)", "Note (optional)")}<input name="note" maxlength="200" value="${note}"></label>
+    ${Kit.button({ label: previous ? L(lang, "ابعت تاني", "Send again") : L(lang, "اعمل رابط جديد", "Create link"), icon: "link", name: previous ? "sendAgain" : undefined, value: previous ? to : undefined })}
   </form>`;
     return html`<section class="ui-card ui-form-page share-card" id="share">
   <h2>${icon("link", 18)} ${L(lang, "رابط لليد", "Link for a client")}</h2>
   <p class="ui-muted">${L(lang, "الصفحة بتظهر لليد الصور والمواصفات بس، مفيش بيانات داخلية. هيوصلك تنبيه لما الليد يفتحها.", "The client sees the photos and facts only, nothing internal. You get an alert when they open it.")}</p>
-  ${notice ? Kit.notice({ tone: "info", text: notice }) : ""}
+  ${previous ? previousShare(previous, lang) : ""}
   ${fresh
     ? html`<p class="share-url" dir="ltr" data-share-url>${fresh.url}</p>
   <div class="stack ui-compact-form" data-msg-box data-copy-scope>
@@ -481,7 +483,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
   ${fresh ? Kit.toggle({ label: L(lang, "اعمل رابط لليد تاني", "Make a link for another client"), glyph: "plus", small: false, cls: "share-more", body: shareForm }) : shareForm}
   ${links.length
     ? html`<h3>${L(lang, "روابط قبل كده", "Earlier links")}</h3><ul class="share-links">${links.map(
-        (k) => html`<li data-link-opens="${k.open_count}"><span>${k.recipient_phone ? html`<bdi dir="ltr">${k.recipient_phone}</bdi>` : L(lang, "من غير مستلم", "No recipient")}${k.note ? html` · ${k.note}` : ""}</span><span class="ui-muted">${new Date(k.created_at).toISOString().slice(0, 10)} · ${L(lang, `اتفتح ${k.open_count} مرة`, `opened ${k.open_count} time(s)`)}${k.devices > 1 ? html` · ${L(lang, `من ${k.devices} أجهزة`, `from ${k.devices} devices`)}` : ""}</span></li>`
+        (k) => html`<li data-link-opens="${k.open_count}"><span>${k.recipient_phone ? html`<bdi dir="ltr">${k.recipient_phone}</bdi>` : L(lang, "من غير مستلم", "No recipient")}${k.note ? html` · ${k.note}` : ""}</span><span class="ui-muted">${new Date(k.created_at).toISOString().slice(0, 10)} · <a href="${focusHref(k, { unit: listing.code })}">${L(lang, `اتفتح ${k.open_count} مرة`, `opened ${k.open_count} time(s)`)}</a>${k.devices > 1 ? html` · ${L(lang, `من ${k.devices} أجهزة`, `from ${k.devices} devices`)}` : ""}</span></li>`
       )}</ul>`
     : ""}
 </section>`;
@@ -493,7 +495,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const { broker } = req.session;
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing) || Share.unshareable(listing)) return next();
-    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>` })}${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}</div>` });
+    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>` })}${await shareSection(broker, listing, lang, null, req.cookies.aq_client_lang)}</div>` });
   });
 
   web.post("/units/:code/share", async (req, res, next) => {
@@ -502,13 +504,19 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
     const listing = await Store.findByCode(pool, broker.agency_id, req.params.code);
     if (!listing || !Authz.canView(broker, listing) || Share.unshareable(listing)) return next();
     const linkLang = req.body.lang === "en" ? "en" : "ar";
-    const recipient = await Recipients.resolveRecipient(pool, broker, req.body.to);
+    const to = String(req.body.to || "").trim().slice(0, 40);
+    const note = String(req.body.note || "").trim();
+    const recipient = await Recipients.resolveRecipient(pool, broker, to);
     if (recipient.error) {
       const msg = recipient.error === "lead_not_found" ? L(lang, "الليد ده مش موجود عندك.", "No lead with that reference.") : L(lang, "رقم مش مظبوط (01xxxxxxxxx أو L-0042).", "That number isn't valid (01xxxxxxxxx or L-0042).");
-      return page(req, res, { title: listing.code, nav: "units", body: html`${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>` })}${Kit.notice({ tone: "bad", text: msg })}${await shareSection(broker, listing, lang, null, null, req.cookies.aq_client_lang)}` }, 400);
+      return page(req, res, { title: listing.code, nav: "units", body: html`${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>` })}${Kit.notice({ tone: "bad", text: msg })}${await shareSection(broker, listing, lang, null, req.cookies.aq_client_lang)}` }, 400);
     }
-    const fresh = await Share.createShareLink(pool, broker, listing, { channel: "web", lang: linkLang, recipient, source: "web", note: String(req.body.note || "").trim() || null });
-    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>` })}${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, null, req.cookies.aq_client_lang)}</div>` });
+    if (recipient.leadId && req.body.sendAgain !== to) {
+      const { rows } = await OpenedLinks.unified(pool, broker, { kind: "unit", unit: listing.code, leadId: recipient.leadId, sort: "sent" });
+      if (rows[0]) return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>` })}${await shareSection(broker, listing, lang, null, linkLang, { to, note, previous: rows[0] })}</div>` });
+    }
+    const fresh = await Share.createShareLink(pool, broker, listing, { channel: "web", lang: linkLang, recipient, source: "web", note: note || null });
+    return page(req, res, { title: listing.code, nav: "units", body: html`<div class="ui-form-col">${Kit.pageHeading({ title: html`<bdi dir="ltr">${listing.code}</bdi>` })}${await shareSection(broker, listing, lang, { ...fresh, lang: linkLang }, req.cookies.aq_client_lang)}</div>` });
   });
 
   // Photos to a client in one tap: the browser's share sheet (navigator.share with files) opens WhatsApp with the
@@ -821,6 +829,7 @@ ${Kit.pager({ page: pageNo, pages: Math.ceil(total / UnitReports.PAGE), lang, li
 </article>
 <div class="unit-sections">
 ${openRow(priv, Boolean(req.query.private))}
+${await linkSummary(pool, broker, { unit: listing.code }, lang)}
 ${listing.listing_type === "rent" ? openRow(await leaseCard(req, broker, listing, lang), Boolean(req.query.lease || req.query.lease_tenant)) : ""}
 ${listing.status === "active" && !Authz.isDataEntry(broker) ? html`<div hx-get="/app/units/${encodeURIComponent(listing.code)}/wanted" hx-trigger="load" hx-swap="outerHTML" data-no-lock data-wanted></div>` : ""}
 </div>
