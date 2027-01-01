@@ -41,8 +41,9 @@ test("db settings: statement_timeout default, SSL on in production", () => {
 test("model prices are overridable and drive cost", () => {
   const c = loadConfig({ AI_PRICES_JSON: '{"m":{"inPerM":1,"outPerM":10}}' });
   expect(estimateCostUsd("m", 1e6, 1e5, c.ai.prices)).toBe(2);
-  // Unknown model falls back to the default price.
-  expect(estimateCostUsd("unknown", 1e6, 0, c.ai.prices)).toBe(c.ai.prices.default.inPerM);
+  // Unknown model follows the default price on both sides of the scheduled change.
+  expect(estimateCostUsd("unknown", 1e6, 0, c.ai.prices, new Date("2026-12-31T23:59:59Z"))).toBe(0.75);
+  expect(estimateCostUsd("unknown", 1e6, 0, c.ai.prices, new Date("2027-01-01T00:00:00Z"))).toBe(1.5);
   expect(() => loadConfig({ AI_PRICES_JSON: "{bad" })).toThrow(/AI_PRICES_JSON/);
 });
 

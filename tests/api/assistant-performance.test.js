@@ -69,7 +69,8 @@ test("owner compares signed deals by agency, broker and team through the mobile 
 
     const year = await ask("أداء خالد الشهر ده مقارنة بنفس الشهر السنة اللي فاتت");
     expect(numbers(year)).toEqual([[0, 0, 0], expected(current, ["broker"])]);
-    expect(metricCards(year)[0].title).toMatch(/1 – \d{1,2} \S+ \d{4}$/);
+    const elapsedDay = Number(S.cal.today.slice(8));
+    expect(metricCards(year)[0].title).toMatch(elapsedDay === 1 ? /· 1 \S+ \d{4}$/ : /1 – \d{1,2} \S+ \d{4}$/);
 
     expect(metricCards(individual)[1].comparisonLabel).toMatch(/1 – \d{2} \S+/);
     const ranking = await ask("مين قفل أكتر صفقات الشهر ده؟");
